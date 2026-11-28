@@ -8,8 +8,11 @@
   const mix = (hex, to, a) => { const h = hex.replace('#', ''), n = parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h, 16), r = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => Math.round(v + (to - v) * a)); return '#' + r.map(v => v.toString(16).padStart(2, '0')).join(''); };
   const SITE = window.SITE = {
     data: S,
-    save() { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; } },
-    reset() { S = def(); SITE.data = S; try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } SITE.apply(); },
+    def,
+    noStore: false,   /* true while the admin panel shows the settings saved in the database: nothing is kept in this browser then */
+    use(o) { S = o; SITE.data = S; SITE.apply(); },
+    save() { if (SITE.noStore) return true; try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; } },
+    reset() { S = def(); SITE.data = S; if (!SITE.noStore) try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } SITE.apply(); },
     replace(o) { S = Object.assign(def(), o); SITE.data = S; SITE.save(); SITE.apply(); },
     /* রং, ফেভিকন ও ট্যাব-টাইটেল প্রয়োগ */
     apply() {

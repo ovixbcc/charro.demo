@@ -234,7 +234,7 @@
   def.content = ['content', () => UI.card(T('ড্যাশবোর্ড ঘোষণা/ব্যানার', 'Dashboard announcements'), `<form data-pf="ann" class="fgrid">${UI.fi({ name: 'title', label: T('শিরোনাম', 'Title'), req: 1, half: 1 })}${UI.fi({ name: 'aud', label: T('কাদের জন্য', 'Audience'), half: 1, opts: [['all', T('সবাই', 'Everyone')], ['student', T('স্টুডেন্ট', 'Students')], ['teacher', T('টিচার', 'Teachers')]] })}${UI.fi({ name: 'body', label: T('বার্তা', 'Message'), rows: 2, req: 1 })}<div class="fld"><button class="btn btn-p btn-sm">${T('প্রকাশ করুন', 'Publish')}</button></div></form>`) +
     UI.card(T('সব ঘোষণা', 'All announcements'), UI.tbl([T('শিরোনাম', 'Title'), T('দর্শক', 'Audience'), T('তারিখ', 'Date'), T('অবস্থা', 'Status'), ''], DB.announcements.map(a => [`<b>${esc(a.title)}</b><small>${esc(a.body)}</small>`, esc({ all: T('সবাই', 'All'), student: T('স্টুডেন্ট', 'Students'), teacher: T('টিচার', 'Teachers') }[a.aud]), fd(a.date), a.active ? UI.chip(T('চালু', 'On'), 'ok') : UI.chip(T('বন্ধ', 'Off')), `<button class="btn btn-o btn-sm" data-pa="antog" data-id="${a.id}">${a.active ? T('বন্ধ করুন', 'Turn off') : T('চালু করুন', 'Turn on')}</button> <button class="btn btn-o btn-sm danger" data-pa="andel" data-id="${a.id}">${ic('trash')}</button>`]))) +
     UI.card(T('হোমপেজে ফিচার্ড কোর্স ও টিচার', 'Featured on homepage'), `<form data-pf="feat">${UI.checks('courses', COURSES.map(c => [c.id, L(c.title)]), COURSES.filter(c => c.featured).map(c => c.id), T('ফিচার্ড কোর্স', 'Featured courses'))}<button class="btn btn-p btn-sm">${T('সংরক্ষণ', 'Save')}</button></form>`)];
-  F.ann = (f, d) => { DB.announcements.unshift({ id: 'an' + Date.now(), title: d.title, body: d.body, aud: d.aud, active: true, date: TODAY }); PX.toast(T('ঘোষণা প্রকাশিত', 'Published')); PX.refresh(); };
+  F.ann = (f, d) => { DB.announcements.unshift({ id: 'an' + PX.newId(), title: d.title.trim(), body: d.body.trim(), aud: d.aud, active: true, date: PX.realDate() }); PX.toast(T('ঘোষণা প্রকাশিত', 'Published')); PX.refresh(); };
   A.antog = a => { const x = DB.announcements.find(y => y.id === a.dataset.id); x.active = !x.active; PX.refresh(); };
   A.andel = a => { DB.announcements = DB.announcements.filter(y => y.id !== a.dataset.id); PX.refresh(); };
   F.feat = (f, d) => { COURSES.forEach(c => { c.featured = (d.courses || []).includes(c.id); }); PX.toast(T('হোমপেজ হালনাগাদ হয়েছে', 'Homepage updated')); };
@@ -288,11 +288,11 @@
   F.rvadd = (f, d) => {
     const er = f.querySelector('#rv-err'); if (!(d.name || '').trim() || !(d.text || '').trim()) { er.textContent = T('নাম ও রিভিউ লিখুন', 'Enter a name and a review'); return; }
     const c = d.cid ? COURSE(d.cid) : null; if (c && c.teacher !== d.tid) { er.textContent = T('কোর্সটি এই টিচারের নয়', 'This course does not belong to that teacher'); return; }
-    REVIEWS.unshift({ id: 'rva' + (REVIEWS.length + 1), by: 'a', name: { bn: d.name.trim(), en: d.name.trim() }, from: { bn: (d.from || '').trim() || 'Student', en: (d.from || '').trim() || 'Student' }, course: d.cid || '', teacher: d.tid, rating: +d.rating, text: { bn: d.text.trim(), en: d.text.trim() }, date: TODAY, photo: d.thumb || '' });
+    REVIEWS.unshift({ id: 'rva' + PX.newId(), by: 'a', name: { bn: d.name.trim(), en: d.name.trim() }, from: { bn: (d.from || '').trim() || 'Student', en: (d.from || '').trim() || 'Student' }, course: d.cid || '', teacher: d.tid, rating: +d.rating, text: { bn: d.text.trim(), en: d.text.trim() }, date: PX.realDate(), photo: d.thumb || '' });
     if (c) c.reviews = (c.reviews || 0) + 1;
     PX.closeModal(); PX.toast(T('রিভিউ যোগ হয়েছে', 'Review added')); PX.refresh();
   };
-  A.rvdel = a => { REVIEWS.splice(+a.dataset.i, 1); PX.toast(T('রিভিউ মুছে ফেলা হয়েছে', 'Review deleted')); PX.refresh(); };
+  A.rvdel = a => { const gone = REVIEWS.splice(+a.dataset.i, 1)[0], c = gone && gone.by === 'a' && COURSES.find(x => x.id === gone.course); if (c && c.reviews > 0) c.reviews -= 1; PX.toast(T('রিভিউ মুছে ফেলা হয়েছে', 'Review deleted')); PX.refresh(); };
 
   /* ---------- সাপোর্ট ---------- */
   def.support = ['support', arg => arg ? tkDetail(arg) : tkList()];

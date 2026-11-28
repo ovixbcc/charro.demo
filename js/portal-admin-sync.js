@@ -1,5 +1,6 @@
 /* Saves the admin pages to the database. The original panel keeps working on its in-memory lists; this file
-   1) fills those lists from /api/admin/data, and 2) after every action sends only what changed back to the server.
+   1) fills those lists from /api/admin/data (only what the open page needs and the admin level may see), and
+   2) after every action sends only what changed back to the server (only what the level may change).
    The public site does NOT read this data yet, so the built-in lists are put back whenever the admin leaves the panel.
    Loads before portal-admin-live.js (which asks it to draw these pages). */
 (function () {
@@ -9,36 +10,83 @@
   const DB = PX.DB;
   const clone = x => JSON.parse(JSON.stringify(x));
   const fill = (arr, items) => { arr.length = 0; items.forEach(x => arr.push(x)); };
-  const BUILTIN = { programs: clone(PROGRAMS), course_types: clone(CTYPES), courses: clone(COURSES), bundles: clone(BUNDLES) };
+  const BUILTIN = { programs: clone(PROGRAMS), course_types: clone(CTYPES), courses: clone(COURSES), bundles: clone(BUNDLES), reviews: clone(REVIEWS), posts: clone(BLOG) };
+  const BUILTIN_SITE = SITE.data;   /* the panel never changes this object: it is given a fresh one */
   const PCOLS = ['#8C52FF', '#6B34E0', '#4A2BA8', '#241545', '#7A3FF0', '#17102B'];
   /* built-in items first (replaced by the saved version if there is one), then the added ones */
   const overlay = (base, rows) => { const saved = {}; rows.forEach(r => { saved[r.id] = r.data; }); const out = clone(base).map(x => (saved[x.id] ? Object.assign(x, clone(saved[x.id])) : x)); rows.forEach(r => { if (!base.some(x => x.id === r.id)) out.push(clone(r.data)); }); return out; };
+
+  /* "featured on the home page" is chosen on the content page and saved on its own, so it is not part of a course */
+  const saved = (c, state) => { const x = Object.assign({}, c, { state }); delete x.featured; return x; };
+  const copies = rows => rows.map(r => clone(r.data));
+  /* website settings: one record per part, always complete, so that "reset" is saved like any other change */
+  const str = v => (typeof v === 'string' ? v : '');
+  const siteList = () => {
+    const d = SITE.data, b = d.brand || {}, bar = d.bar || {}, tx = d.texts || {}, hidden = {};
+    Object.keys((d.nav || {}).hidden || {}).forEach(k => { hidden[k] = !!d.nav.hidden[k]; });
+    return [
+      { id: 'brand', name: str(b.name), logo: str(b.logo), logoFooter: str(b.logoFooter), favicon: str(b.favicon), color: str(b.color), copyright: str(b.copyright) },
+      { id: 'bar', on: !!bar.on, text: { bn: str((bar.text || {}).bn), en: str((bar.text || {}).en) }, link: str(bar.link), bg: str(bar.bg) },
+      { id: 'nav', hidden },
+      { id: 'texts', bn: Object.assign({}, tx.bn), en: Object.assign({}, tx.en) },
+    ].concat(CH.SLIDES.map(x => { const o = (d.slides || {})[x.k] || {}; return { id: 'slide_' + x.k, off: !!o.off, img: str(o.img) }; }));
+  };
+  const sitePut = rows => {
+    const d = SITE.def();
+    rows.forEach(r => {
+      const v = clone(r.data); delete v.id;
+      if (r.id.indexOf('slide_') === 0) d.slides[r.id.slice(6)] = v; else if (d[r.id]) d[r.id] = Object.assign(d[r.id], v);
+    });
+    SITE.noStore = true; SITE.use(d);
+  };
 
   /* collection -> how to read it from the panel (list) and how to put saved rows into the panel (put) */
   const COLS = {
     programs: { list: () => PROGRAMS, put: rows => { fill(PROGRAMS, overlay(BUILTIN.programs, rows)); PROGRAMS.forEach((p, i) => { if (!CH.PCOLOR[p.id]) CH.PCOLOR[p.id] = PCOLS[i % PCOLS.length]; }); } },
     course_types: { list: () => CTYPES, put: rows => fill(CTYPES, overlay(BUILTIN.course_types, rows)) },
     courses: {
-      list: () => COURSES.map(c => Object.assign({}, c, { state: 'live' })).concat((DB.offList || []).map(c => Object.assign({}, c, { state: 'off' }))),
+      list: () => COURSES.map(c => saved(c, 'live')).concat((DB.offList || []).map(c => saved(c, 'off'))),
       put: rows => {   /* split first, then drop the state field (the lists themselves say whether a course is on or off) */
         const on = [], off = []; rows.forEach(r => { const c = clone(r.data); (c.state === 'off' ? off : on).push(c); delete c.state; });
         DB.offList = DB.offList || []; fill(DB.offList, off); fill(COURSES, on);
       },
     },
     course_requests: { list: () => DB.newCourses, put: rows => fill(DB.newCourses, rows.map(r => clone(r.data))), canDelete: true },
-    bundles: { list: () => BUNDLES, put: rows => fill(BUNDLES, rows.map(r => clone(r.data)).reverse()), canDelete: true },
+    bundles: { list: () => BUNDLES, put: rows => fill(BUNDLES, copies(rows).reverse()), canDelete: true },
+    announcements: { list: () => DB.announcements, put: rows => { DB.announcements = DB.announcements || []; fill(DB.announcements, copies(rows).reverse()); }, canDelete: true },
+    featured: { list: () => [{ id: 'home', courses: COURSES.filter(c => c.featured).map(c => c.id) }], put: rows => { const ids = (rows[0] && rows[0].data.courses) || []; COURSES.forEach(c => { c.featured = ids.includes(c.id); }); } },
+    reviews: { list: () => REVIEWS, put: rows => fill(REVIEWS, copies(rows).reverse()), canDelete: true },
+    blog_posts: { list: () => DB.blogReq, put: rows => fill(DB.blogReq, copies(rows).reverse()), canDelete: true },
+    site: { list: siteList, put: sitePut },
   };
-  const PAGES = { courses: 'courses', newcourse: 'courses', programs: 'courses', bundles: 'courses' };   /* page -> permission */
-  const LEVELS = { courses: ['super', 'academic'] };
+  /* who may see (r) and change (w) each collection: the same table as api/admin/_collections.js, which enforces it */
+  const ACADEMIC = ['super', 'academic'], CONTENT_R = ['super', 'academic', 'dev'], DEV = ['super', 'dev'];
+  const ACCESS = {
+    programs: { r: ACADEMIC, w: ACADEMIC }, course_types: { r: ACADEMIC, w: ACADEMIC }, courses: { r: CONTENT_R, w: ACADEMIC }, course_requests: { r: ACADEMIC, w: ACADEMIC }, bundles: { r: ACADEMIC, w: ACADEMIC },
+    announcements: { r: CONTENT_R, w: DEV }, featured: { r: CONTENT_R, w: DEV }, reviews: { r: ACADEMIC, w: ACADEMIC }, blog_posts: { r: CONTENT_R, w: DEV }, site: { r: DEV, w: DEV },
+  };
+  /* page -> who may open it and what it needs ("featured" must come after "courses") */
+  const COURSE_PAGE = { who: ACADEMIC, cols: ['programs', 'course_types', 'courses', 'course_requests', 'bundles'], teachers: true };
+  const PAGES = {
+    courses: COURSE_PAGE, newcourse: COURSE_PAGE, programs: COURSE_PAGE, bundles: COURSE_PAGE,
+    content: { who: CONTENT_R, cols: ['courses', 'announcements', 'featured'] },
+    reviews: { who: ACADEMIC, cols: ['courses', 'reviews'], teachers: true },
+    blog: { who: CONTENT_R, cols: ['blog_posts'] },
+    website: { who: DEV, cols: ['site'] },
+  };
   const names = Object.keys(COLS);
 
-  const S = { loaded: false, loading: false, err: '', saving: false, again: false, leaving: false, base: {}, toast: '', audit: 0, gen: 0, dirty: false, flight: [], rest: null, routing: false };
+  const S = { have: new Set(), tch: null, loading: false, err: '', errSec: '', saving: false, again: false, leaving: false, base: {}, toast: '', audit: 0, gen: 0, dirty: false, flight: [], rest: null, routing: false };
   const realToast = PX.toast;
   const secNow = () => (location.hash.match(/^#a-([a-z0-9]+)/) || [])[1] || '';
   const onAdmin = () => /^#a(-|$)/.test(location.hash);
   const handles = sec => Object.prototype.hasOwnProperty.call(PAGES, sec);
-  const allowed = sec => LEVELS[PAGES[sec]].includes(A.level);
-  const active = () => !!(S.loaded && A.user && A.role === 'admin' && handles(secNow()));
+  const allowed = sec => PAGES[sec].who.includes(A.level);
+  const may = (c, how) => ACCESS[c][how].includes(A.level);
+  const loaded = () => S.have.size > 0;
+  const missing = sec => ({ cols: PAGES[sec].cols.filter(c => may(c, 'r') && !S.have.has(c)), teachers: !!PAGES[sec].teachers && !S.tch });
+  const ready = sec => { if (!handles(sec)) return false; const m = missing(sec); return !m.cols.length && !m.teachers; };
+  const active = () => !!(A.user && A.role === 'admin' && ready(secNow()));
   const redraw = () => { if (onAdmin() && PX.refresh) PX.refresh(); };
 
   const api = async (url, body) => {
@@ -48,11 +96,15 @@
     catch (e) { return { status: 0, j: null }; }
   };
 
+  /* forget what was loaded; the next page asks the server again */
+  const reset = () => { S.have = new Set(); S.tch = null; S.base = {}; S.err = ''; S.gen++; };
   const restore = () => {
-    S.loaded = false; S.err = ''; S.base = {}; S.leaving = false; S.gen++;
+    reset(); S.leaving = false;
     if (!S.dirty) return; S.dirty = false;   /* nothing was loaded, so there is nothing to put back */
     fill(PROGRAMS, clone(BUILTIN.programs)); fill(CTYPES, clone(BUILTIN.course_types)); fill(COURSES, clone(BUILTIN.courses)); fill(BUNDLES, clone(BUILTIN.bundles));
-    fill(DB.newCourses, []); if (DB.offList) fill(DB.offList, []); fill(TEACHERS, []);
+    fill(REVIEWS, clone(BUILTIN.reviews)); fill(BLOG, clone(BUILTIN.posts)); fill(DB.newCourses, []); if (DB.offList) fill(DB.offList, []); fill(TEACHERS, []);
+    if (DB.announcements) fill(DB.announcements, []); if (DB.blogReq) fill(DB.blogReq, []);
+    SITE.noStore = false; SITE.use(BUILTIN_SITE);
     if (!onAdmin() && !S.routing && CH.rerender) CH.rerender();   /* the public page must show the built-in lists */
   };
 
@@ -72,30 +124,34 @@
   };
   const teacher = (id, name, pid) => ({ id, pid, n: { bn: name, en: name }, inst: { bn: '', en: '' }, dept: { bn: '', en: '' }, yr: { bn: '', en: '' }, subs: [], rating: 0, stu: 0, badges: {}, color: '#8C52FF', phone: '' });
 
-  const load = async () => {
-    if (S.loading) return; S.loading = true; S.err = ''; const gen = S.gen;
+  /* real teachers first, then a placeholder for any course whose teacher is not in that list */
+  const teacherList = () => {
+    fill(TEACHERS, (S.tch || []).slice().reverse().map((t, i) => teacher(t.id, t.name || t.email, 1001 + i)));
+    COURSES.concat(DB.offList || []).map(c => c.teacher).concat((DB.newCourses || []).map(c => c.tid)).forEach(id => { if (id && !TEACHERS.some(t => t.id === id)) TEACHERS.push(teacher(id, T('(টিচার পাওয়া যায়নি)', '(teacher not found)'), 0)); });
+  };
+  const load = async sec => {
+    if (S.loading) return; S.loading = true; S.err = ''; const gen = S.gen, need = missing(sec);
     try {
-      const [tch, ...sets] = await Promise.all([loadTeachers(), ...names.map(rowsOf)]);
+      const [tch, ...sets] = await Promise.all([need.teachers ? loadTeachers() : null, ...need.cols.map(rowsOf)]);
       if (gen !== S.gen || !onAdmin()) { S.loading = false; redraw(); return; }
-      S.dirty = true;
-      fill(TEACHERS, tch.slice().reverse().map((t, i) => teacher(t.id, t.name || t.email, 1001 + i)));
-      names.forEach((c, i) => COLS[c].put(sets[i]));
-      /* a course may point to a teacher whose account is no longer a teacher */
-      COURSES.concat(DB.offList || []).map(c => c.teacher).concat(DB.newCourses.map(c => c.tid)).forEach(id => { if (!TEACHERS.some(t => t.id === id)) TEACHERS.push(teacher(id, T('(টিচার পাওয়া যায়নি)', '(teacher not found)'), 0)); });
-      names.forEach((c, i) => {
+      S.dirty = true; if (tch) S.tch = tch;
+      need.cols.forEach((c, i) => COLS[c].put(sets[i]));
+      teacherList();
+      /* remember how each list looks now; only later differences are sent */
+      need.cols.forEach((c, i) => {
         const version = {}; sets[i].forEach(r => { version[r.id] = r.version; });
         const m = new Map();
         COLS[c].list().forEach(x => m.set(x.id, { json: JSON.stringify(x), version: version[x.id] || null }));
-        S.base[c] = m;
+        S.base[c] = m; S.have.add(c);
       });
-      S.audit = (DB.audit || []).length; S.loaded = true;
-    } catch (e) { S.err = e === 403 ? 'forbidden' : e === 401 ? 'login' : 'load'; if (typeof e !== 'number') console.error('admin data', e); }
+      S.audit = (DB.audit || []).length;
+    } catch (e) { S.err = e === 403 ? 'forbidden' : e === 401 ? 'login' : 'load'; S.errSec = sec; if (typeof e !== 'number') console.error('admin data', e); }
     S.loading = false; redraw();
   };
 
   const diff = () => {
     const ops = [];
-    names.forEach(c => {
+    names.filter(c => S.have.has(c) && may(c, 'w')).forEach(c => {
       const base = S.base[c], seen = new Set();
       COLS[c].list().forEach(x => {
         seen.add(x.id); const json = JSON.stringify(x), b = base.get(x.id);
@@ -110,6 +166,7 @@
   const failText = r => r.status === 409 ? T('সেভ হয়নি: অন্য কেউ এটা আগে বদলেছেন। সর্বশেষ তথ্য দেখানো হচ্ছে।', 'Not saved: someone else changed this first. Showing the latest data.')
     : r.status === 403 ? T('সেভ হয়নি: এই কাজের অনুমতি নেই।', 'Not saved: you are not allowed to do this.')
     : r.status === 401 ? T('সেভ হয়নি: সেশন শেষ। আবার লগইন করুন।', 'Not saved: session expired. Please log in again.')
+    : r.j && r.j.code === 'BAD_DATA' && /\.size$/.test(r.j.field || '') ? T('সেভ হয়নি: ছবি ও লেখা মিলিয়ে খুব বড় হয়ে গেছে। কিছু ছবি কমান।', 'Not saved: pictures and text together are too large. Remove some pictures.')
     : r.j && r.j.code === 'BAD_DATA' ? T('সেভ হয়নি: একটি ঘরের তথ্য গ্রহণযোগ্য নয় (', 'Not saved: a field was not accepted (') + (r.j.field || '') + ')'
     : T('সেভ হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'Not saved. Check your connection and try again.');
 
@@ -127,7 +184,7 @@
   };
   /* send what changed; the comparison is done at once, so later changes wait for the next round */
   const sync = async () => {
-    if (!S.loaded) return;
+    if (!loaded()) return;
     if (S.saving) { S.again = true; return; }
     const ops = diff(), note = S.toast; S.toast = '';
     if (!ops.length) { if (note) realToast(note); if (S.leaving) restore(); return; }
@@ -151,7 +208,7 @@
     if (S.again && !gone) { S.again = false; sync(); return; }
     S.again = false;
     realToast(T('ডেটাবেজে সেভ হয়েছে ✓', 'Saved to the database ✓'));
-    if (gone) redraw(); else if (S.leaving) restore();
+    if (gone) redraw(); else if (S.leaving) restore(); else if (onAdmin() && handles(secNow()) && !ready(secNow())) redraw();
   };
   /* leaving while a save is on its way: copy what is not in it yet */
   const keepRest = () => {
@@ -165,7 +222,7 @@
 
   /* on these pages "saved" is only said after the server confirms; other messages (form errors) are shown as usual */
   PX.toast = msg => { if (active()) { S.toast = msg; schedule(); } else realToast(msg); };
-  ['click', 'submit', 'change'].forEach(t => window.addEventListener(t, () => { if (S.loaded) schedule(); }));
+  ['click', 'submit', 'change'].forEach(t => window.addEventListener(t, () => { if (loaded()) schedule(); }));
   const refresh0 = PX.refresh;
   PX.refresh = (...a) => { const r = refresh0(...a); if (active()) schedule(); return r; };
   window.addEventListener('beforeunload', e => { if (S.saving) { e.preventDefault(); e.returnValue = ''; } });
@@ -173,7 +230,7 @@
   CH.beforeRoute = () => {   /* called by app.js on every page change, before the new page is drawn */
     if (onAdmin()) return;
     S.routing = true;   /* the page is about to be drawn anyway, no need to redraw it twice */
-    if (!S.loaded) restore();
+    if (!loaded()) restore();
     else { S.leaving = true; if (!S.saving) sync(); else { keepRest(); restore(); } }
     S.routing = false;
   };
@@ -182,19 +239,21 @@
   const msg = (title, text, retry) => `<div class="card adm-msg"><h3>${title}</h3>${text ? `<p>${text}</p>` : ''}${retry ? `<p><button class="btn btn-o" type="button" data-pa="admsync">${T('আবার চেষ্টা করুন', 'Try again')}</button></p>` : ''}</div>`;
   PX.ACT.admsync = () => { S.err = ''; redraw(); };
 
-  /* called when the admin opens one of these pages */
-  const enter = () => { if (!S.saving) { S.leaving = false; S.loaded = false; S.err = ''; S.gen++; } else S.leaving = false; };
+  /* called when the admin comes to these pages from another part: load fresh */
+  const enter = () => { S.leaving = false; if (!S.saving) reset(); };
   /* draw(): the original page's body; returns HTML */
   const render = (sec, draw) => {
-    if (!S.loaded) {
+    if (!ready(sec)) {
+      if (S.err && S.errSec !== sec) S.err = '';
       if (S.err) return S.err === 'forbidden' ? msg(T('এই অংশে প্রবেশাধিকার নেই', 'No access to this section'), '') : S.err === 'login' ? msg(T('সেশন শেষ', 'Session expired'), T('অনুগ্রহ করে আবার লগইন করুন।', 'Please log in again.')) : msg(T('লোড করা যায়নি', 'Could not load'), T('ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'Please check your connection and try again.'), true);
-      if (!S.loading && !S.saving) setTimeout(load, 0);   /* after a save in progress, it redraws and loads */
+      if (!S.loading && !S.saving) setTimeout(() => load(sec), 0);   /* after a save in progress, it redraws and loads */
       return `<div class="card adm-msg">${T('লোড হচ্ছে…', 'Loading…')}</div>`;
     }
-    const note = `<div class="alert adm-db"><div><b>${T('এখানকার পরিবর্তন ডেটাবেজে সেভ হয়', 'Changes here are saved to the database')}</b><p>${T('তবে ওয়েবসাইটের পাবলিক পেজে এখনো দেখাবে না। সেটা যুক্ত করা পরের ধাপ।', 'They do not show on the public website yet. Connecting that is a later step.')}</p></div></div>`;
-    const noTeacher = (sec === 'courses' || sec === 'newcourse') && !TEACHERS.some(t => t.pid) ? `<div class="alert warn"><div><b>${T('কোনো অনুমোদিত টিচার নেই', 'No approved teacher yet')}</b><p>${T('কোর্স তৈরি করতে আগে একজন টিচার লাগবে।', 'A course needs a teacher first.')} <a href="#a-applications">${T('টিচার আবেদন খুলুন', 'Open teacher applications')}</a></p></div></div>` : '';
+    const note = `<div class="alert adm-db"><div><b>${T('এখানকার পরিবর্তন ডেটাবেজে সেভ হয়', 'Changes here are saved to the database')}</b><p>${T('তবে ওয়েবসাইটের পাবলিক পেজ এবং স্টুডেন্ট ও টিচার প্যানেলে এখনো দেখাবে না। সেটা যুক্ত করা পরের ধাপ।', 'They do not show on the public website or the student and teacher panels yet. Connecting that is a later step.')}</p></div></div>`;
+    const need = sec === 'reviews' ? T('রিভিউ যোগ করতে আগে একজন টিচার লাগবে।', 'A review needs a teacher first.') : T('কোর্স তৈরি করতে আগে একজন টিচার লাগবে।', 'A course needs a teacher first.');
+    const noTeacher = ['courses', 'newcourse', 'reviews'].includes(sec) && !TEACHERS.some(t => t.pid) ? `<div class="alert warn"><div><b>${T('কোনো অনুমোদিত টিচার নেই', 'No approved teacher yet')}</b><p>${need} <a href="#a-applications">${T('টিচার আবেদন খুলুন', 'Open teacher applications')}</a></p></div></div>` : '';
     return note + noTeacher + draw();
   };
 
-  PX.adminSync = { handles, allowed, enter, render, ready: sec => S.loaded && handles(sec) };
+  PX.adminSync = { handles, allowed, enter, render, ready };
 })();

@@ -1,6 +1,6 @@
 /* ব্লগ: স্টুডেন্ট / টিচার / অ্যাডমিন সবাই লিখতে পারবে; স্টুডেন্ট-টিচারের লেখা অ্যাডমিনের কাছে রিকোয়েস্ট হিসেবে যায়, অ্যাডমিন পাবলিশ করলে সাইটের ব্লগে আসে */
 (function () {
-  const PX = window.PX, { T, n, esc, ic, TODAY } = PX, DB = PX.DB, UI = PX.ui, L = CH.L;
+  const PX = window.PX, { T, n, esc, ic } = PX, DB = PX.DB, UI = PX.ui, L = CH.L;
   const MAX = 1.5 * 1048576;
   const CATS = [
     ['admission', 'ভর্তি প্রস্তুতি', 'Admission prep'], ['study', 'পড়ার কৌশল', 'Study tips'], ['exam', 'পরীক্ষা গাইড', 'Exam guide'],
@@ -30,9 +30,9 @@
   PX.CHG.blogimg = el => {
     const f = el.files[0], box = el.closest('.thf'), er = box.querySelector('[data-the]'); if (!f) return;
     if (!/^image\/(png|jpe?g|webp)$/.test(f.type) || f.size > MAX) { el.value = ''; er.textContent = T('১.৫ এমবির মধ্যে JPG/PNG/WebP ছবি দিন', 'Choose a JPG/PNG/WebP under 1.5 MB'); return; }
-    er.textContent = ''; const r = new FileReader();
-    r.onload = () => { box.querySelector('input[type=hidden]').value = r.result; box.querySelector('[data-thp]').innerHTML = `<img src="${r.result}" alt="">`; };
-    r.readAsDataURL(f);
+    er.textContent = '';
+    PX.shrink(f, { side: 960, limit: 180000 }).then(url => { box.querySelector('input[type=hidden]').value = url; box.querySelector('[data-thp]').innerHTML = `<img src="${url}" alt="">`; },
+      () => { el.value = ''; er.textContent = T('ছবিটি পড়া যায়নি; অন্য ছবি দিন', 'Could not read this image; choose another'); });
   };
   PX.ACT.blogimgx = a => { const box = a.closest('.thf'); box.querySelector('input[type=hidden]').value = ''; box.querySelector('[data-thp]').textContent = T('ছবি', 'Image'); };
 
@@ -74,7 +74,7 @@
     const words = r.blocks.map(b => b.p).join(' ').split(/\s+/).filter(Boolean).length, c = CATS.find(x => x[0] === r.cat) || CATS[7];
     const id = 'bp' + (r.id || Date.now());
     if (BLOG.some(x => x.id === id)) return id;
-    BLOG.unshift({ id, date: TODAY, color: '#8C52FF', min: Math.max(1, Math.ceil(words / 180)), tag: { bn: c[1], en: c[2] }, title: bi(r.title), ex: bi(r.topic), body: r.blocks.map(b => bi(b.p)).filter(x => x.bn),
+    BLOG.unshift({ id, date: PX.realDate(), color: '#8C52FF', min: Math.max(1, Math.ceil(words / 180)), tag: { bn: c[1], en: c[2] }, title: bi(r.title), ex: bi(r.topic), body: r.blocks.map(b => bi(b.p)).filter(x => x.bn),
       blocks: r.blocks, cover: r.cover, author: r.author, authorRole: r.by });
     return id;
   };
@@ -84,8 +84,8 @@
     if (!x.blocks.some(b => b.p)) { er.textContent = T('অন্তত একটি সেকশনে লেখা দিন', 'Add text to at least one section'); return; }
     if (r === 'a' && !canW()) { er.textContent = T('আপনার লেখার অ্যাক্সেস নেই', 'You do not have write access'); return; }
     let rec = d.id && DB.blogReq.find(q => q.id === d.id);
-    if (!rec) { rec = { id: 'br' + (Date.now() % 1e7), by: r, author: nm(r), date: TODAY, note: '' }; DB.blogReq.unshift(rec); }
-    Object.assign(rec, { title: d.title.trim(), cat: d.cat, topic: d.topic.trim(), cover: x.cover, blocks: x.blocks, date: TODAY });
+    if (!rec) { rec = { id: 'br' + PX.newId(), by: r, author: nm(r), date: PX.realDate(), note: '' }; DB.blogReq.unshift(rec); }
+    Object.assign(rec, { title: d.title.trim(), cat: d.cat, topic: d.topic.trim(), cover: x.cover, blocks: x.blocks, date: PX.realDate() });
     if (r === 'a') {
       if (act === 'draft') { rec.status = 'draft'; PX.toast(T('ড্রাফট সংরক্ষিত', 'Draft saved')); }
       else { rec.status = 'published'; rec.postId = pubPost(rec); PX.toast(T('ব্লগ প্রকাশিত হয়েছে', 'Blog published')); }

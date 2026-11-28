@@ -1,4 +1,4 @@
-/* Admin panel storage (table admin_records). Admins only; each collection lists the admin levels allowed (see _collections.js).
+/* Admin panel storage (table admin_records). Admins only; each collection lists the admin levels that may read and write it (see _collections.js).
    GET  /api/admin/data?c=courses&from=0           -> { ok, rows:[{id,data,version}], total, next }
    POST /api/admin/data { ops:[{op:'create'|'update'|'delete', c, id, data, version, reason}] }
         -> { ok:true, done:[{c,id,version}] }  |  { ok:false, code:'CONFLICT'|'BAD_DATA'|..., done:[...] }   (stops at the first failure)
@@ -6,7 +6,7 @@
 const SB = require('./../_sb');
 const { requireRole } = require('./../_auth');
 const { C, check, has, ID } = require('./_collections');
-const PAGE = 20, MAX_OPS = 25, ALL = ['super', 'accounts', 'academic', 'dev'];
+const PAGE = 20, PAGE_BYTES = 3000000, MAX_OPS = 25, ALL = ['super', 'accounts', 'academic', 'dev'];
 const int = (v, d) => { const n = parseInt(v, 10); return isFinite(n) && n >= 0 ? n : d; };
 const key = (c, id) => 'admin_records?collection=eq.' + c + '&id=eq.' + id;
 
@@ -34,16 +34,19 @@ module.exports = async (req, res) => {
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ ok: false, code: 'METHOD' });
   const who = await requireRole(req, res, ['admin'], ALL); if (!who) return;
   const fail = (st, code, extra) => res.status(st).json(Object.assign({ ok: false, code }, extra));
-  const allowed = c => C[c].levels.includes(who.level);
+  const allowed = (c, how) => C[c][how].includes(who.level);
 
   if (req.method === 'GET') {
     const c = req.query && req.query.c, from = int(req.query && req.query.from, 0);
     if (!has(c)) return fail(400, 'BAD_COLLECTION');
-    if (!allowed(c)) return fail(403, 'FORBIDDEN');
+    if (!allowed(c, 'read')) return fail(403, 'FORBIDDEN');
     const r = await SB.restPage('admin_records?collection=eq.' + c + '&deleted_at=is.null&select=id,data,version&order=created_at.asc,id.asc', from, from + PAGE - 1);
     if (!r) return fail(503, 'DB_ERROR');
-    const end = from + r.rows.length;
-    return res.status(200).json({ ok: true, rows: r.rows, total: r.total, next: r.rows.length && end < r.total ? end : null });
+    /* records with pictures are large: send only as many as fit in one reply (always at least one) */
+    const rows = []; let bytes = 0;
+    for (const x of r.rows) { bytes += Buffer.byteLength(JSON.stringify(x)); if (rows.length && bytes > PAGE_BYTES) break; rows.push(x); }
+    const end = from + rows.length;
+    return res.status(200).json({ ok: true, rows, total: r.total, next: rows.length && end < r.total ? end : null });
   }
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
@@ -53,7 +56,7 @@ module.exports = async (req, res) => {
   const clean = [];
   for (const o of ops) {
     if (!o || !has(o.c) || !['create', 'update', 'delete'].includes(o.op) || typeof o.id !== 'string' || !ID.test(o.id)) return fail(400, 'BAD_BODY', { done: [] });
-    if (!allowed(o.c)) return fail(403, 'FORBIDDEN', { done: [] });
+    if (!allowed(o.c, 'write')) return fail(403, 'FORBIDDEN', { done: [] });
     if (o.op === 'delete' && !C[o.c].canDelete) return fail(400, 'NO_DELETE', { done: [] });
     if (o.op !== 'create' && !(Number.isInteger(o.version) && o.version > 0)) return fail(400, 'BAD_BODY', { done: [] });
     const item = { op: o.op, c: o.c, id: o.id, version: o.version, reason: typeof o.reason === 'string' ? o.reason.slice(0, 500) : '' };

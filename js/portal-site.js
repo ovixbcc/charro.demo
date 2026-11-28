@@ -3,16 +3,20 @@
   'use strict';
   const PX = window.PX, { T, esc, ic } = PX, UI = PX.ui, A = PX.ACT, F = PX.FORMS, SD = () => SITE.data;
   const MAXKB = { logo: 600, logoFooter: 600, favicon: 150, img: 1200 };
+  const LOGO = { side: 600, limit: 130000, type: 'image/webp' };
+  const SIZE = { logo: LOGO, logoFooter: LOGO, favicon: { side: 128, limit: 60000, type: 'image/png' }, img: { side: 1280, limit: 360000, type: 'image/webp' } };
   const done = (msg) => { const ok = SITE.save(); SITE.apply(); if (window.CH && CH.rerender) CH.rerender(); PX.toast(ok ? msg : T('সংরক্ষিত হয়েছে, কিন্তু ব্রাউজারে জায়গা কম — ছবি ছোট করুন', 'Applied, but browser storage is full — use smaller images')); PX.refresh(); };
 
   /* ---- ছবি আপলোড ফিল্ড ---- */
   const imgField = (name, cur, label, kind) => `<div class="fld full"><label>${label}</label><div class="thf"><div class="thf-prev" data-thp>${cur ? `<img src="${cur}" alt="">` : T('ছবি নেই (ডিফল্ট)', 'No image (default)')}</div>
-    <div><label class="btn btn-o btn-sm upl">${ic('upload')} ${T('ছবি বাছুন', 'Choose image')}<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/x-icon" data-pc="siteimg" data-kind="${kind || 'img'}" hidden></label> <button type="button" class="btn btn-o btn-sm" data-pa="siteimgclear">${T('ডিফল্টে ফিরুন', 'Use default')}</button>
+    <div><label class="btn btn-o btn-sm upl">${ic('upload')} ${T('ছবি বাছুন', 'Choose image')}<input type="file" accept="image/png,image/jpeg,image/webp" data-pc="siteimg" data-kind="${kind || 'img'}" hidden></label> <button type="button" class="btn btn-o btn-sm" data-pa="siteimgclear">${T('ডিফল্টে ফিরুন', 'Use default')}</button>
     <small class="soft" style="display:block">${T('সর্বোচ্চ ', 'Max ')}${MAXKB[kind || 'img']} KB</small><small class="err" data-the role="alert"></small><input type="hidden" name="${name}" value="${cur ? esc(cur) : ''}"></div></div></div>`;
   PX.CHG.siteimg = el => {
     const f = el.files[0], box = el.closest('.thf'), er = box.querySelector('[data-the]'), max = MAXKB[el.dataset.kind || 'img'] * 1024; if (!f) return;
-    if (!/^image\//.test(f.type) || f.size > max) { el.value = ''; er.textContent = T('ছবির সাইজ সীমার মধ্যে রাখুন', 'Image is too large or not an image'); return; }
-    er.textContent = ''; const r = new FileReader(); r.onload = () => { box.querySelector('input[type=hidden]').value = r.result; box.querySelector('[data-thp]').innerHTML = `<img src="${r.result}" alt="">`; }; r.readAsDataURL(f);
+    if (!/^image\/(png|jpe?g|webp)$/.test(f.type) || f.size > max) { el.value = ''; er.textContent = T('সীমার মধ্যে PNG/JPG/WebP ছবি দিন', 'Choose a PNG/JPG/WebP within the size limit'); return; }
+    er.textContent = '';
+    PX.shrink(f, SIZE[el.dataset.kind || 'img'] || SIZE.img).then(url => { box.querySelector('input[type=hidden]').value = url; box.querySelector('[data-thp]').innerHTML = `<img src="${url}" alt="">`; },
+      () => { el.value = ''; er.textContent = T('ছবিটি পড়া যায়নি; অন্য ছবি দিন', 'Could not read this image; choose another'); });
   };
   A.siteimgclear = a => { const box = a.closest('.thf'); box.querySelector('input[type=hidden]').value = ''; box.querySelector('[data-thp]').textContent = T('ছবি নেই (ডিফল্ট)', 'No image (default)'); };
 
@@ -70,7 +74,7 @@
   A.siteexp = () => XL.save(new Blob([JSON.stringify(SD(), null, 2)], { type: 'application/json' }), 'chaatro-website-settings.json');
   PX.CHG.siteimp = el => { const f = el.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const o = JSON.parse(r.result); if (!o || typeof o !== 'object' || !o.brand || !o.texts) throw 0; SITE.replace(o); done(T('সেটিংস ইমপোর্ট হয়েছে', 'Settings imported')); } catch (e) { PX.toast(T('সঠিক সেটিংস ফাইল নয়', 'Not a valid settings file')); } }; r.readAsText(f); };
   A.sitereset = () => { if (!confirm(T('সব ওয়েবসাইট সেটিংস ডিফল্টে ফিরবে। নিশ্চিত?', 'Reset all website settings to default?'))) return; SITE.reset(); done(T('ডিফল্টে ফিরেছে', 'Reset to defaults')); };
-  const backup = () => UI.card(T('ব্যাকআপ ও রিসেট', 'Backup & reset'), `<p class="soft">${T('ডেমোতে এই সেটিংস শুধু এই ব্রাউজারে জমা থাকে। আসল সিস্টেমে এই JSON ব্যাকএন্ডে সংরক্ষিত হবে।', 'In the demo these settings are kept in this browser only. In the real system this JSON is stored in the backend.')}</p><div class="btns"><button class="btn btn-o btn-sm" data-pa="siteexp">${ic('download')} ${T('JSON এক্সপোর্ট', 'Export JSON')}</button> <label class="btn btn-o btn-sm upl">${ic('upload')} ${T('JSON ইমপোর্ট', 'Import JSON')}<input type="file" accept="application/json" data-pc="siteimp" hidden></label> <button class="btn btn-o btn-sm danger" data-pa="sitereset">${T('সব ডিফল্টে ফেরান', 'Reset everything')}</button> <a class="btn btn-p btn-sm" href="#home" target="_blank" rel="noopener">${ic('arrow')} ${T('ওয়েবসাইট দেখুন', 'Open website')}</a></div>`);
+  const backup = () => UI.card(T('ব্যাকআপ ও রিসেট', 'Backup & reset'), `<p class="soft">${T('JSON ফাইল ডাউনলোড করে এই সেটিংসের ব্যাকআপ রাখতে পারেন।', 'You can keep a backup of these settings by downloading the JSON file.')}</p><div class="btns"><button class="btn btn-o btn-sm" data-pa="siteexp">${ic('download')} ${T('JSON এক্সপোর্ট', 'Export JSON')}</button> <label class="btn btn-o btn-sm upl">${ic('upload')} ${T('JSON ইমপোর্ট', 'Import JSON')}<input type="file" accept="application/json" data-pc="siteimp" hidden></label> <button class="btn btn-o btn-sm danger" data-pa="sitereset">${T('সব ডিফল্টে ফেরান', 'Reset everything')}</button> <a class="btn btn-p btn-sm" href="#home" target="_blank" rel="noopener">${ic('arrow')} ${T('ওয়েবসাইট দেখুন', 'Open website')}</a></div>`);
 
   PX.siteUI = () => { const cur = PX.S.tab.site || 'brand', tabs = [['brand', T('ব্র্যান্ড ও লোগো', 'Brand & logo')], ['banners', T('ব্যানার', 'Banners')], ['menu', T('হেডার ও মেনু', 'Header & menu')], ['text', T('পেজের লেখা', 'Page content')]];
     return UI.tabs('site', tabs, cur) + (cur === 'brand' ? brand() : cur === 'banners' ? banners() : cur === 'menu' ? menu() : UI.card(T('ফুটার, যোগাযোগ ও সব লেখা', 'Footer, contact & all text'), textEditor())) + backup(); };
