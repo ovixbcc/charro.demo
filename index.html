@@ -61,10 +61,18 @@
     desktop: { position: 'br', xOffset: 20, yOffset: 30 },
     mobile: { position: 'br', xOffset: 12, yOffset: 30 } } };
   var chaatroTawkShown = null, chaatroTawkQueued = false;
+  var chaatroTawkW = 130, chaatroTawkH = 145;   /* corner used by the button and its "We are here" picture */
   /* true while a menu or pop-up is open, or while the chat button would sit on top of a pay button */
   function chaatroTawkInTheWay() {
     if (document.querySelector('.nav.open, .pt-side.open, .modal, .cf-ov')) return true;
-    var x = window.innerWidth - 100, y = window.innerHeight - 110;
+    /* if Tawk shows something bigger there (a greeting message), keep that much room too */
+    [].forEach.call(document.querySelectorAll('iframe[title*="chat" i]'), function (f) {
+      var r = f.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2 || r.height > window.innerHeight * 0.6) return;   /* hidden, or the open chat window */
+      chaatroTawkW = Math.max(chaatroTawkW, window.innerWidth - r.left);
+      chaatroTawkH = Math.max(chaatroTawkH, window.innerHeight - r.top);
+    });
+    var x = window.innerWidth - chaatroTawkW, y = window.innerHeight - chaatroTawkH;
     return [].some.call(document.querySelectorAll('#ck-wrap button[type="submit"], [data-pa="paynow"]'), function (el) {
       var r = el.getBoundingClientRect();
       return r.width > 0 && r.right > x && r.bottom > y && r.top < window.innerHeight;
