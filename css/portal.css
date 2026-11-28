@@ -327,6 +327,14 @@ fieldset { min-width: 0; }
 .adm-warn { color: var(--bad); }
 .adm-confirm { justify-content: flex-end; margin-top: 1.1rem; }
 .m-box p { overflow-wrap: anywhere; }
+.pt-side nav a .adm-soon { margin-left: auto; font-size: .68rem; font-weight: 500; color: var(--mute); background: #F1ECFB; border-radius: 99px; padding: .05rem .45rem; white-space: nowrap; flex: none; }
+.pt-side nav a[aria-current="page"] .adm-soon { background: rgba(255,255,255,.2); color: #fff; }
+.adm-off :disabled, .adm-off [aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.adm-off [aria-disabled="true"] { pointer-events: none; }
+.adm-sm { display: block; color: var(--mute); overflow-wrap: anywhere; font-weight: 400; }
+.adm-work { display: flex; align-items: center; gap: .7rem; padding: .55rem 0; border-bottom: 1px solid var(--line); }
+.adm-work:last-child { border-bottom: 0; }
+.adm-work b { flex: 1; min-width: 0; }
 .chip-s { display: inline-block; padding: .1rem .6rem; border-radius: 99px; font-size: .8rem; font-weight: 600; background: #F0ECF8; color: #4B3F72; white-space: nowrap; }
 .chip-s.ok { background: #E3FBF5; color: #0B5A43; } .chip-s.warn { background: #FFF4D6; color: #7A5600; } .chip-s.bad { background: #FDECEC; color: #8F1D22; }
 @media (max-width: 720px) { .adm-count { margin-left: 0; width: 100%; } .adm-app-r { width: 100%; justify-content: space-between; } }
