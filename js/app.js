@@ -145,6 +145,8 @@
   const schedule = c => c.days.map(d => L(DAYS[d])).join(' · ') + ' · ' + L(c.time);
 
   const fmtTag = c => c.formats[0] === 'one' ? `<span class="tag tag-one">${t('fmt_tag_one')}</span>` : `<span class="tag tag-grp">${esc(ctName(c.formats[0]))}</span>`;
+  /* order summary picture: the course's own thumbnail, otherwise the same artwork the course card uses */
+  const ckImg = c => (c.thumb ? `<img class="cc-thumb" src="${c.thumb}" alt="">` : courseArt(c.program));
   function courseCard(c) {
     const tc = byId(TEACHERS, c.teacher), pr = pricingFor(c), prog = byId(PROGRAMS, c.program), sub = byId(SUBJECTS, c.subject);
     const gf = c.formats.find(f => f !== 'one'), g = gf ? pr[gf] : null, one = c.formats.includes('one') ? pr.one : null;
@@ -403,8 +405,8 @@
         <button class="btn btn-p btn-lg btn-block" type="submit">${lang === 'bn' ? 'এখনই পেমেন্ট করুন' : 'Pay Now'}${ic('arrow')}</button>
         <div id="pay-note" aria-live="polite">${bpayNote()}</div>
       </form>
-        <aside class="checkout"><h3>${t('ck_summary')}</h3><div class="ck-c" style="--cc:${progColor(k.cs[0].program)}"><span class="ck-code">${t('bd_tag')}</span><span><b>${esc(L(b.title))}</b><small>${num(k.cs.length)} ${t('bd_n')}</small></span></div>
-          <ul class="ck-l">${k.cs.map(c => `<li><span>${esc(L(c.title))}</span><b>${money(pricingFor(c)[c.formats[0]].fullD)}</b></li>`).join('')}</ul>
+        <aside class="checkout"><h3>${t('ck_summary')}</h3><div class="ck-c" style="--cc:${progColor(k.cs[0].program)}"><span><b>${esc(L(b.title))}</b><small>${t('bd_tag')} · ${num(k.cs.length)} ${t('bd_n')}</small></span></div>
+          <ul class="ck-l ck-courses">${k.cs.map(c => `<li><i class="ck-mini" style="--cc:${progColor(c.program)}">${c.thumb ? ckImg(c) : subjArt(c.subject)}</i><span>${esc(L(c.title))}</span><b>${money(pricingFor(c)[c.formats[0]].fullD)}</b></li>`).join('')}</ul>
           <dl class="sum"><div><dt>${t('bd_sep')}</dt><dd><s class="pr-old">${money(k.total)}</s></dd></div><div class="ok"><dt>${t('bd_disc')}</dt><dd class="pr-off">− ${money(k.save)}</dd></div>${k.cut ? `<div class="ok"><dt>${t('sum_cp')}</dt><dd class="pr-off">− ${money(k.cut)}</dd></div>` : ''}<div class="tot"><dt>${t('sum_total')}</dt><dd class="pr-new">${money(k.final)}</dd></div></dl>${cpn}
           <a class="btn btn-o btn-block" href="#bundle-${b.id}">${t('ck_change')}</a></aside></div>`);
   }
@@ -974,7 +976,8 @@
         <div id="pay-note" aria-live="polite">${payNote()}</div>
       </form>
       <aside class="checkout"><h3>${t('ck_summary')}</h3>
-        <div class="ck-c" style="--cc:${progColor(c.program)}"><span class="ck-code">${esc(byId(PROGRAMS, c.program).code)}</span><span><b>${esc(L(c.title))}</b><small>${avatar(tc, 20)} ${esc(L(tc.n))}</small></span></div>
+        <div class="cc-top ck-thumb" style="--cc:${progColor(c.program)}">${ckImg(c)}<span class="cc-shade"></span><span class="cc-code">${esc(byId(PROGRAMS, c.program).code)}</span><span class="cc-emb">${subjArt(c.subject)}</span></div>
+        <div class="ck-c" style="--cc:${progColor(c.program)}"><span><b>${esc(L(c.title))}</b><small>${avatar(tc, 20)} ${esc(L(tc.n))}</small></span></div>
         <ul class="ck-l"><li><span>${t('co_fmt')}</span><b>${esc(ctName(CO.fmt))}</b></li><li><span>${t('co_plan')}</span><b>${planLabel(k.opt)}</b></li><li><span>${t('starts')}</span><b>${fdate(c.start)}</b></li>${CO.fmt === 'one' ? `<li><span>${t('pref_time')}</span><b>${esc(CO.pref || t('pref_none'))}</b></li>` : `<li><span>${t('batch_l')}</span><b>${t('batch_v')}</b></li>`}</ul>
         <dl class="sum"><div><dt>${t('sum_price')}</dt><dd>${money(k.disc)}</dd></div>${k.cut ? `<div class="ok"><dt>${t('sum_cp')}</dt><dd>− ${money(k.cut)}</dd></div>` : ''}<div class="tot"><dt>${t('sum_total')}</dt><dd>${money(k.total)}</dd></div><div class="now"><dt>${k.one ? t('sum_now') : t('sum_first')}</dt><dd>${money(k.now)}</dd></div></dl>
         <a class="btn btn-o btn-block" href="#course-${c.id}">${t('ck_change')}</a>

@@ -699,3 +699,23 @@ button { cursor: pointer; }
 .pay-img { display: block; width: 100%; height: auto; margin-top: .4rem; border: 1px solid var(--line); border-radius: 12px; }
 /* course page on phones/tablets: the enrol card comes first, before the long content */
 @media (max-width: 1020px) { .cd-side { order: -1; } }
+
+/* order summary: course thumbnail, bundle course list, smaller type on desktop */
+.ck-wrap .cc-top.ck-thumb { height: 140px; border-radius: 14px; }
+.ck-courses li { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: .6rem; align-items: center; }
+.ck-mini { position: relative; display: block; width: 56px; height: 40px; border-radius: 8px; overflow: hidden; isolation: isolate; background: var(--cc); }
+.ck-mini svg { display: block; width: 100%; height: 100%; }
+@media (min-width: 1021px) {
+  .ck-wrap { grid-template-columns: minmax(0, 1fr) 360px; }
+  .ck-wrap .checkout { font-size: .85rem; gap: .7rem; padding: 1.05rem; max-height: calc(100vh - 105px); overflow-y: auto; }
+  .ck-wrap .checkout h3 { font-size: 1rem; }
+  .ck-wrap .checkout .ck-c { padding: .6rem .75rem; }
+  .ck-wrap .checkout .ck-c small, .ck-wrap .checkout .co-note { font-size: .78rem; }
+  .ck-wrap .checkout .ck-l { font-size: .82rem; gap: .35rem; }
+  .ck-wrap .checkout .sum { gap: .3rem; padding-top: .65rem; }
+  .ck-wrap .checkout .sum .tot dd { font-size: 1.1rem; }
+  .ck-wrap .checkout .sum .now { padding: .45rem .7rem; }
+  .ck-wrap .checkout .sum .now dd { font-size: 1rem; }
+  .ck-wrap .checkout .coupon label { font-size: .8rem; }
+  .ck-wrap .checkout .coupon input, .ck-wrap .checkout .btn { font-size: .85rem; padding-top: .45rem; padding-bottom: .45rem; min-height: 0; }
+}

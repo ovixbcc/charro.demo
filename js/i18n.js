@@ -502,7 +502,7 @@ add('rc_title', 'পেমেন্ট রিসিট', 'Payment receipt');
 add('rc_method', 'পেমেন্ট মাধ্যম', 'Payment method');
 add('rc_cash', 'ক্যাশ', 'Cash');
 add('rc_teacher', 'টিচার', 'Teacher');
-add('rc_note', 'এটি কম্পিউটার-জেনারেটেড রিসিট; স্বাক্ষর লাগবে না। ক্যাশ পেমেন্ট পাওয়ার পর অ্যাডমিন নিশ্চিত করবেন।', 'This is a computer-generated receipt and needs no signature. Admin confirms it once the cash payment is received.');
+add('rc_note', 'এটি কম্পিউটার-জেনারেটেড রিসিট; স্বাক্ষর লাগবে না।', 'This is a computer-generated receipt and needs no signature.');
 add('ck_status', 'পেমেন্ট অপেক্ষমাণ (ক্যাশ)', 'Payment pending (cash)');
 add('ck_next', 'এরপর কী হবে', 'What happens next');
 add('ck_n1', 'টিম ফোন করে টাকা জমার নির্দেশনা দেবে', 'The team calls you with payment instructions');
