@@ -300,3 +300,28 @@ fieldset { min-width: 0; }
 .bid-h > span:not(.av){display:grid;flex:1;min-width:0}.bid-h > .av{flex:none}
 .alert .av{vertical-align:middle;margin-right:.35rem;display:inline-grid}
 .rsn{border-left:3px solid #F2C46B;padding-left:.5rem}
+
+/* live admin lists (real students / teacher applications) */
+.adm-bar { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.adm-bar input[type=search] { flex: 1 1 240px; min-width: 0; padding: .55rem .8rem; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; }
+.adm-count { margin-left: auto; color: var(--mute); font-size: .93rem; }
+.adm-count b { color: var(--ink); }
+.adm-msg { text-align: center; padding: 1.6rem 1rem; }
+.adm-msg p { color: var(--mute); }
+.adm-sub td { background: #FAF8FE; padding: .8rem 1rem; }
+.adm-pager { display: flex; align-items: center; justify-content: center; gap: 1rem; padding: .9rem 0 .2rem; }
+.adm-h { margin: 1.4rem 0 .6rem; font-size: 1.05rem; }
+.adm-app { margin-bottom: .8rem; }
+.adm-app-h { display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap; }
+.adm-app-h small { display: block; color: var(--mute); overflow-wrap: anywhere; }
+.adm-app-r { display: flex; align-items: center; gap: .6rem; }
+.adm-kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .6rem 1.2rem; margin: 1rem 0; }
+.adm-kv dt { font: 700 .75rem var(--f-d); text-transform: uppercase; letter-spacing: .03em; color: var(--mute); }
+.adm-kv dd { margin: .1rem 0 0; overflow-wrap: anywhere; }
+.adm-bio { white-space: pre-wrap; overflow-wrap: anywhere; }
+.adm-files { display: grid; gap: .5rem; margin: .4rem 0 0; padding: 0; list-style: none; }
+.adm-files li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .5rem .7rem; border: 1.5px solid var(--line); border-radius: 10px; }
+.adm-files li span { min-width: 0; overflow-wrap: anywhere; }
+.chip-s { display: inline-block; padding: .1rem .6rem; border-radius: 99px; font-size: .8rem; font-weight: 600; background: #F0ECF8; color: #4B3F72; white-space: nowrap; }
+.chip-s.ok { background: #E3FBF5; color: #0B5A43; } .chip-s.warn { background: #FFF4D6; color: #7A5600; } .chip-s.bad { background: #FDECEC; color: #8F1D22; }
+@media (max-width: 720px) { .adm-count { margin-left: 0; width: 100%; } .adm-app-r { width: 100%; justify-content: space-between; } }

@@ -51,4 +51,26 @@ const rest = async path => {
     return await r.json();
   } catch (e) { console.error('Supabase GET error', String(e.message || e)); return null; }
 };
-module.exports = { rest, on, insertOrder, updateOrder, verifyUser, insertRow, signUpload, ev };
+/* One page of rows plus the exact total (Prefer: count=exact + Range). -> { rows, total } or null on error. */
+const restPage = async (path, from, to) => {
+  if (!on()) return null;
+  try {
+    const r = await fetch(ev('SUPABASE_URL').replace(/\/$/, '') + '/rest/v1/' + path, { headers: { apikey: skey(), Authorization: 'Bearer ' + skey(), Prefer: 'count=exact', 'Range-Unit': 'items', Range: from + '-' + to } });
+    if (!r.ok && r.status !== 206) { console.error('Supabase page', path, r.status, (await r.text()).slice(0, 200)); return null; }
+    const m = /\/(\d+|\*)$/.exec(r.headers.get('content-range') || '');
+    const rows = await r.json();
+    return { rows, total: m && m[1] !== '*' ? Number(m[1]) : rows.length };
+  } catch (e) { console.error('Supabase page error', String(e.message || e)); return null; }
+};
+/* Short-lived download link for a private storage object (service key stays on the server). */
+const signDownload = async (bucket, path, secs) => {
+  if (!on()) return null;
+  try {
+    const base = ev('SUPABASE_URL').replace(/\/$/, '');
+    const r = await fetch(base + '/storage/v1/object/sign/' + bucket + '/' + path, { method: 'POST', headers: { apikey: skey(), Authorization: 'Bearer ' + skey(), 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: secs || 60 }) });
+    if (!r.ok) { console.error('Supabase sign download', r.status, (await r.text()).slice(0, 200)); return null; }
+    const j = await r.json(); const u = j && (j.signedURL || j.signedUrl); if (!u) return null;
+    return base + '/storage/v1' + (u.startsWith('/') ? u : '/' + u);
+  } catch (e) { console.error('Supabase sign download error', String(e.message || e)); return null; }
+};
+module.exports = { rest, restPage, signDownload, on, insertOrder, updateOrder, verifyUser, insertRow, signUpload, ev };
