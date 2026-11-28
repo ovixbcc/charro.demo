@@ -348,3 +348,5 @@ fieldset { min-width: 0; }
 
 /* text under 15px: 400, not the lighter body weight (zero specificity, so button/heading weights still apply) */
 :where(.pt-side nav em, .pt-foot, .pt-user b, .lvsel, .lvsel select, .soft, .kpi span, .ptbl, .alert p, .banner-a p, .fc p, .msg small, .fchip, .po em, .cal-d, .cal-e, .hub-c span, .demo-p p, .att b, .att small, .ptbl.acc select, .kv2 small, .sitetxt code, .tsrch input, code, .adm-count) { font-weight: 400; }
+.alert.adm-db { background: #F1ECFB; border-color: #D9CBFF; }
+.alert.adm-db p { margin: .2rem 0 0; }

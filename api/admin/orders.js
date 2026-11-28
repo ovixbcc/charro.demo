@@ -9,7 +9,7 @@ const FILTER = { all: '', paid: '&status=eq.SUCCESS', pending: '&status=eq.PENDI
 const row = o => ({ orderId: o.order_id, txn: o.txn, name: o.customer_name || '', phone: o.customer_phone || '', email: o.customer_email || '', product: o.product || '', kind: o.kind || '', amount: Number(o.amount), status: o.status, sandbox: o.sandbox !== false, at: o.created_at });
 
 const summary = async (level, res) => {
-  const out = { ok: true, money: null, students: null, teachers: null, applications: null };
+  const out = { ok: true, money: null, students: null, teachers: null, applications: null, courses: null };
   const count = async path => { const r = await SB.restPage(path, 0, 0); if (!r) throw new Error('db'); return r.total; };
   try {
     const jobs = [];   /* run side by side so the dashboard opens quickly */
@@ -23,6 +23,7 @@ const summary = async (level, res) => {
     }));
     if (PEOPLE.includes(level)) jobs.push(count('profiles?role=eq.student&select=id').then(n => { out.students = n; }), count('profiles?role=eq.teacher&select=id').then(n => { out.teachers = n; }));
     if (APPS.includes(level)) jobs.push(count('teacher_applications?review_status=eq.pending&select=id').then(n => { out.applications = n; }));
+    jobs.push(count('admin_records?collection=eq.courses&deleted_at=is.null&data->>state=eq.live&select=id').then(n => { out.courses = n; }));
     await Promise.all(jobs);
   } catch (e) { return res.status(503).json({ ok: false, code: 'DB_ERROR' }); }
   res.status(200).json(out);

@@ -1329,7 +1329,7 @@
   }));
 
   window.CH = { SLIDES: SLIDES_ALL, ytId, player, lang: () => lang, num, money, esc, L, fdate, byId, ic, avatar, rate, PCOLOR, planOptions, planLabel, firstOf, cyc, couponFor, rerender: () => render(true), t };
-  window.addEventListener('hashchange', () => { menuOpen = false; closeModal(); render(false); });
+  window.addEventListener('hashchange', () => { menuOpen = false; closeModal(); if (CH.beforeRoute) CH.beforeRoute(); render(false); });
   window.addEventListener('chauth', () => { const r = route(); if (r.name === 'login' || r.name === 'signup') { if (authUser() && roleReady()) location.replace(homeHash()); return; } if (r.name === 'portal') render(true); else if (r.name !== 'authcb') { $('#hd').innerHTML = header(r); prefillAuth(); } });
   document.addEventListener('DOMContentLoaded', () => render(false));
   if (document.readyState !== 'loading') render(false);

@@ -14,8 +14,21 @@
     if (!/^image\/(png|jpe?g|webp)$/.test(f.type) || f.size > MAX) { el.value = ''; er.textContent = T('১.৫ এমবির মধ্যে JPG/PNG/WebP ছবি দিন', 'Choose a JPG/PNG/WebP under 1.5 MB'); return; }
     er.textContent = '';
     const r = new FileReader();
-    r.onload = () => { box.querySelector('input[name=thumb]').value = r.result; box.querySelector('[data-thp]').innerHTML = `<img src="${r.result}" alt="">`; };
-    r.readAsDataURL(f);
+    const use = url => { box.querySelector('input[name=thumb]').value = url; box.querySelector('[data-thp]').innerHTML = `<img src="${url}" alt="">`; };
+    const bad = () => { el.value = ''; er.textContent = T('ছবিটি পড়া যায়নি; অন্য ছবি দিন', 'Could not read this image; choose another'); };
+    r.onload = () => {   /* shrink to at most 960px wide so it can be saved quickly */
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 960 / img.width, 960 / img.height), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        let q = 0.82, url = c.toDataURL('image/jpeg', q);
+        while (url.length > 360000 && q > 0.3) { q -= 0.12; url = c.toDataURL('image/jpeg', q); }
+        use(url);
+      };
+      img.onerror = bad; img.src = r.result;
+    };
+    r.onerror = bad; r.readAsDataURL(f);
   };
   PX.ACT.thumbclear = a => { const box = a.closest('.thf'); box.querySelector('input[name=thumb]').value = ''; box.querySelector('[data-thp]').textContent = T('১৬:৯ ছবি', '16:9 image'); a.remove(); };
   /* ইউটিউব লিংক ফিল্ড ও লাইভ প্রিভিউ */

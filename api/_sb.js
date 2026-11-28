@@ -75,4 +75,14 @@ const signDownload = async (bucket, path, secs) => {
 };
 /* Update rows (service key). true / false / null (not configured). */
 const patchRows = (path, patch) => call('PATCH', path, patch);
-module.exports = { patchRows, rest, restPage, signDownload, on, insertOrder, updateOrder, verifyUser, insertRow, signUpload, ev };
+/* Insert/update that reports what happened and returns the written rows (used for version checks). -> { ok, status, rows } */
+const write = async (method, path, body) => {
+  if (!on()) return { ok: false, status: 0, rows: [] };
+  try {
+    const r = await fetch(ev('SUPABASE_URL').replace(/\/$/, '') + '/rest/v1/' + path, { method, headers: { apikey: skey(), Authorization: 'Bearer ' + skey(), 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify(body) });
+    if (!r.ok) { console.error('Supabase', method, path, r.status, (await r.text()).slice(0, 200)); return { ok: false, status: r.status, rows: [] }; }
+    const rows = await r.json();
+    return { ok: true, status: r.status, rows: Array.isArray(rows) ? rows : [] };
+  } catch (e) { console.error('Supabase write error', String(e.message || e)); return { ok: false, status: 0, rows: [] }; }
+};
+module.exports = { write, patchRows, rest, restPage, signDownload, on, insertOrder, updateOrder, verifyUser, insertRow, signUpload, ev };

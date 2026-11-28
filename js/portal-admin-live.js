@@ -155,7 +155,7 @@
     const r = need('summary'); if (r.html) return r.html; const d = r.d, m = d.money, K = PX.ui.kpi, card = PX.ui.card;
     const kpis = [m && K(T('মোট কালেকশন', 'Gross revenue'), money(m.gross), T('সফল লাইভ পেমেন্ট', 'successful live payments') + (m.partial ? ' (১০০০+)' : ''), 'ok'),
       m && K(T('অপেক্ষমাণ পেমেন্ট', 'Pending payments'), num(m.pending), T('লাইভ', 'live'), m.pending ? 'warn' : ''),
-      d.students != null && K(T('স্টুডেন্ট', 'Students'), num(d.students)), K(T('লাইভ কোর্স', 'Live courses'), num(COURSES.length)), d.teachers != null && K(T('টিচার', 'Teachers'), num(d.teachers))].filter(Boolean).join('');
+      d.students != null && K(T('স্টুডেন্ট', 'Students'), num(d.students)), d.courses != null && K(T('লাইভ কোর্স', 'Live courses'), num(d.courses)), d.teachers != null && K(T('টিচার', 'Teachers'), num(d.teachers))].filter(Boolean).join('');
     const work = [d.applications != null && [T('টিচার আবেদন', 'Teacher applications'), d.applications, 'applications'], m && [T('অপেক্ষমাণ পেমেন্ট', 'Pending payments'), m.pending, 'payments']].filter(Boolean);
     const workCard = work.length ? card(T('অপেক্ষমাণ কাজ', 'Pending work'), work.map(w => `<div class="adm-work"><b>${w[0]}</b>${chip(num(w[1]), w[1] ? 'warn' : 'ok')}<a class="btn btn-o btn-sm" href="#a-${w[2]}">${T('খুলুন', 'Open')}</a></div>`).join('')) : '';
     const recent = m ? card(T('সাম্প্রতিক পেমেন্ট', 'Recent payments'), m.recent.length ? payTbl(m.recent) : `<p class="mute">${T('কিছু নেই', 'Nothing yet')}</p>`) : '';
@@ -165,7 +165,7 @@
   const profileView = lv => PX.ui.card(T('আমার প্রোফাইল', 'My profile'), `<dl class="adm-kv">${kv(T('নাম', 'Name'), esc(A.user.name))}${kv(T('ইমেইল', 'Email'), esc(A.user.email))}${kv(T('অ্যাডমিন স্তর', 'Admin level'), esc(lv))}</dl><p class="mute">${T('নাম ও ইমেইল আপনার Google অ্যাকাউন্ট থেকে আসে।', 'Name and e-mail come from your Google account.')}</p>`);
 
   /* ---------- pages that are not active yet: the original layout, no sample data, nothing clickable except tabs and links ---------- */
-  const FREE = ['tab', 'go', 'side', 'close'];
+  const FREE = ['tab', 'go', 'side', 'close', 'admsync'];   /* admsync = "try again" after a failed load */
   let wiped = false;
   const wipe = () => {
     const D = PX.DB; if (wiped || !D) return; wiped = true;
@@ -201,14 +201,17 @@
     const nav = A.level ? PX.nav.a() : [];
     const has = x => x.k === sec || (x.also || []).includes(sec);
     const cur = nav.find(has);
+    const SY = PX.adminSync, synced = !!(SY && SY.handles(sec));
+    if (synced && sec !== last && !SY.handles(last)) SY.enter();   /* coming from another part: load fresh */
     if (sec !== last) { last = sec; const src = { home: 'summary', applications: 'teachers', teachers: 'teachers', students: 'students', payments: 'payments' }[sec]; if (src && !S[src].loading) reset(src); }
     let body;
     if (!A.level) body = msg(T('অ্যাডমিন স্তর ঠিক করা হয়নি', 'No admin level set'), T('মালিককে আপনার স্তর ঠিক করতে বলুন।', 'Ask the owner to set your level.'));
     else if (LIVE.includes(sec)) body = !can(sec) ? NOACCESS() : sec === 'home' ? homeView() : sec === 'applications' ? applicationsView() : sec === 'teachers' ? teachersView() : sec === 'students' ? studentsView() : sec === 'payments' ? paymentsView() : profileView(lv);
+    else if (synced) body = !cur || !SY.allowed(sec) ? NOACCESS() : SY.render(sec, () => { const t = document.createElement('template'); t.innerHTML = fullView('a', sec, arg); return t.content.querySelector('.pt-body').innerHTML; });
     else body = !cur ? NOACCESS() : offView(sec, arg);
     const title = cur ? String(cur.l) : sec === 'profile' ? T('আমার প্রোফাইল', 'My profile') : T('অ্যাডমিন প্যানেল', 'Admin panel');
     PX.S.sec = sec; PX.S.title = title;
-    const soon = x => (LIVE.includes(x.k) ? '' : `<small class="adm-soon">${T('শিগগির', 'Soon')}</small>`);
+    const soon = x => (LIVE.includes(x.k) || (PX.adminSync && PX.adminSync.handles(x.k)) ? '' : `<small class="adm-soon">${T('শিগগির', 'Soon')}</small>`);
     return `<div class="pt pt-a ${PX.S.collapsed ? 'pt-collapsed' : ''}"><aside class="pt-side ${PX.S.side ? 'open' : ''}" id="pt-side">
       <a class="pt-logo" href="#home"><img src="img/logo.png" alt="Chaatro.com" width="400" height="120"></a>
       <div class="pt-role">${T('অ্যাডমিন প্যানেল', 'Admin panel')}${lv ? ' · ' + esc(lv) : ''}</div>
@@ -220,6 +223,7 @@
   /* second lock on the pages that are not active: no action of the original panel can run for a real admin */
   ['click', 'submit', 'change', 'input'].forEach(type => document.addEventListener(type, e => {
     if (!(A.user && A.role === 'admin' && /^#a(-|$)/.test(location.hash)) || !e.target.closest) return;
+    if (PX.adminSync && PX.adminSync.ready((location.hash.match(/^#a-([a-z0-9]+)/) || [])[1] || '')) return;   /* these pages save to the database */
     const el = e.target.closest(type === 'click' ? '[data-pa]' : type === 'submit' ? 'form[data-pf]' : '[data-pc],[data-pi]');
     if (!el || (type === 'click' && FREE.includes(el.dataset.pa))) return;
     e.preventDefault(); e.stopImmediatePropagation();
