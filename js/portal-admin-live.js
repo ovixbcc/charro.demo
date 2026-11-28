@@ -17,7 +17,7 @@
 
   /* which admin levels may see which part: mirrors the server (api/admin/*) */
   const ALL = ['super', 'accounts', 'academic', 'dev'];
-  const CAN = { home: ALL, profile: ALL, students: ['super', 'accounts', 'academic'], teachers: ['super', 'academic'], applications: ['super', 'academic'], payments: ['super', 'accounts'] };
+  const CAN = { home: ALL, profile: ALL, students: ['super', 'accounts', 'academic'], applications: ['super', 'academic'], payments: ['super', 'accounts'] };
   const can = k => CAN[k].includes(A.level);
   const LIVE = Object.keys(CAN);
 
@@ -69,9 +69,9 @@
     if (!d.students.length) return bar + msg(s.q ? T('কোনো স্টুডেন্ট মেলেনি', 'No students match') : T('এখনও কোনো স্টুডেন্ট নিবন্ধন করেননি', 'No students have registered yet'), s.q ? T('অন্য নাম বা ইমেইল দিয়ে চেষ্টা করুন।', 'Try a different name or email.') : '');
     const rows = d.students.map(u => {
       const open = !!s.open[u.id], paid = u.orders.filter(o => o.status === 'SUCCESS').length;
-      return `<tr><td><b>${esc(u.name || '—')}</b></td><td>${esc(u.email || '—')}</td><td>${chip(u.role === 'student' ? T('স্টুডেন্ট', 'Student') : u.role)}</td><td>${dd(u.joined)}</td><td><button class="btn btn-o btn-sm" type="button" data-ad="toggle" data-k="students" data-id="${esc(u.id)}" aria-expanded="${open}">${num(u.orders.length)} ${T('অর্ডার', 'orders')}${paid ? ' · ' + num(paid) + ' ' + T('সফল', 'paid') : ''} ${open ? '▴' : '▾'}</button></td></tr>${open ? `<tr class="adm-sub"><td colspan="5">${ordersTbl(u.orders)}</td></tr>` : ''}`;
+      return `<tr><td><b>${esc(u.name || '—')}</b></td><td>${esc(u.email || '—')}</td><td>${chip(u.role === 'student' ? T('স্টুডেন্ট', 'Student') : u.role)}</td><td>${dd(u.joined)}</td><td><button class="btn btn-o btn-sm" type="button" data-ad="toggle" data-k="students" data-id="${esc(u.id)}" aria-expanded="${open}">${num(u.orders.length)} ${T('অর্ডার', 'orders')}${paid ? ' · ' + num(paid) + ' ' + T('সফল', 'paid') : ''} ${open ? '▴' : '▾'}</button></td><td>${PX.adminReal.stuCell(u)}</td></tr>${open ? `<tr class="adm-sub"><td colspan="6">${ordersTbl(u.orders)}</td></tr>` : ''}`;
     }).join('');
-    return bar + `<div class="card"><div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('নাম', 'Name')}</th><th>${T('ইমেইল', 'Email')}</th><th>${T('ভূমিকা', 'Role')}</th><th>${T('যোগ দিয়েছেন', 'Joined')}</th><th>${T('অর্ডার', 'Orders')}</th></tr></thead><tbody>${rows}</tbody></table></div>${pager('students', d)}</div>`;
+    return bar + `<div class="card"><div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('নাম', 'Name')}</th><th>${T('ইমেইল', 'Email')}</th><th>${T('ভূমিকা', 'Role')}</th><th>${T('যোগ দিয়েছেন', 'Joined')}</th><th>${T('অর্ডার', 'Orders')}</th><th>${T('অ্যাডমিন নোট', 'Admin note')}</th></tr></thead><tbody>${rows}</tbody></table></div>${pager('students', d)}</div>`;
   };
 
   const subj = id => { try { const x = SUBJECTS.find(y => y.id === id); return x ? (bn() ? x.bn : x.en) : id; } catch (e) { return id; } };
@@ -137,11 +137,6 @@
     const apps = d.applications.rows.length ? d.applications.rows.map(appCard).join('') + pager('teachers', { page: d.page, size: d.size, total: d.applications.total }) : msg(T('এখনও কোনো টিচার আবেদন আসেনি', 'No teacher applications yet'), T('"টিচার হন" ফর্মে কেউ আবেদন করলে এখানে দেখা যাবে।', 'Applications submitted through the "Become a teacher" form will appear here.'));
     return `<div class="adm-bar"><span class="adm-count">${T('মোট আবেদন', 'Total applications')}: <b>${num(d.applications.total)}</b></span></div>${apps}`;
   };
-  const teachersView = () => {
-    const r = need('teachers'); if (r.html) return r.html; const d = r.d;
-    const tch = d.teachers.rows.length ? `<div class="card"><div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('নাম', 'Name')}</th><th>${T('ইমেইল', 'Email')}</th><th>${T('যোগ দিয়েছেন', 'Joined')}</th></tr></thead><tbody>${d.teachers.rows.map(t => `<tr><td><b>${esc(t.name || '—')}</b></td><td>${esc(t.email)}</td><td>${dd(t.joined)}</td></tr>`).join('')}</tbody></table></div></div>` : msg(T('এখনও কোনো অনুমোদিত টিচার নেই', 'No approved teachers yet'), T('"টিচার আবেদন" পেজে আবেদন অনুমোদন করলে এখানে দেখা যাবে।', 'Approve an application on the "Teacher applications" page to see the teacher here.'));
-    return `<div class="adm-bar"><span class="adm-count">${T('অনুমোদিত টিচার', 'Approved teachers')}: <b>${num(d.teachers.total)}</b></span></div>${tch}`;
-  };
 
   const payTbl = os => `<div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('তারিখ', 'Date')}</th><th>${T('ক্রেতা', 'Buyer')}</th><th>${T('কোর্স / পণ্য', 'Course / item')}</th><th>${T('পরিমাণ', 'Amount')}</th><th>${T('অবস্থা', 'Status')}</th><th>${T('ধরন', 'Mode')}</th></tr></thead><tbody>${os.map(o => `<tr><td>${dt(o.at)}</td><td><b>${esc(o.name || '—')}</b><small class="adm-sm">${esc([o.phone, o.email].filter(Boolean).join(' · '))}</small></td><td>${esc(o.product || '—')}<small class="adm-sm">${esc(o.txn || o.orderId || '')}</small></td><td>${money(o.amount)}</td><td>${stChip(o.status)}</td><td>${modeChip(o.sandbox)}</td></tr>`).join('')}</tbody></table></div>`;
   const paymentsView = () => {
@@ -203,10 +198,11 @@
     const cur = nav.find(has);
     const SY = PX.adminSync, synced = !!(SY && SY.handles(sec));
     if (synced && sec !== last && !SY.handles(last)) SY.enter();   /* coming from another part: load fresh */
-    if (sec !== last) { last = sec; const src = { home: 'summary', applications: 'teachers', teachers: 'teachers', students: 'students', payments: 'payments' }[sec]; if (src && !S[src].loading) reset(src); }
+    if (sec !== last) { last = sec; const src = { home: 'summary', applications: 'teachers', students: 'students', payments: 'payments' }[sec]; if (src && !S[src].loading) reset(src); }
     let body;
     if (!A.level) body = msg(T('অ্যাডমিন স্তর ঠিক করা হয়নি', 'No admin level set'), T('মালিককে আপনার স্তর ঠিক করতে বলুন।', 'Ask the owner to set your level.'));
-    else if (LIVE.includes(sec)) body = !can(sec) ? NOACCESS() : sec === 'home' ? homeView() : sec === 'applications' ? applicationsView() : sec === 'teachers' ? teachersView() : sec === 'students' ? studentsView() : sec === 'payments' ? paymentsView() : profileView(lv);
+    else if (LIVE.includes(sec) && synced) body = !can(sec) ? NOACCESS() : SY.render(sec, () => (sec === 'students' ? studentsView() : paymentsView() + PX.adminReal.manualCard()));   /* real list plus what the admin saves about it */
+    else if (LIVE.includes(sec)) body = !can(sec) ? NOACCESS() : sec === 'home' ? homeView() : sec === 'applications' ? applicationsView() : profileView(lv);
     else if (synced) body = !cur || !SY.allowed(sec) ? NOACCESS() : SY.render(sec, () => { const t = document.createElement('template'); t.innerHTML = fullView('a', sec, arg); return t.content.querySelector('.pt-body').innerHTML; });
     else body = !cur ? NOACCESS() : offView(sec, arg);
     const title = cur ? String(cur.l) : sec === 'profile' ? T('আমার প্রোফাইল', 'My profile') : T('অ্যাডমিন প্যানেল', 'Admin panel');

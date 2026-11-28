@@ -63,9 +63,22 @@ const coupon = rule({ id: CODE, code: CODE, type: one(['pct', 'flat']), v: num(1
 const referral = rule({ id: one(['s', 't']), type: one(['pct', 'fixed']), v: num(0, 1e7) }, x => (x.type === 'pct' && x.v > 100 ? 'v' : ''));
 const LEVEL = one(['super', 'accounts', 'academic', 'dev']);
 
+/* batch 4: money records, support, organisations, schedule and CRM notes. None of these moves money, creates a login or changes an order. */
+const STATUS = one(['pending', 'confirmed', 'voided']);
+const payout = rule({ id, tid: id, name: str(200, 1), amount: int(1, 1e7), method: str(60, 1), ref: str(120, 1), date, note: str(1000), voided: bool, voidReason: str(500) },
+  x => (x.voided && !x.voidReason.trim() ? 'voidReason' : ''));
+const manualPay = rule({ id, name: str(120, 1), contact: str(200), cid: str(80), course: str(260, 1), amount: int(1, 1e7), discount: int(0, 1e7), method: str(60, 1), ref: str(120), note: str(1000), date, status: STATUS, voidReason: str(500) },
+  x => (x.status === 'confirmed' && x.ref.trim().length < 4 ? 'ref' : x.status === 'voided' && !x.voidReason.trim() ? 'voidReason' : ''));
+/* money records are not rewritten after the fact: may this change be made to the saved record? */
+const same = (a, b, but) => Object.keys(Object.assign({}, a, b)).every(k => but.includes(k) || JSON.stringify(a[k]) === JSON.stringify(b[k]));
+const payoutLock = (old, next) => !old.voided && next.voided === true && same(old, next, ['voided', 'voidReason']);
+const manualLock = (old, next) => (old.status === 'pending' ? same(old, next, ['status', 'ref', 'method', 'amount', 'discount', 'note', 'voidReason'])
+  : old.status === 'confirmed' ? next.status === 'voided' && same(old, next, ['status', 'voidReason']) : false);
+
 /* who may see (read) and change (write) each collection; follows the admin levels in the panel */
 const ACADEMIC = ['super', 'academic'], CONTENT_R = ['super', 'academic', 'dev'], DEV = ['super', 'dev'];
 const SUPER = ['super'], PRICE_R = ['super', 'accounts', 'dev'];
+const MONEY = ['super', 'accounts'], HELP = ['super', 'accounts', 'academic'];
 const C = {
   programs: { read: ACADEMIC, write: ACADEMIC, canDelete: false, shape: obj({ id, code: str(20, 1), bn: str(160, 1), en: str(160, 1), s: two(60), d: two(2000), thumb: opt(image), video: opt(link), hidden: opt(bool) }) },
   course_types: { read: ACADEMIC, write: ACADEMIC, canDelete: false, shape: obj({ id, bn: str(60, 1), en: str(60, 1), seats: int(1, 100), on: bool, base: opt(bool) }) },
@@ -86,6 +99,19 @@ const C = {
   gateway: { read: DEV, write: DEV, canDelete: false, shape: obj({ id: one(['eps']), on: bool, def: bool, bn: str(80, 1), en: str(80, 1) }) },
   /* a staff directory only: it creates no login and grants no access (real access is profiles.role / admin_level) */
   staff: { read: SUPER, write: SUPER, canDelete: false, shape: obj({ id, name: str(120, 1), role: str(120, 1), level: LEVEL, email: str(200, 3), active: bool }) },
+  /* a record of money paid to a teacher; it sends no money. A wrong entry is cancelled (voided), never edited or removed. */
+  payouts: { read: MONEY, write: MONEY, canDelete: false, lock: payoutLock, shape: payout },
+  /* money received outside the payment gateway; separate from table orders, which this never touches */
+  manual_payments: { read: MONEY, write: MONEY, canDelete: false, lock: manualLock, shape: manualPay },
+  sub_flags: { read: MONEY, write: MONEY, canDelete: false, shape: obj({ id, name: str(200), course: str(260), blocked: bool, note: str(1000) }) },
+  reschedules: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, cid: id, tid: str(80), name: str(260, 1), curDate: date, curTime: str(40), newDate: date, newTime: str(40, 1), reason: str(500, 1), status: one(['approved']), via: one(['admin']), date }) },
+  /* status and internal notes for a message sent through the website contact form (the message itself stays in its own table) */
+  tickets: { read: HELP, write: ACADEMIC, canDelete: false, shape: obj({ id, name: str(120), status: one(['open', 'progress', 'closed']), notes: arr(obj({ id, at: str(30), text: str(2000, 1), by: str(200) }), 0, 100) }) },
+  /* no password field on purpose */
+  institutions: { read: ACADEMIC, write: ACADEMIC, canDelete: false, shape: obj({ id, status: one(['pending', 'active', 'suspended', 'rejected']), name: str(160, 1), type: str(20), address: str(300), contact: str(120), desig: str(80), phone: str(30), email: str(200), est: int(0, 1e6), msg: str(3000), logo: image, seats: int(0, 1e6), cids: arr(id, 0, 200), at: date, apprAt: date, reason: opt(str(500)) }) },
+  student_notes: { read: HELP, write: SUPER, canDelete: false, shape: obj({ id, name: str(200), note: str(3000), blocked: bool }) },
+  teacher_groups: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, name: str(80, 1), kind: one(['pct', 'tier', 'amt', 'tfix']), pct: opt(num(0, 100)), first: opt(num(0, 100)), next: opt(num(0, 100)), amt: opt(num(0, 1e7)), tfix: opt(num(0, 1e7)), members: arr(id, 0, 500) }) },
+  teacher_flags: { read: ACADEMIC, write: ACADEMIC, canDelete: false, shape: obj({ id, name: str(200), share: nul(num(0, 100)), banned: bool, note: str(1000) }) },
 };
 
 const MAX_BYTES = 1400000;   /* one record; the database refuses more than 1.5 MB */

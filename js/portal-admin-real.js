@@ -1,0 +1,315 @@
+/* The pages a REAL admin gets where the sample page made up data or claimed to send things:
+   payouts, subscriptions, schedule requests, support, teachers, student notes, manual payments and data export.
+   Everything here is read from, or saved to, the database through portal-admin-sync.js (which loads before use).
+   Nothing here sends money, e-mail or SMS, creates a login or changes an online order.
+   The demo portal keeps the original pages. Loads after the original admin pages and before portal-admin-sync.js. */
+(function () {
+  'use strict';
+  const PX = window.PX, A_ = window.CHAUTH; if (!PX || !A_) return;
+  const { T, n, mny, esc, fd, ic } = PX, UI = PX.ui, DB = PX.DB, A = PX.ACT, F = PX.FORMS, L = CH.L;
+  const real = () => !!(PX.realAdmin && PX.realAdmin());
+  const may = c => !!(PX.adminSync && PX.adminSync.may(c));
+  const sees = c => !!(PX.adminSync && PX.adminSync.sees(c));
+  const today = () => PX.realDate();
+  const day = iso => { const t = Date.parse(iso); return isFinite(t) ? new Date(t + 6 * 3600000).toISOString().slice(0, 10) : ''; };
+  const date = d => (/^\d{4}-\d{2}-\d{2}$/.test(d || '') ? fd(d) : '—');
+  const val = (o, k) => String((o && o[k]) || '').trim();
+  /* the database refuses text that looks like an HTML tag, so such a "<" is written as "‹" */
+  const cut = (v, max) => String(v || '').replace(/<(?=[a-zA-Z/!?])/g, '‹').trim().slice(0, max);
+  const whole = v => (/^\d{1,8}$/.test(String(v).trim()) ? +v : NaN);
+  const course = id => COURSES.concat(DB.offList || []).find(c => c.id === id);
+  const teach = id => TEACHERS.find(t => t.id === id);
+  const teachName = id => { const t = teach(id); return t ? L(t.n) : '—'; };
+  const realTeachers = () => TEACHERS.filter(t => t.pid);
+  const roCard = c => (may(c) ? '' : `<div class="alert warn ro-b">${ic('shield')}<div><b>${T('রিড-অনলি অ্যাক্সেস', 'Read-only access')}</b><p>${T('আপনি এই অংশটি দেখতে পারবেন, কিন্তু কিছু বদলাতে পারবেন না।', 'You can view this section but not change anything.')}</p></div></div>`);
+  const small = x => (x ? `<small class="adm-sm">${esc(x)}</small>` : '');
+  const btn = (act, text, attrs, kind) => `<button type="button" class="btn ${kind || 'btn-o'} btn-sm" data-pa="${act}" ${attrs || ''}>${text}</button>`;
+  const table = (head, rows, empty) => (rows.length ? UI.tbl(head, rows) : UI.empty(empty));
+  const submit = text => `<div class="fld"><small class="err" role="alert"></small><button class="btn btn-p">${text}</button></div>`;
+  const bad = (f, msg) => { const e = f.querySelector('.err'); if (e) e.textContent = msg; };
+  /* replace a page only for a real admin */
+  const page = (k, view) => { const orig = PX.sec.a[k]; PX.sec.a[k] = (...a) => (real() ? view(orig, ...a) : orig(...a)); };
+  const done = msg => { PX.closeModal(); PX.toast(msg); PX.refresh(); };
+  /* a handler that changes something runs only for a level that may save it */
+  const writer = (c, fn) => (...a) => { if (real() && may(c)) return fn(...a); };
+  /* the reason typed in a form is written into the saved change history */
+  const note = reason => { (DB.audit = DB.audit || []).unshift({ at: new Date().toISOString().slice(0, 16).replace('T', ' '), role: 'a', act: 'void', label: '', reason }); };
+
+  const METHODS = () => [['bKash', T('বিকাশ', 'bKash')], ['Nagad', T('নগদ', 'Nagad')], ['Bank transfer', T('ব্যাংক ট্রান্সফার', 'Bank transfer')], ['GPay', 'GPay'], ['Cash', T('ক্যাশ', 'Cash')], ['Other', T('অন্যান্য', 'Other')]];
+  const method = k => (METHODS().find(x => x[0] === k) || [k, k])[1];
+  const refUsed = (list, ref, self) => list.some(x => x.id !== self && !x.voided && x.status !== 'voided' && x.ref && x.ref.toLowerCase() === ref.toLowerCase());
+
+  /* ================= payouts ================= */
+  const voidChip = reason => UI.chip(T('বাতিল', 'Cancelled'), 'bad') + small(reason);
+  page('payouts', () => {
+    const live = DB.payouts.filter(p => !p.voided), ids = realTeachers().map(t => t.id);
+    DB.payouts.forEach(p => { if (!ids.includes(p.tid)) ids.push(p.tid); });
+    const nameOf = id => { const t = teach(id); if (t && t.pid) return L(t.n); const p = DB.payouts.find(x => x.tid === id); return p ? p.name : '—'; };
+    const rows = ids.map(id => { const mine = live.filter(p => p.tid === id), t = teach(id); return [`<b class="nm">${esc(nameOf(id))}</b>`, n(mine.length), mny(mine.reduce((a, p) => a + p.amount, 0)), mine.length ? date(mine.map(p => p.date).sort().pop()) : '—', may('payouts') && t && t.pid ? btn('rpoform', T('পেআউট রেকর্ড করুন', 'Record a payout'), `data-tid="${esc(id)}"`, 'btn-p') : '']; });
+    const hist = DB.payouts.map(p => [date(p.date), `<b class="nm">${esc(p.name)}</b>`, mny(p.amount), esc(method(p.method)), esc(p.ref), esc(p.note || ''), p.voided ? voidChip(p.voidReason) : UI.chip(T('রেকর্ড হয়েছে', 'Recorded'), 'ok'), !p.voided && may('payouts') ? btn('rpovoid', T('বাতিল করুন', 'Cancel entry'), `data-id="${esc(p.id)}"`) : '']);
+    return roCard('payouts') + UI.card(T('টিচার পেআউট', 'Teacher payouts'), table([T('টিচার', 'Teacher'), T('কতবার', 'Entries'), T('মোট পরিশোধ', 'Total paid'), T('শেষ পেআউট', 'Last payout'), ''], rows, T('এখনো কোনো অনুমোদিত টিচার নেই', 'No approved teacher yet'))) +
+      UI.card(T('পেআউট ইতিহাস', 'Payout history'), PX.exportTop('a', 'payouts') + table([T('তারিখ', 'Date'), T('টিচার', 'Teacher'), T('পরিমাণ', 'Amount'), T('মেথড', 'Method'), T('রেফারেন্স', 'Reference'), T('নোট', 'Note'), T('অবস্থা', 'Status'), ''], hist, T('এখনো কোনো পেআউট রেকর্ড নেই', 'No payout recorded yet')) +
+        `<p class="soft">${T('ভুল এন্ট্রি মোছা বা বদলানো যায় না; "বাতিল করুন" দিলে সেটি মোট হিসাব থেকে বাদ যায়, কিন্তু তালিকায় থেকে যায়।', 'A wrong entry cannot be edited or removed. "Cancel entry" takes it out of the totals but keeps it in the list.')}</p>`);
+  });
+  A.rpoform = writer('payouts', a => {
+    const t = teach(a.dataset.tid); if (!t) return;
+    PX.modal(`${T('পেআউট রেকর্ড', 'Record a payout')} — ${esc(L(t.n))}`, `<p class="soft">${T('টাকা আগে নিজে পাঠান, তারপর এখানে লিখে রাখুন। এখান থেকে কোনো টাকা যায় না।', 'Send the money yourself first, then note it here. No money is sent from this page.')}</p><form data-pf="rpo" data-tid="${esc(t.id)}" class="fgrid">
+      ${UI.fi({ name: 'date', label: T('পেআউট তারিখ', 'Payout date'), type: 'date', val: today(), half: 1, req: 1 })}
+      ${UI.fi({ name: 'amount', label: T('পরিমাণ ৳', 'Amount ৳'), type: 'number', half: 1, req: 1, min: 1 })}
+      ${UI.fi({ name: 'method', label: T('পেআউট মেথড', 'Payout method'), half: 1, req: 1, opts: METHODS() })}
+      ${UI.fi({ name: 'ref', label: T('রেফারেন্স (ট্রানজেকশন আইডি)', 'Reference (transaction ID)'), half: 1, req: 1 })}
+      ${UI.fi({ name: 'note', label: T('নোট (ঐচ্ছিক)', 'Note (optional)'), rows: 2 })}${submit(T('রেকর্ড করুন', 'Record'))}</form>`, 1);
+  });
+  F.rpo = writer('payouts', (f, d) => {
+    const t = teach(f.dataset.tid), amount = whole(d.amount), ref = cut(d.ref, 120); if (!t) return;
+    if (!d.date || d.date > today()) return bad(f, T('পেআউট তারিখ আজকের বা আগের হতে হবে', 'Payout date cannot be in the future'));
+    if (!(amount >= 1 && amount <= 1e7)) return bad(f, T('পরিমাণ পূর্ণ সংখ্যায় দিন (১ থেকে ১ কোটি)', 'Enter a whole amount from 1 to 10,000,000'));
+    if (!ref) return bad(f, T('রেফারেন্স দিন', 'Enter the reference'));
+    if (refUsed(DB.payouts, ref)) return bad(f, T('এই রেফারেন্স আগেই ব্যবহৃত', 'This reference is already used'));
+    PX.confirm('accept', `${L(t.n)} — ${mny(amount)} · ${ref}`, () => {
+      DB.payouts.unshift({ id: 'po' + PX.newId(), tid: t.id, name: cut(L(t.n), 200) || '—', amount, method: d.method, ref, date: d.date, note: cut(d.note, 1000), voided: false, voidReason: '' });
+      done(T('পেআউট রেকর্ড হয়েছে', 'Payout recorded'));
+    });
+  });
+  const voidForm = (form, id, text) => PX.modal(T('এন্ট্রি বাতিল', 'Cancel this entry'), `<p>${text}</p><p class="soft">${T('বাতিল করলে আর ফেরানো যাবে না।', 'This cannot be undone.')}</p><form data-pf="${form}" data-id="${esc(id)}" class="fgrid">${UI.fi({ name: 'reason', label: T('বাতিলের কারণ', 'Reason'), rows: 2, req: 1 })}${submit(T('বাতিল নিশ্চিত করুন', 'Confirm cancel'))}</form>`);
+  A.rpovoid = writer('payouts', a => { const p = DB.payouts.find(x => x.id === a.dataset.id); if (p && !p.voided) voidForm('rpovoid', p.id, `<b>${esc(p.name)}</b> · ${mny(p.amount)} · ${esc(p.ref)}`); });
+  F.rpovoid = writer('payouts', (f, d) => {
+    const p = DB.payouts.find(x => x.id === f.dataset.id), why = cut(d.reason, 500); if (!p || p.voided) return;
+    if (why.length < 3) return bad(f, T('কারণ লিখুন (কমপক্ষে ৩ অক্ষর)', 'Write a reason (at least 3 characters)'));
+    p.voided = true; p.voidReason = why; note(why); done(T('এন্ট্রি বাতিল হয়েছে', 'Entry cancelled'));
+  });
+
+  /* ================= manual payments (shown under the online orders) ================= */
+  const mpChip = p => (p.status === 'voided' ? voidChip(p.voidReason) : p.status === 'confirmed' ? UI.chip(T('নিশ্চিত', 'Confirmed'), 'ok') : UI.chip(T('অপেক্ষমাণ', 'Pending'), 'warn'));
+  const manualCard = () => {
+    const l = DB.manualPays, ok = l.filter(p => p.status === 'confirmed');
+    const rows = l.map(p => [date(p.date), `<b class="nm">${esc(p.name)}</b>${small(p.contact)}`, esc(p.course), mny(p.amount) + (p.discount ? small(T('ছাড় ', 'Discount ') + mny(p.discount)) : ''), esc(method(p.method)) + small(p.ref) + small(p.note), mpChip(p),
+      may('manual_payments') && p.status !== 'voided' ? (p.status === 'pending' ? btn('rmpok', T('নিশ্চিত করুন', 'Confirm'), `data-id="${esc(p.id)}"`, 'btn-p') + ' ' : '') + btn('rmpvoid', T('বাতিল', 'Cancel'), `data-id="${esc(p.id)}"`) : '']);
+    return UI.card(T('ম্যানুয়াল পেমেন্ট (গেটওয়ের বাইরে)', 'Manual payments (outside the gateway)'), `<div class="bar-t"><span class="soft">${T('নিশ্চিত মোট', 'Confirmed total')}: <b>${mny(ok.reduce((a, p) => a + p.amount, 0))}</b></span><span class="bar-b">${may('manual_payments') ? btn('rmpform', ic('plus') + ' ' + T('নতুন এন্ট্রি', 'New entry'), '', 'btn-p') : ''} ${PX.exportBtns('a', 'manual')}</span></div>` +
+      table([T('তারিখ', 'Date'), T('স্টুডেন্ট', 'Student'), T('কোর্স / পণ্য', 'Course / item'), T('পরিমাণ', 'Amount'), T('মাধ্যম ও রেফারেন্স', 'Method and reference'), T('অবস্থা', 'Status'), ''], rows, T('এখনো কোনো ম্যানুয়াল এন্ট্রি নেই', 'No manual entry yet')));
+  };
+  A.rmpform = writer('manual_payments', () => PX.modal(T('ম্যানুয়াল পেমেন্ট এন্ট্রি', 'Manual payment entry'), `<form data-pf="rmp" class="fgrid">
+    ${UI.fi({ name: 'name', label: T('স্টুডেন্টের নাম', 'Student name'), req: 1, half: 1 })}
+    ${UI.fi({ name: 'contact', label: T('ফোন বা ইমেইল', 'Phone or e-mail'), half: 1 })}
+    ${UI.fi({ name: 'cid', label: T('কোর্স', 'Course'), opts: [['', T('— তালিকায় নেই (নিচে লিখুন) —', '— not listed (type below) —')]].concat(COURSES.map(c => [c.id, L(c.title)])) })}
+    ${UI.fi({ name: 'other', label: T('কোর্স বা পণ্যের নাম (তালিকায় না থাকলে)', 'Course or item name (if not listed)') })}
+    ${UI.fi({ name: 'amount', label: T('পাওয়া টাকা ৳', 'Amount received ৳'), type: 'number', req: 1, half: 1, min: 1 })}
+    ${UI.fi({ name: 'discount', label: T('ছাড় ৳ (ঐচ্ছিক)', 'Discount ৳ (optional)'), type: 'number', half: 1, min: 0 })}
+    ${UI.fi({ name: 'method', label: T('মাধ্যম', 'Method'), half: 1, opts: METHODS() })}
+    ${UI.fi({ name: 'date', label: T('তারিখ', 'Date'), type: 'date', val: today(), half: 1, req: 1 })}
+    ${UI.fi({ name: 'ref', label: T('রেফারেন্স (নিশ্চিত করার আগে লাগবে)', 'Reference (needed to confirm)') })}
+    ${UI.fi({ name: 'note', label: T('নোট (ঐচ্ছিক)', 'Note (optional)'), rows: 2 })}${submit(T('যোগ করুন', 'Add'))}</form>`, 1));
+  F.rmp = writer('manual_payments', (f, d) => {
+    const c = d.cid ? course(d.cid) : null, name = cut(d.name, 120), item = c ? cut(L(c.title), 260) : cut(d.other, 260), amount = whole(d.amount), disc = val(d, 'discount') ? whole(d.discount) : 0, ref = cut(d.ref, 120);
+    if (!name) return bad(f, T('স্টুডেন্টের নাম দিন', 'Enter the student name'));
+    if (!item) return bad(f, T('কোর্স বেছে নিন অথবা নাম লিখুন', 'Choose a course or type its name'));
+    if (!(amount >= 1 && amount <= 1e7)) return bad(f, T('পরিমাণ পূর্ণ সংখ্যায় দিন (১ থেকে ১ কোটি)', 'Enter a whole amount from 1 to 10,000,000'));
+    if (!(disc >= 0 && disc <= 1e7)) return bad(f, T('ছাড় পূর্ণ সংখ্যায় দিন', 'Enter the discount as a whole number'));
+    if (!d.date || d.date > today()) return bad(f, T('তারিখ আজকের বা আগের হতে হবে', 'The date cannot be in the future'));
+    if (ref && refUsed(DB.manualPays, ref)) return bad(f, T('এই রেফারেন্স আগেই ব্যবহৃত', 'This reference is already used'));
+    DB.manualPays.unshift({ id: 'mp' + PX.newId(), name, contact: cut(d.contact, 200), cid: c ? c.id : '', course: item, amount, discount: disc, method: d.method, ref, note: cut(d.note, 1000), date: d.date, status: 'pending', voidReason: '' });
+    done(T('এন্ট্রি যোগ হয়েছে (অপেক্ষমাণ)', 'Entry added (pending)'));
+  });
+  A.rmpok = writer('manual_payments', a => {
+    const p = DB.manualPays.find(x => x.id === a.dataset.id); if (!p || p.status !== 'pending') return;
+    PX.modal(T('পেমেন্ট নিশ্চিত করুন', 'Confirm payment'), `<p><b>${esc(p.name)}</b> · ${esc(p.course)}</p><form data-pf="rmpok" data-id="${esc(p.id)}" class="fgrid">
+      ${UI.fi({ name: 'amount', label: T('পাওয়া টাকা ৳', 'Amount received ৳'), type: 'number', val: p.amount, req: 1, half: 1, min: 1 })}
+      ${UI.fi({ name: 'method', label: T('মাধ্যম', 'Method'), val: p.method, half: 1, opts: METHODS() })}
+      ${UI.fi({ name: 'ref', label: T('রেফারেন্স (কমপক্ষে ৪ অক্ষর)', 'Reference (at least 4 characters)'), val: p.ref, req: 1 })}
+      <div class="fld"><small class="soft">${T('নিশ্চিত করার পর পরিমাণ ও রেফারেন্স আর বদলানো যাবে না।', 'After confirming, the amount and reference cannot be changed.')}</small></div>${submit(T('নিশ্চিত করুন', 'Confirm'))}</form>`);
+  });
+  F.rmpok = writer('manual_payments', (f, d) => {
+    const p = DB.manualPays.find(x => x.id === f.dataset.id), amount = whole(d.amount), ref = cut(d.ref, 120); if (!p || p.status !== 'pending') return;
+    if (!(amount >= 1 && amount <= 1e7)) return bad(f, T('পরিমাণ পূর্ণ সংখ্যায় দিন', 'Enter a whole amount'));
+    if (ref.length < 4) return bad(f, T('রেফারেন্স দিন (কমপক্ষে ৪ অক্ষর)', 'Enter the reference (at least 4 characters)'));
+    if (refUsed(DB.manualPays, ref, p.id)) return bad(f, T('এই রেফারেন্স আগেই ব্যবহৃত', 'This reference is already used'));
+    Object.assign(p, { amount, method: d.method, ref, status: 'confirmed' }); done(T('পেমেন্ট নিশ্চিত হয়েছে', 'Payment confirmed'));
+  });
+  A.rmpvoid = writer('manual_payments', a => { const p = DB.manualPays.find(x => x.id === a.dataset.id); if (p && p.status !== 'voided') voidForm('rmpvoid', p.id, `<b>${esc(p.name)}</b> · ${mny(p.amount)} · ${esc(p.course)}`); });
+  F.rmpvoid = writer('manual_payments', (f, d) => {
+    const p = DB.manualPays.find(x => x.id === f.dataset.id), why = cut(d.reason, 500); if (!p || p.status === 'voided') return;
+    if (why.length < 3) return bad(f, T('কারণ লিখুন (কমপক্ষে ৩ অক্ষর)', 'Write a reason (at least 3 characters)'));
+    p.status = 'voided'; p.voidReason = why; note(why); done(T('এন্ট্রি বাতিল হয়েছে', 'Entry cancelled'));
+  });
+
+  /* ================= student notes (a column of the live student list) ================= */
+  const stuCell = u => {
+    const x = DB.stuNotes[u.id] || {};
+    return (x.blocked ? UI.chip(T('ব্লক চিহ্ন', 'Block mark'), 'bad') + ' ' : '') + (x.note ? small(x.note.length > 80 ? x.note.slice(0, 80) + '…' : x.note) : '') +
+      (may('student_notes') ? btn('rsnform', x.note || x.blocked ? T('বদলান', 'Edit') : T('নোট', 'Note'), `data-id="${esc(u.id)}" data-name="${esc(u.name || u.email || '')}"`) : x.note || x.blocked ? '' : '—');
+  };
+  A.rsnform = writer('student_notes', a => {
+    const x = DB.stuNotes[a.dataset.id] || {};
+    PX.modal(`${T('স্টুডেন্ট নোট', 'Student note')} — ${esc(a.dataset.name)}`, `<form data-pf="rsn" data-id="${esc(a.dataset.id)}" data-name="${esc(a.dataset.name)}" class="fgrid">${UI.fi({ name: 'note', label: T('নোট (শুধু অ্যাডমিন দেখবে)', 'Note (admins only)'), rows: 4, val: x.note || '' })}
+      <label class="ck"><input type="checkbox" name="blocked" value="1" ${x.blocked ? 'checked' : ''}><span>${T('ব্লক চিহ্ন দিন (এখনো কার্যকর নয়)', 'Mark as blocked (no effect yet)')}</span></label>${submit(T('সংরক্ষণ', 'Save'))}</form>`);
+  });
+  F.rsn = writer('student_notes', (f, d) => { const id = f.dataset.id; DB.stuNotes[id] = { id, name: cut(f.dataset.name, 200), note: cut(d.note, 3000), blocked: !!(d.blocked || []).length }; done(T('নোট সংরক্ষিত', 'Note saved')); });
+
+  /* ================= teachers ================= */
+  const groupOf = id => DB.tgroups.find(g => g.members.includes(id));
+  page('teachers', orig => {
+    const tab = PX.S.tab.tg || 'list';
+    if (tab === 'groups') return orig();
+    const rows = realTeachers().map(t => {
+      const x = DB.tflags[t.id] || {}, g = groupOf(t.id), custom = typeof x.share === 'number';
+      return [PX.idc(t.pid), `<b class="nm">${esc(L(t.n))}</b>`, esc(t.email || '—'), t.joined ? date(day(t.joined)) : '—', custom ? UI.chip(T('কাস্টম ', 'Custom ') + n(x.share) + '%', 'warn') : g ? UI.chip(esc(g.name), 'info') : `<small class="soft">${T('ডিফল্ট', 'Default')}</small>`,
+        n(COURSES.filter(c => c.teacher === t.id).length), (x.banned ? UI.chip(T('ব্যান চিহ্ন', 'Ban mark'), 'bad') : UI.chip(T('সক্রিয়', 'Active'), 'ok')) + small(x.note), may('teacher_flags') ? btn('rtfform', T('শেয়ার ও চিহ্ন', 'Share and mark'), `data-id="${esc(t.id)}"`) : ''];
+    });
+    return roCard('teacher_flags') + UI.tabs('tg', [['list', T('সব টিচার', 'All teachers')], ['groups', T('গ্রুপ ও পেমেন্ট টার্ম', 'Groups & payment terms')]], tab) +
+      UI.card(T('অনুমোদিত টিচার', 'Approved teachers') + ` (${n(rows.length)})`, PX.exportTop('a', 'teachers') + table([T('আইডি', 'ID'), T('নাম', 'Name'), T('ইমেইল', 'Email'), T('যোগ দিয়েছেন', 'Joined'), T('পেমেন্ট টার্ম', 'Payment term'), T('কোর্স', 'Courses'), T('অবস্থা', 'Status'), ''], rows, T('এখনো কোনো অনুমোদিত টিচার নেই। "টিচার আবেদন" পেজে অনুমোদন করলে এখানে আসবে।', 'No approved teacher yet. Approve one on the "Teacher applications" page.')));
+  });
+  A.rtfform = writer('teacher_flags', a => {
+    const t = teach(a.dataset.id); if (!t) return; const x = DB.tflags[t.id] || {};
+    PX.modal(esc(L(t.n)), `<form data-pf="rtf" data-id="${esc(t.id)}" class="fgrid">${UI.fi({ name: 'share', label: T('এই টিচারের কোম্পানি শেয়ার % (খালি = গ্রুপ বা ডিফল্ট)', 'Company share % for this teacher (empty = group or default)'), val: typeof x.share === 'number' ? x.share : '' })}
+      ${UI.fi({ name: 'note', label: T('নোট (শুধু অ্যাডমিন দেখবে)', 'Note (admins only)'), rows: 3, val: x.note || '' })}
+      <label class="ck"><input type="checkbox" name="banned" value="1" ${x.banned ? 'checked' : ''}><span>${T('ব্যান চিহ্ন দিন (এখনো কার্যকর নয়)', 'Mark as banned (no effect yet)')}</span></label>${submit(T('সংরক্ষণ', 'Save'))}</form>`);
+  });
+  F.rtf = writer('teacher_flags', (f, d) => {
+    const t = teach(f.dataset.id), raw = val(d, 'share'), share = raw === '' ? null : Number(raw); if (!t) return;
+    if (share !== null && !(share >= 0 && share <= 100)) return bad(f, T('শেয়ার ০ থেকে ১০০ এর মধ্যে দিন', 'Share must be from 0 to 100'));
+    DB.tflags[t.id] = { id: t.id, name: cut(L(t.n), 200), share, banned: !!(d.banned || []).length, note: cut(d.note, 1000) }; done(T('সংরক্ষিত', 'Saved'));
+  });
+
+  /* ================= subscriptions: made from successful payments ================= */
+  /* months between payments for an order's plan; 0 = paid once */
+  const months = o => { if (o.plan === 'month') return 1; const c = course(o.cid), opts = c && c.plans && c.plans[o.fmt], p = opts && opts.find(x => x.key === o.plan); return p ? p.m : o.kind === 'sub' ? 1 : 0; };
+  const hash = s => { let a = 2166136261, b = 5381; for (let i = 0; i < s.length; i++) { a = Math.imul(a ^ s.charCodeAt(i), 16777619) >>> 0; b = (Math.imul(b, 33) + s.charCodeAt(i)) >>> 0; } return a.toString(36) + b.toString(36); };
+  const addMonths = (d, m) => { const [y, mo, dd] = d.split('-').map(Number), last = new Date(Date.UTC(y, mo - 1 + m + 1, 0)).getUTCDate(); return new Date(Date.UTC(y, mo - 1 + m, Math.min(dd, last))).toISOString().slice(0, 10); };
+  const subscriptions = () => {
+    const by = new Map();
+    DB.subOrders.slice().sort((a, b) => String(a.at).localeCompare(String(b.at))).forEach(o => {
+      const m = months(o); if (!m) return;
+      const who = String(o.phone || o.email || o.name || '').trim().toLowerCase(), id = 's_' + hash([who, o.cid, o.fmt, o.sandbox ? 'test' : 'live'].join('|'));
+      const x = by.get(id) || { id, count: 0 }; Object.assign(x, { name: o.name, phone: o.phone, email: o.email, course: o.product || o.cid, amount: o.amount, m, last: day(o.at), sandbox: o.sandbox }); x.count++; by.set(id, x);
+    });
+    return [...by.values()].map(x => Object.assign(x, { next: x.last ? addMonths(x.last, x.m) : '' })).sort((a, b) => String(a.next).localeCompare(String(b.next)));
+  };
+  page('subs', () => {
+    const rows = subscriptions().map(x => {
+      const f = DB.subFlags[x.id] || {};
+      return [`<b class="nm">${esc(x.name || '—')}</b>${small([x.phone, x.email].filter(Boolean).join(' · '))}`, esc(x.course), x.m === 1 ? T('মাসিক', 'Monthly') + ' · ' + mny(x.amount) : T(`প্রতি ${n(x.m)} মাসে `, `Every ${x.m} months `) + mny(x.amount), n(x.count), date(x.last),
+        date(x.next) + (x.next && x.next < today() ? ' ' + UI.chip(T('সময় পার', 'Past due'), 'bad') : ''), x.sandbox ? UI.chip(T('পরীক্ষা', 'Test'), 'warn') : UI.chip(T('লাইভ', 'Live'), 'ok'),
+        (f.blocked ? UI.chip(T('ব্লক চিহ্ন', 'Block mark'), 'bad') + ' ' : '') + small(f.note) + (may('sub_flags') ? btn('rsfform', T('নোট ও চিহ্ন', 'Note and mark'), `data-id="${esc(x.id)}"`) : '')];
+    });
+    return roCard('sub_flags') + UI.card(T('সাবস্ক্রিপশন', 'Subscriptions'), table([T('স্টুডেন্ট', 'Student'), T('কোর্স', 'Course'), T('প্ল্যান', 'Plan'), T('পেমেন্ট', 'Payments'), T('শেষ পেমেন্ট', 'Last payment'), T('পরের ডিউ (আনুমানিক)', 'Next due (estimate)'), T('ধরন', 'Mode'), T('নোট', 'Note')], rows, T('এখনো কোনো মাসিক পেমেন্ট নেই', 'No monthly payment yet')));
+  });
+  A.rsfform = writer('sub_flags', a => {
+    const s = subscriptions().find(x => x.id === a.dataset.id); if (!s) return; const x = DB.subFlags[s.id] || {};
+    PX.modal(`${esc(s.name || '—')} — ${esc(s.course)}`, `<form data-pf="rsf" data-id="${esc(s.id)}" class="fgrid">${UI.fi({ name: 'note', label: T('নোট (শুধু অ্যাডমিন দেখবে)', 'Note (admins only)'), rows: 3, val: x.note || '' })}
+      <label class="ck"><input type="checkbox" name="blocked" value="1" ${x.blocked ? 'checked' : ''}><span>${T('ব্লক চিহ্ন দিন (এখনো কার্যকর নয়)', 'Mark as blocked (no effect yet)')}</span></label>${submit(T('সংরক্ষণ', 'Save'))}</form>`);
+  });
+  F.rsf = writer('sub_flags', (f, d) => { const s = subscriptions().find(x => x.id === f.dataset.id); if (!s) return; DB.subFlags[s.id] = { id: s.id, name: cut(s.name, 200), course: cut(s.course, 260), blocked: !!(d.blocked || []).length, note: cut(d.note, 1000) }; done(T('সংরক্ষিত', 'Saved')); });
+
+  /* ================= schedule ================= */
+  const tm12 = t => { const [h, m] = String(t).split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+  page('schedule', () => {
+    const form = may('reschedules') ? UI.card(T('সরাসরি রিশিডিউল', 'Direct reschedule'), COURSES.length ? `<form data-pf="rrs" class="fgrid">
+      ${UI.fi({ name: 'cid', label: T('কোর্স', 'Course'), req: 1, opts: [['', T('— কোর্স বেছে নিন —', '— choose a course —')]].concat(COURSES.map(c => [c.id, L(c.title)])) })}
+      ${UI.fi({ name: 'curDate', label: T('বর্তমান ক্লাসের তারিখ', 'Current class date'), type: 'date', req: 1, half: 1 })}${UI.fi({ name: 'curTime', label: T('বর্তমান সময়', 'Current time'), type: 'time', half: 1 })}
+      ${UI.fi({ name: 'newDate', label: T('নতুন তারিখ', 'New date'), type: 'date', req: 1, half: 1 })}${UI.fi({ name: 'newTime', label: T('নতুন সময়', 'New time'), type: 'time', req: 1, half: 1 })}
+      ${UI.fi({ name: 'reason', label: T('কারণ', 'Reason'), rows: 2, req: 1 })}${submit(T('রিশিডিউল সেভ করুন', 'Save reschedule'))}</form>` : UI.empty(T('কোনো কোর্স নেই', 'No course'))) : '';
+    const rows = DB.resched.map(r => [esc(r.name), esc(teachName(r.tid)), date(r.curDate) + (r.curTime ? ' · ' + esc(r.curTime) : ''), `<b>${date(r.newDate)} · ${esc(r.newTime)}</b>`, esc(r.reason), date(r.date), may('reschedules') ? btn('rrsdel', ic('trash') + ' ' + T('মুছুন', 'Delete'), `data-id="${esc(r.id)}"`) : '']);
+    return roCard('reschedules') + UI.card(T('টিচারের পাঠানো অনুরোধ', 'Requests from teachers'), UI.empty(T('টিচার প্যানেল ডেটাবেজে যুক্ত হলে অনুরোধ এখানে আসবে', 'Requests will appear here once the teacher panel is connected to the database'))) + form +
+      UI.card(T('সেভ করা রিশিডিউল', 'Saved reschedules'), table([T('কোর্স', 'Course'), T('টিচার', 'Teacher'), T('আগের সময়', 'Was'), T('নতুন সময়', 'New time'), T('কারণ', 'Reason'), T('সেভের তারিখ', 'Saved on'), ''], rows, T('এখনো কোনো রিশিডিউল নেই', 'No reschedule yet')));
+  });
+  F.rrs = writer('reschedules', (f, d) => {
+    const c = d.cid ? course(d.cid) : null, why = cut(d.reason, 500);
+    if (!c) return bad(f, T('কোর্স বেছে নিন', 'Choose a course'));
+    if (!d.curDate) return bad(f, T('বর্তমান ক্লাসের তারিখ দিন', 'Enter the current class date'));
+    if (!d.newDate || d.newDate < today()) return bad(f, T('নতুন তারিখ আজ বা পরের দিন হতে হবে', 'The new date must be today or later'));
+    if (!d.newTime) return bad(f, T('নতুন সময় দিন', 'Enter the new time'));
+    const cur = d.curTime ? tm12(d.curTime) : '', next = tm12(d.newTime);
+    if (d.newDate === d.curDate && next === cur) return bad(f, T('বর্তমান সময়ের মতোই', 'Same as the current time'));
+    if (!why) return bad(f, T('কারণ লিখুন', 'Enter a reason'));
+    PX.confirm('accept', `${L(c.title)} — ${d.newDate} ${next}`, () => {
+      DB.resched.unshift({ id: 'rs' + PX.newId(), cid: c.id, tid: c.teacher || '', name: cut(L(c.title), 260) || c.id, curDate: d.curDate, curTime: cur, newDate: d.newDate, newTime: next, reason: why, status: 'approved', via: 'admin', date: today() });
+      done(T('রিশিডিউল সেভ হয়েছে', 'Reschedule saved'));
+    });
+  });
+  A.rrsdel = writer('reschedules', a => { const r = DB.resched.find(x => x.id === a.dataset.id); if (r) PX.confirm('del', `${r.name} — ${r.newDate} ${r.newTime}`, () => { const i = DB.resched.findIndex(x => x.id === r.id); if (i >= 0) DB.resched.splice(i, 1); done(T('মুছে ফেলা হয়েছে', 'Deleted')); }); });
+
+  /* ================= support: messages from the website contact form ================= */
+  const ST = () => ({ open: [T('নতুন', 'New'), 'warn'], progress: [T('চলমান', 'In progress'), 'info'], closed: [T('সমাধান', 'Closed'), 'ok'] });
+  const tkChip = s => UI.chip((ST()[s] || [s])[0], (ST()[s] || [])[1]);
+  const when = iso => { const d = new Date(iso); return isNaN(d) ? '—' : esc(d.toLocaleString(CH.lang() === 'bn' ? 'bn-BD' : 'en-GB', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })); };
+  page('support', (orig, arg) => {
+    if (arg) {
+      const t = DB.tickets.find(x => x.id === arg), back = `<p><a class="btn btn-o btn-sm" href="#a-support">← ${T('সব বার্তা', 'All messages')}</a></p>`;
+      if (!t) return back + UI.card('', UI.empty(T('বার্তা পাওয়া যায়নি', 'Message not found')));
+      const status = may('tickets') ? `<div class="btns">${Object.keys(ST()).filter(s => s !== t.status).map(s => btn('rtkst', T('অবস্থা: ', 'Set: ') + ST()[s][0], `data-id="${esc(t.id)}" data-v="${s}"`)).join(' ')}</div>` : '';
+      const notes = t.notes.map(x => `<div class="row-i"><div><b>${esc(x.by || '—')}</b><small>${when(x.at)}</small><p class="adm-pre">${esc(x.text)}</p></div></div>`).join('') || UI.empty(T('কোনো নোট নেই', 'No notes'));
+      return roCard('tickets') + back + UI.card(`${esc(t.name)} · ${esc(t.subject)}`, `<div class="tk-meta">${tkChip(t.status)} <span>${T('ফোন', 'Phone')}: <a class="lnk" href="tel:${esc(String(t.phone).replace(/[^\d+]/g, ''))}">${esc(t.phone)}</a></span> · <span>${when(t.at)}</span></div><p class="adm-pre">${esc(t.text)}</p>${status}`) +
+        UI.card(T('অ্যাডমিনের নোট', 'Admin notes'), notes + (may('tickets') ? `<form data-pf="rtknote" data-id="${esc(t.id)}" class="fgrid">${UI.fi({ name: 'text', label: T('নতুন নোট (প্রেরকের কাছে যায় না)', 'New note (not sent to the sender)'), rows: 3, req: 1 })}${submit(T('নোট রাখুন', 'Save note'))}</form>` : ''));
+    }
+    const f = PX.S.tab.tkf || 'all', count = s => DB.tickets.filter(t => s === 'all' || t.status === s).length, l = DB.tickets.filter(t => f === 'all' || t.status === f);
+    return roCard('tickets') + UI.tabs('tkf', [['all', T('সব', 'All') + ' (' + n(count('all')) + ')']].concat(Object.keys(ST()).map(s => [s, ST()[s][0] + ' (' + n(count(s)) + ')'])), f) +
+      UI.card(T('যোগাযোগ ফর্মের বার্তা (সর্বশেষ ২০০টি)', 'Contact form messages (latest 200)'), PX.exportTop('a', 'tickets') + table([T('তারিখ', 'Date'), T('নাম', 'Name'), T('ফোন', 'Phone'), T('বিষয়', 'Topic'), T('বার্তা', 'Message'), T('অবস্থা', 'Status'), ''],
+        l.map(t => [date(t.date), `<b class="nm">${esc(t.name)}</b>`, esc(t.phone), esc(t.subject), esc(t.text.length > 90 ? t.text.slice(0, 90) + '…' : t.text), tkChip(t.status) + (t.notes.length ? small(n(t.notes.length) + T('টি নোট', ' notes')) : ''), `<a class="btn btn-o btn-sm" href="#a-support-${esc(t.id)}">${T('খুলুন', 'Open')}</a>`]), T('কোনো বার্তা নেই', 'No messages')));
+  });
+  A.rtkst = writer('tickets', a => { const t = DB.tickets.find(x => x.id === a.dataset.id); if (t && ST()[a.dataset.v]) { t.status = a.dataset.v; done(T('অবস্থা বদলানো হয়েছে', 'Status changed')); } });
+  F.rtknote = writer('tickets', (f, d) => {
+    const t = DB.tickets.find(x => x.id === f.dataset.id), text = cut(d.text, 2000); if (!t) return;
+    if (!text) return bad(f, T('নোট লিখুন', 'Write a note'));
+    if (t.notes.length >= 100) return bad(f, T('এক বার্তায় সর্বোচ্চ ১০০টি নোট', 'At most 100 notes per message'));
+    t.notes.push({ id: 'n' + PX.newId(), at: new Date().toISOString(), text, by: cut((A_.user && (A_.user.name || A_.user.email)) || '', 200) });
+    done(T('নোট সংরক্ষিত', 'Note saved'));
+  });
+
+  /* ================= data export: always read fresh from the database ================= */
+  const get = async url => {
+    const tk = await A_.token(); if (!tk) throw 401;
+    const r = await fetch(url, { headers: { Authorization: 'Bearer ' + tk }, cache: 'no-store' }), j = await r.json().catch(() => null);
+    if (!r.ok || !j || !j.ok) throw r.status; return j;
+  };
+  const pages = async (url, pick) => { const out = []; for (let p = 1; p <= 200; p++) { const x = pick(await get(url + (url.includes('?') ? '&' : '?') + 'size=50&page=' + p)); out.push(...x.rows); if (out.length >= x.total || !x.rows.length) return out; } throw new Error('too many rows'); };
+  const saved = async c => { const out = []; for (let from = 0; ;) { const j = await get('/api/admin/data?c=' + c + '&from=' + from); out.push(...j.rows.map(r => r.data)); if (j.next == null) return out; from = j.next; } };
+  const stamp = iso => { const t = Date.parse(iso); return isFinite(t) ? new Date(t + 6 * 3600000).toISOString().slice(0, 16).replace('T', ' ') : ''; };
+  const byId = l => { const o = {}; l.forEach(x => { o[x.id] = x; }); return o; };
+  const yes = v => (v ? 'Yes' : '');
+  const HELP = ['super', 'accounts', 'academic'], ACAD = ['super', 'academic'], MONEY = ['super', 'accounts'];
+  const SETS = [
+    { k: 'students', who: HELP, bn: 'স্টুডেন্ট', en: 'Students', head: ['Name', 'E-mail', 'Joined', 'Orders', 'Successful orders', 'Paid online, live (BDT)', 'Block mark', 'Admin note'],
+      rows: async () => { const [list, notes] = await Promise.all([pages('/api/admin/students', j => ({ rows: j.students, total: j.total })), saved('student_notes')]), x = byId(notes); return list.map(u => { const ok = u.orders.filter(o => o.status === 'SUCCESS'), f = x[u.id] || {}; return [u.name, u.email, stamp(u.joined), u.orders.length, ok.length, ok.filter(o => !o.sandbox).reduce((a, o) => a + o.amount, 0), yes(f.blocked), f.note || '']; }); } },
+    { k: 'teachers', who: ACAD, bn: 'টিচার', en: 'Teachers', head: ['Name', 'E-mail', 'Joined', 'Custom share %', 'Ban mark', 'Admin note'],
+      rows: async () => { const [j, flags] = await Promise.all([get('/api/admin/teachers?page=1&size=5'), saved('teacher_flags')]), x = byId(flags); return j.teachers.rows.map(t => { const f = x[t.id] || {}; return [t.name, t.email, stamp(t.joined), typeof f.share === 'number' ? f.share : '', yes(f.banned), f.note || '']; }); } },
+    { k: 'applications', who: ACAD, bn: 'টিচার আবেদন', en: 'Teacher applications', head: ['Application no.', 'Name', 'Phone', 'E-mail', 'District', 'Institution', 'Department', 'Year', 'Applied', 'Status'],
+      rows: async () => (await pages('/api/admin/teachers', j => j.applications)).map(a => [a.ref, a.name, a.phone, a.email, a.district, a.institution, a.dept, a.year, stamp(a.at), a.review]) },
+    { k: 'payments', who: MONEY, bn: 'অনলাইন পেমেন্ট', en: 'Online payments', head: ['Date', 'Order ID', 'Transaction', 'Buyer', 'Phone', 'E-mail', 'Item', 'Amount (BDT)', 'Status', 'Mode'],
+      rows: async () => (await pages('/api/admin/orders?status=all', j => ({ rows: j.orders, total: j.total }))).map(o => [stamp(o.at), o.orderId, o.txn, o.name, o.phone, o.email, o.product, o.amount, o.status, o.sandbox ? 'Test' : 'Live']) },
+    { k: 'manual', who: MONEY, bn: 'ম্যানুয়াল পেমেন্ট', en: 'Manual payments', head: ['Date', 'Student', 'Contact', 'Course', 'Amount (BDT)', 'Discount (BDT)', 'Method', 'Reference', 'Status', 'Cancel reason', 'Note'],
+      rows: async () => (await saved('manual_payments')).map(p => [p.date, p.name, p.contact, p.course, p.amount, p.discount, p.method, p.ref, p.status, p.voidReason, p.note]) },
+    { k: 'payouts', who: MONEY, bn: 'টিচার পেআউট', en: 'Teacher payouts', head: ['Date', 'Teacher', 'Amount (BDT)', 'Method', 'Reference', 'Cancelled', 'Cancel reason', 'Note'],
+      rows: async () => (await saved('payouts')).map(p => [p.date, p.name, p.amount, p.method, p.ref, yes(p.voided), p.voidReason, p.note]) },
+    { k: 'tickets', who: HELP, bn: 'যোগাযোগ বার্তা', en: 'Contact messages', head: ['Date', 'Name', 'Phone', 'Topic', 'Message', 'Status', 'Admin notes'],
+      rows: async () => { const [j, t] = await Promise.all([get('/api/admin/data?inbox=messages'), saved('tickets')]), x = byId(t), TP = { s: 'About a course', t: 'Wants to teach', p: 'Payment', o: 'Other' }; return j.rows.map(m => { const s = x['cm_' + m.id] || {}; return [stamp(m.at), m.name, m.phone, TP[m.topic] || m.topic, m.message, s.status || 'open', (s.notes || []).map(z => z.text).join(' | ')]; }); } },
+    { k: 'institutions', who: ACAD, bn: 'ওআরজি সাবস্ক্রিপশন', en: 'Organisations', head: ['ID', 'Name', 'Type', 'Contact', 'Phone', 'E-mail', 'Address', 'Seats', 'Courses', 'Status', 'Applied'],
+      rows: async () => { const [j, s] = await Promise.all([get('/api/admin/data?inbox=institutions'), saved('institutions')]), x = byId(s), web = j.rows.map(a => x[a.ref] || { id: a.ref, name: a.name, type: a.type, contact: a.contact, phone: a.phone, email: a.email, address: a.address, seats: 0, cids: [], status: a.review, at: day(a.at) }), seen = new Set(j.rows.map(a => a.ref)); return s.filter(i => !seen.has(i.id)).concat(web).map(i => [i.id, i.name, i.type, i.contact, i.phone, i.email, i.address, i.seats, i.cids.join(' | '), i.status, i.at]); } },
+    { k: 'courses', who: ['super', 'academic', 'dev'], bn: 'কোর্স', en: 'Courses', head: ['Course ID', 'Title', 'State', 'Price (BDT)', 'Seats', 'Start', 'Changed by admin'],
+      rows: async () => { const x = byId(await saved('courses')), all = new Map(); COURSES.concat(DB.offList || []).forEach(c => all.set(c.id, c)); Object.keys(x).forEach(id => all.set(id, x[id])); return [...all.values()].map(c => [c.pid, L(c.title), x[c.id] ? x[c.id].state : 'live', c.base, c.seats, c.start, yes(x[c.id])]); } },
+    { k: 'coupons', who: ['super', 'accounts', 'dev'], bn: 'কুপন', en: 'Coupons', head: ['Code', 'Type', 'Value', 'Applies to', 'Used', 'Limit', 'Expiry', 'Active'],
+      rows: async () => (await saved('coupons')).map(c => [c.code, c.type, c.v, c.scope || 'All', c.uses, c.limit, c.expiry, c.active ? 'Yes' : 'No']) },
+    { k: 'reviews', who: ACAD, bn: 'রিভিউ (অ্যাডমিনে সেভ করা)', en: 'Reviews saved by admin', head: ['Date', 'Name', 'From', 'Course', 'Rating', 'Review'],
+      rows: async () => (await saved('reviews')).map(r => [r.date, L(r.name), L(r.from), r.course, r.rating, L(r.text)]) },
+  ];
+  const mine = () => SETS.filter(s => s.who.includes(A_.level));
+  const alias = { payoutlog: 'payouts', messages: 'tickets' };
+  let busy = false;
+  const download = async (keys, fmt) => {
+    const list = mine().filter(s => keys.includes(s.k)); if (!list.length || busy) return;
+    busy = true; A_.notify(T('ডেটাবেজ থেকে ফাইল তৈরি হচ্ছে…', 'Preparing the file from the database…'));
+    try {
+      const sheets = []; for (const s of list) sheets.push({ name: s.en, head: s.head, rows: await s.rows() });
+      const file = 'chaatro-' + (list.length > 1 ? 'all-data' : list[0].k) + '-' + today();
+      if (fmt === 'pdf') { XL.pdfTable(sheets[0].name, 'Generated ' + today() + ' · ' + sheets[0].rows.length + ' rows', sheets[0].head, sheets[0].rows); A_.notify(T('প্রিন্ট ডায়ালগে "Save as PDF" বেছে নিন', 'In the print dialog choose "Save as PDF"')); }
+      else { XL.save(XL.xlsx(sheets), file + '.xlsx'); A_.notify(T('Excel ফাইল ডাউনলোড হচ্ছে', 'Downloading the Excel file')); }
+    } catch (e) { if (typeof e !== 'number') console.error('admin export', e); A_.notify(e === 403 ? T('এই ডেটা ডাউনলোডের অনুমতি নেই।', 'You are not allowed to download this.') : e === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('ফাইল তৈরি করা যায়নি। আবার চেষ্টা করুন।', 'Could not make the file. Please try again.'), true); }
+    busy = false;
+  };
+  const exdl = A.exdl, exall = A.exall, exportUI = PX.exportUI, exportBtns = PX.exportBtns;
+  A.exdl = a => (real() && a.dataset.role === 'a' ? download([alias[a.dataset.k] || a.dataset.k], a.dataset.fmt) : exdl(a));
+  A.exall = a => (real() && a.dataset.role === 'a' ? download(mine().map(s => s.k), 'xlsx') : exall(a));
+  PX.exportUI = role => (!(real() && role === 'a') ? exportUI(role) : `<div class="alert adm-db"><div><b>${T('Excel (.xlsx) ও PDF ডাউনলোড', 'Download as Excel (.xlsx) or PDF')}</b><p>${T('বোতাম চাপলে ডেটাবেজ থেকে তখনকার তথ্য নিয়ে ফাইল তৈরি হয়। ফাইলে মানুষের ফোন ও ইমেইল থাকে, তাই সাবধানে রাখুন।', 'Each button makes a file from what is in the database at that moment. The files contain phone numbers and e-mail addresses, so keep them safe.')}</p></div></div>` +
+    UI.card(T('ডেটাবেস', 'Databases'), `<div class="btns" style="margin-bottom:.8rem"><button class="btn btn-p btn-sm" data-pa="exall" data-role="a">${ic('download')} ${T('সব ডেটা — একটি Excel ফাইলে', 'All data — one Excel workbook')}</button></div>` + table([T('ডেটাবেস', 'Database'), ''], mine().map(s => [`<b>${T(s.bn, s.en)}</b>`, exportBtns('a', s.k)]), '—')));
+
+  PX.adminReal = { manualCard, stuCell };
+})();

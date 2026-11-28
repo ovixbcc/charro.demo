@@ -332,6 +332,7 @@ fieldset { min-width: 0; }
 .adm-off :disabled, .adm-off [aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
 .adm-off [aria-disabled="true"] { pointer-events: none; }
 .adm-sm { display: block; color: var(--mute); overflow-wrap: anywhere; font-weight: 400; }
+.adm-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .adm-work { display: flex; align-items: center; gap: .7rem; padding: .55rem 0; border-bottom: 1px solid var(--line); }
 .adm-work:last-child { border-bottom: 0; }
 .adm-work b { flex: 1; min-width: 0; }

@@ -13,6 +13,22 @@
   const BUILTIN = { programs: clone(PROGRAMS), course_types: clone(CTYPES), courses: clone(COURSES), bundles: clone(BUNDLES), reviews: clone(REVIEWS), posts: clone(BLOG) };
   const BUILTIN_SITE = SITE.data;   /* the panel never changes this object: it is given a fresh one */
   const DEF = { policies: clone(DB.policies), badges: clone(DB.badges), refS: clone(DB.settings.refS), refT: clone(DB.settings.refT), share: DB.settings.share, channels: clone(DB.settings.channels) };
+  /* batch 4 lists (the built-in sample entries are removed for a real admin, so these start empty) */
+  const emptyLists = () => {
+    ['payouts', 'tickets', 'inst', 'resched', 'tgroups', 'manualPays', 'subOrders'].forEach(k => { if (DB[k]) DB[k].length = 0; else DB[k] = []; });
+    DB.subFlags = {}; DB.stuNotes = {}; DB.tflags = {};
+  };
+  DB.manualPays = []; DB.subOrders = []; DB.subFlags = {}; DB.stuNotes = {}; DB.tflags = {};
+  /* text typed by the public may contain "<": swap the look-alike in, so saving a record that quotes it is not refused */
+  const plain = (v, max) => String(v == null ? '' : v).replace(/<(?=[a-zA-Z/!?])/g, '‹').slice(0, max);
+  const day = iso => { const t = Date.parse(iso); return isFinite(t) ? new Date(t + 6 * 3600000).toISOString().slice(0, 10) : ''; };   /* Dhaka date */
+  const TOPIC = { s: ['কোর্স সম্পর্কে', 'About a course'], t: ['টিচার হতে চাই', 'I want to teach'], p: ['পেমেন্ট', 'Payment'], o: ['অন্যান্য', 'Other'] };
+  const values = o => Object.keys(o).map(k => o[k]);
+  const byKey = rows => { const o = {}; rows.forEach(r => { o[r.id] = clone(r.data); }); return o; };
+  const newestFirst = rows => copies(rows).reverse().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const pick = (o, keys) => { const x = {}; keys.forEach(k => { if (o[k] !== undefined) x[k] = o[k]; }); return x; };
+  const INST_KEYS = ['id', 'status', 'name', 'type', 'address', 'contact', 'desig', 'phone', 'email', 'est', 'msg', 'logo', 'seats', 'cids', 'at', 'apprAt', 'reason'];
+
   const PCOLS = ['#8C52FF', '#6B34E0', '#4A2BA8', '#241545', '#7A3FF0', '#17102B'];
   /* built-in items first (replaced by the saved version if there is one), then the added ones */
   const overlay = (base, rows) => { const saved = {}; rows.forEach(r => { saved[r.id] = r.data; }); const out = clone(base).map(x => (saved[x.id] ? Object.assign(x, clone(saved[x.id])) : x)); rows.forEach(r => { if (!base.some(x => x.id === r.id)) out.push(clone(r.data)); }); return out; };
@@ -96,13 +112,50 @@
     },
     staff: { list: () => DB.employees, put: rows => { DB.employees = copies(rows); } },
     history: { list: () => [], put: rows => { DB.history = copies(rows).map(readable); } },   /* the decision log: read only */
+    payouts: { list: () => DB.payouts, put: rows => fill(DB.payouts, newestFirst(rows)) },
+    manual_payments: { list: () => DB.manualPays, put: rows => fill(DB.manualPays, newestFirst(rows)) },
+    reschedules: { list: () => DB.resched, put: rows => fill(DB.resched, newestFirst(rows)), canDelete: true },
+    teacher_groups: { list: () => DB.tgroups, put: rows => fill(DB.tgroups, copies(rows)), canDelete: true },
+    teacher_flags: { list: () => values(DB.tflags), put: rows => { DB.tflags = byKey(rows); } },
+    student_notes: { list: () => values(DB.stuNotes), put: rows => { DB.stuNotes = byKey(rows); } },
+    /* src: read-only rows from elsewhere that the page shows next to what is saved */
+    sub_flags: {
+      src: async () => { const out = []; for (let page = 1; page <= 20; page++) { const j = await get('/api/admin/orders?status=paid&size=50&page=' + page); out.push(...j.orders); if (out.length >= j.total || !j.orders.length) break; } return out; },
+      list: () => values(DB.subFlags), put: (rows, src) => { DB.subFlags = byKey(rows); fill(DB.subOrders, src || []); },
+    },
+    /* a website message becomes a ticket; only its status and notes are saved */
+    tickets: {
+      src: async () => (await get('/api/admin/data?inbox=messages')).rows,
+      list: () => DB.tickets.map(t => ({ id: t.id, name: t.name, status: t.status, notes: t.notes })),
+      put: (rows, src) => {
+        const saved = byKey(rows);
+        fill(DB.tickets, (src || []).map(m => {
+          const id = 'cm_' + m.id, x = saved[id] || {}, tp = TOPIC[m.topic];
+          return { id, by: 'c', name: plain(m.name, 120), phone: m.phone, subject: tp ? T(tp[0], tp[1]) : plain(m.topic, 40) || '—', cat: tp ? T(tp[0], tp[1]) : '—', status: x.status || 'open', date: day(m.at), at: m.at, text: m.message, notes: clone(x.notes || []), msgs: [{ from: 'u', text: m.message, at: day(m.at), files: [] }] };
+        }));
+      },
+    },
+    /* an application from the website form shows as "pending" until the admin changes it; then the saved copy is used */
+    institutions: {
+      src: async () => (await get('/api/admin/data?inbox=institutions')).rows,
+      list: () => DB.inst.map(i => pick(i, INST_KEYS)),
+      put: (rows, src) => {
+        const saved = byKey(rows), seen = new Set();
+        const web = (src || []).map(a => { seen.add(a.ref); return saved[a.ref] || { id: a.ref, status: ['active', 'rejected'].includes(a.review) ? a.review : 'pending', name: plain(a.name, 160) || '—', type: plain(a.type, 20), address: plain(a.address, 300), contact: plain(a.contact, 120), desig: plain(a.desig, 80), phone: plain(a.phone, 30), email: plain(a.email, 200), est: Math.max(0, Math.min(1000000, parseInt(a.est, 10) || 0)), msg: plain(a.msg, 3000), logo: '', seats: 0, cids: [], at: day(a.at), apprAt: '' }; });
+        const own = copies(rows).filter(x => !seen.has(x.id)).reverse();
+        fill(DB.inst, own.concat(web).map(x => Object.assign(clone(x), { members: [] })));
+      },
+    },
   };
   /* who may see (r) and change (w) each collection: the same table as api/admin/_collections.js, which enforces it */
   const ACADEMIC = ['super', 'academic'], CONTENT_R = ['super', 'academic', 'dev'], DEV = ['super', 'dev'], SUPER = ['super'], PRICE_R = ['super', 'accounts', 'dev'];
+  const MONEY = ['super', 'accounts'], HELP = ['super', 'accounts', 'academic'], ALL = ['super', 'accounts', 'academic', 'dev'];
   const ACCESS = {
     programs: { r: ACADEMIC, w: ACADEMIC }, course_types: { r: ACADEMIC, w: ACADEMIC }, courses: { r: CONTENT_R, w: ACADEMIC }, course_requests: { r: ACADEMIC, w: ACADEMIC }, bundles: { r: ACADEMIC, w: ACADEMIC },
     announcements: { r: CONTENT_R, w: DEV }, featured: { r: CONTENT_R, w: DEV }, reviews: { r: ACADEMIC, w: ACADEMIC }, blog_posts: { r: CONTENT_R, w: DEV }, site: { r: DEV, w: DEV },
     policies: { r: DEV, w: DEV }, badges: { r: DEV, w: DEV }, coupons: { r: PRICE_R, w: SUPER }, referral: { r: PRICE_R, w: SUPER }, settings: { r: DEV, w: DEV }, gateway: { r: DEV, w: DEV }, staff: { r: SUPER, w: SUPER }, history: { r: DEV, w: [] },
+    payouts: { r: MONEY, w: MONEY }, manual_payments: { r: MONEY, w: MONEY }, sub_flags: { r: MONEY, w: MONEY }, reschedules: { r: ACADEMIC, w: ACADEMIC }, tickets: { r: HELP, w: ACADEMIC },
+    institutions: { r: ACADEMIC, w: ACADEMIC }, student_notes: { r: HELP, w: SUPER }, teacher_groups: { r: ACADEMIC, w: ACADEMIC }, teacher_flags: { r: ACADEMIC, w: ACADEMIC },
   };
   /* page -> who may open it and what it needs ("featured" must come after "courses") */
   const COURSE_PAGE = { who: ACADEMIC, cols: ['programs', 'course_types', 'courses', 'course_requests', 'bundles'], teachers: true };
@@ -115,10 +168,15 @@
     settings: { who: DEV, cols: ['settings'] }, gateway: { who: DEV, cols: ['gateway'] }, badges: { who: DEV, cols: ['badges'] }, declog: { who: DEV, cols: ['history'] },
     policies: { who: DEV, cols: ['policies'] }, staff: { who: SUPER, cols: ['staff'] },
     pricing: { who: PRICE_R, cols: ['courses', 'bundles', 'coupons'], teachers: true }, referral: { who: PRICE_R, cols: ['referral'] },
+    teachers: { who: ACADEMIC, cols: ['courses', 'settings', 'teacher_groups', 'teacher_flags'], teachers: true },
+    students: { who: HELP, cols: ['student_notes'] }, payments: { who: MONEY, cols: ['courses', 'manual_payments'] },
+    payouts: { who: MONEY, cols: ['payouts'], teachers: true }, subs: { who: MONEY, cols: ['sub_flags'] },
+    schedule: { who: ACADEMIC, cols: ['courses', 'reschedules'], teachers: true }, support: { who: HELP, cols: ['tickets'] },
+    inst: { who: ACADEMIC, cols: ['courses', 'institutions'] }, export: { who: ALL, cols: [] },
   };
   const names = Object.keys(COLS);
 
-  const S = { have: new Set(), tch: null, loading: false, err: '', errSec: '', saving: false, again: false, leaving: false, base: {}, toast: '', audit: 0, gen: 0, dirty: false, flight: [], rest: null, routing: false };
+  const S = { have: new Set(), srcErr: new Set(), tch: null, loading: false, err: '', errSec: '', saving: false, again: false, leaving: false, base: {}, toast: '', audit: 0, gen: 0, dirty: false, flight: [], rest: null, routing: false };
   const realToast = PX.toast;
   const secNow = () => (location.hash.match(/^#a-([a-z0-9]+)/) || [])[1] || '';
   const onAdmin = () => /^#a(-|$)/.test(location.hash);
@@ -126,8 +184,8 @@
   const allowed = sec => PAGES[sec].who.includes(A.level);
   const may = (c, how) => ACCESS[c][how].includes(A.level);
   const loaded = () => S.have.size > 0;
-  /* the teacher list comes from /api/admin/teachers, which only these levels may open */
-  const missing = sec => ({ cols: PAGES[sec].cols.filter(c => may(c, 'r') && !S.have.has(c)), teachers: !!PAGES[sec].teachers && ACADEMIC.includes(A.level) && !S.tch });
+  /* the teacher list comes from /api/admin/teachers; the accounts level gets the names only */
+  const missing = sec => ({ cols: PAGES[sec].cols.filter(c => may(c, 'r') && !S.have.has(c)), teachers: !!PAGES[sec].teachers && HELP.includes(A.level) && !S.tch });
   const ready = sec => { if (!handles(sec)) return false; const m = missing(sec); return !m.cols.length && !m.teachers; };
   const active = () => !!(A.user && A.role === 'admin' && ready(secNow()));
   const redraw = () => { if (onAdmin() && PX.refresh) PX.refresh(); };
@@ -139,8 +197,10 @@
     catch (e) { return { status: 0, j: null }; }
   };
 
+  const get = async url => { const r = await api(url); if (!(r.status === 200 && r.j && r.j.ok)) throw r.status; return r.j; };
+
   /* forget what was loaded; the next page asks the server again */
-  const reset = () => { S.have = new Set(); S.tch = null; S.base = {}; S.err = ''; S.gen++; };
+  const reset = () => { S.have = new Set(); S.srcErr = new Set(); S.tch = null; S.base = {}; S.err = ''; S.gen++; };
   const restore = () => {
     reset(); S.leaving = false;
     if (!S.dirty) return; S.dirty = false;   /* nothing was loaded, so there is nothing to put back */
@@ -148,6 +208,7 @@
     fill(REVIEWS, clone(BUILTIN.reviews)); fill(BLOG, clone(BUILTIN.posts)); fill(DB.newCourses, []); if (DB.offList) fill(DB.offList, []); fill(TEACHERS, []);
     if (DB.announcements) fill(DB.announcements, []); if (DB.blogReq) fill(DB.blogReq, []);
     SITE.noStore = false; SITE.use(BUILTIN_SITE);
+    emptyLists();
     DB.policies = clone(DEF.policies); DB.badges = []; DB.coupons = []; DB.employees = []; DB.history = [];
     Object.assign(DB.settings, { share: DEF.share, channels: clone(DEF.channels), refS: clone(DEF.refS), refT: clone(DEF.refT) });
     PGW.hold(null); if (PX.syncCoupons) PX.syncCoupons();   /* checkout must not see coupons that only the panel knows */
@@ -164,24 +225,26 @@
   };
   /* approved teachers become the panel's teacher list (course form, course tables) */
   const loadTeachers = async () => {
-    const r = await api('/api/admin/teachers?page=1&size=5');
+    const r = await api('/api/admin/teachers?' + (ACADEMIC.includes(A.level) ? 'page=1&size=5' : 'view=names'));
     if (!(r.status === 200 && r.j && r.j.ok)) throw r.status;
     return r.j.teachers.rows;
   };
-  const teacher = (id, name, pid) => ({ id, pid, n: { bn: name, en: name }, inst: { bn: '', en: '' }, dept: { bn: '', en: '' }, yr: { bn: '', en: '' }, subs: [], rating: 0, stu: 0, badges: {}, color: '#8C52FF', phone: '' });
+  const teacher = (id, name, pid, more) => ({ id, pid, email: (more && more.email) || '', joined: (more && more.joined) || '', n: { bn: name, en: name }, inst: { bn: '', en: '' }, dept: { bn: '', en: '' }, yr: { bn: '', en: '' }, subs: [], rating: 0, stu: 0, badges: {}, color: '#8C52FF', phone: '' });
 
   /* real teachers first, then a placeholder for any course whose teacher is not in that list */
   const teacherList = () => {
-    fill(TEACHERS, (S.tch || []).slice().reverse().map((t, i) => teacher(t.id, t.name || t.email, 1001 + i)));
+    fill(TEACHERS, (S.tch || []).slice().reverse().map((t, i) => teacher(t.id, t.name || t.email, 1001 + i, t)));
     COURSES.concat(DB.offList || []).map(c => c.teacher).concat((DB.newCourses || []).map(c => c.tid)).forEach(id => { if (id && !TEACHERS.some(t => t.id === id)) TEACHERS.push(teacher(id, T('(টিচার পাওয়া যায়নি)', '(teacher not found)'), 0)); });
   };
   const load = async sec => {
     if (S.loading) return; S.loading = true; S.err = ''; const gen = S.gen, need = missing(sec);
     try {
-      const [tch, ...sets] = await Promise.all([need.teachers ? loadTeachers() : null, ...need.cols.map(rowsOf)]);
+      /* the extra rows are a help, not a condition: if they cannot be read the page still opens and says so */
+      const extra = c => (COLS[c].src ? COLS[c].src().catch(e => { if (typeof e !== 'number') console.error('admin data', e); return null; }) : null);
+      const [tch, srcs, ...sets] = await Promise.all([need.teachers ? loadTeachers() : null, Promise.all(need.cols.map(extra)), ...need.cols.map(rowsOf)]);
       if (gen !== S.gen || !onAdmin()) { S.loading = false; redraw(); return; }
       S.dirty = true; if (tch) S.tch = tch;
-      need.cols.forEach((c, i) => COLS[c].put(sets[i]));
+      need.cols.forEach((c, i) => { COLS[c].put(sets[i], srcs[i]); if (COLS[c].src && !srcs[i]) S.srcErr.add(c); });
       teacherList();
       /* remember how each list looks now; only later differences are sent */
       need.cols.forEach((c, i) => {
@@ -212,6 +275,7 @@
   const failText = r => r.status === 409 ? T('সেভ হয়নি: অন্য কেউ এটা আগে বদলেছেন। সর্বশেষ তথ্য দেখানো হচ্ছে।', 'Not saved: someone else changed this first. Showing the latest data.')
     : r.status === 403 ? T('সেভ হয়নি: এই কাজের অনুমতি নেই।', 'Not saved: you are not allowed to do this.')
     : r.status === 401 ? T('সেভ হয়নি: সেশন শেষ। আবার লগইন করুন।', 'Not saved: session expired. Please log in again.')
+    : r.j && r.j.code === 'LOCKED' ? T('সেভ হয়নি: টাকার এই রেকর্ডটি আর বদলানো যায় না।', 'Not saved: this money record can no longer be changed.')
     : r.j && r.j.code === 'BAD_DATA' && /\.size$/.test(r.j.field || '') ? T('সেভ হয়নি: ছবি ও লেখা মিলিয়ে খুব বড় হয়ে গেছে। কিছু ছবি কমান।', 'Not saved: pictures and text together are too large. Remove some pictures.')
     : r.j && r.j.code === 'BAD_DATA' ? T('সেভ হয়নি: একটি ঘরের তথ্য গ্রহণযোগ্য নয় (', 'Not saved: a field was not accepted (') + (r.j.field || '') + ')'
     : T('সেভ হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'Not saved. Check your connection and try again.');
@@ -284,11 +348,20 @@
 
   const msg = (title, text, retry) => `<div class="card adm-msg"><h3>${title}</h3>${text ? `<p>${text}</p>` : ''}${retry ? `<p><button class="btn btn-o" type="button" data-pa="admsync">${T('আবার চেষ্টা করুন', 'Try again')}</button></p>` : ''}</div>`;
   PX.ACT.admsync = () => { S.err = ''; redraw(); };
+  PX.ACT.admreload = () => { if (!S.saving) { reset(); redraw(); } };
 
   /* called when the admin comes to these pages from another part: load fresh */
   const enter = () => { S.leaving = false; S.shown = ''; if (!S.saving) reset(); };
   /* extra warnings for pages whose settings touch money or access */
   const NOTES = {
+    teachers: ['গ্রুপ, শেয়ার % ও ব্যান চিহ্ন সেভ হয়, কিন্তু এখনো কার্যকর হয় না। অর্থাৎ ব্যান চিহ্ন দিলেও টিচারের অ্যাকাউন্ট বন্ধ হবে না।', 'Groups, share % and the ban mark are saved but do not take effect yet: marking a ban does not close the teacher account.'],
+    students: ['নোট ও ব্লক চিহ্ন সেভ হয়, কিন্তু ব্লক চিহ্ন দিলেও স্টুডেন্টের অ্যাকাউন্ট বা ক্লাস বন্ধ হয় না। স্টুডেন্টরা নিজেরাই Google দিয়ে অ্যাকাউন্ট খোলেন।', 'Notes and the block mark are saved, but marking a block does not close the account or classes. Students create their own accounts with Google.'],
+    payments: ['ম্যানুয়াল এন্ট্রি শুধু হিসাবের রেকর্ড। এতে স্টুডেন্ট কোর্সে ঢুকতে পারবে না, আর অনলাইন (EPS) অর্ডার বদলায় না।', 'A manual entry is only a record. It gives no course access and does not change online (EPS) orders.'],
+    payouts: ['এখানে শুধু রেকর্ড রাখা হয়; কোনো টাকা পাঠানো হয় না। টিচারের আয় ও পাওনা এখনো আসল পেমেন্ট থেকে হিসাব হয় না।', 'This only keeps records; no money is sent. Teacher earnings and amounts due are not calculated from real payments yet.'],
+    subs: ['তালিকাটি সফল পেমেন্ট থেকে বানানো, পরের ডিউর তারিখ আনুমানিক। রিমাইন্ডার পাঠানো এখনো চালু হয়নি, আর ব্লক চিহ্ন দিলেও ক্লাস বন্ধ হয় না।', 'This list is built from successful payments and the next due date is an estimate. Reminders are not sent yet, and a block mark does not stop classes.'],
+    schedule: ['রিশিডিউল সেভ হয়, কিন্তু স্টুডেন্ট ও টিচার এখনো নতুন সময় দেখবেন না। তাঁদের আলাদা করে জানাতে হবে।', 'A reschedule is saved, but students and teachers do not see the new time yet. Tell them separately.'],
+    support: ['ওয়েবসাইটের "যোগাযোগ" ফর্মে আসা বার্তাগুলো এখানে দেখায়। এখান থেকে কোনো উত্তর পাঠানো হয় না; ফোনে যোগাযোগ করে নোট রাখুন।', 'Messages from the website contact form show here. No reply is sent from here: contact the person by phone and keep a note.'],
+    inst: ['অনুমোদন, সিট ও কোর্স সেভ হয়, কিন্তু প্রতিষ্ঠানের লগইন এখনো চালু হয়নি এবং কোনো স্টুডেন্ট কোর্স পায় না।', 'Approval, seats and courses are saved, but organisation login is not active yet and no student gets a course.'],
     settings: ['পেমেন্ট চ্যানেল ও কোম্পানি শেয়ার % এখনো চেকআউট বা পেআউটে কার্যকর হয় না। অনলাইন পেমেন্ট আগের মতোই EPS দিয়ে চলে।', 'Payment channels and the company share do not affect checkout or payouts yet. Online payment still works through EPS as before.'],
     gateway: ['এখানকার চালু/বন্ধ ও নাম সেভ হয়, কিন্তু চেকআউটে এখনো কার্যকর হয় না। অর্থাৎ বন্ধ করলেও পেমেন্ট বন্ধ হবে না।', 'The on/off switch and names are saved but do not affect checkout yet: switching it off does not stop payments.'],
     pricing: ['এখানে বানানো কুপন চেকআউটে এখনো কাজ করবে না।', 'Coupons made here do not work at checkout yet.'],
@@ -309,9 +382,10 @@
     const need = sec === 'reviews' ? T('রিভিউ যোগ করতে আগে একজন টিচার লাগবে।', 'A review needs a teacher first.') : T('কোর্স তৈরি করতে আগে একজন টিচার লাগবে।', 'A course needs a teacher first.');
     const noTeacher = ['courses', 'newcourse', 'reviews'].includes(sec) && !TEACHERS.some(t => t.pid) ? `<div class="alert warn"><div><b>${T('কোনো অনুমোদিত টিচার নেই', 'No approved teacher yet')}</b><p>${need} <a href="#a-applications">${T('টিচার আবেদন খুলুন', 'Open teacher applications')}</a></p></div></div>` : '';
     const warn = NOTES[sec] ? `<div class="alert warn"><div><p><b>${T(NOTES[sec][0], NOTES[sec][1])}</b></p></div></div>` : '';
-    return (sec === 'declog' ? '' : note) + warn + noTeacher + draw();
+    const lost = PAGES[sec].cols.some(c => S.srcErr.has(c)) ? `<div class="alert warn"><div><b>${T('একটি তালিকা লোড করা যায়নি', 'One list could not be loaded')}</b><p>${sec === 'subs' ? T('পেমেন্টের তথ্য পড়া যায়নি।', 'The payments could not be read.') : T('ওয়েবসাইট ফর্মে আসা তথ্য পড়া যায়নি।', 'What came through the website form could not be read.')} <button class="btn btn-o btn-sm" type="button" data-pa="admreload">${T('আবার চেষ্টা করুন', 'Try again')}</button></p></div></div>` : '';
+    return (sec === 'declog' || sec === 'export' ? '' : note) + warn + lost + noTeacher + draw();
   };
 
   PX.realAdmin = () => !!(A.user && A.role === 'admin');
-  PX.adminSync = { handles, allowed, enter, render, ready };
+  PX.adminSync = { handles, allowed, enter, render, ready, may: c => !!ACCESS[c] && may(c, 'w'), sees: c => !!ACCESS[c] && may(c, 'r') };
 })();

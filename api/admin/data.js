@@ -4,7 +4,8 @@
         -> { ok:true, done:[{c,id,version}] }  |  { ok:false, code:'CONFLICT'|'BAD_DATA'|..., done:[...] }   (stops at the first failure)
    "delete" only hides the record. Every write is copied to admin_history by a database trigger.
    GET  /api/admin/data?history=1   -> the decision log: the latest changes (who, when, what, why), without the saved data itself.
-        Only levels that may open the settings, and only for collections they may read. */
+        Only levels that may open the settings, and only for collections they may read.
+   GET  /api/admin/data?inbox=messages|institutions  -> messages and organisation applications sent through the website forms. */
 const SB = require('./../_sb');
 const { requireRole } = require('./../_auth');
 const { C, check, has, ID } = require('./_collections');
@@ -12,6 +13,19 @@ const PAGE = 20, PAGE_BYTES = 3000000, MAX_OPS = 25, ALL = ['super', 'accounts',
 const int = (v, d) => { const n = parseInt(v, 10); return isFinite(n) && n >= 0 ? n : d; };
 const key = (c, id) => 'admin_records?collection=eq.' + c + '&id=eq.' + id;
 const HISTORY = ['super', 'dev'], LAST = 100;
+
+/* what people sent through the website forms (saved by /api/forms). Read only here; the newest 200. */
+const INBOX = {
+  messages: { who: ['super', 'accounts', 'academic'], path: 'contact_messages?select=id,name,phone,topic,message,created_at&order=created_at.desc',
+    map: r => ({ id: r.id, name: r.name || '', phone: r.phone || '', topic: r.topic || '', message: r.message || '', at: r.created_at }) },
+  institutions: { who: ['super', 'academic'], path: 'institution_applications?select=ref,name,type,est_students,address,contact_person,designation,phone,email,requirements,review_status,created_at&order=created_at.desc',
+    map: r => ({ ref: r.ref, name: r.name || '', type: r.type || '', est: r.est_students || 0, address: r.address || '', contact: r.contact_person || '', desig: r.designation || '', phone: r.phone || '', email: r.email || '', msg: r.requirements || '', review: r.review_status, at: r.created_at }) },
+};
+const inbox = async (res, kind) => {
+  const r = await SB.restPage(INBOX[kind].path, 0, 199);
+  if (!r) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
+  res.status(200).json({ ok: true, total: r.total, rows: r.rows.map(INBOX[kind].map) });
+};
 
 /* a short readable name of a record, from the few fields asked from the database */
 const word = v => { if (v && v.charAt(0) === '{') { try { const o = JSON.parse(v); return String(o.bn || o.en || ''); } catch (e) { return ''; } } return v || ''; };
@@ -40,6 +54,12 @@ const apply = async (o, userId) => {
     return !u.ok ? { code: 'DB_ERROR' } : u.rows.length ? { version: u.rows[0].version } : { code: 'CONFLICT' };
   }
   /* update / delete only succeed if nobody else changed the record since this admin loaded it */
+  if (o.op === 'update' && C[o.c].lock) {   /* money records: only certain changes are allowed after saving */
+    const old = await SB.rest(key(o.c, o.id) + '&version=eq.' + o.version + '&deleted_at=is.null&select=data');
+    if (old === null) return { code: 'DB_ERROR' };
+    if (!old.length) return { code: 'CONFLICT' };
+    if (!C[o.c].lock(old[0].data, o.data)) return { code: 'LOCKED' };
+  }
   const patch = o.op === 'delete' ? { deleted_at: stamp.updated_at } : { data: o.data };
   const r = await SB.write('PATCH', key(o.c, o.id) + '&version=eq.' + o.version + '&deleted_at=is.null&select=version', Object.assign(patch, stamp, { version: o.version + 1 }));
   return !r.ok ? { code: 'DB_ERROR' } : r.rows.length ? { version: r.rows[0].version } : { code: 'CONFLICT' };
@@ -54,6 +74,8 @@ module.exports = async (req, res) => {
 
   if (req.method === 'GET') {
     if (req.query && req.query.history) return HISTORY.includes(who.level) ? history(res, who.level) : fail(403, 'FORBIDDEN');
+    const box = req.query && req.query.inbox;
+    if (box) { if (!Object.prototype.hasOwnProperty.call(INBOX, box)) return fail(400, 'BAD_INBOX'); return INBOX[box].who.includes(who.level) ? inbox(res, box) : fail(403, 'FORBIDDEN'); }
     const c = req.query && req.query.c, from = int(req.query && req.query.from, 0);
     if (!has(c)) return fail(400, 'BAD_COLLECTION');
     if (!allowed(c, 'read')) return fail(403, 'FORBIDDEN');
@@ -88,7 +110,7 @@ module.exports = async (req, res) => {
   const done = [];
   for (const o of clean) {
     const r = await apply(o, who.user.id);
-    if (r.code) return fail(r.code === 'CONFLICT' ? 409 : 503, r.code, { at: { c: o.c, id: o.id }, done });
+    if (r.code) return fail(r.code === 'CONFLICT' || r.code === 'LOCKED' ? 409 : 503, r.code, { at: { c: o.c, id: o.id }, done });
     done.push({ c: o.c, id: o.id, version: r.version });
   }
   res.status(200).json({ ok: true, done });

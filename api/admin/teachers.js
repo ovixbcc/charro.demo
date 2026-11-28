@@ -1,6 +1,7 @@
 /* GET /api/admin/teachers?page=1&size=20   (admin only; levels super + academic)
    Returns the saved teacher applications (newest first, all saved fields, status) and, separately, approved teachers (profiles.role = 'teacher').
    POST approves or rejects one application (see below).
+   ?view=names returns only the approved teachers' names (also for level accounts).
    Files are NOT linked here: the admin asks /api/admin/file for a short-lived link per file. */
 const SB = require('./../_sb');
 const { requireRole } = require('./../_auth');
@@ -46,8 +47,14 @@ const num = (v, d, lo, hi) => { const n = parseInt(v, 10); return isFinite(n) ? 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ ok: false, code: 'METHOD' });
-  const who = await requireRole(req, res, ['admin'], ['super', 'academic']); if (!who) return;
+  const names = req.method === 'GET' && !!req.query && req.query.view === 'names';   /* the payout page needs teacher names only */
+  const who = await requireRole(req, res, ['admin'], names ? ['super', 'accounts', 'academic'] : ['super', 'academic']); if (!who) return;
   if (req.method === 'POST') return decide(req, res);
+  if (names) {
+    const t = await SB.restPage('profiles?role=eq.teacher&select=id,full_name,email,created_at&order=created_at.desc', 0, 99);
+    if (!t) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
+    return res.status(200).json({ ok: true, teachers: { total: t.total, rows: t.rows.map(x => ({ id: x.id, name: x.full_name || x.email || '' })) } });
+  }
 
   const size = num(req.query && req.query.size, 20, 5, 50), page = num(req.query && req.query.page, 1, 1, 100000), from = (page - 1) * size;
   const apps = await SB.restPage('teacher_applications?select=*&order=created_at.desc', from, from + size - 1);

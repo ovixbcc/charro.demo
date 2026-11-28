@@ -342,6 +342,9 @@
     { id: 'g3', name: 'Fixed-fee teachers', kind: 'amt', amt: 300, members: ['t04'] },
   ];
   const groupOf = tid => DB.tgroups.find(g => g.members.includes(tid));
+  const realA = () => !!(PX.realAdmin && PX.realAdmin());
+  const pool = () => (realA() ? TEACHERS.filter(t => t.pid) : TEACHERS);   /* real admin: approved teachers only */
+  const gName = id => L((TEACH(id) || { n: { bn: '—', en: '—' } }).n);
   const baseKey = id => String(id).replace(/-.*$/, '');
   const rankOf = (tid, cid) => { if (!cid) return 0; const keys = []; COURSES.filter(c => c.teacher === tid).forEach(c => { const k = baseKey(c.id); if (!keys.includes(k)) keys.push(k); }); return Math.max(0, keys.indexOf(baseKey(cid))); };
   PX.feeFor = (tid, cid, amt) => {
@@ -365,7 +368,7 @@
   const groupChip = tid => { const g = groupOf(tid); return tid in DB.settings.shareTid ? UI.chip(T('কাস্টম %', 'Custom %'), 'warn') : g ? UI.chip(esc(g.name), 'info') : `<small class="soft">${T('ডিফল্ট', 'Default')}</small>`; };
   const listUI = def.teachers[1];
   const groupsUI = () => UI.card(T('টিচার গ্রুপ ও পেমেন্ট টার্ম', 'Teacher groups & payment terms'), `<div class="pm-bar"><button class="btn btn-p btn-sm" data-pa="tgform">${ic('plus')} ${T('নতুন গ্রুপ', 'New group')}</button></div>` +
-    UI.tbl([T('গ্রুপ', 'Group'), T('পেমেন্ট টার্ম', 'Payment terms'), T('৳৩,০০০ পেমেন্টে (প্রথম কোর্স)', 'On a ৳3,000 payment (first course)'), T('টিচার', 'Teachers'), ''], DB.tgroups.map(g => [`<b>${esc(g.name)}</b>`, termTxt(g), exTxt(g), g.members.length ? g.members.map(id => esc(L(TEACH(id).n))).join(', ') : '—', `<button class="btn btn-o btn-sm" data-pa="tgform" data-id="${g.id}">${T('এডিট', 'Edit')}</button> <button class="btn btn-o btn-sm" data-pa="tgdel" data-id="${g.id}">${T('মুছুন', 'Delete')}</button>`]).concat([[`<b>${T('ডিফল্ট (কোনো গ্রুপে নেই)', 'Default (no group)')}</b>`, T(`ফিক্সড ${n(DB.settings.share)}% প্ল্যাটফর্ম ফি`, `Fixed ${DB.settings.share}% platform fee`), '', TEACHERS.filter(t => !groupOf(t.id)).length + ' ' + T('জন', 'teachers'), `<small class="soft">${T('সেটিংসে বদলানো যায়', 'Editable in Settings')}</small>`]])) +
+    UI.tbl([T('গ্রুপ', 'Group'), T('পেমেন্ট টার্ম', 'Payment terms'), T('৳৩,০০০ পেমেন্টে (প্রথম কোর্স)', 'On a ৳3,000 payment (first course)'), T('টিচার', 'Teachers'), ''], DB.tgroups.map(g => [`<b>${esc(g.name)}</b>`, termTxt(g), exTxt(g), g.members.length ? g.members.map(id => esc(gName(id))).join(', ') : '—', `<button class="btn btn-o btn-sm" data-pa="tgform" data-id="${g.id}">${T('এডিট', 'Edit')}</button> <button class="btn btn-o btn-sm" data-pa="tgdel" data-id="${g.id}">${T('মুছুন', 'Delete')}</button>`]).concat([[`<b>${T('ডিফল্ট (কোনো গ্রুপে নেই)', 'Default (no group)')}</b>`, T(`ফিক্সড ${n(DB.settings.share)}% প্ল্যাটফর্ম ফি`, `Fixed ${DB.settings.share}% platform fee`), '', pool().filter(t => !groupOf(t.id)).length + ' ' + T('জন', 'teachers'), `<small class="soft">${T('সেটিংসে বদলানো যায়', 'Editable in Settings')}</small>`]])) +
     `<p class="soft">${T('একজন টিচার একটি গ্রুপেই থাকতে পারেন। টিচারের নিজস্ব কাস্টম % থাকলে সেটা গ্রুপের নিয়মের চেয়ে অগ্রাধিকার পায়। “প্রথম কোর্স” মানে ওই টিচারের প্রথম তৈরি করা কোর্স (১-টু-১ ও গ্রুপ সংস্করণ একই কোর্স ধরা হয়)। P2P সমস্যা সমাধানের পেমেন্টও এই টার্ম মানে।', 'A teacher can be in one group. A teacher\'s custom % takes priority over the group rule. “First course” is the teacher\'s first created course (its 1-to-1 and group versions count as one). P2P problem-solving payments follow these terms too.')}</p>`);
   def.teachers = ['teachers', () => { const k = PX.S.tab.tg || 'list'; return UI.tabs('tg', [['list', T('সব টিচার', 'All teachers')], ['groups', T('গ্রুপ ও পেমেন্ট টার্ম', 'Groups & payment terms')]], k) + (k === 'groups' ? groupsUI() : listUI()); }];
   A.tgform = a => {
@@ -379,7 +382,7 @@
       ${opt('amt', UI.fi({ name: 'amt', label: T('প্রতি পেমেন্টে প্ল্যাটফর্ম ফি (৳)', 'Platform fee per payment (৳)'), type: 'number', min: 0, val: v('amt', 300) }))}
       ${opt('tfix', UI.fi({ name: 'tfix', label: T('প্রতি পেমেন্টে টিচার পাবেন (৳)', 'Teacher gets per payment (৳)'), type: 'number', min: 0, val: v('tfix', 2000) }))}
       <div class="fld bd-srch"><label for="tgq">${T('টিচার খুঁজে গ্রুপে যোগ করুন', 'Search teachers to add')}</label><input id="tgq" type="search" data-pi="tgq" placeholder="${T('নাম বা আইডি', 'Name or ID')}" autocomplete="off"></div>
-      ${UI.checks('mem', TEACHERS.map(t => [t.id, `${L(t.n)} · #${t.pid}${groupOf(t.id) && (!g || groupOf(t.id).id !== g.id) ? ' (' + groupOf(t.id).name + ')' : ''}`]), g ? g.members : [], T('এই গ্রুপের টিচার', 'Teachers in this group'))}
+      ${UI.checks('mem', pool().map(t => [t.id, `${L(t.n)} · #${t.pid}${groupOf(t.id) && (!g || groupOf(t.id).id !== g.id) ? ' (' + groupOf(t.id).name + ')' : ''}`]), g ? g.members : [], T('এই গ্রুপের টিচার', 'Teachers in this group'))}
       <div class="fld"><small class="err" id="tg-err" role="alert"></small><button class="btn btn-p">${T('সংরক্ষণ', 'Save')}</button></div></form>`, 1);
   };
   PX.CHG.tgkind = el => el.form.querySelectorAll('.tg-opt').forEach(o => { o.hidden = o.dataset.k !== el.value; });
@@ -388,7 +391,7 @@
     const er = f.querySelector('#tg-err'), name = (d.name || '').trim(), kind = d.kind, num = k => Math.max(0, +d[k] || 0);
     if (!name) { er.textContent = T('গ্রুপের নাম দিন', 'Enter a group name'); return; }
     if (DB.tgroups.some(x => x.id !== f.dataset.id && x.name.toLowerCase() === name.toLowerCase())) { er.textContent = T('এই নামে গ্রুপ আছে', 'A group with this name exists'); return; }
-    const rec = { id: f.dataset.id || 'g' + (Math.max(0, ...DB.tgroups.map(x => +x.id.slice(1))) + 1), name, kind, members: (d.mem || []).slice() };
+    const rec = { id: f.dataset.id || (realA() ? 'tg' + PX.newId() : 'g' + (Math.max(0, ...DB.tgroups.map(x => +x.id.slice(1))) + 1)), name: realA() ? name.slice(0, 80) : name, kind, members: (d.mem || []).slice() };
     if (kind === 'pct') { rec.pct = num('pct'); if (rec.pct > 100) { er.textContent = T('% ১০০ এর বেশি হতে পারে না', '% cannot exceed 100'); return; } }
     if (kind === 'tier') { rec.first = num('first'); rec.next = num('next'); if (rec.first > 100 || rec.next > 100) { er.textContent = T('% ১০০ এর বেশি হতে পারে না', '% cannot exceed 100'); return; } }
     if (kind === 'amt') rec.amt = num('amt'); if (kind === 'tfix') rec.tfix = num('tfix');
