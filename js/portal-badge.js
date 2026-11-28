@@ -51,7 +51,7 @@
 
   /* ---------- অ্যাডমিন সেটিংস ---------- */
   const canW = () => DB.levels[PX.S.level].perms.settings >= 2;
-  const holders = b => b.aud === 'student' ? (status(b).ok ? 1 : 0) + ' / 1' : TEACHERS.filter(t => status(b, t).ok).length + ' / ' + TEACHERS.length;
+  const holders = b => PX.realAdmin && PX.realAdmin() ? '—' : b.aud === 'student' ? (status(b).ok ? 1 : 0) + ' / 1' : TEACHERS.filter(t => status(b, t).ok).length + ' / ' + TEACHERS.length;
   PX.sec.a.badges = () => UI.card(T('ব্যাজ ম্যানেজার', 'Badge manager'),
     `<p class="soft">${T('টিচার ও স্টুডেন্টদের জন্য ব্যাজ বানান: কী অর্জন করলে ব্যাজ মিলবে (মাইলস্টোন) ঠিক করুন, ছবি কাস্টমাইজ করুন। শর্ত পূরণ হলেই ব্যাজ নিজে থেকে অ্যাসাইন হবে।', 'Create badges for teachers and students: set the milestone that earns it and customise its image. Badges are assigned automatically once the milestone is met.')}</p>` +
     (canW() ? `<p><button class="btn btn-p btn-sm" data-pa="bgxnew">${ic('plus')} ${T('নতুন ব্যাজ', 'New badge')}</button></p>` : '') +
@@ -85,7 +85,7 @@
     if (!(+d.target > 0)) { er.textContent = T('মাইলস্টোনের সংখ্যা দিন', 'Enter the milestone number'); return; }
     const o = { aud: d.aud, name: d.name.trim(), desc: (d.desc || '').trim(), metric: d.metric, target: +d.target, color: d.color, icon: d.icon || 'star', img: d.img || '' };
     const b = d.id && DB.badges.find(x => x.id === d.id);
-    if (b) Object.assign(b, o); else DB.badges.push(Object.assign({ id: 'bd' + Date.now() % 1e7, on: true }, o));
+    if (b) Object.assign(b, o); else DB.badges.push(Object.assign({ id: 'bd' + PX.newId(), on: true }, o));
     PX.closeModal(); PX.toast(T('ব্যাজ সংরক্ষিত', 'Badge saved')); PX.refresh();
   };
   const pn = PX.nav.a; PX.nav.a = () => { const l = pn(); if (DB.levels[PX.S.level].perms.settings) l.push({ k: 'badges', l: T('ব্যাজ', 'Badges'), i: 'award', also: [], badge: '' }); return l; };

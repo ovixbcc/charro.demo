@@ -12,6 +12,7 @@
   const fill = (arr, items) => { arr.length = 0; items.forEach(x => arr.push(x)); };
   const BUILTIN = { programs: clone(PROGRAMS), course_types: clone(CTYPES), courses: clone(COURSES), bundles: clone(BUNDLES), reviews: clone(REVIEWS), posts: clone(BLOG) };
   const BUILTIN_SITE = SITE.data;   /* the panel never changes this object: it is given a fresh one */
+  const DEF = { policies: clone(DB.policies), badges: clone(DB.badges), refS: clone(DB.settings.refS), refT: clone(DB.settings.refT), share: DB.settings.share, channels: clone(DB.settings.channels) };
   const PCOLS = ['#8C52FF', '#6B34E0', '#4A2BA8', '#241545', '#7A3FF0', '#17102B'];
   /* built-in items first (replaced by the saved version if there is one), then the added ones */
   const overlay = (base, rows) => { const saved = {}; rows.forEach(r => { saved[r.id] = r.data; }); const out = clone(base).map(x => (saved[x.id] ? Object.assign(x, clone(saved[x.id])) : x)); rows.forEach(r => { if (!base.some(x => x.id === r.id)) out.push(clone(r.data)); }); return out; };
@@ -40,6 +41,26 @@
     SITE.noStore = true; SITE.use(d);
   };
 
+  /* built-in policies and badges: a deleted one stays in the list as a "removed" mark, so it does not come back */
+  const withRemoved = (list, base) => list.concat(base.filter(x => !list.some(y => y.id === x.id)).map(x => ({ id: x.id, removed: true })));
+  const kept = (base, rows) => overlay(base, rows).filter(x => !x.removed);
+  const refPart = id => (id === 's' ? 'refS' : 'refT');
+  /* payment switches start with every old cash/card channel off: only what was saved is shown as on */
+  const CHANNELS_OFF = { cash: false, bkash: false, ssl: false };
+
+  /* the decision log: the first save of a built-in item or of a single settings record is a change, not a new item;
+     such records have no title of their own, so one is taken from the built-in list */
+  const SINGLE = ['featured', 'site', 'referral', 'settings', 'gateway'];
+  const readable = x => {
+    const base = { policies: DEF.policies, badges: DEF.badges, programs: BUILTIN.programs, course_types: BUILTIN.course_types }[x.c];
+    const own = base && base.find(y => y.id === x.record), out = Object.assign({}, x);
+    if (out.action === 'create' && (own || SINGLE.includes(x.c))) out.action = 'update';
+    if (!out.title && own) out.title = own.title || own.name || own.bn || '';
+    if (x.c === 'referral') out.title = x.record === 's' ? T('স্টুডেন্ট রেফারেল', 'Student referral') : T('টিচার রেফারেল', 'Teacher referral');
+    else if (!out.title && SINGLE.includes(x.c)) out.title = '—';
+    return out;
+  };
+
   /* collection -> how to read it from the panel (list) and how to put saved rows into the panel (put) */
   const COLS = {
     programs: { list: () => PROGRAMS, put: rows => { fill(PROGRAMS, overlay(BUILTIN.programs, rows)); PROGRAMS.forEach((p, i) => { if (!CH.PCOLOR[p.id]) CH.PCOLOR[p.id] = PCOLS[i % PCOLS.length]; }); } },
@@ -58,12 +79,30 @@
     reviews: { list: () => REVIEWS, put: rows => fill(REVIEWS, copies(rows).reverse()), canDelete: true },
     blog_posts: { list: () => DB.blogReq, put: rows => fill(DB.blogReq, copies(rows).reverse()), canDelete: true },
     site: { list: siteList, put: sitePut },
+    policies: { list: () => withRemoved(DB.policies, DEF.policies), put: rows => { DB.policies = kept(DEF.policies, rows); }, canDelete: true },
+    badges: { list: () => withRemoved(DB.badges, DEF.badges), put: rows => { DB.badges = kept(DEF.badges, rows); }, canDelete: true },
+    coupons: { list: () => DB.coupons, put: rows => { DB.coupons = copies(rows).reverse(); } },
+    referral: {
+      list: () => ['s', 't'].map(id => ({ id, type: DB.settings[refPart(id)].type, v: DB.settings[refPart(id)].v })),
+      put: rows => ['s', 't'].forEach(id => { const r = rows.find(x => x.id === id); DB.settings[refPart(id)] = r ? { type: r.data.type, v: r.data.v } : clone(DEF[refPart(id)]); }),
+    },
+    settings: {
+      list: () => [{ id: 'general', share: DB.settings.share, channels: { cash: !!DB.settings.channels.cash, bkash: !!DB.settings.channels.bkash, ssl: !!DB.settings.channels.ssl } }],
+      put: rows => { const d = rows[0] && rows[0].data; DB.settings.share = d ? d.share : DEF.share; DB.settings.channels = clone(d ? d.channels : CHANNELS_OFF); },
+    },
+    gateway: {
+      list: () => { const e = PGW.get().eps; return [{ id: 'eps', on: !!e.on, def: !!e.def, bn: e.bn, en: e.en }]; },
+      put: rows => { const d = PGW.def(); if (rows[0]) { const v = clone(rows[0].data); delete v.id; d.eps = Object.assign(d.eps, v); } PGW.hold(d); },
+    },
+    staff: { list: () => DB.employees, put: rows => { DB.employees = copies(rows); } },
+    history: { list: () => [], put: rows => { DB.history = copies(rows).map(readable); } },   /* the decision log: read only */
   };
   /* who may see (r) and change (w) each collection: the same table as api/admin/_collections.js, which enforces it */
-  const ACADEMIC = ['super', 'academic'], CONTENT_R = ['super', 'academic', 'dev'], DEV = ['super', 'dev'];
+  const ACADEMIC = ['super', 'academic'], CONTENT_R = ['super', 'academic', 'dev'], DEV = ['super', 'dev'], SUPER = ['super'], PRICE_R = ['super', 'accounts', 'dev'];
   const ACCESS = {
     programs: { r: ACADEMIC, w: ACADEMIC }, course_types: { r: ACADEMIC, w: ACADEMIC }, courses: { r: CONTENT_R, w: ACADEMIC }, course_requests: { r: ACADEMIC, w: ACADEMIC }, bundles: { r: ACADEMIC, w: ACADEMIC },
     announcements: { r: CONTENT_R, w: DEV }, featured: { r: CONTENT_R, w: DEV }, reviews: { r: ACADEMIC, w: ACADEMIC }, blog_posts: { r: CONTENT_R, w: DEV }, site: { r: DEV, w: DEV },
+    policies: { r: DEV, w: DEV }, badges: { r: DEV, w: DEV }, coupons: { r: PRICE_R, w: SUPER }, referral: { r: PRICE_R, w: SUPER }, settings: { r: DEV, w: DEV }, gateway: { r: DEV, w: DEV }, staff: { r: SUPER, w: SUPER }, history: { r: DEV, w: [] },
   };
   /* page -> who may open it and what it needs ("featured" must come after "courses") */
   const COURSE_PAGE = { who: ACADEMIC, cols: ['programs', 'course_types', 'courses', 'course_requests', 'bundles'], teachers: true };
@@ -73,6 +112,9 @@
     reviews: { who: ACADEMIC, cols: ['courses', 'reviews'], teachers: true },
     blog: { who: CONTENT_R, cols: ['blog_posts'] },
     website: { who: DEV, cols: ['site'] },
+    settings: { who: DEV, cols: ['settings'] }, gateway: { who: DEV, cols: ['gateway'] }, badges: { who: DEV, cols: ['badges'] }, declog: { who: DEV, cols: ['history'] },
+    policies: { who: DEV, cols: ['policies'] }, staff: { who: SUPER, cols: ['staff'] },
+    pricing: { who: PRICE_R, cols: ['courses', 'bundles', 'coupons'], teachers: true }, referral: { who: PRICE_R, cols: ['referral'] },
   };
   const names = Object.keys(COLS);
 
@@ -84,7 +126,8 @@
   const allowed = sec => PAGES[sec].who.includes(A.level);
   const may = (c, how) => ACCESS[c][how].includes(A.level);
   const loaded = () => S.have.size > 0;
-  const missing = sec => ({ cols: PAGES[sec].cols.filter(c => may(c, 'r') && !S.have.has(c)), teachers: !!PAGES[sec].teachers && !S.tch });
+  /* the teacher list comes from /api/admin/teachers, which only these levels may open */
+  const missing = sec => ({ cols: PAGES[sec].cols.filter(c => may(c, 'r') && !S.have.has(c)), teachers: !!PAGES[sec].teachers && ACADEMIC.includes(A.level) && !S.tch });
   const ready = sec => { if (!handles(sec)) return false; const m = missing(sec); return !m.cols.length && !m.teachers; };
   const active = () => !!(A.user && A.role === 'admin' && ready(secNow()));
   const redraw = () => { if (onAdmin() && PX.refresh) PX.refresh(); };
@@ -105,13 +148,16 @@
     fill(REVIEWS, clone(BUILTIN.reviews)); fill(BLOG, clone(BUILTIN.posts)); fill(DB.newCourses, []); if (DB.offList) fill(DB.offList, []); fill(TEACHERS, []);
     if (DB.announcements) fill(DB.announcements, []); if (DB.blogReq) fill(DB.blogReq, []);
     SITE.noStore = false; SITE.use(BUILTIN_SITE);
+    DB.policies = clone(DEF.policies); DB.badges = []; DB.coupons = []; DB.employees = []; DB.history = [];
+    Object.assign(DB.settings, { share: DEF.share, channels: clone(DEF.channels), refS: clone(DEF.refS), refT: clone(DEF.refT) });
+    PGW.hold(null); if (PX.syncCoupons) PX.syncCoupons();   /* checkout must not see coupons that only the panel knows */
     if (!onAdmin() && !S.routing && CH.rerender) CH.rerender();   /* the public page must show the built-in lists */
   };
 
   const rowsOf = async c => {
     const out = []; let from = 0;
     for (;;) {
-      const r = await api('/api/admin/data?c=' + c + '&from=' + from);
+      const r = await api('/api/admin/data?' + (c === 'history' ? 'history=1' : 'c=' + c + '&from=' + from));
       if (!(r.status === 200 && r.j && r.j.ok)) throw r.status;
       out.push(...r.j.rows); if (r.j.next == null) return out; from = r.j.next;
     }
@@ -240,9 +286,19 @@
   PX.ACT.admsync = () => { S.err = ''; redraw(); };
 
   /* called when the admin comes to these pages from another part: load fresh */
-  const enter = () => { S.leaving = false; if (!S.saving) reset(); };
+  const enter = () => { S.leaving = false; S.shown = ''; if (!S.saving) reset(); };
+  /* extra warnings for pages whose settings touch money or access */
+  const NOTES = {
+    settings: ['পেমেন্ট চ্যানেল ও কোম্পানি শেয়ার % এখনো চেকআউট বা পেআউটে কার্যকর হয় না। অনলাইন পেমেন্ট আগের মতোই EPS দিয়ে চলে।', 'Payment channels and the company share do not affect checkout or payouts yet. Online payment still works through EPS as before.'],
+    gateway: ['এখানকার চালু/বন্ধ ও নাম সেভ হয়, কিন্তু চেকআউটে এখনো কার্যকর হয় না। অর্থাৎ বন্ধ করলেও পেমেন্ট বন্ধ হবে না।', 'The on/off switch and names are saved but do not affect checkout yet: switching it off does not stop payments.'],
+    pricing: ['এখানে বানানো কুপন চেকআউটে এখনো কাজ করবে না।', 'Coupons made here do not work at checkout yet.'],
+    referral: ['রেফারেল বোনাস এখনো হিসাব হয় না; স্টুডেন্ট ও টিচার প্যানেল যুক্ত হলে তালিকা আসবে।', 'Referral bonuses are not calculated yet; the list fills once the student and teacher panels are connected.'],
+    staff: ['এটি শুধু কর্মীদের তালিকা। এখানে যোগ করলে কারও লগইন বা অ্যাডমিন অ্যাক্সেস তৈরি হয় না, আর নিষ্ক্রিয় করলে অ্যাক্সেস বন্ধ হয় না।', 'This is only a staff list. Adding someone creates no login or admin access, and deactivating does not remove access.'],
+    badges: ['কে ব্যাজ অর্জন করেছেন তা স্টুডেন্ট ও টিচার প্যানেল যুক্ত হলে দেখা যাবে।', 'Who earned a badge will show once the student and teacher panels are connected.'],
+  };
   /* draw(): the original page's body; returns HTML */
   const render = (sec, draw) => {
+    if (S.shown !== sec) { S.shown = sec; if (sec === 'declog') S.have.delete('history'); }   /* the log is read again each time it is opened */
     if (!ready(sec)) {
       if (S.err && S.errSec !== sec) S.err = '';
       if (S.err) return S.err === 'forbidden' ? msg(T('এই অংশে প্রবেশাধিকার নেই', 'No access to this section'), '') : S.err === 'login' ? msg(T('সেশন শেষ', 'Session expired'), T('অনুগ্রহ করে আবার লগইন করুন।', 'Please log in again.')) : msg(T('লোড করা যায়নি', 'Could not load'), T('ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'Please check your connection and try again.'), true);
@@ -252,8 +308,10 @@
     const note = `<div class="alert adm-db"><div><b>${T('এখানকার পরিবর্তন ডেটাবেজে সেভ হয়', 'Changes here are saved to the database')}</b><p>${T('তবে ওয়েবসাইটের পাবলিক পেজ এবং স্টুডেন্ট ও টিচার প্যানেলে এখনো দেখাবে না। সেটা যুক্ত করা পরের ধাপ।', 'They do not show on the public website or the student and teacher panels yet. Connecting that is a later step.')}</p></div></div>`;
     const need = sec === 'reviews' ? T('রিভিউ যোগ করতে আগে একজন টিচার লাগবে।', 'A review needs a teacher first.') : T('কোর্স তৈরি করতে আগে একজন টিচার লাগবে।', 'A course needs a teacher first.');
     const noTeacher = ['courses', 'newcourse', 'reviews'].includes(sec) && !TEACHERS.some(t => t.pid) ? `<div class="alert warn"><div><b>${T('কোনো অনুমোদিত টিচার নেই', 'No approved teacher yet')}</b><p>${need} <a href="#a-applications">${T('টিচার আবেদন খুলুন', 'Open teacher applications')}</a></p></div></div>` : '';
-    return note + noTeacher + draw();
+    const warn = NOTES[sec] ? `<div class="alert warn"><div><p><b>${T(NOTES[sec][0], NOTES[sec][1])}</b></p></div></div>` : '';
+    return (sec === 'declog' ? '' : note) + warn + noTeacher + draw();
   };
 
+  PX.realAdmin = () => !!(A.user && A.role === 'admin');
   PX.adminSync = { handles, allowed, enter, render, ready };
 })();

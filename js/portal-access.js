@@ -32,7 +32,13 @@
     const segs = SEGS.map(s => UI.card(T(s.bn, s.en), `<div class="tbl-w"><table class="ptbl mx acc">${head}<tbody>
       <tr class="seg-all"><td><b>${T('এই সেগমেন্টের সবকিছু', 'Whole segment')}</b></td>${ks.map(k => k === 'super' ? `<td>${UI.chip(lab(2), 'ok')}</td>` : `<td><select data-pc="permseg" data-k="${k}" data-seg="${s.k}" aria-label="${T('সবকিছু', 'All')}"><option value="">${T('একসাথে সেট…', 'Set all…')}</option><option value="0">${T('নেই', 'None')}</option><option value="1">${T('রিড', 'Read')}</option><option value="2">${T('রিড + রাইট', 'Read + Write')}</option></select></td>`).join('')}</tr>
       ${s.mods.map(m => `<tr><td>${T(m[1], m[2])}</td>${ks.map(k => k === 'super' ? `<td>${UI.chip(lab(2), 'ok')}</td>` : `<td>${sel(DB.levels[k].perms[m[0]] || 0, `data-pc="perm2" data-k="${k}" data-p="${m[0]}"`)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`)).join('');
-    return intro + segs;
+    if (!(PX.realAdmin && PX.realAdmin())) return intro + segs;
+    /* for a real admin the table only informs: the server decides access, so nothing here can be changed */
+    const fixed = UI.card(T('অ্যাক্সেস কন্ট্রোল (শুধু দেখার জন্য)', 'Access control (view only)'), `<p>${T('কোন লেভেল কী দেখতে ও বদলাতে পারে, তার ছক। আসল অনুমতি সার্ভারে ঠিক করা আছে, তাই এখান থেকে বদলানো যায় না। কাউকে অ্যাডমিন বানানো বা তার লেভেল বদলানো মালিক Supabase থেকে করেন।', 'What each level can see and change. The real permissions are enforced by the server, so they cannot be changed here. The owner makes someone an admin, or changes a level, in Supabase.')}</p>`);
+    const box = document.createElement('template'); box.innerHTML = segs;
+    box.content.querySelectorAll('tr.seg-all').forEach(x => x.remove());
+    box.content.querySelectorAll('select[data-pc="perm2"]').forEach(x => { const s = document.createElement('span'); s.innerHTML = UI.chip(lab(DB.levels[x.dataset.k].perms[x.dataset.p] || 0), ''); x.replaceWith(s.firstChild); });
+    return fixed + box.innerHTML;
   };
   PX.CHG.perm2 = el => { if (el.dataset.k === 'super') return; DB.levels[el.dataset.k].perms[el.dataset.p] = +el.value; PX.toast(T('অ্যাক্সেস হালনাগাদ হয়েছে', 'Access updated')); PX.refresh(); };
   PX.CHG.permseg = el => {

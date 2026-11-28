@@ -52,8 +52,20 @@ const sitePart = (v, p) => {
 };
 const block = obj({ h: str(160), sub: str(200), p: str(30000), img: image });
 
+/* a built-in item that the admin deleted is kept as { id, removed: true } so that it does not come back */
+const orRemoved = shape => { const full = obj(shape), gone = obj({ id, removed: one([true]) }); return (v, p) => (v && v.removed === true ? gone(v, p) : full(v, p)); };
+/* extra rule across fields: returns the name of the wrong field, or '' */
+const rule = (shape, test) => (v, p) => { const out = obj(shape)(v, p), bad = test(out); return bad ? fail(p + '.' + bad) : out; };
+const CODE = (v, p) => (typeof v === 'string' && /^[A-Z0-9_-]{2,30}$/.test(v) ? v : fail(p));
+const scope = (v, p) => (typeof v === 'string' && (v === '' || /^([tb]:)?[A-Za-z0-9_-]{1,80}$/.test(v)) ? v : fail(p));
+const coupon = rule({ id: CODE, code: CODE, type: one(['pct', 'flat']), v: num(1, 1e7), scope, by: id, active: bool, uses: int(0, 1e7), limit: int(1, 1e7), expiry: date },
+  x => (x.code !== x.id ? 'code' : x.type === 'pct' && x.v > 100 ? 'v' : ''));
+const referral = rule({ id: one(['s', 't']), type: one(['pct', 'fixed']), v: num(0, 1e7) }, x => (x.type === 'pct' && x.v > 100 ? 'v' : ''));
+const LEVEL = one(['super', 'accounts', 'academic', 'dev']);
+
 /* who may see (read) and change (write) each collection; follows the admin levels in the panel */
 const ACADEMIC = ['super', 'academic'], CONTENT_R = ['super', 'academic', 'dev'], DEV = ['super', 'dev'];
+const SUPER = ['super'], PRICE_R = ['super', 'accounts', 'dev'];
 const C = {
   programs: { read: ACADEMIC, write: ACADEMIC, canDelete: false, shape: obj({ id, code: str(20, 1), bn: str(160, 1), en: str(160, 1), s: two(60), d: two(2000), thumb: opt(image), video: opt(link), hidden: opt(bool) }) },
   course_types: { read: ACADEMIC, write: ACADEMIC, canDelete: false, shape: obj({ id, bn: str(60, 1), en: str(60, 1), seats: int(1, 100), on: bool, base: opt(bool) }) },
@@ -65,6 +77,15 @@ const C = {
   reviews: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, by: one(['a', 's']), name: two(120), from: two(160), course: str(80), teacher: id, rating: int(1, 5), text: two(3000), date, photo: opt(image) }) },
   blog_posts: { read: CONTENT_R, write: DEV, canDelete: true, shape: obj({ id, by: one(['a', 's', 't']), author: str(120), status: one(['pending', 'published', 'rejected', 'draft', 'withdrawn']), date, title: str(140, 1), topic: str(200, 1), cat: id, cover: opt(image), note: opt(str(1000)), postId: opt(str(80)), blocks: arr(block, 0, 30) }) },
   site: { read: DEV, write: DEV, canDelete: false, shape: sitePart },
+  policies: { read: DEV, write: DEV, canDelete: true, shape: orRemoved({ id, title: str(200, 1), body: str(20000, 1), aud: arr(one(['student', 'teacher']), 1, 2), date }) },
+  badges: { read: DEV, write: DEV, canDelete: true, shape: orRemoved({ id, aud: one(['student', 'teacher']), name: str(60, 1), desc: str(200), metric: one(['courses', 'quizzes', 'reviews', 'blogs', 'students', 'rating', 'exp']), target: num(0.1, 1e9), color, icon: one(['star', 'trophy', 'book', 'heart', 'bolt', 'crown']), img: image, on: bool }) },
+  coupons: { read: PRICE_R, write: SUPER, canDelete: false, shape: coupon },
+  referral: { read: PRICE_R, write: SUPER, canDelete: false, shape: referral },
+  settings: { read: DEV, write: DEV, canDelete: false, shape: obj({ id: one(['general']), share: num(0, 100), channels: obj({ cash: bool, bkash: bool, ssl: bool }) }) },
+  /* only the non-secret switches of the payment gateway: keys and passwords stay on the server and have no field here */
+  gateway: { read: DEV, write: DEV, canDelete: false, shape: obj({ id: one(['eps']), on: bool, def: bool, bn: str(80, 1), en: str(80, 1) }) },
+  /* a staff directory only: it creates no login and grants no access (real access is profiles.role / admin_level) */
+  staff: { read: SUPER, write: SUPER, canDelete: false, shape: obj({ id, name: str(120, 1), role: str(120, 1), level: LEVEL, email: str(200, 3), active: bool }) },
 };
 
 const MAX_BYTES = 1400000;   /* one record; the database refuses more than 1.5 MB */

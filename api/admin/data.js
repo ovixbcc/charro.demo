@@ -2,13 +2,29 @@
    GET  /api/admin/data?c=courses&from=0           -> { ok, rows:[{id,data,version}], total, next }
    POST /api/admin/data { ops:[{op:'create'|'update'|'delete', c, id, data, version, reason}] }
         -> { ok:true, done:[{c,id,version}] }  |  { ok:false, code:'CONFLICT'|'BAD_DATA'|..., done:[...] }   (stops at the first failure)
-   "delete" only hides the record. Every write is copied to admin_history by a database trigger. */
+   "delete" only hides the record. Every write is copied to admin_history by a database trigger.
+   GET  /api/admin/data?history=1   -> the decision log: the latest changes (who, when, what, why), without the saved data itself.
+        Only levels that may open the settings, and only for collections they may read. */
 const SB = require('./../_sb');
 const { requireRole } = require('./../_auth');
 const { C, check, has, ID } = require('./_collections');
 const PAGE = 20, PAGE_BYTES = 3000000, MAX_OPS = 25, ALL = ['super', 'accounts', 'academic', 'dev'];
 const int = (v, d) => { const n = parseInt(v, 10); return isFinite(n) && n >= 0 ? n : d; };
 const key = (c, id) => 'admin_records?collection=eq.' + c + '&id=eq.' + id;
+const HISTORY = ['super', 'dev'], LAST = 100;
+
+/* a short readable name of a record, from the few fields asked from the database */
+const word = v => { if (v && v.charAt(0) === '{') { try { const o = JSON.parse(v); return String(o.bn || o.en || ''); } catch (e) { return ''; } } return v || ''; };
+const history = async (res, level) => {
+  const names = Object.keys(C).filter(c => C[c].read.includes(level));
+  const rows = await SB.rest('admin_history?collection=in.(' + names.join(',') + ')&select=id,collection,record_id,action,reason,by_user,at,t:data->>title,n:data->>name,c:data->>code,b:data->>bn,gone:data->>removed&order=id.desc&limit=' + LAST);
+  if (rows === null) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
+  const ids = [...new Set(rows.map(r => r.by_user).filter(x => /^[0-9a-f-]{36}$/i.test(x || '')))];
+  const people = ids.length ? await SB.rest('profiles?id=in.(' + ids.join(',') + ')&select=id,full_name,email') : [];
+  if (people === null) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
+  const who = {}; people.forEach(p => { who[p.id] = p.full_name || p.email || ''; });
+  res.status(200).json({ ok: true, next: null, rows: rows.map(r => ({ id: String(r.id), data: { id: String(r.id), c: r.collection, record: r.record_id, title: String(word(r.t) || word(r.n) || r.b || r.c || '').slice(0, 200), action: r.gone === 'true' ? 'delete' : r.action, reason: r.reason || '', by: who[r.by_user] || '', at: r.at } })) });
+};
 
 const apply = async (o, userId) => {
   const stamp = { updated_by: userId, updated_at: new Date().toISOString(), last_reason: o.reason || null };
@@ -37,6 +53,7 @@ module.exports = async (req, res) => {
   const allowed = (c, how) => C[c][how].includes(who.level);
 
   if (req.method === 'GET') {
+    if (req.query && req.query.history) return HISTORY.includes(who.level) ? history(res, who.level) : fail(403, 'FORBIDDEN');
     const c = req.query && req.query.c, from = int(req.query && req.query.from, 0);
     if (!has(c)) return fail(400, 'BAD_COLLECTION');
     if (!allowed(c, 'read')) return fail(403, 'FORBIDDEN');
