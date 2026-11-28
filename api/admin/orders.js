@@ -12,14 +12,18 @@ const summary = async (level, res) => {
   const out = { ok: true, money: null, students: null, teachers: null, applications: null };
   const count = async path => { const r = await SB.restPage(path, 0, 0); if (!r) throw new Error('db'); return r.total; };
   try {
-    if (MONEY.includes(level)) {
-      const paid = await SB.restPage('orders?status=eq.SUCCESS&sandbox=eq.false&select=amount', 0, 999);
-      const recent = await SB.restPage('orders?select=*&order=created_at.desc', 0, 4);
+    const jobs = [];   /* run side by side so the dashboard opens quickly */
+    if (MONEY.includes(level)) jobs.push(Promise.all([
+      SB.restPage('orders?status=eq.SUCCESS&sandbox=eq.false&select=amount', 0, 999),
+      SB.restPage('orders?select=*&order=created_at.desc', 0, 4),
+      count('orders?status=eq.PENDING&sandbox=eq.false&select=order_id'),
+    ]).then(([paid, recent, pending]) => {
       if (!paid || !recent) throw new Error('db');
-      out.money = { gross: paid.rows.reduce((a, o) => a + Number(o.amount || 0), 0), paid: paid.total, partial: paid.total > paid.rows.length, pending: await count('orders?status=eq.PENDING&sandbox=eq.false&select=order_id'), recent: recent.rows.map(row) };
-    }
-    if (PEOPLE.includes(level)) { out.students = await count('profiles?role=eq.student&select=id'); out.teachers = await count('profiles?role=eq.teacher&select=id'); }
-    if (APPS.includes(level)) out.applications = await count('teacher_applications?review_status=eq.pending&select=id');
+      out.money = { gross: paid.rows.reduce((a, o) => a + Number(o.amount || 0), 0), paid: paid.total, partial: paid.total > paid.rows.length, pending, recent: recent.rows.map(row) };
+    }));
+    if (PEOPLE.includes(level)) jobs.push(count('profiles?role=eq.student&select=id').then(n => { out.students = n; }), count('profiles?role=eq.teacher&select=id').then(n => { out.teachers = n; }));
+    if (APPS.includes(level)) jobs.push(count('teacher_applications?review_status=eq.pending&select=id').then(n => { out.applications = n; }));
+    await Promise.all(jobs);
   } catch (e) { return res.status(503).json({ ok: false, code: 'DB_ERROR' }); }
   res.status(200).json(out);
 };
