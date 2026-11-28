@@ -73,4 +73,6 @@ const signDownload = async (bucket, path, secs) => {
     return base + '/storage/v1' + (u.startsWith('/') ? u : '/' + u);
   } catch (e) { console.error('Supabase sign download error', String(e.message || e)); return null; }
 };
-module.exports = { rest, restPage, signDownload, on, insertOrder, updateOrder, verifyUser, insertRow, signUpload, ev };
+/* Update rows (service key). true / false / null (not configured). */
+const patchRows = (path, patch) => call('PATCH', path, patch);
+module.exports = { patchRows, rest, restPage, signDownload, on, insertOrder, updateOrder, verifyUser, insertRow, signUpload, ev };

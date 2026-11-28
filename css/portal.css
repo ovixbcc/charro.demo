@@ -322,6 +322,11 @@ fieldset { min-width: 0; }
 .adm-files { display: grid; gap: .5rem; margin: .4rem 0 0; padding: 0; list-style: none; }
 .adm-files li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .5rem .7rem; border: 1.5px solid var(--line); border-radius: 10px; }
 .adm-files li span { min-width: 0; overflow-wrap: anywhere; }
+.adm-decide { margin-top: 1.1rem; padding-top: .9rem; border-top: 1.5px solid var(--line); display: grid; gap: .7rem; }
+.adm-decide p { margin: 0; overflow-wrap: anywhere; }
+.adm-warn { color: var(--bad); }
+.adm-confirm { justify-content: flex-end; margin-top: 1.1rem; }
+.m-box p { overflow-wrap: anywhere; }
 .chip-s { display: inline-block; padding: .1rem .6rem; border-radius: 99px; font-size: .8rem; font-weight: 600; background: #F0ECF8; color: #4B3F72; white-space: nowrap; }
 .chip-s.ok { background: #E3FBF5; color: #0B5A43; } .chip-s.warn { background: #FFF4D6; color: #7A5600; } .chip-s.bad { background: #FDECEC; color: #8F1D22; }
 @media (max-width: 720px) { .adm-count { margin-left: 0; width: 100%; } .adm-app-r { width: 100%; justify-content: space-between; } }

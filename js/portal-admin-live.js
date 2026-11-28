@@ -19,9 +19,10 @@
 
   const S = { students: { q: '', page: 1, size: 20, data: null, loading: false, err: '', open: {} }, teachers: { page: 1, size: 20, data: null, loading: false, err: '', open: {} } };
 
-  const api = async path => {
+  const api = async (path, body) => {
     const tk = await A.token(); if (!tk) return { status: 401, j: null };
-    try { const r = await fetch(path, { headers: { Authorization: 'Bearer ' + tk }, cache: 'no-store' }); let j = null; try { j = await r.json(); } catch (e) {} return { status: r.status, j }; }
+    const h = { Authorization: 'Bearer ' + tk }; if (body) h['Content-Type'] = 'application/json';
+    try { const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: h, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }); let j = null; try { j = await r.json(); } catch (e) {} return { status: r.status, j }; }
     catch (e) { return { status: 0, j: null }; }
   };
   const errOf = st => (st === 403 ? 'forbidden' : st === 401 ? 'login' : 'load');
@@ -74,12 +75,49 @@
   const kv = (k, v) => `<div><dt>${k}</dt><dd>${v == null || v === '' ? '—' : v}</dd></div>`;
   const kb = n => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 
+  const roleName = r => ({ student: T('শিক্ষার্থী', 'Student'), teacher: T('টিচার', 'Teacher'), admin: T('অ্যাডমিন', 'Admin'), institution: T('প্রতিষ্ঠান', 'Institution') }[r] || r);
+  /* what approving would do for the account that sent this application */
+  const accNote = a => (!a.account
+    ? T('আবেদনটি লগইন ছাড়া জমা হয়েছে। অনুমোদন করলেও কোনো অ্যাকাউন্ট টিচার হবে না।', 'This application was sent without logging in. Approving it will not make any account a teacher.')
+    : T('যে অ্যাকাউন্ট থেকে জমা হয়েছে: ', 'Sent from the account: ') + a.account.email + ' (' + roleName(a.account.role) + ')');
+  const decideBar = a => `<div class="adm-decide"><p class="${a.account ? 'mute' : 'adm-warn'}">${esc(accNote(a))}</p><div class="btns">${a.review !== 'approved' ? `<button class="btn btn-p btn-sm" type="button" data-ad="ask" data-d="approved" data-id="${esc(a.id)}">${T('অনুমোদন করুন', 'Approve')}</button>` : ''}${a.review !== 'rejected' ? `<button class="btn btn-o btn-sm" type="button" data-ad="ask" data-d="rejected" data-id="${esc(a.id)}">${T('বাতিল করুন', 'Reject')}</button>` : ''}</div></div>`;
+
+  const askDecision = (id, d) => {
+    const a = S.teachers.data && S.teachers.data.applications.rows.find(x => x.id === id); if (!a) return;
+    const ok = d === 'approved', acc = a.account;
+    let effect;
+    if (ok) effect = !acc ? accNote(a) : acc.role === 'student' ? T(acc.email + ' অ্যাকাউন্টটি শিক্ষার্থী থেকে টিচার হবে। তিনি আর শিক্ষার্থী ড্যাশবোর্ড দেখবেন না।', 'The account ' + acc.email + ' will change from student to teacher. It will no longer see the student dashboard.') : T('অ্যাকাউন্টের ভূমিকা (' + roleName(acc.role) + ') বদলাবে না।', 'The account role (' + roleName(acc.role) + ') will not change.');
+    else effect = acc && acc.role === 'teacher' && a.review === 'approved' ? T(acc.email + ' অ্যাকাউন্টের টিচার ভূমিকা তুলে নেওয়া হবে (অন্য কোনো অনুমোদিত আবেদন না থাকলে)।', 'The teacher role of ' + acc.email + ' will be removed (unless another approved application exists).') : T('আবেদনটি বাতিল হিসেবে চিহ্নিত হবে। কিছু মুছে যাবে না।', 'The application will be marked as rejected. Nothing is deleted.');
+    PX.modal(ok ? T('আবেদন অনুমোদন করবেন?', 'Approve this application?') : T('আবেদন বাতিল করবেন?', 'Reject this application?'),
+      `<p><b>${esc(a.name)}</b> · ${esc(a.ref)}</p><p>${esc(effect)}</p><div class="btns adm-confirm"><button class="btn btn-o" type="button" data-pa="close">${T('ফিরে যান', 'Go back')}</button><button class="btn btn-p" type="button" data-ad="decide" data-d="${d}" data-id="${esc(a.id)}">${ok ? T('হ্যাঁ, অনুমোদন করুন', 'Yes, approve') : T('হ্যাঁ, বাতিল করুন', 'Yes, reject')}</button></div>`);
+  };
+
+  const RESULT = {
+    granted: ['অ্যাকাউন্টটি এখন টিচার।', 'The account is now a teacher.'],
+    already: ['অ্যাকাউন্টটি আগে থেকেই টিচার।', 'The account was already a teacher.'],
+    removed: ['অ্যাকাউন্টের টিচার ভূমিকা তুলে নেওয়া হয়েছে।', 'The teacher role was removed from the account.'],
+    still: ['অন্য অনুমোদিত আবেদন থাকায় অ্যাকাউন্টটি টিচার থাকল।', 'The account stays a teacher because another application is approved.'],
+    kept: ['অ্যাকাউন্টের ভূমিকা বদলায়নি।', 'The account role was not changed.'],
+    nolink: ['কোনো অ্যাকাউন্ট যুক্ত নেই, তাই কারও ভূমিকা বদলায়নি।', 'No account is linked, so no role changed.'],
+    unchanged: ['কারও ভূমিকা বদলায়নি।', 'No role changed.'],
+  };
+  const decide = async (btn, id, d) => {
+    if (S.teachers.saving) return; S.teachers.saving = true; btn.disabled = true;
+    const r = await api('/api/admin/teachers', { id, decision: d });
+    S.teachers.saving = false; PX.closeModal();
+    if (r.status === 200 && r.j && r.j.ok) {
+      const m = RESULT[r.j.account] || RESULT.unchanged;
+      A.notify((d === 'approved' ? T('অনুমোদিত। ', 'Approved. ') : T('বাতিল করা হয়েছে। ', 'Rejected. ')) + T(m[0], m[1]), false);
+    } else A.notify(r.status === 403 ? T('এই কাজের অনুমতি নেই।', 'You are not allowed to do this.') : r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'), true);
+    S.teachers.data = null; S.teachers.err = ''; PX.refresh();   /* always show what the database says now */
+  };
+
   const appCard = a => {
     const open = !!S.teachers.open[a.id];
     const head = `<div class="adm-app-h"><div><b>${esc(a.name)}</b><small>${esc(a.ref)} · ${esc(a.email)} · ${dt(a.at)}</small></div><div class="adm-app-r">${revChip(a.review)}<button class="btn btn-o btn-sm" type="button" data-ad="toggle" data-k="teachers" data-id="${esc(a.id)}" aria-expanded="${open}">${open ? T('লুকান', 'Hide') : T('বিস্তারিত', 'Details')} ${open ? '▴' : '▾'}</button></div></div>`;
     if (!open) return `<div class="card adm-app">${head}</div>`;
     const files = a.files.length ? a.files.map(f => `<li><span><b>${esc(FL[f.key] || f.key)}</b> · ${esc(f.name)} <small>${kb(f.size)}</small></span><button class="btn btn-o btn-sm" type="button" data-ad="file" data-path="${esc(f.path)}">${T('খুলুন', 'Open')}</button></li>`).join('') : `<li class="mute">${T('কোনো ফাইল নেই', 'No files')}</li>`;
-    return `<div class="card adm-app">${head}<dl class="adm-kv">${kv(T('আবেদন নম্বর', 'Application ID'), esc(a.ref))}${kv(T('নাম', 'Full name'), esc(a.name))}${kv(T('মোবাইল', 'Mobile'), esc(a.phone))}${kv(T('ইমেইল', 'Email'), esc(a.email))}${kv(T('জেলা', 'District'), esc(a.district))}${kv(T('প্রতিষ্ঠান', 'Institution'), esc(a.institution))}${kv(T('বিভাগ', 'Department'), esc(a.dept))}${kv(T('অবস্থা (শিক্ষা)', 'Status'), esc(stat(a.status)))}${kv(T('বর্ষ / সাল', 'Year'), esc(a.year))}${kv(T('বিষয়', 'Subjects'), esc((a.subjects || []).map(subj).join(', ')))}${kv(T('প্রোগ্রাম', 'Programs'), esc((a.programs || []).map(prog).join(', ')))}${kv(T('ক্লাসের ধরন', 'Class formats'), esc((a.formats || []).join(', ')))}${kv(T('অভিজ্ঞতা (বছর)', 'Experience (years)'), a.experience == null ? '' : num(a.experience))}${kv(T('ভিডিও লিংক', 'Video link'), a.video ? `<a href="${esc(a.video)}" target="_blank" rel="noopener noreferrer">${esc(a.video)}</a>` : '')}${kv(T('রেফারেল কোড', 'Referral code'), esc(a.referral))}${kv(T('জমার সময়', 'Submitted'), dt(a.at))}${kv(T('অবস্থা', 'Review status'), revChip(a.review))}</dl><h4>${T('পরিচিতি', 'Bio')}</h4><p class="adm-bio">${esc(a.bio)}</p><h4>${T('ফাইল (৬০ সেকেন্ডের লিংক)', 'Files (60-second links)')}</h4><ul class="adm-files">${files}</ul></div>`;
+    return `<div class="card adm-app">${head}<dl class="adm-kv">${kv(T('আবেদন নম্বর', 'Application ID'), esc(a.ref))}${kv(T('নাম', 'Full name'), esc(a.name))}${kv(T('মোবাইল', 'Mobile'), esc(a.phone))}${kv(T('ইমেইল', 'Email'), esc(a.email))}${kv(T('জেলা', 'District'), esc(a.district))}${kv(T('প্রতিষ্ঠান', 'Institution'), esc(a.institution))}${kv(T('বিভাগ', 'Department'), esc(a.dept))}${kv(T('অবস্থা (শিক্ষা)', 'Status'), esc(stat(a.status)))}${kv(T('বর্ষ / সাল', 'Year'), esc(a.year))}${kv(T('বিষয়', 'Subjects'), esc((a.subjects || []).map(subj).join(', ')))}${kv(T('প্রোগ্রাম', 'Programs'), esc((a.programs || []).map(prog).join(', ')))}${kv(T('ক্লাসের ধরন', 'Class formats'), esc((a.formats || []).join(', ')))}${kv(T('অভিজ্ঞতা (বছর)', 'Experience (years)'), a.experience == null ? '' : num(a.experience))}${kv(T('ভিডিও লিংক', 'Video link'), a.video ? `<a href="${esc(a.video)}" target="_blank" rel="noopener noreferrer">${esc(a.video)}</a>` : '')}${kv(T('রেফারেল কোড', 'Referral code'), esc(a.referral))}${kv(T('জমার সময়', 'Submitted'), dt(a.at))}${kv(T('অবস্থা', 'Review status'), revChip(a.review))}</dl><h4>${T('পরিচিতি', 'Bio')}</h4><p class="adm-bio">${esc(a.bio)}</p><h4>${T('ফাইল (৬০ সেকেন্ডের লিংক)', 'Files (60-second links)')}</h4><ul class="adm-files">${files}</ul>${decideBar(a)}</div>`;
   };
 
   const teachersView = () => {
@@ -88,7 +126,7 @@
     if (s.err) return errView('teachers', s);
     const d = s.data; if (!d) return `<div class="card adm-msg">${T('লোড হচ্ছে…', 'Loading…')}</div>`;
     const apps = d.applications.rows.length ? d.applications.rows.map(appCard).join('') + pager('teachers', { page: d.page, size: d.size, total: d.applications.total }) : msg(T('এখনও কোনো টিচার আবেদন আসেনি', 'No teacher applications yet'), T('"টিচার হন" ফর্মে কেউ আবেদন করলে এখানে দেখা যাবে।', 'Applications submitted through the "Become a teacher" form will appear here.'));
-    const tch = d.teachers.rows.length ? `<div class="card"><div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('নাম', 'Name')}</th><th>${T('ইমেইল', 'Email')}</th><th>${T('যোগ দিয়েছেন', 'Joined')}</th></tr></thead><tbody>${d.teachers.rows.map(t => `<tr><td><b>${esc(t.name || '—')}</b></td><td>${esc(t.email)}</td><td>${dd(t.joined)}</td></tr>`).join('')}</tbody></table></div></div>` : msg(T('এখনও কোনো অনুমোদিত টিচার নেই', 'No approved teachers yet'), T('অনুমোদনের সুবিধা পরের ধাপে আসবে।', 'Approval will be added in the next phase.'));
+    const tch = d.teachers.rows.length ? `<div class="card"><div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('নাম', 'Name')}</th><th>${T('ইমেইল', 'Email')}</th><th>${T('যোগ দিয়েছেন', 'Joined')}</th></tr></thead><tbody>${d.teachers.rows.map(t => `<tr><td><b>${esc(t.name || '—')}</b></td><td>${esc(t.email)}</td><td>${dd(t.joined)}</td></tr>`).join('')}</tbody></table></div></div>` : msg(T('এখনও কোনো অনুমোদিত টিচার নেই', 'No approved teachers yet'), T('আবেদনের বিস্তারিত খুলে অনুমোদন করলে এখানে দেখা যাবে।', 'Open an application and approve it to see the teacher here.'));
     return `<div class="adm-bar"><span class="adm-count">${T('মোট আবেদন', 'Total applications')}: <b>${num(d.applications.total)}</b> · ${T('অনুমোদিত টিচার', 'Approved teachers')}: <b>${num(d.teachers.total)}</b></span></div><h3 class="adm-h">${T('টিচার আবেদন', 'Teacher applications')}</h3>${apps}<h3 class="adm-h">${T('অনুমোদিত টিচার', 'Approved teachers')}</h3>${tch}`;
   };
 
@@ -121,6 +159,8 @@
     else if (a === 'retry') { s.data = null; s.err = ''; PX.refresh(); }
     else if (a === 'page') { const p = parseInt(b.dataset.p, 10); if (p >= 1) { s.page = p; s.data = null; s.open = {}; PX.refresh(); window.scrollTo(0, 0); } }
     else if (a === 'toggle') { s.open[b.dataset.id] = !s.open[b.dataset.id]; PX.refresh(); }
+    else if (a === 'ask') askDecision(b.dataset.id, b.dataset.d);
+    else if (a === 'decide') decide(b, b.dataset.id, b.dataset.d);
     else if (a === 'file') {
       const w = window.open('', '_blank');   /* opened first so the browser does not block the pop-up */
       const r = await api('/api/admin/file?path=' + encodeURIComponent(b.dataset.path));
@@ -128,6 +168,7 @@
       else { if (w) w.close(); A.notify(r.status === 403 ? T('এই ফাইল দেখার অনুমতি নেই।', 'You are not allowed to open this file.') : T('ফাইল খোলা যায়নি। আবার চেষ্টা করুন।', 'Could not open the file. Please try again.')); }
     }
   });
+  window.addEventListener('hashchange', () => { if (document.getElementById('pmodal')) PX.closeModal(); });
   /* sign-out or user change: drop everything that was loaded */
   window.addEventListener('chauth', () => { if (!A.user || A.role !== 'admin') { ['students', 'teachers'].forEach(k => { S[k].data = null; S[k].err = ''; S[k].open = {}; S[k].page = 1; }); S.students.q = ''; } });
 })();
