@@ -1256,6 +1256,14 @@
   function setPick(k, v) { F[k] = v; const ch = $('#chips'); if (ch) ch.innerHTML = chips(); const s = $('#f-' + k); if (s) s.value = v; }
 
   document.addEventListener('click', e => {
+    const rc = e.target.closest && e.target.closest('[data-rcopy]');
+    if (rc) {
+      const txt = rc.getAttribute('data-rcopy') || '', old = rc.textContent;
+      const done = () => { rc.textContent = lang === 'bn' ? 'কপি হয়েছে ✓' : 'Copied ✓'; setTimeout(() => { rc.textContent = old; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => {});
+      else { try { const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); } catch (x) {} }
+      return;
+    }
     const gf = e.target.closest('[data-go-filter]');
     if (gf) {
       const k = gf.dataset.goFilter, pg = gf.dataset.prog;

@@ -160,6 +160,16 @@
         `<form data-tlp="1">${prev}${UI.fi({ name: 'video', label: T('ইউটিউব ভিডিও লিংক', 'YouTube video link'), val: p.video, ph: 'https://youtu.be/…' })}${UI.fi({ name: 'bio', label: T('পরিচিতি (বায়ো)', 'About you (bio)'), rows: 4, val: p.bio })}<div class="fld"><small class="err" data-tlpe role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('সংরক্ষণ', 'Save')}</button></div></form>`);
   };
 
+  /* Refer & Earn card (shared by the teacher coupons tab and the student referral tab via PX.referCard) */
+  PX.referCard = code => {
+    const link = location.origin + '/#courses?ref=' + encodeURIComponent(code || '');
+    const share = T('ছাত্র.com-এ আমার রেফারেল কোড দিয়ে কোর্স কিনে ছাড় পাও! কোড: ', 'Use my ছাত্র.com referral code for a discount on your course! Code: ') + (code || '') + ' — ' + link;
+    return UI.card(T('রেফার করে আয় করুন (Refer & Earn)', 'Refer & Earn'), !code
+      ? `<p class="mute">${T('আপনার কোড তৈরি হচ্ছে… একটু পর আবার দেখুন।', 'Your code is being created… check again shortly.')}</p>`
+      : `<p class="soft">${T('আপনার রেফারেল কোড বন্ধুদের শেয়ার করুন। কেউ এই কোড দিয়ে কোর্স কিনলে সে ছাড় পাবে, আর আপনি বোনাস পাবেন (শীঘ্রই চালু হচ্ছে)।', 'Share your referral code. When someone buys a course with it they get a discount, and you earn a bonus (coming soon).')}</p>
+        <div class="refbox"><div class="refcode">${esc(code)}</div><button type="button" class="btn btn-o btn-sm" data-rcopy="${esc(code)}">${T('কোড কপি', 'Copy code')}</button><button type="button" class="btn btn-p btn-sm" data-rcopy="${esc(share)}">${T('শেয়ার মেসেজ কপি', 'Copy share message')}</button></div>
+        <p class="mute sm refshare">${T('শেয়ার লিংক', 'Share link')}: <span class="reflink">${esc(link)}</span></p>`);
+  };
   const couponsView = () => {
     const r = need(); if (r.html) return r.html; const d = r.d;
     const cs = d.courses || [], coupons = d.coupons || [];
@@ -173,7 +183,7 @@
     const list = coupons.length
       ? UI.tbl([T('কোড', 'Code'), T('ছাড়', 'Off'), T('কোর্স', 'Course'), T('ব্যবহার', 'Used'), T('মেয়াদ', 'Expiry'), T('অবস্থা', 'Status')], coupons.map(c => [`<b>${esc(c.code)}</b>`, c.type === 'pct' ? n(c.v) + '%' : '৳' + n(c.v), scopeLabel(c.scope), n(c.uses || 0) + '/' + n(c.limit), fd(c.expiry), stChip(c.status) + (c.status === 'rejected' && c.reason ? `<small class="soft"> ${esc(c.reason)}</small>` : '')]))
       : UI.empty(T('এখনো কোনো কুপন নেই।', 'No coupons yet.'));
-    return form + UI.card(T('আমার কুপন', 'My coupons'), list) + `<p class="soft">${T('টিচারের কুপন অ্যাডমিন অনুমোদন দিলে তবেই চেকআউটে কাজ করবে। আপনি শুধু নিজের কোর্সেই কুপন দিতে পারবেন।', 'A teacher coupon works at checkout only after an admin approves it. You can only make a coupon for your own courses.')}</p>`;
+    return PX.referCard(d.refcode) + form + UI.card(T('আমার কুপন', 'My coupons'), list) + `<p class="soft">${T('টিচারের কুপন অ্যাডমিন অনুমোদন দিলে তবেই চেকআউটে কাজ করবে। আপনি শুধু নিজের কোর্সেই কুপন দিতে পারবেন।', 'A teacher coupon works at checkout only after an admin approves it. You can only make a coupon for your own courses.')}</p>`;
   };
 
   /* Bangladesh scheduled commercial banks (state-owned, private conventional & Islami, specialised and foreign) */

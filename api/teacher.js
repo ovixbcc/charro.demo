@@ -9,6 +9,7 @@
 const { requireRole } = require('./_auth');
 const SRV = require('../server/teacher');
 const SUP = require('../server/support');
+const REF = require('../server/referral');
 const { ID } = require('./admin/_collections');
 
 module.exports = async (req, res) => {
@@ -19,8 +20,8 @@ module.exports = async (req, res) => {
 
   if (req.method === 'GET') {
     try {
-      const [requests, courses, profile, coupons, payout, payoutReqs, notices, tickets] = await Promise.all([SRV.myRequests(who.user.id), SRV.myCourses(who.user.id), SRV.myProfile(who.user.id), SRV.myCoupons(who.user.id), SRV.myPayout(who.user.id), SRV.myPayoutReqs(who.user.id), SRV.myNotices(who.user.id), SUP.myTickets(who.user.id)]);
-      return res.status(200).json({ ok: true, teacher: { id: who.user.id, name: who.user.name || who.user.email || '' }, requests, courses: courses.map(c => c.data), profile, coupons, payout, payoutReqs, notices, tickets });
+      const [requests, courses, profile, coupons, payout, payoutReqs, notices, tickets, refcode] = await Promise.all([SRV.myRequests(who.user.id), SRV.myCourses(who.user.id), SRV.myProfile(who.user.id), SRV.myCoupons(who.user.id), SRV.myPayout(who.user.id), SRV.myPayoutReqs(who.user.id), SRV.myNotices(who.user.id), SUP.myTickets(who.user.id), REF.getOrCreateCode(who.user.id, 't', who.user.name || who.user.email || '').catch(() => null)]);
+      return res.status(200).json({ ok: true, teacher: { id: who.user.id, name: who.user.name || who.user.email || '' }, requests, courses: courses.map(c => c.data), profile, coupons, payout, payoutReqs, notices, tickets, refcode: (refcode && refcode.id) || '' });
     } catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
   }
 

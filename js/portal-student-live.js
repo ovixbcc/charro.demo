@@ -41,6 +41,18 @@
   const orig = PX.sec.s.support;
   PX.sec.s.support = (...a) => isLive() ? supportView() : (orig ? orig(...a) : '');
 
+  /* Refer & Earn: the student's own referral code (same card as the teacher's, via PX.referCard) */
+  const R = { code: null, loading: false };
+  const loadRef = async () => {
+    if (R.loading || R.code) return; R.loading = true;
+    const r = await api('/api/me?inbox=refcode'); R.loading = false;
+    if (r.status === 200 && r.j && r.j.ok) R.code = r.j.refcode || '';
+    if (/^#s-refer/.test(location.hash) && PX.refresh) PX.refresh();
+  };
+  const referView = () => { if (!R.code && !R.loading) setTimeout(loadRef, 0); return PX.referCard ? PX.referCard(R.code) : ''; };
+  const origRefer = PX.sec.s.refer;
+  PX.sec.s.refer = (...a) => isLive() ? referView() : (origRefer ? origRefer(...a) : '');
+
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-sl="retry"]'); if (b && isLive()) { S.data = null; S.err = ''; load(); } });
   document.addEventListener('submit', async e => {
     if (!(isLive() && /^#s-support/.test(location.hash))) return;
@@ -65,5 +77,5 @@
       else if (PX.toast) PX.toast((r.j && r.j.code) === 'CLOSED' ? T('টিকিটটি সমাধান হয়ে গেছে।', 'This ticket is already closed.') : T('পাঠানো যায়নি। আবার চেষ্টা করুন।', 'Could not send. Please try again.'));
     }
   });
-  window.addEventListener('chauth', () => { S.data = null; S.err = ''; });
+  window.addEventListener('chauth', () => { S.data = null; S.err = ''; R.code = null; });
 })();

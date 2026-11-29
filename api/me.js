@@ -6,6 +6,7 @@
    Support tickets are scoped to the signed-in user: a user only ever reads or writes their own (server/support.js). */
 const { identify } = require('./_auth');
 const SUP = require('../server/support');
+const REF = require('../server/referral');
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -17,6 +18,10 @@ module.exports = async (req, res) => {
   if (req.method === 'GET') {
     if (req.query && req.query.inbox === 'tickets') {
       try { return res.status(200).json({ ok: true, tickets: await SUP.myTickets(w.user.id) }); }
+      catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
+    }
+    if (req.query && req.query.inbox === 'refcode') {
+      try { const c = await REF.getOrCreateCode(w.user.id, w.role === 'teacher' ? 't' : 's', w.user.name || w.user.email || ''); return res.status(200).json({ ok: true, refcode: (c && c.id) || '' }); }
       catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
     }
     return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level });

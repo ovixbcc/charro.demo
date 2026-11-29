@@ -124,6 +124,8 @@ const C = {
   holidays: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, name: str(160, 1), date }) },
   /* a two-way support ticket a teacher opens from their portal; admins (support) see it, reply and set status */
   support_tickets: { read: HELP, write: HELP, canDelete: false, shape: obj({ id, tid: id, by: opt(one(['t', 's'])), name: str(200), subject: str(200, 1), cat: str(40), status: one(['open', 'progress', 'closed']), date, msgs: arr(obj({ from: one(['u', 'a']), text: str(3000, 1), at: str(30) }), 1, 100) }) },
+  /* a user's own referral code (id = the code). Every student and teacher gets one to share. */
+  referral_codes: { read: PRICE_R, write: PRICE_R, canDelete: false, shape: obj({ id, uid: id, role: one(['s', 't']), name: str(200) }) },
 };
 
 const MAX_BYTES = 1400000;   /* one record; the database refuses more than 1.5 MB */
