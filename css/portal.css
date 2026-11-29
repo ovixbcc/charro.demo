@@ -415,5 +415,16 @@ fieldset { min-width: 0; }
 .an-rk-v { font-weight: 700; color: var(--pd); white-space: nowrap; }
 .an-rk-bar { height: 8px; background: var(--pxl); border-radius: 6px; overflow: hidden; }
 .an-rk-bar i { display: block; height: 100%; background: var(--p); border-radius: 6px; }
+/* CRM profile modal */
+.prof-kv { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem 1rem; margin: 0 0 .6rem; }
+.prof-kv > div { display: flex; flex-direction: column; }
+.prof-kv dt { font-size: .78rem; color: var(--mute); }
+.prof-kv dd { margin: 0; font-weight: 600; color: var(--ink); }
+.prof-enr, .prof-rem { list-style: none; margin: .2rem 0 .6rem; padding: 0; display: grid; gap: .45rem; max-height: 220px; overflow: auto; }
+.prof-enr li, .prof-rem li { border: 1.5px solid var(--line); border-radius: 10px; padding: .5rem .7rem; font-size: .9rem; }
+.prof-enr small, .prof-rem small { color: var(--mute); }
+h4.sub { margin: 1rem 0 .4rem; font: 700 .95rem var(--f-d, inherit); color: var(--ink); }
+label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
+@media (max-width: 560px) { .prof-kv { grid-template-columns: 1fr; } }
 .refshare { margin-top: .5rem; word-break: break-all; }
 .reflink { color: var(--pd); }

@@ -67,11 +67,30 @@
     if (s.err) return bar + errView('students', s);
     if (!d) return bar + `<div class="card adm-msg">${T('লোড হচ্ছে…', 'Loading…')}</div>`;
     if (!d.students.length) return bar + msg(s.q ? T('কোনো স্টুডেন্ট মেলেনি', 'No students match') : T('এখনও কোনো স্টুডেন্ট নিবন্ধন করেননি', 'No students have registered yet'), s.q ? T('অন্য নাম বা ইমেইল দিয়ে চেষ্টা করুন।', 'Try a different name or email.') : '');
+    const SN = PX.DB.stuNotes || {};
     const rows = d.students.map(u => {
-      const open = !!s.open[u.id], paid = u.orders.filter(o => o.status === 'SUCCESS').length;
-      return `<tr><td><b>${esc(u.name || '—')}</b></td><td>${esc(u.email || '—')}</td><td>${chip(u.role === 'student' ? T('স্টুডেন্ট', 'Student') : u.role)}</td><td>${dd(u.joined)}</td><td><button class="btn btn-o btn-sm" type="button" data-ad="toggle" data-k="students" data-id="${esc(u.id)}" aria-expanded="${open}">${num(u.orders.length)} ${T('অর্ডার', 'orders')}${paid ? ' · ' + num(paid) + ' ' + T('সফল', 'paid') : ''} ${open ? '▴' : '▾'}</button></td><td>${PX.adminReal.stuCell(u)}</td></tr>${open ? `<tr class="adm-sub"><td colspan="6">${ordersTbl(u.orders)}</td></tr>` : ''}`;
+      const fx = SN[u.id] || {}, paid = u.orders.filter(o => o.status === 'SUCCESS').length;
+      return `<tr><td><b>${esc(u.name || '—')}</b>${fx.blocked ? ' ' + chip(T('ব্লকড', 'Blocked'), 'bad') : ''}</td><td>${esc(fx.phone || u.phone || '—')}</td><td>${esc(u.email || '—')}</td><td>${dd(u.joined)}</td><td>${num(u.orders.length)}${paid ? ' · ' + num(paid) + ' ' + T('সফল', 'paid') : ''}</td><td><button class="btn btn-o btn-sm" type="button" data-ad="stuview" data-id="${esc(u.id)}">${T('ভিউ', 'View')}</button></td></tr>`;
     }).join('');
-    return bar + `<div class="card"><div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('নাম', 'Name')}</th><th>${T('ইমেইল', 'Email')}</th><th>${T('ভূমিকা', 'Role')}</th><th>${T('যোগ দিয়েছেন', 'Joined')}</th><th>${T('অর্ডার', 'Orders')}</th><th>${T('অ্যাডমিন নোট', 'Admin note')}</th></tr></thead><tbody>${rows}</tbody></table></div>${pager('students', d)}</div>`;
+    return bar + `<div class="card"><div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('নাম', 'Name')}</th><th>${T('ফোন', 'Phone')}</th><th>${T('ইমেইল', 'Email')}</th><th>${T('যোগ দিয়েছেন', 'Joined')}</th><th>${T('অর্ডার', 'Orders')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${pager('students', d)}</div>`;
+  };
+  /* student profile: full details + purchase/payment/enrolment history + editable admin notes with an update remark */
+  const stuProfile = id => {
+    const d = S.students.data; if (!d) return;
+    const u = d.students.find(x => x.id === id); if (!u) return;
+    const fx = (PX.DB.stuNotes || {})[u.id] || {}, paid = u.orders.filter(o => o.status === 'SUCCESS');
+    const editable = !!(PX.adminSync && PX.adminSync.may('student_notes'));
+    const kvs = `<dl class="prof-kv">${kv(T('নাম', 'Name'), esc(u.name || '—'))}${kv(T('ফোন', 'Phone'), esc(fx.phone || u.phone || '—'))}${kv(T('ইমেইল', 'Email'), esc(u.email || '—'))}${kv(T('যোগ দিয়েছেন', 'Joined'), dd(u.joined))}${kv(T('স্ট্যাটাস', 'Status'), fx.blocked ? chip(T('ব্লকড', 'Blocked'), 'bad') : chip(T('সক্রিয়', 'Active'), 'ok'))}</dl>`;
+    const enrol = paid.length ? `<ul class="prof-enr">${paid.map(o => `<li><b>${esc(o.product || o.cid || '—')}</b> <small>${[o.fmt, o.plan, dt(o.at)].filter(Boolean).map(esc).join(' · ')}</small></li>`).join('')}</ul>` : `<p class="mute">${T('কোনো এনরোলমেন্ট নেই।', 'No enrolments.')}</p>`;
+    const remarks = (fx.remarks || []).length ? `<ul class="prof-rem">${fx.remarks.map(r => `<li><small>${esc(r.at)}</small> ${esc(r.text)}</li>`).join('')}</ul>` : `<p class="mute">${T('কোনো রিমার্ক নেই।', 'No remarks yet.')}</p>`;
+    const form = editable
+      ? `<form data-pf="rsn" data-id="${esc(u.id)}" data-name="${esc(u.name || u.email || '')}" class="fgrid"><div class="fld half"><label for="rsn-ph">${T('ফোন (অ্যাডমিন)', 'Phone (admin)')}</label><input id="rsn-ph" name="phone" type="text" value="${esc(fx.phone || u.phone || '')}"></div><div class="fld half"><label class="ck"><input type="checkbox" name="blocked" value="1" ${fx.blocked ? 'checked' : ''}> ${T('এই স্টুডেন্ট ব্লক করুন', 'Block this student')}</label></div><div class="fld"><label for="rsn-note">${T('অ্যাডমিন নোট', 'Admin note')}</label><textarea id="rsn-note" name="note" rows="3">${esc(fx.note || '')}</textarea></div><div class="fld"><label for="rsn-rm">${T('আপডেট রিমার্ক (ঐচ্ছিক)', 'Update remark (optional)')}</label><input id="rsn-rm" name="remark" type="text" placeholder="${T('কী বদলালেন সংক্ষেপে', 'What changed, briefly')}"></div><div class="fld"><small class="err" role="alert"></small><button class="btn btn-p btn-sm">${T('সংরক্ষণ', 'Save')}</button></div></form>`
+      : `<p class="mute">${T('আপনার লেভেলে এডিট করার অনুমতি নেই।', 'Your level cannot edit this.')}</p>${fx.note ? `<p>${esc(fx.note)}</p>` : ''}`;
+    PX.modal(u.name || u.email || T('স্টুডেন্ট', 'Student'),
+      kvs + `<h4 class="sub">${T('পারচেজ ও পেমেন্ট হিস্ট্রি', 'Purchase & payment history')}</h4>${ordersTbl(u.orders)}` +
+      `<h4 class="sub">${T('এনরোলমেন্ট হিস্ট্রি', 'Enrolment history')}</h4>${enrol}` +
+      `<h4 class="sub">${T('অ্যাডমিন নোট ও আপডেট', 'Admin notes & update')}</h4>${form}` +
+      `<h4 class="sub">${T('রিমার্ক লগ', 'Remark log')}</h4>${remarks}`);
   };
 
   const subj = id => { try { const x = SUBJECTS.find(y => y.id === id); return x ? (bn() ? x.bn : x.en) : id; } catch (e) { return id; } };
@@ -241,6 +260,7 @@
     else if (a === 'page') { const p = parseInt(b.dataset.p, 10); if (p >= 1) { s.page = p; s.data = null; s.open = {}; PX.refresh(); window.scrollTo(0, 0); } }
     else if (a === 'filter') { if (!s.loading) { s.status = b.dataset.v; s.page = 1; reset(k); PX.refresh(); } }
     else if (a === 'toggle') { s.open[b.dataset.id] = !s.open[b.dataset.id]; PX.refresh(); }
+    else if (a === 'stuview') { stuProfile(b.dataset.id); }
     else if (a === 'ask') askDecision(b.dataset.id, b.dataset.d);
     else if (a === 'decide') decide(b, b.dataset.id, b.dataset.d);
     else if (a === 'file') {

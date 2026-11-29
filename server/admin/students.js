@@ -20,11 +20,12 @@ module.exports = async (req, res) => {
   const ids = pg.rows.map(r => r.id);
   let orders = [];
   if (ids.length) {
-    const cols = 'user_id,txn,order_id,kind,cid,fmt,plan,product,amount,currency,status,sandbox,created_at';
+    const cols = 'user_id,txn,order_id,kind,cid,fmt,plan,product,amount,currency,status,sandbox,created_at,customer_phone';
     const base = 'orders?user_id=in.(' + ids.join(',') + ')&order=created_at.desc&limit=2000&select=';
     orders = (await SB.rest(base + cols)) || (await SB.rest(base + 'user_id,txn,order_id,product,amount,currency,status,sandbox,created_at'));
     if (!orders) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
   }
-  const by = {}; orders.forEach(o => { (by[o.user_id] = by[o.user_id] || []).push({ txn: o.txn, orderId: o.order_id, kind: o.kind || null, cid: o.cid || null, fmt: o.fmt || null, plan: o.plan || null, product: o.product || '', amount: Number(o.amount), currency: o.currency || 'BDT', status: o.status, sandbox: !!o.sandbox, at: o.created_at }); });
-  res.status(200).json({ ok: true, total: pg.total, page, size, q, students: pg.rows.map(r => ({ id: r.id, name: r.full_name || '', email: r.email || '', role: r.role, joined: r.created_at, orders: by[r.id] || [] })) });
+  const by = {}, phoneOf = {};
+  orders.forEach(o => { (by[o.user_id] = by[o.user_id] || []).push({ txn: o.txn, orderId: o.order_id, kind: o.kind || null, cid: o.cid || null, fmt: o.fmt || null, plan: o.plan || null, product: o.product || '', amount: Number(o.amount), currency: o.currency || 'BDT', status: o.status, sandbox: !!o.sandbox, at: o.created_at }); if (!phoneOf[o.user_id] && o.customer_phone) phoneOf[o.user_id] = o.customer_phone; });
+  res.status(200).json({ ok: true, total: pg.total, page, size, q, students: pg.rows.map(r => ({ id: r.id, name: r.full_name || '', email: r.email || '', phone: phoneOf[r.id] || '', role: r.role, joined: r.created_at, orders: by[r.id] || [] })) });
 };

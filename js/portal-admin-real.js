@@ -34,6 +34,7 @@
   const writer = (c, fn) => (...a) => { if (real() && may(c)) return fn(...a); };
   /* the reason typed in a form is written into the saved change history */
   const note = reason => { (DB.audit = DB.audit || []).unshift({ at: new Date().toISOString().slice(0, 16).replace('T', ' '), role: 'a', act: 'void', label: '', reason }); };
+  const stampNow = () => new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 16).replace('T', ' ');   /* Dhaka time, for remark logs */
 
   const METHODS = () => [['bKash', T('বিকাশ', 'bKash')], ['Nagad', T('নগদ', 'Nagad')], ['Rocket', T('রকেট', 'Rocket')], ['Upay', T('উপায়', 'Upay')], ['Bank transfer', T('ব্যাংক ট্রান্সফার', 'Bank transfer')], ['GPay', 'GPay'], ['Cash', T('ক্যাশ', 'Cash')], ['Other', T('অন্যান্য', 'Other')]];
   const method = k => (METHODS().find(x => x[0] === k) || [k, k])[1];
@@ -210,7 +211,15 @@
     PX.modal(`${T('স্টুডেন্ট নোট', 'Student note')} — ${esc(a.dataset.name)}`, `<form data-pf="rsn" data-id="${esc(a.dataset.id)}" data-name="${esc(a.dataset.name)}" class="fgrid">${UI.fi({ name: 'note', label: T('নোট (শুধু অ্যাডমিন দেখবে)', 'Note (admins only)'), rows: 4, val: x.note || '' })}
       <label class="ck"><input type="checkbox" name="blocked" value="1" ${x.blocked ? 'checked' : ''}><span>${T('ব্লক চিহ্ন দিন (এখনো কার্যকর নয়)', 'Mark as blocked (no effect yet)')}</span></label>${submit(T('সংরক্ষণ', 'Save'))}</form>`);
   });
-  F.rsn = writer('student_notes', (f, d) => { const id = f.dataset.id; DB.stuNotes[id] = { id, name: cut(f.dataset.name, 200), note: cut(d.note, 3000), blocked: !!(d.blocked || []).length }; done(T('নোট সংরক্ষিত', 'Note saved')); });
+  F.rsn = writer('student_notes', (f, d) => {
+    const id = f.dataset.id, prev = DB.stuNotes[id] || {};
+    const rec = { id, name: cut(f.dataset.name, 200), note: cut(d.note, 3000), blocked: !!(d.blocked || []).length };
+    const phone = cut(d.phone, 40); if (phone) rec.phone = phone; else if (prev.phone) rec.phone = prev.phone;
+    const remarks = (prev.remarks || []).slice(), rm = cut(d.remark, 2000);
+    if (rm) remarks.unshift({ at: stampNow(), text: rm });
+    if (remarks.length) rec.remarks = remarks.slice(0, 100);
+    DB.stuNotes[id] = rec; done(T('সংরক্ষিত হয়েছে', 'Saved'));
+  });
 
   /* ================= teachers ================= */
   const groupOf = id => DB.tgroups.find(g => g.members.includes(id));
@@ -220,7 +229,7 @@
     const rows = realTeachers().map(t => {
       const x = DB.tflags[t.id] || {}, g = groupOf(t.id), custom = typeof x.share === 'number';
       return [PX.idc(t.pid), `<b class="nm">${esc(L(t.n))}</b>`, esc(t.email || '—'), t.joined ? date(day(t.joined)) : '—', custom ? UI.chip(T('কাস্টম ', 'Custom ') + n(x.share) + '%', 'warn') : g ? UI.chip(esc(g.name), 'info') : `<small class="soft">${T('ডিফল্ট', 'Default')}</small>`,
-        n(COURSES.filter(c => c.teacher === t.id).length), (x.banned ? UI.chip(T('ব্যান চিহ্ন', 'Ban mark'), 'bad') : UI.chip(T('সক্রিয়', 'Active'), 'ok')) + small(x.note), may('teacher_flags') ? btn('rtfform', T('শেয়ার ও চিহ্ন', 'Share and mark'), `data-id="${esc(t.id)}"`) : ''];
+        n(COURSES.filter(c => c.teacher === t.id).length), (x.banned ? UI.chip(T('ব্যান চিহ্ন', 'Ban mark'), 'bad') : UI.chip(T('সক্রিয়', 'Active'), 'ok')) + small(x.note), btn('tchview', T('ভিউ', 'View'), `data-id="${esc(t.id)}"`)];
     });
     return roCard('teacher_flags') + UI.tabs('tg', [['list', T('সব টিচার', 'All teachers')], ['groups', T('গ্রুপ ও পেমেন্ট টার্ম', 'Groups & payment terms')]], tab) +
       UI.card(T('অনুমোদিত টিচার', 'Approved teachers') + ` (${n(rows.length)})`, PX.exportTop('a', 'teachers') + table([T('আইডি', 'ID'), T('নাম', 'Name'), T('ইমেইল', 'Email'), T('যোগ দিয়েছেন', 'Joined'), T('পেমেন্ট টার্ম', 'Payment term'), T('কোর্স', 'Courses'), T('অবস্থা', 'Status'), ''], rows, T('এখনো কোনো অনুমোদিত টিচার নেই। "টিচার আবেদন" পেজে অনুমোদন করলে এখানে আসবে।', 'No approved teacher yet. Approve one on the "Teacher applications" page.')));
@@ -234,8 +243,32 @@
   F.rtf = writer('teacher_flags', (f, d) => {
     const t = teach(f.dataset.id), raw = val(d, 'share'), share = raw === '' ? null : Number(raw); if (!t) return;
     if (share !== null && !(share >= 0 && share <= 100)) return bad(f, T('শেয়ার ০ থেকে ১০০ এর মধ্যে দিন', 'Share must be from 0 to 100'));
-    DB.tflags[t.id] = { id: t.id, name: cut(L(t.n), 200), share, banned: !!(d.banned || []).length, note: cut(d.note, 1000) }; done(T('সংরক্ষিত', 'Saved'));
+    const prev = DB.tflags[t.id] || {};
+    const rec = { id: t.id, name: cut(L(t.n), 200), share, banned: !!(d.banned || []).length, note: cut(d.note, 1000) };
+    if (typeof prev.earned === 'number') rec.earned = prev.earned;   /* keep the admin-set earned amount (set on the Payouts page) */
+    const phone = cut(d.phone, 40); if (phone) rec.phone = phone; else if (prev.phone) rec.phone = prev.phone;
+    const remarks = (prev.remarks || []).slice(), rm = cut(d.remark, 2000);
+    if (rm) remarks.unshift({ at: stampNow(), text: rm });
+    if (remarks.length) rec.remarks = remarks.slice(0, 100);
+    DB.tflags[t.id] = rec; done(T('সংরক্ষিত', 'Saved'));
   });
+  /* teacher profile: details + courses + editable flags/notes with an update remark (earnings & payouts live on the Payouts page) */
+  A.tchview = a => {
+    const t = teach(a.dataset.id); if (!t) return; const x = DB.tflags[t.id] || {}, g = groupOf(t.id);
+    const cs = COURSES.filter(c => c.teacher === t.id);
+    const term = typeof x.share === 'number' ? T('কাস্টম ', 'Custom ') + n(x.share) + '%' : g ? esc(g.name) : T('ডিফল্ট', 'Default');
+    const kvs = `<dl class="prof-kv">${[[T('আইডি', 'ID'), PX.idc(t.pid)], [T('নাম', 'Name'), esc(L(t.n))], [T('ইমেইল', 'Email'), esc(t.email || '—')], [T('ফোন', 'Phone'), esc(x.phone || '—')], [T('যোগ দিয়েছেন', 'Joined'), t.joined ? date(day(t.joined)) : '—'], [T('পেমেন্ট টার্ম', 'Payment term'), term], [T('অবস্থা', 'Status'), x.banned ? UI.chip(T('ব্যান চিহ্ন', 'Ban mark'), 'bad') : UI.chip(T('সক্রিয়', 'Active'), 'ok')]].map(r => `<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('')}</dl>`;
+    const courses = cs.length ? `<ul class="prof-enr">${cs.map(c => `<li><b>${esc(L(c.title))}</b> <small>${c.state === 'live' ? T('লাইভ', 'Live') : T('বন্ধ', 'Off')}</small></li>`).join('')}</ul>` : `<p class="mute">${T('কোনো কোর্স নেই।', 'No courses.')}</p>`;
+    const remarks = (x.remarks || []).length ? `<ul class="prof-rem">${x.remarks.map(r => `<li><small>${esc(r.at)}</small> ${esc(r.text)}</li>`).join('')}</ul>` : `<p class="mute">${T('কোনো রিমার্ক নেই।', 'No remarks yet.')}</p>`;
+    const form = may('teacher_flags')
+      ? `<form data-pf="rtf" data-id="${esc(t.id)}" class="fgrid"><div class="fld half"><label for="rtf-ph">${T('ফোন', 'Phone')}</label><input id="rtf-ph" name="phone" type="text" value="${esc(x.phone || '')}"></div><div class="fld half"><label for="rtf-sh">${T('কোম্পানি শেয়ার % (খালি = ডিফল্ট)', 'Company share % (empty = default)')}</label><input id="rtf-sh" name="share" type="number" value="${typeof x.share === 'number' ? x.share : ''}"></div><div class="fld"><label class="ck"><input type="checkbox" name="banned" value="1" ${x.banned ? 'checked' : ''}> ${T('ব্যান চিহ্ন দিন', 'Mark as banned')}</label></div><div class="fld"><label for="rtf-note">${T('অ্যাডমিন নোট', 'Admin note')}</label><textarea id="rtf-note" name="note" rows="3">${esc(x.note || '')}</textarea></div><div class="fld"><label for="rtf-rm">${T('আপডেট রিমার্ক (ঐচ্ছিক)', 'Update remark (optional)')}</label><input id="rtf-rm" name="remark" type="text"></div><div class="fld"><small class="err" role="alert"></small><button class="btn btn-p btn-sm">${T('সংরক্ষণ', 'Save')}</button></div></form>`
+      : `<p class="mute">${T('আপনার লেভেলে এডিট করার অনুমতি নেই।', 'Your level cannot edit this.')}</p>`;
+    PX.modal(L(t.n),
+      kvs + `<h4 class="sub">${T('কোর্স', 'Courses')} (${n(cs.length)})</h4>${courses}` +
+      `<p class="soft">${T('আয় ও পে-আউটের বিস্তারিত “পেআউট ও আয়” পেজে।', 'Earnings & payout details are on the “Payouts & earnings” page.')}</p>` +
+      `<h4 class="sub">${T('শেয়ার, চিহ্ন ও নোট', 'Share, mark & note')}</h4>${form}` +
+      `<h4 class="sub">${T('রিমার্ক লগ', 'Remark log')}</h4>${remarks}`);
+  };
 
   /* ================= subscriptions: made from successful payments ================= */
   /* months between payments for an order's plan; 0 = paid once */
