@@ -60,6 +60,8 @@
     repeat: '<path d="M4 12a8 8 0 0114-5.3L20 9M20 4v5h-5M20 12a8 8 0 01-14 5.3L4 15M4 20v-5h5"/>',
   };
   const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
+  /* multi-colour Google "G" on a white tile, for every "Log in with Google" button */
+  const gIcon = `<span class="g-ic" aria-hidden="true"><svg viewBox="0 0 18 18" width="16" height="16"><path fill="#EA4335" d="M9 3.48c1.69 0 2.83.73 3.48 1.34l2.54-2.48C13.46.89 11.43 0 9 0 5.48 0 2.44 2.02.96 4.96l2.91 2.26C4.6 5.05 6.62 3.48 9 3.48z"/><path fill="#4285F4" d="M17.64 9.2c0-.74-.06-1.28-.19-1.84H9v3.34h4.96c-.1.83-.64 2.08-1.84 2.92l2.84 2.2c1.7-1.57 2.68-3.88 2.68-6.62z"/><path fill="#FBBC05" d="M3.87 10.78A5.4 5.4 0 0 1 3.58 9c0-.62.11-1.22.29-1.78L.96 4.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.04l2.91-2.26z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.84-2.2c-.76.53-1.78.9-3.12.9-2.38 0-4.4-1.57-5.13-3.74L.96 13.04C2.44 15.98 5.48 18 9 18z"/></svg></span>`;
   const star = '<svg class="ic star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.7 6.1 20.8l1.2-6.5L2.5 9.7l6.6-.9z"/></svg>';
   const rate = r => `<span class="rate" aria-label="${num(r)} / ${num(5)}">${star}<b>${num(r.toFixed ? r.toFixed(1) : r)}</b></span>`;
 
@@ -227,7 +229,7 @@
     return `${siteBar()}<div class="wrap hd-in">
       ${logoH()}
       <nav class="nav ${menuOpen ? 'open' : ''}" id="nav" aria-label="main">
-        ${navOn('home') ? `<a href="#home"${act('home')}>${t('nav_home')}</a>` : ''}${navOn('courses') ? `<a href="#courses"${act('courses')}>${t('nav_courses')}</a>` : ''}${navOn('teachers') ? `<a href="#teachers"${act('teachers')}>${t('nav_teachers')}</a>` : ''}${navOn('how') ? `<a href="#how-it-works"${act('how-it-works')}>${t('nav_how')}</a>` : ''}${navOn('blog') ? `<a href="#blog"${act('blog')}>${t('nav_blog')}</a>` : ''}${navOn('contact') ? `<a href="#contact"${act('contact')}>${t('nav_contact')}</a>` : ''}
+        ${navOn('home') ? `<a href="#home"${act('home')}>${t('nav_home')}</a>` : ''}${navOn('courses') ? `<a href="#courses"${act('courses')}>${t('nav_courses')}</a>` : ''}${navOn('teachers') ? `<a href="#teachers"${act('teachers')}>${t('nav_teachers')}</a>` : ''}${navOn('blog') ? `<a href="#blog"${act('blog')}>${t('nav_blog')}</a>` : ''}${navOn('contact') ? `<a href="#contact"${act('contact')}>${t('nav_contact')}</a>` : ''}
         <div class="nav-end">
           ${authNav(act)}
           ${navOn('become') ? `<a class="btn btn-p btn-sm becomet" href="#become-teacher"${act('become-teacher')}>${ic('award')}${t('nav_become')}</a>` : ''}
@@ -665,7 +667,7 @@
     const revs = REVIEWS.filter(r => cs.some(c => c.id === r.course) || r.teacher === tc.id);
     return `
     <div class="phead phead-t"><div class="wrap tp-h">
-      <div class="tp-av">${avatar(tc, 132)}</div>
+      <div class="tp-av">${avatar(tc, 176)}</div>
       <div><nav class="crumbs"><a href="#home">${t('nav_home')}</a><span>/</span><a href="#teachers">${t('nav_teachers')}</a></nav>
         <h1>${esc(L(tc.n))}</h1>
         <p class="tp-inst">${esc(L(tc.inst))} · ${esc(L(tc.dept))} · ${esc(L(tc.yr))}</p>
@@ -762,7 +764,7 @@
     const gate = `<div class="done-w"><div class="done"><span class="done-i">${ic('award')}</span>
       <h3>${lang === 'bn' ? 'আগে লগইন করুন' : 'Please log in first'}</h3>
       <p>${lang === 'bn' ? 'টিচার হিসেবে আবেদন করতে হলে আগে আপনার Google অ্যাকাউন্ট দিয়ে লগইন করুন। এতে আবেদনটি আপনার অ্যাকাউন্টের সঙ্গে যুক্ত থাকে, আর অ্যাডমিন অনুমোদন দিলে আপনি সরাসরি টিচার অ্যাক্সেস পান।' : 'To apply as a teacher, please log in with your Google account first. That links the application to your account, so once an admin approves it you get teacher access right away.'}</p>
-      <div class="btns"><button class="btn btn-p btn-lg" type="button" data-google>${lang === 'bn' ? 'Google দিয়ে লগইন করুন' : 'Log in with Google'}</button></div>
+      <div class="btns"><button class="btn btn-p btn-lg" type="button" data-google>${gIcon}${lang === 'bn' ? 'Google দিয়ে লগইন করুন' : 'Log in with Google'}</button></div>
       <p class="mute sm">${lang === 'bn' ? 'লগইনের পর আবার এই পেজে (“টিচার হন”) ফিরে এলে আবেদন ফর্মটি দেখতে পাবেন।' : 'After logging in, come back to this page (“Become a teacher”) and the application form will appear.'}</p>
     </div></div>`;
     return `
@@ -1006,7 +1008,7 @@
   const buyGate = () => `<div class="bt-form"><div class="done-w"><div class="done"><span class="done-i">${ic('shield')}</span>
     <h3>${lang === 'bn' ? 'কেনার আগে লগইন করুন' : 'Please log in to buy'}</h3>
     <p>${lang === 'bn' ? 'কোর্স কিনতে হলে আগে আপনার Google অ্যাকাউন্ট দিয়ে লগইন করুন। তাহলে কোর্সটি আপনার অ্যাকাউন্টে যুক্ত হবে ও “আমার কোর্স”-এ দেখা যাবে, আর আপনার ইমেইল স্বয়ংক্রিয়ভাবে নেওয়া হবে।' : 'To buy, log in with your Google account first. The course is then linked to your account and shown in “My courses”, and your e-mail is taken from it automatically.'}</p>
-    <div class="btns"><button class="btn btn-p btn-lg" type="button" data-google>${lang === 'bn' ? 'Google দিয়ে লগইন করুন' : 'Log in with Google'}</button></div>
+    <div class="btns"><button class="btn btn-p btn-lg" type="button" data-google>${gIcon}${lang === 'bn' ? 'Google দিয়ে লগইন করুন' : 'Log in with Google'}</button></div>
     <p class="mute sm">${lang === 'bn' ? 'লগইনের পর আবার এখানে ফিরে এসে কিনুন।' : 'After logging in, come back here to buy.'}</p>
   </div></div>`;
   /* e-mail field: for a signed-in buyer it is their account e-mail, read-only (auto-taken); otherwise the normal input */
@@ -1084,7 +1086,7 @@
         <ul class="outs">${[1, 2, 3].map(i => `<li>${ic('check')}${t('au_p' + i)}</li>`).join('')}</ul></div>
       <div class="auth-card"><div class="seg" role="tablist"><a href="#login" role="tab" aria-selected="${!su}">${t('login')}</a><a href="#signup" role="tab" aria-selected="${su}">${t('signup')}</a></div>
         <div class="auth-g">
-          <button class="btn btn-p btn-lg btn-block" type="button" data-google>${lang === 'bn' ? 'Google দিয়ে ' + (su ? 'সাইন আপ' : 'লগইন') + ' করুন' : (su ? 'Sign up' : 'Log in') + ' with Google'}</button>
+          <button class="btn btn-p btn-lg btn-block" type="button" data-google>${gIcon}${lang === 'bn' ? 'Google দিয়ে ' + (su ? 'সাইন আপ' : 'লগইন') + ' করুন' : (su ? 'Sign up' : 'Log in') + ' with Google'}</button>
           <p class="mute sm center">${lang === 'bn' ? 'এখন শুধু Google অ্যাকাউন্ট দিয়ে লগইন করা যায়।' : 'Sign-in is currently available with your Google account only.'}</p>
           <p class="mute sm center">${su ? `${t('have_acc')} <a href="#login">${t('login')}</a>` : `${t('no_acc')} <a href="#signup">${t('signup')}</a>`}</p>
           <p class="mute sm center">${t('teacher_q')} <a href="#become-teacher">${t('nav_become')}</a></p>

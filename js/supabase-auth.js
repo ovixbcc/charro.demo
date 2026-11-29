@@ -3,6 +3,7 @@
 (function () {
   'use strict';
   const HINT = 'chaatro_auth_hint';            // display-only (name/email) so the header does not flash "Log in" on reload
+  const RET = 'chaatro_return';                // where to send the user back after a Google sign-in (e.g. the course they were buying)
   const A = window.CHAUTH = { user: null, provisional: false, error: '', ready: null, callback: false, settled: false, role: null, level: null, roleLoaded: false, roleError: false };
   const RL = { student: 's', teacher: 't', admin: 'a', institution: 'i' };
   A.letter = () => (A.roleLoaded ? RL[A.role] || 's' : null);   /* portal letter of the signed-in user (null until the role is known) */
@@ -81,7 +82,13 @@
     A.settled = true; setUser(s ? s.user : null);
     if (s && s.user) await A.loadRole();
     if (A.callback) {
-      if (s && s.user) { location.replace(location.pathname + location.search.replace(/[?&](code|error[^&]*)=[^&]*/g, '') + A.home()); }
+      if (s && s.user) {
+        /* back to the page the user started the sign-in from (a course/checkout they were buying,
+           or the teacher-application form); otherwise the user's own portal home */
+        let dest = A.home();
+        try { const rt = localStorage.getItem(RET); if (rt) dest = rt; localStorage.removeItem(RET); } catch (e) {}
+        location.replace(location.pathname + location.search.replace(/[?&](code|error[^&]*)=[^&]*/g, '') + dest);
+      }
       else { A.notify(tx('Google লগইন সফল হয়নি: ', 'Google sign-in failed: ') + (A.cbError || err || tx('আবার চেষ্টা করুন।', 'please try again.')), true); location.replace(location.pathname + '#login'); }
     }
     return s ? A.user : null;
@@ -113,6 +120,9 @@
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-google]'); if (!b) return; e.preventDefault();
     b.disabled = true;
+    /* remember where to come back to: a course/checkout the user was buying, or the teacher-application
+       form. From the plain login/signup page there is nothing to return to, so send them to their portal. */
+    try { const h = location.hash || ''; if (/^#(course|checkout|bpay|bundle|become)/.test(h)) localStorage.setItem(RET, h); else localStorage.removeItem(RET); } catch (e2) {}
     try {
       const sb = await load();
       if (!sb) { A.notify(tx('Google লগইন এখনও চালু হয়নি।', 'Google login is not set up yet.')); return; }

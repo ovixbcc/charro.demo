@@ -53,6 +53,9 @@ button, input[type="submit"], input[type="button"], input[type="reset"] { font-w
 
 /* buttons */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; padding: .62rem 1.2rem; border-radius: 999px; border: 1.5px solid transparent; font-weight: 500; font-family: var(--f-d); line-height: 1.3; text-decoration: none !important; transition: background .15s, color .15s, border-color .15s, transform .1s; white-space: nowrap; }
+/* Google "G" on a white tile, shown inside every "Log in with Google" button */
+.g-ic { display: inline-grid; place-items: center; width: 24px; height: 24px; background: #fff; border-radius: 6px; flex: none; }
+.g-ic svg { display: block; width: 16px; height: 16px; }
 .btn:active { transform: translateY(1px); }
 .btn-p { background: var(--p); color: #fff; }
 .btn-p:hover { background: var(--pd); }
@@ -343,8 +346,15 @@ button, input[type="submit"], input[type="button"], input[type="reset"] { font-w
 .facts { display: grid; gap: .4rem; color: var(--mute); }
 
 /* teacher page */
-.tp-h { display: flex; gap: 1.8rem; align-items: center; padding-top: .4rem; }
+.tp-h { display: flex; gap: 1.8rem; align-items: flex-start; padding-top: .4rem; }
+.tp-av { flex: none; }
 .tp-av .av { border: 4px solid rgba(255, 255, 255, .25); }
+/* teacher hero photo: large SQUARE with rounded corners (same style as the home-page course cards) */
+.tp-av .av { border-radius: var(--r); }
+.tp-av .av-photo img, .tp-av .av-img svg { border-radius: calc(var(--r) - 3px); }
+/* earned experience / level badges on the public profile: show the name as a readable pill, not just an icon */
+.bdg-strip .bdg-chip { display: inline-flex; align-items: center; gap: .4rem; padding: .28rem .7rem .28rem .3rem; border-radius: 999px; background: rgba(255, 255, 255, .14); color: #fff; font: 600 .78rem var(--f-d); }
+.bdg-strip .bdg-chip .bdg { flex: none; }
 .tp-inst { margin-top: .4rem !important; }
 .featinst { display: inline-flex; gap: .5rem; align-items: center; margin-top: .7rem; padding: .3rem .8rem; border-radius: 99px; background: var(--p); color: #fff; font-size: .9rem; }
 .vb-w { margin-top: 1rem; }
@@ -491,8 +501,9 @@ button, input[type="submit"], input[type="button"], input[type="reset"] { font-w
   .sl-ctl { left: 1.4rem; }
   .thin { grid-template-columns: 1fr; }
   .fb-top { flex-wrap: wrap; }
-  .tp-h { flex-direction: column; align-items: flex-start; }
-  .tp-av .av { --s: 96px !important; }
+  .tp-h { flex-direction: column; align-items: stretch; gap: 1.1rem; }
+  .tp-av { width: 100%; }
+  .tp-av .av { width: 100% !important; height: auto !important; aspect-ratio: 1 / 1; border-radius: var(--r); font-size: clamp(2rem, 15vw, 3.6rem); }
   .video .btn { margin-left: 0; }
   .ft-grid { grid-template-columns: 1fr; }
   .cta { padding: 1.6rem; }
