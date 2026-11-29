@@ -400,6 +400,78 @@
   PX.exportUI = role => (!(real() && role === 'a') ? exportUI(role) : `<div class="alert adm-db"><div><b>${T('Excel (.xlsx) ও PDF ডাউনলোড', 'Download as Excel (.xlsx) or PDF')}</b><p>${T('বোতাম চাপলে ডেটাবেজ থেকে তখনকার তথ্য নিয়ে ফাইল তৈরি হয়। ফাইলে মানুষের ফোন ও ইমেইল থাকে, তাই সাবধানে রাখুন।', 'Each button makes a file from what is in the database at that moment. The files contain phone numbers and e-mail addresses, so keep them safe.')}</p></div></div>` +
     UI.card(T('ডেটাবেস', 'Databases'), `<div class="btns" style="margin-bottom:.8rem"><button class="btn btn-p btn-sm" data-pa="exall" data-role="a">${ic('download')} ${T('সব ডেটা — একটি Excel ফাইলে', 'All data — one Excel workbook')}</button></div>` + table([T('ডেটাবেস', 'Database'), ''], mine().map(s => [`<b>${T(s.bn, s.en)}</b>`, exportBtns('a', s.k)]), '—')));
 
+  /* ================= analytics dashboard ================= */
+  const AN = { data: null, loading: false, err: '', key: '30d', from: '', to: '' };
+  const addD = (d, k) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); };
+  const anDates = () => {
+    const to = today();
+    if (AN.key === 'custom' && AN.from && AN.to) return { from: AN.from, to: AN.to };
+    if (AN.key === 'month') return { from: to.slice(0, 8) + '01', to };
+    const map = { '7d': 6, '30d': 29, '90d': 89 }; return { from: addD(to, -(map[AN.key] != null ? map[AN.key] : 29)), to };
+  };
+  async function anLoad() {
+    if (AN.loading) return; AN.loading = true; AN.err = '';
+    const r = anDates();
+    try { AN.data = await get('/api/admin/analytics?from=' + r.from + '&to=' + r.to); }
+    catch (e) { AN.err = e === 401 ? 'login' : e === 403 ? 'forbidden' : 'load'; AN.data = null; }
+    AN.loading = false; if (/^#a-analytics/.test(location.hash) && PX.refresh) PX.refresh();
+  }
+  const delta = (cur, prev) => { if (!prev) return ''; const p = Math.round((cur - prev) / prev * 1000) / 10; return ` <span class="an-d ${p >= 0 ? 'up' : 'down'}">${p >= 0 ? '▲' : '▼'} ${Math.abs(p)}%</span>`; };
+  const kpi = (label, value, sub) => `<div class="an-kpi"><span class="an-kpi-l">${label}</span><b class="an-kpi-v">${value}</b>${sub ? `<span class="an-kpi-s">${sub}</span>` : ''}</div>`;
+  const barChart = (series, showOut) => {
+    const w = 680, h = 170, pad = 22, m = series.length || 1, max = Math.max(1, ...series.map(s => Math.max(+s.in || 0, showOut ? (+s.out || 0) : 0))), bw = (w - pad * 2) / m;
+    const bars = series.map((s, i) => { const x = pad + i * bw, ih = (+s.in || 0) / max * (h - pad * 2); let r = `<rect x="${(x + bw * (showOut ? 0.12 : 0.2)).toFixed(1)}" y="${(h - pad - ih).toFixed(1)}" width="${(bw * (showOut ? 0.34 : 0.6)).toFixed(1)}" height="${Math.max(0, ih).toFixed(1)}" rx="2" fill="var(--p)"></rect>`;
+      if (showOut) { const oh = (+s.out || 0) / max * (h - pad * 2); r += `<rect x="${(x + bw * 0.52).toFixed(1)}" y="${(h - pad - oh).toFixed(1)}" width="${(bw * 0.34).toFixed(1)}" height="${Math.max(0, oh).toFixed(1)}" rx="2" fill="var(--ink)" opacity=".45"></rect>`; } return r; }).join('');
+    return `<svg viewBox="0 0 ${w} ${h}" class="an-chart" preserveAspectRatio="none" role="img" aria-label="daily"><line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="var(--line)"/>${bars}</svg>`;
+  };
+  const rankList = (items, nameOf2, valOf, money2) => { if (!items || !items.length) return UI.empty(T('কোনো ডেটা নেই', 'No data')); const max = Math.max(1, ...items.map(valOf)); return '<div class="an-rank">' + items.map(x => `<div class="an-rk"><div class="an-rk-top"><span class="an-rk-n">${esc(nameOf2(x))}</span><span class="an-rk-v">${money2 ? mny(valOf(x)) : n(valOf(x))}</span></div><div class="an-rk-bar"><i style="width:${Math.round(valOf(x) / max * 100)}%"></i></div></div>`).join('') + '</div>'; };
+  page('analytics', () => {
+    if (!AN.data && !AN.err && !AN.loading) setTimeout(anLoad, 0);
+    const rb = [['7d', T('৭ দিন', '7 days')], ['30d', T('৩০ দিন', '30 days')], ['90d', T('৯০ দিন', '90 days')], ['month', T('এই মাস', 'This month')]];
+    const ctrl = `<div class="an-ctrl">${rb.map(r => `<button type="button" class="btn btn-sm ${AN.key === r[0] ? 'btn-p' : 'btn-o'}" data-pa="anrange" data-k="${r[0]}">${r[1]}</button>`).join('')}<form data-pf="ancustom" class="an-custom"><input type="date" name="from" value="${esc(AN.from || '')}" aria-label="from"><span>→</span><input type="date" name="to" value="${esc(AN.to || '')}" aria-label="to"><button class="btn ${AN.key === 'custom' ? 'btn-p' : 'btn-o'} btn-sm">${T('কাস্টম', 'Custom')}</button></form></div>`;
+    const head = UI.card(T('অ্যানালিটিক্স', 'Analytics'), ctrl + (AN.data ? `<p class="soft">${fd(AN.data.range.from)} – ${fd(AN.data.range.to)} · ${n(AN.data.range.span)} ${T('দিন', 'days')}</p>` : ''));
+    if (AN.err) return head + UI.card('', `<div class="alert bad"><div><p>${AN.err === 'forbidden' ? T('এই অংশ দেখার অনুমতি নেই।', 'Not allowed to view this.') : AN.err === 'login' ? T('সেশন শেষ — আবার লগইন করুন।', 'Session expired — log in again.') : T('লোড করা যায়নি।', 'Could not load.')} <button class="btn btn-o btn-sm" data-pa="anretry">${T('আবার চেষ্টা', 'Retry')}</button></p></div></div>`);
+    if (AN.loading || !AN.data) return head + UI.card('', `<p class="soft" style="text-align:center;padding:30px">${T('লোড হচ্ছে…', 'Loading…')}</p>`);
+    const d = AN.data, money = d.money, S2 = d.students, P = d.payments;
+    /* KPI row */
+    const tiles = [];
+    if (money) tiles.push(kpi(T('মোট আয় (IN)', 'Revenue (IN)'), mny(money.in), delta(money.in, money.prevIn)));
+    if (money && money.out != null) tiles.push(kpi(T('পেআউট (OUT)', 'Payouts (OUT)'), mny(money.out)));
+    if (money && money.net != null) tiles.push(kpi(T('নিট (IN−OUT)', 'Net (IN−OUT)'), mny(money.net)));
+    tiles.push(kpi(T('নতুন স্টুডেন্ট', 'New students'), n(S2.new), delta(S2.new, S2.prevNew)));
+    tiles.push(kpi(T('এনরোলমেন্ট', 'Enrolments'), n(S2.enrolments)));
+    tiles.push(kpi(T('পেমেন্ট সাকসেস', 'Payment success'), P.rate + '%', n(P.success) + '/' + n(P.success + P.failed + P.cancel)));
+    if (money) tiles.push(kpi(T('এভারেজ অর্ডার', 'Avg order'), mny(money && d.pricing ? d.pricing.aov : 0)));
+    const kpis = UI.card('', `<div class="an-kpis">${tiles.join('')}</div>`);
+    /* chart + source */
+    const chartCard = money ? UI.card(T('দৈনিক আয়', 'Daily revenue') + (money.out != null ? ' / ' + T('পেআউট', 'payouts') : ''), barChart(d.series || [], money.out != null) + `<p class="an-legend"><span class="an-sw in"></span>${T('আয়', 'IN')}${money.out != null ? `  <span class="an-sw out"></span>${T('পেআউট', 'OUT')}` : ''}</p>`) : '';
+    const src = money ? UI.card(T('আয়ের উৎস', 'Revenue by source'), rankList([['course', T('কোর্স', 'Courses')], ['bundle', T('বান্ডল', 'Bundles')], ['sub', T('ইনস্টলমেন্ট', 'Instalments')], ['manual', T('ম্যানুয়াল', 'Manual')]].map(s => ({ name: s[1], v: money.bySource[s[0]] || 0 })).filter(x => x.v > 0).sort((a, b) => b.v - a.v), x => x.name, x => x.v, true)) : '';
+    /* sales */
+    const sales = d.sales || {};
+    const topC = UI.card(T('টপ-সেলিং কোর্স', 'Top-selling courses'), rankList(sales.topCourses, x => x.title, x => (money ? x.r : x.c), !!money));
+    const topT = UI.card(T('টপ-পারফর্মিং টিচার', 'Top-performing teachers'), rankList(sales.topTeachers, x => x.name, x => (money ? x.r : x.c), !!money));
+    const fmt = sales.byFormat || { one: {}, group: {} };
+    const fmtCard = UI.card(T('ফরম্যাট ভাগ', 'Format split'), `<div class="an-kpis">${kpi(T('ওয়ান-টু-ওয়ান', 'One-to-one'), n(fmt.one.c || 0), money ? mny(fmt.one.r || 0) : '')}${kpi(T('গ্রুপ', 'Group'), n(fmt.group.c || 0), money ? mny(fmt.group.r || 0) : '')}</div>`);
+    /* payments ops */
+    const payCard = UI.card(T('পেমেন্ট অপারেশন', 'Payment operations'), `<div class="an-kpis">${kpi(T('সফল', 'Success'), n(P.success))}${kpi(T('ব্যর্থ', 'Failed'), n(P.failed))}${kpi(T('বাতিল', 'Cancel'), n(P.cancel))}${kpi(T('পেন্ডিং', 'Pending'), n(P.pending))}${kpi(T('সাকসেস রেট', 'Success rate'), P.rate + '%')}</div>`);
+    /* referral + ops */
+    const refCard = d.referral ? UI.card(T('রেফারেল', 'Referral'), `<div class="an-kpis">${kpi(T('বোনাস দেওয়া', 'Bonus earned'), mny(d.referral.earned))}${kpi(T('ওয়ালেট ব্যবহৃত', 'Wallet used'), mny(d.referral.spent))}${kpi(T('রেফারেল পেআউট', 'Referral paid out'), mny(d.referral.paidout))}</div>`) : '';
+    const opsTiles = [kpi(T('পেন্ডিং পেআউট রিকোয়েস্ট', 'Pending payout requests'), n(d.ops.pendingReqs)), kpi(T('খোলা সাপোর্ট টিকিট', 'Open support tickets'), n(d.ops.openTickets))];
+    if (d.ops.dueTotal != null) opsTiles.unshift(kpi(T('মোট বকেয়া পেআউট', 'Total payout due'), mny(d.ops.dueTotal)));
+    const opsCard = UI.card(T('অপারেশনাল', 'Operational'), `<div class="an-kpis">${opsTiles.join('')}</div>`);
+    let out = head + kpis;
+    if (chartCard) out += chartCard;
+    out += `<div class="an-two">${topC}${topT}</div>`;
+    out += `<div class="an-two">${fmtCard}${payCard}</div>`;
+    if (money) out += `<div class="an-two">${src}${refCard || ''}</div>`;
+    out += opsCard;
+    return out;
+  });
+  A.anrange = a => { AN.key = a.dataset.k; AN.data = null; anLoad(); };
+  A.anretry = () => { AN.data = null; AN.err = ''; anLoad(); };
+  F.ancustom = (f, d) => { if (d.from && d.to) { AN.key = 'custom'; AN.from = d.from; AN.to = d.to; AN.data = null; anLoad(); } else bad(f, T('দুটো তারিখ দিন', 'Pick both dates')); };
+  window.addEventListener('chauth', () => { AN.data = null; AN.err = ''; });
+
   /* live filter for the Create-payout teacher search (by name or Teacher ID) */
   document.addEventListener('input', e => {
     const q = e.target.closest && e.target.closest('[data-rpoq]'); if (!q) return;

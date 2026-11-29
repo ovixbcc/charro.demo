@@ -10,6 +10,7 @@
   const perms = () => DB.levels[PX.S.level].perms;
   const NAV = [
     ['home', 'ড্যাশবোর্ড', 'Dashboard', 'home', null],
+    ['analytics', 'অ্যানালিটিক্স', 'Analytics', 'chart', null],
     ['applications', 'টিচার আবেদন', 'Teacher applications', 'file', 'applications'],
     ['teachers', 'টিচার CRM', 'Teachers CRM', 'users', 'teachers'],
     ['courses', 'কোর্স অনুমোদন', 'Courses', 'book', 'courses'],
@@ -502,6 +503,10 @@
     PX.closeModal(); PX.toast(T('কোর্স টাইপ সংরক্ষিত', 'Course type saved')); PX.refresh();
   };
   A.cttoggle = a => { const x = CTYPES.find(y => y.id === a.dataset.id); if (!x) return; if (x.on && CTYPES.filter(y => y.on).length < 2) { PX.toast(T('অন্তত একটি টাইপ চালু থাকতে হবে', 'At least one type must stay on')); return; } x.on = !x.on; PX.refresh(); };
+
+  /* Analytics is a live, database-only dashboard: the real page is defined in portal-admin-real.js. This demo stub only
+     reserves the section so the nav and router work; a real admin sees the live dashboard instead. */
+  def.analytics = [null, () => UI.card(T('অ্যানালিটিক্স', 'Analytics'), `<p class="soft">${T('লাইভ অ্যানালিটিক্স রিয়েল অ্যাডমিন লগইনে দেখা যায় (ডেটাবেজ থেকে)।', 'Live analytics appear with a real admin login (from the database).')}</p>`)];
 
   Object.keys(def).forEach(k => { S[k] = guard(def[k][0], def[k][1]); });
 })();

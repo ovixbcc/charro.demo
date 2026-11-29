@@ -7,6 +7,7 @@ const H = {
   teachers: require('../../server/admin/teachers'),
   orders: require('../../server/admin/orders'),
   file: require('../../server/admin/file'),
+  analytics: require('../../server/admin/analytics'),
 };
 module.exports = (req, res) => {
   const op = String((req.query && req.query.op) || '');

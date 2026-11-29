@@ -17,7 +17,7 @@
 
   /* which admin levels may see which part: mirrors the server (api/admin/*) */
   const ALL = ['super', 'accounts', 'academic', 'dev'];
-  const CAN = { home: ALL, profile: ALL, students: ['super', 'accounts', 'academic'], applications: ['super', 'academic'], payments: ['super', 'accounts'] };
+  const CAN = { home: ALL, profile: ALL, analytics: ALL, students: ['super', 'accounts', 'academic'], applications: ['super', 'academic'], payments: ['super', 'accounts'] };
   const can = k => CAN[k].includes(A.level);
   const LIVE = Object.keys(CAN);
 
@@ -177,6 +177,8 @@
       if (el.tagName === 'TEXTAREA') el.textContent = '';
     });
   };
+  /* render a fully-wired real page (defined via portal-admin-real.js page()) inside the shell, with no demo note or disabled buttons */
+  const liveBody = (sec, arg) => { try { const t = document.createElement('template'); t.innerHTML = fullView('a', sec, arg); const b = t.content.querySelector('.pt-body'); return b ? b.innerHTML : ''; } catch (e) { console.error('admin page', sec, e); return ''; } };
   const offView = (sec, arg) => {
     const note = `<div class="alert warn"><div><b>${T('এই পেজটি এখনো চালু হয়নি', 'This page is not active yet')}</b><p>${T('এটি প্যানেলের নকশা। এখানে কোনো তথ্য সেভ হয় না, তাই বোতামগুলো বন্ধ রাখা হয়েছে।', 'This is the panel layout. Nothing is saved here yet, so the buttons are switched off.')}</p></div></div>`;
     try {
@@ -202,7 +204,7 @@
     let body;
     if (!A.level) body = msg(T('অ্যাডমিন স্তর ঠিক করা হয়নি', 'No admin level set'), T('মালিককে আপনার স্তর ঠিক করতে বলুন।', 'Ask the owner to set your level.'));
     else if (LIVE.includes(sec) && synced) body = !can(sec) ? NOACCESS() : SY.render(sec, () => (sec === 'students' ? studentsView() : paymentsView() + PX.adminReal.manualCard()));   /* real list plus what the admin saves about it */
-    else if (LIVE.includes(sec)) body = !can(sec) ? NOACCESS() : sec === 'home' ? homeView() : sec === 'applications' ? applicationsView() : profileView(lv);
+    else if (LIVE.includes(sec)) body = !can(sec) ? NOACCESS() : sec === 'home' ? homeView() : sec === 'applications' ? applicationsView() : sec === 'analytics' ? liveBody(sec, arg) : profileView(lv);
     else if (synced) body = !cur || !SY.allowed(sec) ? NOACCESS() : SY.render(sec, () => { const t = document.createElement('template'); t.innerHTML = fullView('a', sec, arg); return t.content.querySelector('.pt-body').innerHTML; });
     else body = !cur ? NOACCESS() : offView(sec, arg);
     const title = cur ? String(cur.l) : sec === 'profile' ? T('আমার প্রোফাইল', 'My profile') : T('অ্যাডমিন প্যানেল', 'Admin panel');

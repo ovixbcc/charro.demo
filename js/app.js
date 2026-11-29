@@ -30,6 +30,7 @@
   const progColor = id => PCOLOR[id] || '#8C52FF';
 
   const IC = {
+    chart: '<path d="M3 3v18h18"/><path d="M8 17v-5M13 17v-9M18 17v-7"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.5c2 .6 3.5 2.3 3.5 5.5"/>',
