@@ -569,17 +569,15 @@
       <div class="tags tags-w">${fmtTag(c)}${kindTag(c)}<span class="tag">${esc(L(prog))}</span><span class="tag">${esc(L(sub))}</span><span class="tag">ID ${c.pid}</span></div>
       <h1>${esc(L(c.title))}</h1><p class="phead-sub">${esc(L(c.short).slice(0, 150))}${L(c.short).length > 150 ? '…' : ''}</p>
       <ul class="meta meta-w"><li>${ic('calendar')}${t('starts')}: ${fdate(c.start)}</li><li>${ic('clock')}${num(c.weeks)} ${t('weeks')} · ${num(c.cpw)} ${t('cls_week')}</li><li>${ic('users')}${num(c.enrolled)} ${t('enrolled')}</li><li>${rate(c.rating)}<span>(${num(c.reviews)})</span></li></ul>
+      <div class="cd-hero">
+        <div class="cd-hero-v">${(c.video && ytId(c.video)) || c.thumb ? player(c.video, c.thumb, L(c.title)) : `<div class="video"><span class="vplay">${ic('play')}</span><div><b>${t('intro_video')}</b><small>${t('video_note')}</small></div></div>`}</div>
+        <div class="cd-hero-t"><a class="thl" href="#teacher-${tc.id}">${avatar(tc, 64)}<span><b>${esc(L(tc.n))}</b><small>${esc(L(tc.inst))} · ${esc(L(tc.dept))}</small><span class="meta"><span>${rate(tc.rating)}</span><span>${ic('users')}${num(tc.stu)} ${t('students')}</span><span>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</span></span></span></a>
+          <p>${esc(L(tc.bio))}</p><div class="vbadges">${verBadges(tc)}</div>${window.PXB ? PXB.strip(tc) : ''}
+          <a class="btn btn-o btn-sm" href="#teacher-${tc.id}">${t('view_profile')}${ic('arrow')}</a></div>
+      </div>
     </div></div>
     <div class="wrap cd">
       <div class="cd-main">
-        ${(c.video && ytId(c.video)) || c.thumb ? `<section class="blk">${player(c.video, c.thumb, L(c.title))}</section>` : `<section class="blk"><div class="video"><span class="vplay">${ic('play')}</span><div><b>${t('intro_video')}</b><small>${t('video_note')}</small></div></div></section>`}
-
-        <section class="blk"><h2>${t('your_teacher')}</h2>
-          <a class="thl" href="#teacher-${tc.id}">${avatar(tc, 72)}<span><b>${esc(L(tc.n))}</b><small>${esc(L(tc.inst))} · ${esc(L(tc.dept))}</small>
-          <span class="meta"><span>${rate(tc.rating)}</span><span>${ic('users')}${num(tc.stu)} ${t('students')}</span><span>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</span></span></span></a>
-          <p>${esc(L(tc.bio))}</p><div class="vbadges">${verBadges(tc)}</div>${window.PXB ? PXB.strip(tc) : ''}
-          <a class="btn btn-o" href="#teacher-${tc.id}">${t('view_profile')}${ic('arrow')}</a></section>
-
         <section class="blk"><h2>${t('about_course')}</h2>
           <p>${esc(L(c.short))} ${t(c.kind === 'crash' ? 'crash_about' : 'reg_about')}</p>
           <ul class="outs">${outcomes.map(o => `<li>${ic('check')}${t(o)}</li>`).join('')}</ul></section>
