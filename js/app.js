@@ -1399,7 +1399,25 @@
   }));
 
   window.CH = { SLIDES: SLIDES_ALL, ytId, player, lang: () => lang, num, money, esc, L, fdate, byId, ic, avatar, rate, PCOLOR, planOptions, planLabel, firstOf, cyc, couponFor, rerender: () => render(true), t };
-  window.addEventListener('hashchange', () => { menuOpen = false; closeModal(); if (CH.beforeRoute) CH.beforeRoute(); render(false); });
+  /* the ছাত্র logo loading animation, shown while a new website page is drawn (same look as the first-load splash).
+     It covers the moment the new page is being rendered, then fades out once the page has painted. Website pages only. */
+  function bootSplashShow() {
+    let sp = document.getElementById('boot-splash');
+    if (!sp) { sp = document.createElement('div'); sp.id = 'boot-splash'; sp.className = 'boot-splash'; sp.innerHTML = '<img src="img/logo.png" alt="' + esc(sname()) + '" class="boot-logo" width="400" height="120">'; document.body.appendChild(sp); }
+    sp.classList.remove('boot-hide');
+  }
+  function bootSplashHide() {
+    const sp = document.getElementById('boot-splash'); if (!sp) return;
+    sp.classList.add('boot-hide');
+    setTimeout(() => { if (sp && sp.parentNode && sp.classList.contains('boot-hide')) sp.parentNode.removeChild(sp); }, 450);
+  }
+  window.addEventListener('hashchange', () => {
+    menuOpen = false; closeModal(); if (CH.beforeRoute) CH.beforeRoute();
+    const toPortal = route().name === 'portal';
+    if (!toPortal) bootSplashShow();
+    render(false);
+    if (!toPortal) requestAnimationFrame(() => requestAnimationFrame(bootSplashHide));
+  });
   window.addEventListener('chauth', () => { const r = route(); if (r.name === 'login' || r.name === 'signup') { if (authUser() && roleReady()) location.replace(homeHash()); return; } if (r.name === 'portal' || r.name === 'become-teacher' || r.name === 'checkout' || r.name === 'bpay') render(true); else if (r.name !== 'authcb') { $('#hd').innerHTML = header(r); prefillAuth(); } });
   /* the first page is drawn once the live catalog has arrived (catalog-live.js waits at most 3 seconds) */
   const boot = () => { render(false); };
