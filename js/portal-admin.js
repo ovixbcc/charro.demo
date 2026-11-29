@@ -20,7 +20,6 @@
     ['payments', 'পেমেন্ট', 'Payments', 'award', 'payments'],
     ['payouts', 'পেআউট ও আয়', 'Payouts & earnings', 'award', 'payouts'],
     ['subs', 'সাবস্ক্রিপশন', 'Subscriptions', 'repeat', 'subs'],
-    ['schedule', 'শিডিউল অনুরোধ', 'Schedule requests', 'calendar', 'schedule'],
     ['holidays', 'ছুটির দিন', 'Holidays', 'calendar', 'schedule'],
     ['content', 'কনটেন্ট ও ঘোষণা', 'Content & banners', 'chat', 'content'],
     ['pricing', 'কুপন, রেফারেল ও প্রাইসিং', 'Coupons, referral, pricing', 'plus', 'pricing'],

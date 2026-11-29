@@ -29,6 +29,12 @@ async function clashes(tid, date, startMin, durMin, exceptId) {
   return rows.some(r => { if (exceptId && r.id === exceptId) return false; const bs = toMin(r.start_time); if (bs == null) return false; return startMin < bs + (r.duration_min || 60) && bs < aEnd; });
 }
 
+/* admin-set holidays among the given dates (no class may be created on a holiday) */
+async function holidaysIn(dates) {
+  const rows = await SB.rest('admin_records?collection=eq.holidays&deleted_at=is.null&select=data');
+  const all = new Set((Array.isArray(rows) ? rows : []).map(r => r.data && r.data.date).filter(Boolean));
+  return new Set(dates.filter(d => all.has(d)));
+}
 /* course ids a teacher owns (admin_records collection 'courses', data.teacher = their id) */
 async function ownedCourseIds(tid) {
   const rows = await SB.rest("admin_records?collection=eq.courses&deleted_at=is.null&data->>teacher=eq." + enc(tid) + "&select=id");
@@ -61,6 +67,36 @@ module.exports = async (req, res) => {
     if (req.query && req.query.zoom != null) {
       const tid = isAdmin && req.query.teacher_id ? str(req.query.teacher_id, 40) : w.user.id;
       return res.status(200).json(Object.assign({ ok: true }, await ZOOM.status(tid)));
+    }
+    const view = str(req.query && req.query.view, 12);
+    if (view === 'policies') {
+      /* published policies for teachers (read-only) */
+      const rows = await SB.rest('admin_records?collection=eq.policies&deleted_at=is.null&select=data&order=updated_at.desc');
+      if (rows === null) return fail(503, 'DB_ERROR');
+      return res.status(200).json({ ok: true, policies: rows.map(r => r.data).filter(p => p && !p.removed && Array.isArray(p.aud) && p.aud.includes('teacher')).map(p => ({ title: p.title || '', body: p.body || '', date: p.date || '' })) });
+    }
+    if (view === 'students' || view === 'reviews') {
+      const one = str(req.query && req.query.course_id, 61);
+      if (one && (!CID.test(one) || !(await mayTouch(one)))) return fail(403, 'FORBIDDEN');
+      const cids = one ? [one] : (isTeacher ? mine : []);
+      if (!cids.length) return res.status(200).json({ ok: true, rows: [] });
+      const inC = 'in.(' + cids.map(enc).join(',') + ')';
+      if (view === 'students') {
+        /* who has paid for these courses: name + course + date only (no phone / e-mail for a teacher) */
+        const live = String(process.env.VERCEL_ENV || '').trim() === 'production';
+        const o = await SB.rest('orders?cid=' + inC + '&status=eq.SUCCESS' + (live ? '&sandbox=eq.false' : '') + '&select=user_id,customer_name,cid,fmt,created_at&order=created_at.desc&limit=2000');
+        if (o === null) return fail(503, 'DB_ERROR');
+        const seen = new Set(), out = [];
+        o.forEach(x => { const k = (x.user_id || x.customer_name) + '|' + x.cid; if (seen.has(k)) return; seen.add(k); out.push({ name: x.customer_name || '', course_id: x.cid, fmt: x.fmt || '', at: x.created_at }); });
+        return res.status(200).json({ ok: true, rows: out });
+      }
+      const ss = await SB.rest('class_sessions?course_id=' + inC + '&select=id,course_id,date,title&limit=2000');
+      if (ss === null) return fail(503, 'DB_ERROR');
+      if (!ss.length) return res.status(200).json({ ok: true, rows: [] });
+      const byId = {}; ss.forEach(x => { byId[x.id] = x; });
+      const rv = await SB.rest('session_reviews?session_id=in.(' + ss.map(x => x.id).join(',') + ')&select=session_id,rating,text,created_at&order=created_at.desc&limit=2000');
+      if (rv === null) return fail(503, 'DB_ERROR');
+      return res.status(200).json({ ok: true, rows: rv.map(r => { const c = byId[r.session_id] || {}; return { course_id: c.course_id || '', date: c.date || '', title: c.title || '', rating: r.rating, text: r.text || '', at: r.created_at }; }) });
     }
     const cid = str(req.query && req.query.course_id, 61);
     if (cid && !CID.test(cid)) return fail(400, 'BAD_COURSE');
@@ -125,9 +161,10 @@ module.exports = async (req, res) => {
       others.forEach(o => { (byDate[o.date] = byDate[o.date] || []).push(o); });
     }
     const clashOn = d => (byDate[d] || []).some(o => { const bs = toMin(o.start_time); if (bs == null || startMin == null) return false; return startMin < bs + (o.duration_min || 60) && bs < startMin + dur; });
+    const hol = await holidaysIn(dates);
     const rows = []; let skipped = 0;
     dates.forEach(d => {
-      if (have.has(d) || clashOn(d)) { skipped++; return; }
+      if (have.has(d) || hol.has(d) || clashOn(d)) { skipped++; return; }
       rows.push({ course_id: cid, teacher_id: tid, title: null, date: d, start_time: startTime, duration_min: dur, join_source: source, join_url: link, zoom_meeting_id: zid, status: 'scheduled', created_by: w.user.id });
     });
     if (!rows.length) return res.status(200).json({ ok: true, added: 0, skipped });
@@ -145,6 +182,7 @@ module.exports = async (req, res) => {
     const tid = isTeacher ? w.user.id : (await courseTeacher(cid)) || null;
     const startTime = str(b.start_time, 20) || null;
     const dur = Math.min(600, Math.max(1, parseInt(b.duration_min, 10) || 60));
+    if ((await holidaysIn([date])).size) return fail(409, 'HOLIDAY');
     if (await clashes(tid, date, toMin(startTime), dur, null)) return fail(409, 'TIME_CONFLICT');
     let joinUrl = source === 'manual' ? (str(b.join_url, 500) || null) : null, zid = null;
     if (source === 'zoom') {
@@ -202,6 +240,7 @@ module.exports = async (req, res) => {
     if (patch.join_source === 'manual' && b.join_url != null) patch.join_url = str(b.join_url, 500) || null;
   } else if (b.join_url != null) patch.join_url = str(b.join_url, 500) || null;
   /* if the timing changed, re-check the teacher does not now clash with another class */
+  if (patch.date && (await holidaysIn([patch.date])).size) return fail(409, 'HOLIDAY');
   if (patch.date || patch.start_time !== undefined || patch.duration_min) {
     const date = patch.date || cur.date;
     const startStr = patch.start_time !== undefined ? patch.start_time : cur.start_time;
