@@ -35,7 +35,7 @@
   /* the reason typed in a form is written into the saved change history */
   const note = reason => { (DB.audit = DB.audit || []).unshift({ at: new Date().toISOString().slice(0, 16).replace('T', ' '), role: 'a', act: 'void', label: '', reason }); };
 
-  const METHODS = () => [['bKash', T('বিকাশ', 'bKash')], ['Nagad', T('নগদ', 'Nagad')], ['Bank transfer', T('ব্যাংক ট্রান্সফার', 'Bank transfer')], ['GPay', 'GPay'], ['Cash', T('ক্যাশ', 'Cash')], ['Other', T('অন্যান্য', 'Other')]];
+  const METHODS = () => [['bKash', T('বিকাশ', 'bKash')], ['Nagad', T('নগদ', 'Nagad')], ['Rocket', T('রকেট', 'Rocket')], ['Upay', T('উপায়', 'Upay')], ['Bank transfer', T('ব্যাংক ট্রান্সফার', 'Bank transfer')], ['GPay', 'GPay'], ['Cash', T('ক্যাশ', 'Cash')], ['Other', T('অন্যান্য', 'Other')]];
   const method = k => (METHODS().find(x => x[0] === k) || [k, k])[1];
   const refUsed = (list, ref, self) => list.some(x => x.id !== self && !x.voided && x.status !== 'voided' && x.ref && x.ref.toLowerCase() === ref.toLowerCase());
 
@@ -43,11 +43,12 @@
   const voidChip = reason => UI.chip(T('বাতিল', 'Cancelled'), 'bad') + small(reason);
   /* a teacher's saved payout account (from admin_records "teacher_payouts"), admin-entered earnings and the amount due */
   const accOf = id => (DB.tpayAcc || {})[id] || null;
-  const accLine = a => a ? (a.method === 'bank' ? [a.bankName, a.accName, a.accNo, a.branch].filter(Boolean).join(' · ') : (String(a.walletType || '').toUpperCase() + ' · ' + a.walletNo)) : '';
+  const WAL = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket', upay: 'Upay', gpay: 'GPay' };
+  const accLine = a => a ? (a.method === 'bank' ? [a.bankName, a.accName, a.accNo, a.branch, a.routing ? T('রাউটিং ', 'Routing ') + a.routing : ''].filter(Boolean).join(' · ') : ((WAL[a.walletType] || String(a.walletType || '').toUpperCase()) + ' · ' + a.walletNo)) : '';
   const earnedOf = id => { const f = (DB.tflags || {})[id]; return f && +f.earned || 0; };
   const paidOf = id => DB.payouts.filter(p => p.tid === id && !p.voided).reduce((a, p) => a + (+p.amount || 0), 0);
   const dueOf = id => Math.max(0, earnedOf(id) - paidOf(id));
-  const methodFor = acc => acc ? (acc.method === 'bank' ? 'Bank transfer' : acc.walletType === 'bkash' ? 'bKash' : acc.walletType === 'nagad' ? 'Nagad' : 'Other') : '';
+  const methodFor = acc => !acc ? '' : acc.method === 'bank' ? 'Bank transfer' : (WAL[acc.walletType] || 'Other');
   /* the record-a-payout dialog; reqId links it to a teacher's payout request (marked paid when the payout is recorded) */
   const poModal = (tid, reqId, amt) => {
     const t = teach(tid), acc = accOf(tid);

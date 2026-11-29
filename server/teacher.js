@@ -153,10 +153,10 @@ const savePayout = async (tid, raw) => {
   const method = raw && raw.method === 'bank' ? 'bank' : 'mobile';
   const s = (k, n) => String((raw && raw[k]) || '').trim().slice(0, n);
   const data = method === 'bank'
-    ? { id: tid, tid, method, accName: s('accName', 120), accNo: s('accNo', 60), bankName: s('bankName', 120), branch: s('branch', 120), walletType: '', walletNo: '' }
-    : { id: tid, tid, method, accName: s('accName', 120), accNo: '', bankName: '', branch: '', walletType: ['bkash', 'nagad', 'rocket'].includes(raw && raw.walletType) ? raw.walletType : 'bkash', walletNo: s('walletNo', 40) };
+    ? { id: tid, tid, method, accName: s('accName', 120), accNo: s('accNo', 60), bankName: s('bankName', 120), branch: s('branch', 120), routing: s('routing', 20), walletType: '', walletNo: '' }
+    : { id: tid, tid, method, accName: '', accNo: '', bankName: '', branch: '', routing: '', walletType: ['bkash', 'nagad', 'rocket', 'upay', 'gpay'].includes(raw && raw.walletType) ? raw.walletType : 'bkash', walletNo: s('walletNo', 40) };
   if (method === 'bank' && !(data.accName && data.accNo && data.bankName)) throw fail(400, 'BAD_DATA');
-  if (method === 'mobile' && !data.walletNo) throw fail(400, 'BAD_DATA');
+  if (method === 'mobile' && !/^01[3-9]\d{8}$/.test(data.walletNo)) throw fail(400, 'BAD_WALLET');   /* wallet number follows the mobile-number rule */
   const v = check('teacher_payouts', data);
   if (!v.ok) throw fail(400, 'BAD_DATA');
   const ex = await SB.rest(PKEY(tid) + '&select=version,deleted_at');

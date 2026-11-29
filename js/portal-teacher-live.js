@@ -174,27 +174,40 @@
     return form + UI.card(T('আমার কুপন', 'My coupons'), list) + `<p class="soft">${T('টিচারের কুপন অ্যাডমিন অনুমোদন দিলে তবেই চেকআউটে কাজ করবে। আপনি শুধু নিজের কোর্সেই কুপন দিতে পারবেন।', 'A teacher coupon works at checkout only after an admin approves it. You can only make a coupon for your own courses.')}</p>`;
   };
 
+  /* Bangladesh scheduled commercial banks (state-owned, private conventional & Islami, specialised and foreign) */
+  const BD_BANKS = ['Sonali Bank PLC', 'Janata Bank PLC', 'Agrani Bank PLC', 'Rupali Bank PLC', 'BASIC Bank PLC', 'Bangladesh Development Bank PLC (BDBL)', 'Bangladesh Krishi Bank', 'Rajshahi Krishi Unnayan Bank (RAKUB)', 'Probashi Kallyan Bank', 'AB Bank PLC', 'Bank Asia PLC', 'Bengal Commercial Bank PLC', 'BRAC Bank PLC', 'Citizens Bank PLC', 'The City Bank PLC', 'Community Bank Bangladesh PLC', 'Dhaka Bank PLC', 'Dutch-Bangla Bank PLC', 'Eastern Bank PLC', 'IFIC Bank PLC', 'Jamuna Bank PLC', 'Meghna Bank PLC', 'Mercantile Bank PLC', 'Midland Bank PLC', 'Modhumoti Bank PLC', 'Mutual Trust Bank PLC', 'National Bank PLC', 'NCC Bank PLC', 'NRB Bank PLC', 'NRB Commercial Bank PLC', 'One Bank PLC', 'Padma Bank PLC', 'Premier Bank PLC', 'Prime Bank PLC', 'Pubali Bank PLC', 'Shimanto Bank PLC', 'Southeast Bank PLC', 'Standard Bank PLC', 'Trust Bank PLC', 'United Commercial Bank PLC (UCB)', 'Uttara Bank PLC', 'Al-Arafah Islami Bank PLC', 'EXIM Bank PLC', 'First Security Islami Bank PLC', 'Global Islami Bank PLC', 'ICB Islamic Bank PLC', 'Islami Bank Bangladesh PLC', 'Shahjalal Islami Bank PLC', 'Social Islami Bank PLC', 'Union Bank PLC', 'Bank Alfalah', 'Citibank N.A.', 'Commercial Bank of Ceylon PLC', 'Habib Bank Ltd', 'HSBC', 'Standard Chartered Bank', 'State Bank of India', 'Woori Bank', 'Other'];
+  /* bank/wallet field toggle on the payout-account form */
+  PX.CHG.pamethod = el => { const f = el.form, bank = el.value === 'bank'; const b = f.querySelector('#pa-bank'), w = f.querySelector('#pa-wallet'); if (b) b.style.display = bank ? 'block' : 'none'; if (w) w.style.display = bank ? 'none' : 'block'; };
+
   /* Earnings / payout: save a payout account (bank or mobile wallet, kept in the database) and request payouts.
      The admin sees the saved account and the request, and approves it with a payment reference. */
   const payoutView = () => {
     const r = need(); if (r.html) return r.html; const d = r.d;
     const p = d.payout || null, reqs = d.payoutReqs || [];
+    const walName = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket', upay: 'Upay', gpay: 'GPay' };
     const saved = p
       ? `<div class="alert ok" style="margin-bottom:1rem"><div><b>${T('সেভ করা পে-আউট অ্যাকাউন্ট', 'Saved payout account')}</b><p>${p.method === 'bank'
-          ? esc([p.bankName, p.accName, p.accNo, p.branch].filter(Boolean).join(' · '))
-          : esc(String(p.walletType || '').toUpperCase() + ' · ' + p.walletNo)}</p></div></div>`
+          ? esc([p.bankName, p.accName, p.accNo, p.branch, p.routing ? T('রাউটিং ', 'Routing ') + p.routing : ''].filter(Boolean).join(' · '))
+          : esc((walName[p.walletType] || String(p.walletType || '').toUpperCase()) + ' · ' + p.walletNo)}</p></div></div>`
       : `<div class="alert warn" style="margin-bottom:1rem"><div><p>${T('পে-আউট পেতে হলে আগে আপনার অ্যাকাউন্ট তথ্য সেভ করুন।', 'Save your account details first to receive payouts.')}</p></div></div>`;
+    const method = (p && p.method) || 'bank';
+    const bankOpts = BD_BANKS.map(b => `<option value="${esc(b)}"${p && p.bankName === b ? ' selected' : ''}>${esc(b)}</option>`).join('');
+    const walOpts = ['bkash', 'nagad', 'rocket', 'upay', 'gpay'].map(w => `<option value="${w}"${p && p.walletType === w ? ' selected' : ''}>${walName[w]}</option>`).join('');
     const accForm = UI.card(T('পে-আউট অ্যাকাউন্ট (ব্যাংক / মোবাইল ওয়ালেট)', 'Payout account (bank / mobile wallet)'),
       saved + `<form data-tlpa="1" class="fgrid">
-        ${UI.fi({ name: 'method', label: T('মাধ্যম', 'Method'), half: 1, opts: [['bank', T('ব্যাংক', 'Bank')], ['mobile', T('মোবাইল ওয়ালেট', 'Mobile wallet')]], val: (p && p.method) || 'bank' })}
+        <div class="fld half"><label for="pf-method">${T('মাধ্যম', 'Method')}</label><select id="pf-method" name="method" data-pc="pamethod"><option value="bank"${method === 'bank' ? ' selected' : ''}>${T('ব্যাংক', 'Bank')}</option><option value="mobile"${method === 'mobile' ? ' selected' : ''}>${T('মোবাইল ওয়ালেট', 'Mobile wallet')}</option></select></div>
         <div class="fld half"></div>
-        ${UI.fi({ name: 'accName', label: T('অ্যাকাউন্ট/প্রাপকের নাম', 'Account / holder name'), half: 1, val: p ? p.accName : '' })}
-        ${UI.fi({ name: 'accNo', label: T('ব্যাংক অ্যাকাউন্ট নম্বর', 'Bank account number'), half: 1, val: p ? p.accNo : '' })}
-        ${UI.fi({ name: 'bankName', label: T('ব্যাংকের নাম', 'Bank name'), half: 1, val: p ? p.bankName : '' })}
-        ${UI.fi({ name: 'branch', label: T('ব্রাঞ্চ', 'Branch'), half: 1, val: p ? p.branch : '' })}
-        ${UI.fi({ name: 'walletType', label: T('ওয়ালেট', 'Wallet'), half: 1, opts: [['bkash', 'bKash'], ['nagad', 'Nagad'], ['rocket', 'Rocket']], val: (p && p.walletType) || 'bkash' })}
-        ${UI.fi({ name: 'walletNo', label: T('ওয়ালেট নম্বর', 'Wallet number'), half: 1, val: p ? p.walletNo : '' })}
-        <div class="fld"><small class="soft">${T('“ব্যাংক” নির্বাচন করলে ব্যাংকের ঘরগুলো, “মোবাইল ওয়ালেট” নির্বাচন করলে ওয়ালেটের ঘরগুলো পূরণ করুন।', 'If you pick “Bank”, fill the bank fields; if “Mobile wallet”, fill the wallet fields.')}</small></div>
+        <div class="pa-grp" id="pa-bank" style="flex:1 1 100%;display:${method === 'bank' ? 'block' : 'none'}"><div class="fgrid">
+          ${UI.fi({ name: 'accName', label: T('অ্যাকাউন্ট নাম', 'Account name'), half: 1, val: p ? p.accName : '' })}
+          ${UI.fi({ name: 'accNo', label: T('অ্যাকাউন্ট নম্বর', 'Account number'), half: 1, val: p ? p.accNo : '' })}
+          <div class="fld half"><label for="pf-bankName">${T('ব্যাংকের নাম', 'Bank name')}</label><select id="pf-bankName" name="bankName">${bankOpts}</select></div>
+          ${UI.fi({ name: 'branch', label: T('ব্রাঞ্চ', 'Branch'), half: 1, val: p ? p.branch : '' })}
+          ${UI.fi({ name: 'routing', label: T('রাউটিং নম্বর', 'Routing number'), half: 1, val: p ? p.routing : '' })}
+        </div></div>
+        <div class="pa-grp" id="pa-wallet" style="flex:1 1 100%;display:${method === 'mobile' ? 'block' : 'none'}"><div class="fgrid">
+          <div class="fld half"><label for="pf-walletType">${T('ওয়ালেট', 'Wallet')}</label><select id="pf-walletType" name="walletType">${walOpts}</select></div>
+          ${UI.fi({ name: 'walletNo', label: T('ওয়ালেট নম্বর (মোবাইল)', 'Wallet number (mobile)'), half: 1, val: p ? p.walletNo : '', ph: '01XXXXXXXXX' })}
+        </div></div>
         <div class="fld"><small class="err" data-tlpae role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('অ্যাকাউন্ট সংরক্ষণ', 'Save account')}</button></div></form>`);
     const reqForm = p
       ? UI.card(T('পে-আউট রিকোয়েস্ট পাঠান', 'Request a payout'),
@@ -371,9 +384,9 @@
     const er = f.querySelector('[data-tlpae]'), btn = f.querySelector('button[type=submit]');
     const g = k => (f.elements[k] && f.elements[k].value || '').trim();
     const method = g('method') === 'bank' ? 'bank' : 'mobile';
-    if (method === 'bank' && !(g('accName') && g('accNo') && g('bankName'))) { if (er) er.textContent = T('ব্যাংক নাম, অ্যাকাউন্ট নাম ও নম্বর দিন।', 'Enter bank name, account name and number.'); return; }
-    if (method === 'mobile' && !g('walletNo')) { if (er) er.textContent = T('ওয়ালেট নম্বর দিন।', 'Enter the wallet number.'); return; }
-    const data = { method, accName: g('accName'), accNo: g('accNo'), bankName: g('bankName'), branch: g('branch'), walletType: g('walletType'), walletNo: g('walletNo') };
+    if (method === 'bank' && !(g('accName') && g('accNo') && g('bankName'))) { if (er) er.textContent = T('অ্যাকাউন্ট নাম, নম্বর ও ব্যাংকের নাম দিন।', 'Enter account name, number and bank name.'); return; }
+    if (method === 'mobile' && !/^01[3-9]\d{8}$/.test(g('walletNo'))) { if (er) er.textContent = T('সঠিক মোবাইল নম্বর দিন (১১ সংখ্যা, 01 দিয়ে শুরু)।', 'Enter a valid mobile number (11 digits, starting 01).'); return; }
+    const data = { method, accName: g('accName'), accNo: g('accNo'), bankName: g('bankName'), branch: g('branch'), routing: g('routing'), walletType: g('walletType'), walletNo: g('walletNo') };
     if (btn) btn.disabled = true;
     const r = await api('/api/teacher', { op: 'payout', data });
     if (btn) btn.disabled = false;
