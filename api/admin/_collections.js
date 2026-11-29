@@ -67,13 +67,20 @@ const LEVEL = one(['super', 'accounts', 'academic', 'dev']);
 
 /* batch 4: money records, support, organisations, schedule and CRM notes. None of these moves money, creates a login or changes an order. */
 const STATUS = one(['pending', 'confirmed', 'voided']);
-const payout = rule({ id, tid: id, name: str(200, 1), amount: int(1, 1e7), method: str(60, 1), ref: str(120, 1), date, note: str(1000), voided: bool, voidReason: str(500) },
+const payout = rule({ id, tid: id, name: str(200, 1), amount: int(1, 1e7), method: str(60, 1), ref: str(120, 1), date, note: str(1000), voided: bool, voidReason: str(500), source: opt(one(['request', 'admin'])), reqId: opt(str(80)) },
   x => (x.voided && !x.voidReason.trim() ? 'voidReason' : ''));
 const manualPay = rule({ id, name: str(120, 1), contact: str(200), cid: str(80), course: str(260, 1), amount: int(1, 1e7), discount: int(0, 1e7), method: str(60, 1), ref: str(120), note: str(1000), date, status: STATUS, voidReason: str(500) },
   x => (x.status === 'confirmed' && x.ref.trim().length < 4 ? 'ref' : x.status === 'voided' && !x.voidReason.trim() ? 'voidReason' : ''));
 /* money records are not rewritten after the fact: may this change be made to the saved record? */
 const same = (a, b, but) => Object.keys(Object.assign({}, a, b)).every(k => but.includes(k) || JSON.stringify(a[k]) === JSON.stringify(b[k]));
-const payoutLock = (old, next) => !old.voided && next.voided === true && same(old, next, ['voided', 'voidReason']);
+/* A recorded (paid) payout: a cancelled one is final; otherwise it may be cancelled, or edited by a Super Admin
+   (only the payment details — method / reference / note / amount / date — never the teacher, name or source).
+   Who may update it at all (Super only, not Accounts) is enforced in api/admin/data.js. */
+const payoutLock = (old, next) => {
+  if (old.voided) return false;
+  if (next.voided === true) return same(old, next, ['voided', 'voidReason']);
+  return same(old, next, ['method', 'ref', 'note', 'amount', 'date', 'voidReason']);
+};
 const manualLock = (old, next) => (old.status === 'pending' ? same(old, next, ['status', 'ref', 'method', 'amount', 'discount', 'note', 'voidReason'])
   : old.status === 'confirmed' ? next.status === 'voided' && same(old, next, ['status', 'voidReason']) : false);
 

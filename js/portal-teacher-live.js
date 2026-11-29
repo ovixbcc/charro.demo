@@ -241,7 +241,12 @@
     const hist = reqs.length
       ? UI.tbl([T('তারিখ', 'Date'), T('পরিমাণ', 'Amount'), T('অবস্থা', 'Status'), T('রেফারেন্স', 'Reference'), T('নোট', 'Note')], reqs.map(x => [fd(x.date), '৳' + n(x.amount), stChip(x.status), esc(x.ref || '—'), esc(x.note || '')]))
       : UI.empty(T('এখনো কোনো রিকোয়েস্ট নেই।', 'No requests yet.'));
-    return accForm + reqForm + UI.card(T('আমার পে-আউট রিকোয়েস্ট', 'My payout requests'), hist);
+    /* paid payout records — the same ones the admin sees, whether they came from your request or were created by an admin */
+    const paid = d.payouts || [];
+    const paidHist = paid.length
+      ? UI.tbl([T('তারিখ', 'Date'), T('পরিমাণ', 'Amount'), T('মেথড', 'Method'), T('রেফারেন্স', 'Reference'), T('নোট', 'Note'), T('অবস্থা', 'Status')], paid.map(x => [fd(x.date), '৳' + n(x.amount), esc(x.method || '—'), esc(x.ref || '—'), esc(x.note || ''), x.voided ? UI.chip(T('বাতিল', 'Cancelled'), 'bad') : UI.chip(T('পরিশোধিত', 'Paid'), 'ok')]))
+      : UI.empty(T('এখনো কোনো পরিশোধ হয়নি।', 'No payouts yet.'));
+    return accForm + reqForm + UI.card(T('আমার পে-আউট রিকোয়েস্ট', 'My payout requests'), hist) + UI.card(T('আমার পরিশোধিত পে-আউট', 'My payouts (paid)'), paidHist);
   };
 
   /* Course notices: a teacher publishes a notice for one of their courses; enrolled students see it on the course page */

@@ -49,6 +49,10 @@
   const paidOf = id => DB.payouts.filter(p => p.tid === id && !p.voided).reduce((a, p) => a + (+p.amount || 0), 0);
   const dueOf = id => Math.max(0, earnedOf(id) - paidOf(id));
   const methodFor = acc => !acc ? '' : acc.method === 'bank' ? 'Bank transfer' : (WAL[acc.walletType] || 'Other');
+  const isSuper = () => A_.level === 'super';   /* only a Super Admin may modify (edit / cancel) a recorded payout */
+  /* a readable teacher name for a payout row, from the directory, their saved account, or the payout record itself */
+  const nameOf = id => { const t = teach(id); if (t && t.pid) return L(t.n); const a = accOf(id); if (a && a.accName) return a.accName; const p = DB.payouts.find(x => x.tid === id); return p ? p.name : '—'; };
+  const srcLabel = s => s === 'request' ? T('টিচার রিকোয়েস্ট', 'Teacher request') : s === 'admin' ? T('অ্যাডমিন-তৈরি', 'Admin-created') : '—';
   /* the record-a-payout dialog; reqId links it to a teacher's payout request (marked paid when the payout is recorded) */
   const poModal = (tid, reqId, amt) => {
     const t = teach(tid), acc = accOf(tid);
@@ -61,26 +65,56 @@
         ${UI.fi({ name: 'amount', label: T('পরিমাণ ৳', 'Amount ৳'), type: 'number', val: amt || '', half: 1, req: 1, min: 1 })}
         ${UI.fi({ name: 'method', label: T('পেআউট মেথড', 'Payout method'), half: 1, req: 1, val: methodFor(acc), opts: METHODS() })}
         ${UI.fi({ name: 'ref', label: T('পেআউট রেফারেন্স (ট্রানজেকশন আইডি)', 'Payout reference (transaction ID)'), half: 1, req: 1 })}
-        ${UI.fi({ name: 'note', label: T('নোট (ঐচ্ছিক)', 'Note (optional)'), rows: 2 })}${submit(T('রেকর্ড করুন', 'Record'))}</form>`, 1);
+        ${UI.fi({ name: 'note', label: T('নোট', 'Note'), rows: 2, req: 1 })}${submit(T('পেআউট সম্পন্ন করুন', 'Payout'))}</form>`, 1);
   };
   const stC = s => s === 'paid' ? UI.chip(T('পরিশোধিত', 'Paid'), 'ok') : s === 'approved' ? UI.chip(T('অনুমোদিত', 'Approved'), 'ok') : s === 'rejected' ? UI.chip(T('বাতিল', 'Rejected'), 'bad') : UI.chip(T('অপেক্ষমাণ', 'Pending'), 'warn');
   page('payouts', () => {
-    const live = DB.payouts.filter(p => !p.voided), ids = realTeachers().map(t => t.id);
+    const ids = realTeachers().map(t => t.id);
     DB.payouts.forEach(p => { if (!ids.includes(p.tid)) ids.push(p.tid); });
     Object.keys(DB.tpayAcc || {}).forEach(id => { if (!ids.includes(id)) ids.push(id); });
-    const nameOf = id => { const t = teach(id); if (t && t.pid) return L(t.n); const a = accOf(id); if (a && a.accName) return a.accName; const p = DB.payouts.find(x => x.tid === id); return p ? p.name : '—'; };
     /* pending-first payout requests */
     const reqs = (DB.payoutReqs || []).slice().sort((a, b) => (a.status === 'pending' ? -1 : 0) - (b.status === 'pending' ? -1 : 0));
     const reqRows = reqs.map(r => { const acc = accOf(r.tid); return [date(r.date), `<b class="nm">${esc(nameOf(r.tid) !== '—' ? nameOf(r.tid) : (r.name || r.tid))}</b>`, mny(r.amount), acc ? esc(accLine(acc)) : UI.chip(T('অ্যাকাউন্ট নেই', 'No account'), 'warn'), stC(r.status), esc(r.ref || '—'),
       r.status === 'pending' && may('payouts') ? btn('preqok', T('অনুমোদন ও পরিশোধ', 'Approve & pay'), `data-id="${esc(r.id)}"`, 'btn-p') + ' ' + btn('preqno', T('বাতিল', 'Reject'), `data-id="${esc(r.id)}"`, 'btn-o danger') : '']; });
-    const rows = ids.map(id => { const mine = live.filter(p => p.tid === id), t = teach(id), acc = accOf(id); return [`<b class="nm">${esc(nameOf(id))}</b>`, acc ? esc(accLine(acc)) : UI.chip(T('নেই', 'None'), 'warn'), mny(earnedOf(id)), mny(paidOf(id)), `<b>${mny(dueOf(id))}</b>`,
+    const rows = ids.map(id => { const t = teach(id), acc = accOf(id); return [`<b class="nm">${esc(nameOf(id))}</b>`, acc ? esc(accLine(acc)) : UI.chip(T('নেই', 'None'), 'warn'), mny(earnedOf(id)), mny(paidOf(id)), `<b>${mny(dueOf(id))}</b>`,
       may('payouts') && t && t.pid ? btn('earnset', T('আয়', 'Earned'), `data-tid="${esc(id)}"`) + ' ' + btn('rpoform', T('পেআউট', 'Pay out'), `data-tid="${esc(id)}"`, 'btn-p') : '']; });
-    const hist = DB.payouts.map(p => [date(p.date), `<b class="nm">${esc(p.name)}</b>`, mny(p.amount), esc(method(p.method)), esc(p.ref), esc(p.note || ''), p.voided ? voidChip(p.voidReason) : UI.chip(T('রেকর্ড হয়েছে', 'Recorded'), 'ok'), !p.voided && may('payouts') ? btn('rpovoid', T('বাতিল করুন', 'Cancel entry'), `data-id="${esc(p.id)}"`) : '']);
-    return roCard('payouts') +
+    const hist = DB.payouts.map(p => [date(p.date), `<b class="nm">${esc(p.name)}</b>`, mny(p.amount), esc(method(p.method)), esc(p.ref), srcLabel(p.source), p.voided ? voidChip(p.voidReason) : UI.chip(T('পরিশোধিত', 'Paid'), 'ok'),
+      btn('rpoview', T('বিস্তারিত', 'View'), `data-id="${esc(p.id)}"`) + (!p.voided && isSuper() ? ' ' + btn('rpoedit', T('এডিট', 'Edit'), `data-id="${esc(p.id)}"`) + ' ' + btn('rpovoid', T('বাতিল', 'Cancel'), `data-id="${esc(p.id)}"`, 'btn-o danger') : '')]);
+    const createBtn = may('payouts') ? `<div class="po-actions">${btn('rpocreate', T('＋ নতুন পেআউট তৈরি করুন', '＋ Create payout'), '', 'btn-p')}</div>` : '';
+    return roCard('payouts') + createBtn +
       UI.card(T('টিচার পে-আউট রিকোয়েস্ট', 'Teacher payout requests'), table([T('তারিখ', 'Date'), T('টিচার', 'Teacher'), T('পরিমাণ', 'Amount'), T('অ্যাকাউন্ট', 'Account'), T('অবস্থা', 'Status'), T('রেফারেন্স', 'Reference'), ''], reqRows, T('এখনো কোনো পে-আউট রিকোয়েস্ট আসেনি।', 'No payout requests yet.'))) +
       UI.card(T('টিচার আয়, বাকি ও পে-আউট', 'Teacher earnings, due & payouts'), `<p class="soft">${T('“আয়” অ্যাডমিন বসায় (এডিট করা যায়); বাকি = আয় − পরিশোধিত। পরিশোধিত স্বয়ংক্রিয়ভাবে পে-আউট রেকর্ড থেকে হিসাব হয়। টিচারের সেভ করা অ্যাকাউন্ট এখানেই দেখায়।', 'You set “Earned” (editable); Due = Earned − Paid. Paid is summed automatically from payout records. The teacher’s saved account shows here.')}</p>` + table([T('টিচার', 'Teacher'), T('পে-আউট অ্যাকাউন্ট', 'Payout account'), T('আয়', 'Earned'), T('পরিশোধিত', 'Paid'), T('বাকি', 'Due'), ''], rows, T('এখনো কোনো অনুমোদিত টিচার নেই', 'No approved teacher yet'))) +
-      UI.card(T('পেআউট ইতিহাস', 'Payout history'), PX.exportTop('a', 'payouts') + table([T('তারিখ', 'Date'), T('টিচার', 'Teacher'), T('পরিমাণ', 'Amount'), T('মেথড', 'Method'), T('রেফারেন্স', 'Reference'), T('নোট', 'Note'), T('অবস্থা', 'Status'), ''], hist, T('এখনো কোনো পেআউট রেকর্ড নেই', 'No payout recorded yet')) +
-        `<p class="soft">${T('ভুল এন্ট্রি মোছা বা বদলানো যায় না; "বাতিল করুন" দিলে সেটি মোট হিসাব থেকে বাদ যায়, কিন্তু তালিকায় থেকে যায়।', 'A wrong entry cannot be edited or removed. "Cancel entry" takes it out of the totals but keeps it in the list.')}</p>`);
+      UI.card(T('পেআউট ইতিহাস', 'Payout history'), PX.exportTop('a', 'payouts') + table([T('তারিখ', 'Date'), T('টিচার', 'Teacher'), T('পরিমাণ', 'Amount'), T('মেথড', 'Method'), T('রেফারেন্স', 'Reference'), T('উৎস', 'Source'), T('অবস্থা', 'Status'), ''], hist, T('এখনো কোনো পেআউট রেকর্ড নেই', 'No payout recorded yet')) +
+        `<p class="soft">${isSuper() ? T('সুপার অ্যাডমিন রেকর্ড এডিট বা বাতিল করতে পারেন; বাতিল করলে মোট হিসাব থেকে বাদ যায়, তালিকায় থাকে।', 'A Super Admin can edit or cancel a record; cancelling removes it from the totals but keeps it in the list.') : T('অ্যাকাউন্টস রোল পেআউট তৈরি করতে পারে, কিন্তু রেকর্ড বদলাতে পারে না — শুধু সুপার অ্যাডমিন পারে।', 'The Accounts role can create payouts but cannot modify records — only a Super Admin can.')}</p>`);
+  });
+  /* Create payout: find the teacher by ID or name, then record the payout (source = admin) */
+  A.rpocreate = writer('payouts', () => {
+    const list = realTeachers().map(t => t.id);
+    (DB.payoutReqs || []).forEach(r => { if (!list.includes(r.tid)) list.push(r.tid); });
+    Object.keys(DB.tpayAcc || {}).forEach(id => { if (!list.includes(id)) list.push(id); });
+    const rowsH = list.map(id => { const t = teach(id), acc = accOf(id), key = (nameOf(id) + ' ' + (t && t.pid ? t.pid : '') + ' ' + id).toLowerCase();
+      return `<div class="rpo-row" data-k="${esc(key)}"><div><b>${esc(nameOf(id))}</b>${t && t.pid ? small('ID ' + t.pid) : ''}<div class="adm-sm soft">${acc ? esc(accLine(acc)) : T('পে-আউট অ্যাকাউন্ট নেই', 'No payout account')}</div></div><div class="rpo-right"><span><b>${mny(dueOf(id))}</b> ${T('বাকি', 'due')}</span>${btn('rposel', T('নির্বাচন', 'Select'), `data-tid="${esc(id)}"`, 'btn-p')}</div></div>`; }).join('');
+    PX.modal(T('নতুন পেআউট — টিচার খুঁজুন', 'Create payout — find a teacher'),
+      `<div class="fld"><input type="text" data-rpoq placeholder="${T('টিচার আইডি বা নাম দিয়ে খুঁজুন', 'Search by Teacher ID or name')}" autocomplete="off" aria-label="${T('টিচার খুঁজুন', 'Search teacher')}"></div><div class="rpo-list">${rowsH || UI.empty(T('কোনো টিচার নেই', 'No teacher found'))}</div>`);
+  });
+  A.rposel = writer('payouts', a => { const id = a.dataset.tid; poModal(id, '', dueOf(id) || ''); });
+  /* View a payout record in detail (any payout-level admin); Edit is Super-only */
+  const detailHtml = p => `<dl class="sum"><div><dt>${T('টিচার', 'Teacher')}</dt><dd>${esc(p.name)}</dd></div><div><dt>${T('পরিমাণ', 'Amount')}</dt><dd>${mny(p.amount)}</dd></div><div><dt>${T('মেথড', 'Method')}</dt><dd>${esc(method(p.method))}</dd></div><div><dt>${T('রেফারেন্স', 'Reference')}</dt><dd>${esc(p.ref)}</dd></div><div><dt>${T('তারিখ', 'Date')}</dt><dd>${date(p.date)}</dd></div><div><dt>${T('উৎস', 'Source')}</dt><dd>${srcLabel(p.source)}</dd></div><div><dt>${T('অবস্থা', 'Status')}</dt><dd>${p.voided ? T('বাতিল', 'Cancelled') : T('পরিশোধিত', 'Paid')}</dd></div><div><dt>${T('নোট', 'Note')}</dt><dd>${esc(p.note || '—')}</dd></div>${p.voided ? `<div><dt>${T('বাতিলের কারণ', 'Cancel reason')}</dt><dd>${esc(p.voidReason || '')}</dd></div>` : ''}</dl>`;
+  A.rpoview = a => { const p = DB.payouts.find(x => x.id === a.dataset.id); if (p) PX.modal(T('পেআউট বিস্তারিত', 'Payout detail'), detailHtml(p)); };
+  A.rpoedit = writer('payouts', a => { if (!isSuper()) return; const p = DB.payouts.find(x => x.id === a.dataset.id); if (!p || p.voided) return;
+    PX.modal(T('পেআউট এডিট', 'Edit payout') + ' — ' + esc(p.name),
+      `<form data-pf="rpoedit" data-id="${esc(p.id)}" class="fgrid">${UI.fi({ name: 'date', label: T('তারিখ', 'Date'), type: 'date', val: p.date, half: 1, req: 1 })}${UI.fi({ name: 'amount', label: T('পরিমাণ ৳', 'Amount ৳'), type: 'number', val: p.amount, half: 1, req: 1, min: 1 })}${UI.fi({ name: 'method', label: T('মেথড', 'Method'), half: 1, req: 1, val: p.method, opts: METHODS() })}${UI.fi({ name: 'ref', label: T('রেফারেন্স', 'Reference'), half: 1, req: 1, val: p.ref })}${UI.fi({ name: 'note', label: T('নোট', 'Note'), rows: 2, req: 1, val: p.note || '' })}${submit(T('পরিবর্তন সংরক্ষণ', 'Save changes'))}</form>`); });
+  F.rpoedit = writer('payouts', (f, d) => {
+    if (!isSuper()) return bad(f, T('শুধু সুপার অ্যাডমিন এডিট করতে পারেন', 'Only a Super Admin can edit'));
+    const p = DB.payouts.find(x => x.id === f.dataset.id); if (!p || p.voided) return bad(f, T('রেকর্ড পাওয়া যায়নি', 'Record not found'));
+    const amount = whole(d.amount), ref = cut(d.ref, 120), nt = cut(d.note, 1000);
+    if (!d.date || d.date > today()) return bad(f, T('তারিখ আজকের বা আগের হতে হবে', 'Date cannot be in the future'));
+    if (!(amount >= 1 && amount <= 1e7)) return bad(f, T('পরিমাণ পূর্ণ সংখ্যায় দিন', 'Enter a whole amount'));
+    if (!ref) return bad(f, T('রেফারেন্স দিন', 'Enter the reference'));
+    if (!nt) return bad(f, T('নোট দিন', 'Enter a note'));
+    if (refUsed(DB.payouts, ref, p.id)) return bad(f, T('এই রেফারেন্স আগেই ব্যবহৃত', 'This reference is already used'));
+    Object.assign(p, { amount, method: d.method, ref, date: d.date, note: nt });
+    done(T('পেআউট আপডেট হয়েছে', 'Payout updated'));
   });
   A.rpoform = writer('payouts', a => { const t = teach(a.dataset.tid); if (!t) return; poModal(t.id, '', dueOf(t.id) || ''); });
   A.preqok = writer('payouts', a => { const r = (DB.payoutReqs || []).find(x => x.id === a.dataset.id); if (!r || r.status !== 'pending') return; poModal(r.tid, r.id, r.amount); });
@@ -94,11 +128,14 @@
     if (!d.date || d.date > today()) return bad(f, T('পেআউট তারিখ আজকের বা আগের হতে হবে', 'Payout date cannot be in the future'));
     if (!(amount >= 1 && amount <= 1e7)) return bad(f, T('পরিমাণ পূর্ণ সংখ্যায় দিন (১ থেকে ১ কোটি)', 'Enter a whole amount from 1 to 10,000,000'));
     if (!ref) return bad(f, T('রেফারেন্স দিন', 'Enter the reference'));
+    if (!cut(d.note, 1000)) return bad(f, T('নোট দিন', 'Enter a note'));
     if (refUsed(DB.payouts, ref)) return bad(f, T('এই রেফারেন্স আগেই ব্যবহৃত', 'This reference is already used'));
     PX.confirm('accept', `${nm} — ${mny(amount)} · ${ref}`, () => {
-      DB.payouts.unshift({ id: 'po' + PX.newId(), tid, name: nm, amount, method: d.method, ref, date: d.date, note: cut(d.note, 1000), voided: false, voidReason: '' });
+      const rec = { id: 'po' + PX.newId(), tid, name: nm, amount, method: d.method, ref, date: d.date, note: cut(d.note, 1000), voided: false, voidReason: '' };
+      Object.assign(rec, reqId ? { source: 'request', reqId } : { source: 'admin' });
+      DB.payouts.unshift(rec);
       if (reqId) { const r = (DB.payoutReqs || []).find(x => x.id === reqId); if (r && r.status === 'pending') { r.status = 'paid'; r.ref = ref; r.decidedAt = today(); } }
-      done(T('পেআউট রেকর্ড হয়েছে', 'Payout recorded'));
+      done(T('পেআউট সম্পন্ন হয়েছে', 'Payout completed'));
     });
   });
   const voidForm = (form, id, text) => PX.modal(T('এন্ট্রি বাতিল', 'Cancel this entry'), `<p>${text}</p><p class="soft">${T('বাতিল করলে আর ফেরানো যাবে না।', 'This cannot be undone.')}</p><form data-pf="${form}" data-id="${esc(id)}" class="fgrid">${UI.fi({ name: 'reason', label: T('বাতিলের কারণ', 'Reason'), rows: 2, req: 1 })}${submit(T('বাতিল নিশ্চিত করুন', 'Confirm cancel'))}</form>`);
@@ -362,6 +399,13 @@
   A.exall = a => (real() && a.dataset.role === 'a' ? download(mine().map(s => s.k), 'xlsx') : exall(a));
   PX.exportUI = role => (!(real() && role === 'a') ? exportUI(role) : `<div class="alert adm-db"><div><b>${T('Excel (.xlsx) ও PDF ডাউনলোড', 'Download as Excel (.xlsx) or PDF')}</b><p>${T('বোতাম চাপলে ডেটাবেজ থেকে তখনকার তথ্য নিয়ে ফাইল তৈরি হয়। ফাইলে মানুষের ফোন ও ইমেইল থাকে, তাই সাবধানে রাখুন।', 'Each button makes a file from what is in the database at that moment. The files contain phone numbers and e-mail addresses, so keep them safe.')}</p></div></div>` +
     UI.card(T('ডেটাবেস', 'Databases'), `<div class="btns" style="margin-bottom:.8rem"><button class="btn btn-p btn-sm" data-pa="exall" data-role="a">${ic('download')} ${T('সব ডেটা — একটি Excel ফাইলে', 'All data — one Excel workbook')}</button></div>` + table([T('ডেটাবেস', 'Database'), ''], mine().map(s => [`<b>${T(s.bn, s.en)}</b>`, exportBtns('a', s.k)]), '—')));
+
+  /* live filter for the Create-payout teacher search (by name or Teacher ID) */
+  document.addEventListener('input', e => {
+    const q = e.target.closest && e.target.closest('[data-rpoq]'); if (!q) return;
+    const v = (q.value || '').trim().toLowerCase();
+    document.querySelectorAll('.rpo-list .rpo-row').forEach(r => { r.style.display = (!v || (r.dataset.k || '').includes(v)) ? '' : 'none'; });
+  });
 
   PX.adminReal = { manualCard, stuCell };
 })();

@@ -180,6 +180,13 @@ const myPayoutReqs = async tid => {
   if (r === null) throw fail(503, 'DB_ERROR');
   return r.map(x => x.data);
 };
+/* the teacher's recorded (paid) payouts — both admin-created and from their own approved requests — so the teacher
+   panel shows the same records as the admin panel (same status, method, reference, note). */
+const myPayouts = async tid => {
+  const r = await SB.rest('admin_records?collection=eq.payouts&deleted_at=is.null&data->>tid=eq.' + encodeURIComponent(tid) + '&select=data&order=created_at.desc');
+  if (r === null) throw fail(503, 'DB_ERROR');
+  return r.map(x => x.data);
+};
 const createPayoutReq = async (tid, tname, raw) => {
   const amount = Math.round(Number(raw && raw.amount) || 0);
   if (!(amount > 0) || amount > 1e7) throw fail(400, 'BAD_AMOUNT');
@@ -227,4 +234,4 @@ const deleteNotice = async (tid, id) => {
   return { id };
 };
 
-module.exports = { myRequests, myCourses, myProfile, updateProfile, myCoupons, createCoupon, createOne, updateOne, withdrawOne, deleteOne, myPayout, savePayout, myPayoutReqs, createPayoutReq, myNotices, createNotice, deleteNotice, fail };
+module.exports = { myRequests, myCourses, myProfile, updateProfile, myCoupons, createCoupon, createOne, updateOne, withdrawOne, deleteOne, myPayout, savePayout, myPayoutReqs, myPayouts, createPayoutReq, myNotices, createNotice, deleteNotice, fail };

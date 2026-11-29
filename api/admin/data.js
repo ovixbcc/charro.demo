@@ -96,6 +96,8 @@ module.exports = async (req, res) => {
   for (const o of ops) {
     if (!o || !has(o.c) || !['create', 'update', 'delete'].includes(o.op) || typeof o.id !== 'string' || !ID.test(o.id)) return fail(400, 'BAD_BODY', { done: [] });
     if (!allowed(o.c, 'write')) return fail(403, 'FORBIDDEN', { done: [] });
+    /* Payout records: Accounts may CREATE (process) a payout but may not MODIFY an existing one (edit or cancel). Only Super may. */
+    if (o.c === 'payouts' && o.op !== 'create' && who.level !== 'super') return fail(403, 'FORBIDDEN', { done: [] });
     if (o.op === 'delete' && !C[o.c].canDelete) return fail(400, 'NO_DELETE', { done: [] });
     if (o.op !== 'create' && !(Number.isInteger(o.version) && o.version > 0)) return fail(400, 'BAD_BODY', { done: [] });
     const item = { op: o.op, c: o.c, id: o.id, version: o.version, reason: typeof o.reason === 'string' ? o.reason.slice(0, 500) : '' };
