@@ -21,9 +21,16 @@
 
   const mapUser = u => (u ? { id: u.id, email: u.email || '', name: (u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || (u.email || '').split('@')[0] || '', avatar: (u.user_metadata && (u.user_metadata.avatar_url || u.user_metadata.picture)) || '' } : null);
   const setUser = u => {
-    const m = mapUser(u); if (!m || !A.user || A.user.id !== m.id) { A.role = null; A.level = null; A.roleLoaded = false; A.roleError = false; A._rid = ''; } A.user = m; A.provisional = false;
+    const m = mapUser(u);
+    /* Only announce a REAL change: a sign-in, a sign-out, a different account, or the first settle after the
+       display-only hint. supabase-js also fires onAuthStateChange on a plain token refresh — which happens on its
+       own timer and whenever the browser tab regains focus. Emitting 'chauth' then makes the app re-render the whole
+       portal, wiping anything the user is in the middle of typing (e.g. the teacher's course form). So a refresh of
+       the same already-settled account must not emit. */
+    const meaningful = (!m && !!A.user) || (m && (!A.user || A.user.id !== m.id || A.provisional));
+    if (!m || !A.user || A.user.id !== m.id) { A.role = null; A.level = null; A.roleLoaded = false; A.roleError = false; A._rid = ''; } A.user = m; A.provisional = false;
     try { if (m) localStorage.setItem(HINT, JSON.stringify({ id: m.id, name: m.name, email: m.email })); else localStorage.removeItem(HINT); } catch (e) {}
-    emit();
+    if (meaningful) emit();
   };
 
   /* small message bar (sign-in failures etc.) */
