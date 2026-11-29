@@ -140,4 +140,59 @@ const createCoupon = async (userId, raw) => {
   return { id: code, status: 'pending' };
 };
 
-module.exports = { myRequests, myCourses, myProfile, updateProfile, myCoupons, createCoupon, createOne, updateOne, withdrawOne, deleteOne, fail };
+/* ---------- the teacher's own payout account (bank / mobile wallet) ----------
+   Stored in admin_records collection "teacher_payouts", one row per teacher (id = their user id). The teacher is the
+   only writer of their own account; admins read it on the payouts page to know where to send the money. */
+const PKEY = tid => 'admin_records?collection=eq.teacher_payouts&id=eq.' + tid;
+const myPayout = async tid => {
+  const r = await SB.rest(PKEY(tid) + '&deleted_at=is.null&select=data');
+  if (r === null) throw fail(503, 'DB_ERROR');
+  return r.length ? r[0].data : null;
+};
+const savePayout = async (tid, raw) => {
+  const method = raw && raw.method === 'bank' ? 'bank' : 'mobile';
+  const s = (k, n) => String((raw && raw[k]) || '').trim().slice(0, n);
+  const data = method === 'bank'
+    ? { id: tid, tid, method, accName: s('accName', 120), accNo: s('accNo', 60), bankName: s('bankName', 120), branch: s('branch', 120), walletType: '', walletNo: '' }
+    : { id: tid, tid, method, accName: s('accName', 120), accNo: '', bankName: '', branch: '', walletType: ['bkash', 'nagad', 'rocket'].includes(raw && raw.walletType) ? raw.walletType : 'bkash', walletNo: s('walletNo', 40) };
+  if (method === 'bank' && !(data.accName && data.accNo && data.bankName)) throw fail(400, 'BAD_DATA');
+  if (method === 'mobile' && !data.walletNo) throw fail(400, 'BAD_DATA');
+  const v = check('teacher_payouts', data);
+  if (!v.ok) throw fail(400, 'BAD_DATA');
+  const ex = await SB.rest(PKEY(tid) + '&select=version,deleted_at');
+  if (ex === null) throw fail(503, 'DB_ERROR');
+  if (ex.length) {
+    const r = await SB.write('PATCH', PKEY(tid) + '&version=eq.' + ex[0].version + '&select=version', Object.assign({ data: v.data, deleted_at: null, version: ex[0].version + 1 }, stamp(tid)));
+    if (!r.ok) throw fail(503, 'DB_ERROR');
+    if (!r.rows.length) throw fail(409, 'CONFLICT');
+    return { ok: true };
+  }
+  const r = await SB.write('POST', 'admin_records?select=version', Object.assign({ collection: 'teacher_payouts', id: tid, data: v.data }, stamp(tid)));
+  if (!r.ok || !r.rows.length) throw fail(r.status === 409 ? 409 : 503, r.status === 409 ? 'CONFLICT' : 'DB_ERROR');
+  return { ok: true };
+};
+
+/* ---------- the teacher's own payout requests ----------
+   Stored in admin_records collection "payout_requests". The teacher creates one (pending); only an admin may change its
+   status (approve -> records a payout + marks it paid with a reference, or reject) through /api/admin. */
+const myPayoutReqs = async tid => {
+  const r = await SB.rest('admin_records?collection=eq.payout_requests&deleted_at=is.null&data->>tid=eq.' + tid + '&select=data&order=created_at.desc');
+  if (r === null) throw fail(503, 'DB_ERROR');
+  return r.map(x => x.data);
+};
+const createPayoutReq = async (tid, tname, raw) => {
+  const amount = Math.round(Number(raw && raw.amount) || 0);
+  if (!(amount > 0) || amount > 1e7) throw fail(400, 'BAD_AMOUNT');
+  const acc = await myPayout(tid);
+  if (!acc) throw fail(400, 'NO_ACCOUNT');   /* must save a payout account before requesting */
+  const note = String((raw && raw.note) || '').trim().slice(0, 500);
+  const id = 'pr' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
+  const data = { id, tid, name: String(tname || '').slice(0, 200) || tid, amount, note, status: 'pending', ref: '', date: K.todayDhaka(), decidedAt: '' };
+  const v = check('payout_requests', data);
+  if (!v.ok) throw fail(400, 'BAD_DATA');
+  const r = await SB.write('POST', 'admin_records?select=version', Object.assign({ collection: 'payout_requests', id, data: v.data }, stamp(tid)));
+  if (!r.ok || !r.rows.length) throw fail(r.status === 409 ? 409 : 503, r.status === 409 ? 'CONFLICT' : 'DB_ERROR');
+  return { id, status: 'pending' };
+};
+
+module.exports = { myRequests, myCourses, myProfile, updateProfile, myCoupons, createCoupon, createOne, updateOne, withdrawOne, deleteOne, myPayout, savePayout, myPayoutReqs, createPayoutReq, fail };

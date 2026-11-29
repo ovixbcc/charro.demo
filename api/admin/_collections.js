@@ -113,7 +113,11 @@ const C = {
   institutions: { read: ACADEMIC, write: ACADEMIC, canDelete: false, shape: obj({ id, status: one(['pending', 'active', 'suspended', 'rejected']), name: str(160, 1), type: str(20), address: str(300), contact: str(120), desig: str(80), phone: str(30), email: str(200), est: int(0, 1e6), msg: str(3000), logo: image, seats: int(0, 1e6), cids: arr(id, 0, 200), at: date, apprAt: date, reason: opt(str(500)) }) },
   student_notes: { read: HELP, write: SUPER, canDelete: false, shape: obj({ id, name: str(200), note: str(3000), blocked: bool }) },
   teacher_groups: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, name: str(80, 1), kind: one(['pct', 'tier', 'amt', 'tfix']), pct: opt(num(0, 100)), first: opt(num(0, 100)), next: opt(num(0, 100)), amt: opt(num(0, 1e7)), tfix: opt(num(0, 1e7)), members: arr(id, 0, 500) }) },
-  teacher_flags: { read: ACADEMIC, write: ACADEMIC, canDelete: false, shape: obj({ id, name: str(200), share: nul(num(0, 100)), banned: bool, note: str(1000) }) },
+  teacher_flags: { read: ACADEMIC, write: ACADEMIC, canDelete: false, shape: obj({ id, name: str(200), share: nul(num(0, 100)), banned: bool, note: str(1000), earned: opt(num(0, 1e9)) }) },
+  /* a teacher's own saved payout account (bank or mobile wallet). The teacher writes it through /api/teacher; admins only read it. */
+  teacher_payouts: { read: MONEY, write: MONEY, canDelete: false, shape: obj({ id, tid: id, method: one(['bank', 'mobile']), accName: str(120), accNo: str(60), bankName: str(120), branch: str(120), walletType: one(['bkash', 'nagad', 'rocket', '']), walletNo: str(40) }) },
+  /* a payout request a teacher submits; an admin approves (records a payout + marks it paid, with a reference) or rejects it */
+  payout_requests: { read: MONEY, write: MONEY, canDelete: true, shape: obj({ id, tid: id, name: str(200), amount: int(1, 1e7), note: str(500), status: one(['pending', 'approved', 'rejected', 'paid']), ref: str(120), date, decidedAt: str(40) }) },
 };
 
 const MAX_BYTES = 1400000;   /* one record; the database refuses more than 1.5 MB */

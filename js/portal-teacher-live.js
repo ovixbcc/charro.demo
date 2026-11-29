@@ -174,6 +174,39 @@
     return form + UI.card(T('আমার কুপন', 'My coupons'), list) + `<p class="soft">${T('টিচারের কুপন অ্যাডমিন অনুমোদন দিলে তবেই চেকআউটে কাজ করবে। আপনি শুধু নিজের কোর্সেই কুপন দিতে পারবেন।', 'A teacher coupon works at checkout only after an admin approves it. You can only make a coupon for your own courses.')}</p>`;
   };
 
+  /* Earnings / payout: save a payout account (bank or mobile wallet, kept in the database) and request payouts.
+     The admin sees the saved account and the request, and approves it with a payment reference. */
+  const payoutView = () => {
+    const r = need(); if (r.html) return r.html; const d = r.d;
+    const p = d.payout || null, reqs = d.payoutReqs || [];
+    const saved = p
+      ? `<div class="alert ok" style="margin-bottom:1rem"><div><b>${T('সেভ করা পে-আউট অ্যাকাউন্ট', 'Saved payout account')}</b><p>${p.method === 'bank'
+          ? esc([p.bankName, p.accName, p.accNo, p.branch].filter(Boolean).join(' · '))
+          : esc(String(p.walletType || '').toUpperCase() + ' · ' + p.walletNo)}</p></div></div>`
+      : `<div class="alert warn" style="margin-bottom:1rem"><div><p>${T('পে-আউট পেতে হলে আগে আপনার অ্যাকাউন্ট তথ্য সেভ করুন।', 'Save your account details first to receive payouts.')}</p></div></div>`;
+    const accForm = UI.card(T('পে-আউট অ্যাকাউন্ট (ব্যাংক / মোবাইল ওয়ালেট)', 'Payout account (bank / mobile wallet)'),
+      saved + `<form data-tlpa="1" class="fgrid">
+        ${UI.fi({ name: 'method', label: T('মাধ্যম', 'Method'), half: 1, opts: [['bank', T('ব্যাংক', 'Bank')], ['mobile', T('মোবাইল ওয়ালেট', 'Mobile wallet')]], val: (p && p.method) || 'bank' })}
+        <div class="fld half"></div>
+        ${UI.fi({ name: 'accName', label: T('অ্যাকাউন্ট/প্রাপকের নাম', 'Account / holder name'), half: 1, val: p ? p.accName : '' })}
+        ${UI.fi({ name: 'accNo', label: T('ব্যাংক অ্যাকাউন্ট নম্বর', 'Bank account number'), half: 1, val: p ? p.accNo : '' })}
+        ${UI.fi({ name: 'bankName', label: T('ব্যাংকের নাম', 'Bank name'), half: 1, val: p ? p.bankName : '' })}
+        ${UI.fi({ name: 'branch', label: T('ব্রাঞ্চ', 'Branch'), half: 1, val: p ? p.branch : '' })}
+        ${UI.fi({ name: 'walletType', label: T('ওয়ালেট', 'Wallet'), half: 1, opts: [['bkash', 'bKash'], ['nagad', 'Nagad'], ['rocket', 'Rocket']], val: (p && p.walletType) || 'bkash' })}
+        ${UI.fi({ name: 'walletNo', label: T('ওয়ালেট নম্বর', 'Wallet number'), half: 1, val: p ? p.walletNo : '' })}
+        <div class="fld"><small class="soft">${T('“ব্যাংক” নির্বাচন করলে ব্যাংকের ঘরগুলো, “মোবাইল ওয়ালেট” নির্বাচন করলে ওয়ালেটের ঘরগুলো পূরণ করুন।', 'If you pick “Bank”, fill the bank fields; if “Mobile wallet”, fill the wallet fields.')}</small></div>
+        <div class="fld"><small class="err" data-tlpae role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('অ্যাকাউন্ট সংরক্ষণ', 'Save account')}</button></div></form>`);
+    const reqForm = p
+      ? UI.card(T('পে-আউট রিকোয়েস্ট পাঠান', 'Request a payout'),
+          `<form data-tlpr="1" class="fgrid">${UI.fi({ name: 'amount', label: T('পরিমাণ ৳', 'Amount ৳'), type: 'number', half: 1, min: 1 })}${UI.fi({ name: 'note', label: T('নোট (ঐচ্ছিক)', 'Note (optional)'), half: 1 })}<div class="fld"><small class="err" data-tlpre role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('রিকোয়েস্ট পাঠান', 'Send request')}</button></div></form><p class="soft">${T('অ্যাডমিন অনুমোদন দিলে আপনার সেভ করা অ্যাকাউন্টে টাকা পাঠিয়ে রেফারেন্সসহ রেকর্ড করবে।', 'Once an admin approves, the money is sent to your saved account and recorded with a reference.')}</p>`)
+      : '';
+    const stChip = s => s === 'paid' ? UI.chip(T('পরিশোধিত', 'Paid'), 'ok') : s === 'approved' ? UI.chip(T('অনুমোদিত', 'Approved'), 'ok') : s === 'rejected' ? UI.chip(T('বাতিল', 'Rejected'), 'bad') : UI.chip(T('অপেক্ষমাণ', 'Pending'), 'warn');
+    const hist = reqs.length
+      ? UI.tbl([T('তারিখ', 'Date'), T('পরিমাণ', 'Amount'), T('অবস্থা', 'Status'), T('রেফারেন্স', 'Reference'), T('নোট', 'Note')], reqs.map(x => [fd(x.date), '৳' + n(x.amount), stChip(x.status), esc(x.ref || '—'), esc(x.note || '')]))
+      : UI.empty(T('এখনো কোনো রিকোয়েস্ট নেই।', 'No requests yet.'));
+    return accForm + reqForm + UI.card(T('আমার পে-আউট রিকোয়েস্ট', 'My payout requests'), hist);
+  };
+
   const NAV = () => [
     { k: 'home', l: T('ড্যাশবোর্ড', 'Dashboard'), i: 'home' },
     { k: 'courses', l: T('লাইভ কোর্স', 'Live courses'), i: 'book', also: ['edit'] },
@@ -189,7 +222,7 @@
     { k: 'policies', l: T('পলিসি', 'Policies'), i: 'shield' },
     { k: 'profile', l: T('প্রোফাইল ও ভেরিফিকেশন', 'Profile & verification'), i: 'user' },
   ];
-  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile'];
+  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings'];
   const comingSoon = title => `<div class="alert warn" style="margin-bottom:1rem"><div><b>${T('এই অংশটি এখনো চালু হয়নি', 'This section is not active yet')}</b><p>${T('টিচার পোর্টালের টুলগুলো ধাপে ধাপে আসল ডেটার সঙ্গে যুক্ত হচ্ছে। যুক্ত হলে এখানে আসল তথ্য দেখা যাবে — ততক্ষণ নকল কিছু দেখানো হচ্ছে না।', 'The teacher tools are being connected to real data step by step. Real information will appear here once connected — no sample data is shown in the meantime.')}</p></div></div>`
     + (title === T('সাপোর্ট', 'Support') ? UI.card(T('সাপোর্ট', 'Support'), `<p>${T('কোনো সমস্যা হলে যোগাযোগ করুন:', 'For any problem, contact us:')} <b>support@chaatro.com</b></p>`) : '');
 
@@ -205,6 +238,7 @@
     else if (sec === 'edit') body = editView(arg);
     else if (sec === 'courses') body = coursesView();
     else if (sec === 'coupons') body = couponsView();
+    else if (sec === 'earnings') body = payoutView();
     else if (sec === 'profile') body = profileView();
     else if (cur) body = comingSoon(String(cur.l));
     else body = msg(T('পেজ পাওয়া যায়নি', 'Page not found'), '');
@@ -327,6 +361,40 @@
     if (btn) btn.disabled = false;
     if (r.status === 200 && r.j && r.j.ok) { A.notify(T('কুপন তৈরি হয়েছে — অ্যাডমিন অনুমোদনের অপেক্ষায়।', 'Coupon created — awaiting admin approval.'), false); S.data = null; PX.refresh(); }
     else { const c = r.j && r.j.code; if (er) er.textContent = c === 'CODE_EXISTS' ? T('এই কোড আগে থেকেই আছে।', 'This code already exists.') : c === 'BAD_SCOPE' ? T('শুধু নিজের কোর্সে কুপন দিতে পারবেন।', 'You can only make a coupon for your own course.') : c === 'BAD_CODE' ? T('কোডে শুধু ইংরেজি অক্ষর/সংখ্যা দিন (২–৩০)।', 'Code: English letters/numbers only (2–30).') : c === 'BAD_VALUE' ? T('ছাড়ের পরিমাণ ঠিক নয় (শতকরা হলে ১–১০০)।', 'Invalid value (1–100 for percent).') : c === 'BAD_EXPIRY' ? T('মেয়াদ আজকের পরের তারিখ দিন।', 'Expiry must be a future date.') : T('তৈরি করা যায়নি। আবার চেষ্টা করুন।', 'Could not create. Please try again.'); }
+  });
+
+  /* save the teacher's payout account (bank / mobile wallet) to the database */
+  document.addEventListener('submit', async e => {
+    if (!(A.user && A.role === 'teacher' && /^#t-earnings/.test(location.hash))) return;
+    const f = e.target.closest && e.target.closest('form[data-tlpa]'); if (!f) return;
+    e.preventDefault();
+    const er = f.querySelector('[data-tlpae]'), btn = f.querySelector('button[type=submit]');
+    const g = k => (f.elements[k] && f.elements[k].value || '').trim();
+    const method = g('method') === 'bank' ? 'bank' : 'mobile';
+    if (method === 'bank' && !(g('accName') && g('accNo') && g('bankName'))) { if (er) er.textContent = T('ব্যাংক নাম, অ্যাকাউন্ট নাম ও নম্বর দিন।', 'Enter bank name, account name and number.'); return; }
+    if (method === 'mobile' && !g('walletNo')) { if (er) er.textContent = T('ওয়ালেট নম্বর দিন।', 'Enter the wallet number.'); return; }
+    const data = { method, accName: g('accName'), accNo: g('accNo'), bankName: g('bankName'), branch: g('branch'), walletType: g('walletType'), walletNo: g('walletNo') };
+    if (btn) btn.disabled = true;
+    const r = await api('/api/teacher', { op: 'payout', data });
+    if (btn) btn.disabled = false;
+    if (r.status === 200 && r.j && r.j.ok) { A.notify(T('পে-আউট অ্যাকাউন্ট সংরক্ষিত হয়েছে।', 'Payout account saved.'), false); S.data = null; PX.refresh(); }
+    else if (er) er.textContent = r.status === 400 ? T('তথ্য ঠিকভাবে পূরণ করুন।', 'Please check the fields.') : r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.');
+  });
+
+  /* send a payout request (needs a saved account); an admin approves it with a reference */
+  document.addEventListener('submit', async e => {
+    if (!(A.user && A.role === 'teacher' && /^#t-earnings/.test(location.hash))) return;
+    const f = e.target.closest && e.target.closest('form[data-tlpr]'); if (!f) return;
+    e.preventDefault();
+    const er = f.querySelector('[data-tlpre]'), btn = f.querySelector('button[type=submit]');
+    const amount = +(f.elements.amount && f.elements.amount.value) || 0;
+    if (!(amount > 0)) { if (er) er.textContent = T('সঠিক পরিমাণ দিন।', 'Enter a valid amount.'); return; }
+    const data = { amount, note: (f.elements.note && f.elements.note.value) || '' };
+    if (btn) btn.disabled = true;
+    const r = await api('/api/teacher', { op: 'payoutreq', data });
+    if (btn) btn.disabled = false;
+    if (r.status === 200 && r.j && r.j.ok) { A.notify(T('পে-আউট রিকোয়েস্ট পাঠানো হয়েছে।', 'Payout request sent.'), false); S.data = null; PX.refresh(); }
+    else { const c = r.j && r.j.code; if (er) er.textContent = c === 'NO_ACCOUNT' ? T('আগে পে-আউট অ্যাকাউন্ট সেভ করুন।', 'Save a payout account first.') : c === 'BAD_AMOUNT' ? T('সঠিক পরিমাণ দিন।', 'Enter a valid amount.') : T('পাঠানো যায়নি। আবার চেষ্টা করুন।', 'Could not send. Please try again.'); }
   });
 
   /* a fresh sign-in or sign-out should drop any cached data from the previous account */

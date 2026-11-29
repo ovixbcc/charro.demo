@@ -18,14 +18,14 @@ module.exports = async (req, res) => {
 
   if (req.method === 'GET') {
     try {
-      const [requests, courses, profile, coupons] = await Promise.all([SRV.myRequests(who.user.id), SRV.myCourses(who.user.id), SRV.myProfile(who.user.id), SRV.myCoupons(who.user.id)]);
-      return res.status(200).json({ ok: true, teacher: { id: who.user.id, name: who.user.name || who.user.email || '' }, requests, courses: courses.map(c => c.data), profile, coupons });
+      const [requests, courses, profile, coupons, payout, payoutReqs] = await Promise.all([SRV.myRequests(who.user.id), SRV.myCourses(who.user.id), SRV.myProfile(who.user.id), SRV.myCoupons(who.user.id), SRV.myPayout(who.user.id), SRV.myPayoutReqs(who.user.id)]);
+      return res.status(200).json({ ok: true, teacher: { id: who.user.id, name: who.user.name || who.user.email || '' }, requests, courses: courses.map(c => c.data), profile, coupons, payout, payoutReqs });
     } catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
   }
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
   const op = b && b.op;
-  if (!['save', 'submit', 'withdraw', 'delete', 'profile', 'coupon'].includes(op)) return fail(400, 'BAD_BODY');
+  if (!['save', 'submit', 'withdraw', 'delete', 'profile', 'coupon', 'payout', 'payoutreq'].includes(op)) return fail(400, 'BAD_BODY');
 
   try {
     if (op === 'profile') {
@@ -34,6 +34,14 @@ module.exports = async (req, res) => {
     }
     if (op === 'coupon') {
       const r = await SRV.createCoupon(who.user.id, (b && b.data) || {});
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    }
+    if (op === 'payout') {
+      const r = await SRV.savePayout(who.user.id, (b && b.data) || {});
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    }
+    if (op === 'payoutreq') {
+      const r = await SRV.createPayoutReq(who.user.id, who.user.name || who.user.email || '', (b && b.data) || {});
       return res.status(200).json(Object.assign({ ok: true }, r));
     }
     if (op === 'withdraw' || op === 'delete') {

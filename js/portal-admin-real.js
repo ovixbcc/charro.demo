@@ -41,33 +41,62 @@
 
   /* ================= payouts ================= */
   const voidChip = reason => UI.chip(T('বাতিল', 'Cancelled'), 'bad') + small(reason);
+  /* a teacher's saved payout account (from admin_records "teacher_payouts"), admin-entered earnings and the amount due */
+  const accOf = id => (DB.tpayAcc || {})[id] || null;
+  const accLine = a => a ? (a.method === 'bank' ? [a.bankName, a.accName, a.accNo, a.branch].filter(Boolean).join(' · ') : (String(a.walletType || '').toUpperCase() + ' · ' + a.walletNo)) : '';
+  const earnedOf = id => { const f = (DB.tflags || {})[id]; return f && +f.earned || 0; };
+  const paidOf = id => DB.payouts.filter(p => p.tid === id && !p.voided).reduce((a, p) => a + (+p.amount || 0), 0);
+  const dueOf = id => Math.max(0, earnedOf(id) - paidOf(id));
+  const methodFor = acc => acc ? (acc.method === 'bank' ? 'Bank transfer' : acc.walletType === 'bkash' ? 'bKash' : acc.walletType === 'nagad' ? 'Nagad' : 'Other') : '';
+  /* the record-a-payout dialog; reqId links it to a teacher's payout request (marked paid when the payout is recorded) */
+  const poModal = (tid, reqId, amt) => {
+    const t = teach(tid), acc = accOf(tid);
+    PX.modal(`${T('পেআউট রেকর্ড', 'Record a payout')} — ${esc(t ? L(t.n) : tid)}`,
+      `<dl class="sum"><div><dt>${T('মোট বাকি', 'Total due')}</dt><dd>${mny(dueOf(tid))}</dd></div><div><dt>${T('পরিশোধিত', 'Paid so far')}</dt><dd>${mny(paidOf(tid))}</dd></div></dl>
+      <h4 class="sub">${T('টিচারের পে-আউট অ্যাকাউন্ট', 'Teacher payout account')}</h4>${acc ? `<p>${esc(accLine(acc))}</p>` : `<div class="alert warn"><div><p>${T('টিচার এখনো পে-আউট অ্যাকাউন্ট সেভ করেননি।', 'The teacher has not saved a payout account yet.')}</p></div></div>`}
+      <p class="soft">${T('টাকা আগে নিজে পাঠান, তারপর রেফারেন্সসহ এখানে লিখে রাখুন। এখান থেকে কোনো টাকা যায় না।', 'Send the money yourself first, then record it here with the reference. No money is sent from this page.')}</p>
+      <form data-pf="rpo" data-tid="${esc(tid)}" data-req="${esc(reqId || '')}" class="fgrid">
+        ${UI.fi({ name: 'date', label: T('পেআউট তারিখ', 'Payout date'), type: 'date', val: today(), half: 1, req: 1 })}
+        ${UI.fi({ name: 'amount', label: T('পরিমাণ ৳', 'Amount ৳'), type: 'number', val: amt || '', half: 1, req: 1, min: 1 })}
+        ${UI.fi({ name: 'method', label: T('পেআউট মেথড', 'Payout method'), half: 1, req: 1, val: methodFor(acc), opts: METHODS() })}
+        ${UI.fi({ name: 'ref', label: T('পেআউট রেফারেন্স (ট্রানজেকশন আইডি)', 'Payout reference (transaction ID)'), half: 1, req: 1 })}
+        ${UI.fi({ name: 'note', label: T('নোট (ঐচ্ছিক)', 'Note (optional)'), rows: 2 })}${submit(T('রেকর্ড করুন', 'Record'))}</form>`, 1);
+  };
+  const stC = s => s === 'paid' ? UI.chip(T('পরিশোধিত', 'Paid'), 'ok') : s === 'approved' ? UI.chip(T('অনুমোদিত', 'Approved'), 'ok') : s === 'rejected' ? UI.chip(T('বাতিল', 'Rejected'), 'bad') : UI.chip(T('অপেক্ষমাণ', 'Pending'), 'warn');
   page('payouts', () => {
     const live = DB.payouts.filter(p => !p.voided), ids = realTeachers().map(t => t.id);
     DB.payouts.forEach(p => { if (!ids.includes(p.tid)) ids.push(p.tid); });
-    const nameOf = id => { const t = teach(id); if (t && t.pid) return L(t.n); const p = DB.payouts.find(x => x.tid === id); return p ? p.name : '—'; };
-    const rows = ids.map(id => { const mine = live.filter(p => p.tid === id), t = teach(id); return [`<b class="nm">${esc(nameOf(id))}</b>`, n(mine.length), mny(mine.reduce((a, p) => a + p.amount, 0)), mine.length ? date(mine.map(p => p.date).sort().pop()) : '—', may('payouts') && t && t.pid ? btn('rpoform', T('পেআউট রেকর্ড করুন', 'Record a payout'), `data-tid="${esc(id)}"`, 'btn-p') : '']; });
+    Object.keys(DB.tpayAcc || {}).forEach(id => { if (!ids.includes(id)) ids.push(id); });
+    const nameOf = id => { const t = teach(id); if (t && t.pid) return L(t.n); const a = accOf(id); if (a && a.accName) return a.accName; const p = DB.payouts.find(x => x.tid === id); return p ? p.name : '—'; };
+    /* pending-first payout requests */
+    const reqs = (DB.payoutReqs || []).slice().sort((a, b) => (a.status === 'pending' ? -1 : 0) - (b.status === 'pending' ? -1 : 0));
+    const reqRows = reqs.map(r => { const acc = accOf(r.tid); return [date(r.date), `<b class="nm">${esc(nameOf(r.tid) !== '—' ? nameOf(r.tid) : (r.name || r.tid))}</b>`, mny(r.amount), acc ? esc(accLine(acc)) : UI.chip(T('অ্যাকাউন্ট নেই', 'No account'), 'warn'), stC(r.status), esc(r.ref || '—'),
+      r.status === 'pending' && may('payouts') ? btn('preqok', T('অনুমোদন ও পরিশোধ', 'Approve & pay'), `data-id="${esc(r.id)}"`, 'btn-p') + ' ' + btn('preqno', T('বাতিল', 'Reject'), `data-id="${esc(r.id)}"`, 'btn-o danger') : '']; });
+    const rows = ids.map(id => { const mine = live.filter(p => p.tid === id), t = teach(id), acc = accOf(id); return [`<b class="nm">${esc(nameOf(id))}</b>`, acc ? esc(accLine(acc)) : UI.chip(T('নেই', 'None'), 'warn'), mny(earnedOf(id)), mny(paidOf(id)), `<b>${mny(dueOf(id))}</b>`,
+      may('payouts') && t && t.pid ? btn('earnset', T('আয়', 'Earned'), `data-tid="${esc(id)}"`) + ' ' + btn('rpoform', T('পেআউট', 'Pay out'), `data-tid="${esc(id)}"`, 'btn-p') : '']; });
     const hist = DB.payouts.map(p => [date(p.date), `<b class="nm">${esc(p.name)}</b>`, mny(p.amount), esc(method(p.method)), esc(p.ref), esc(p.note || ''), p.voided ? voidChip(p.voidReason) : UI.chip(T('রেকর্ড হয়েছে', 'Recorded'), 'ok'), !p.voided && may('payouts') ? btn('rpovoid', T('বাতিল করুন', 'Cancel entry'), `data-id="${esc(p.id)}"`) : '']);
-    return roCard('payouts') + UI.card(T('টিচার পেআউট', 'Teacher payouts'), table([T('টিচার', 'Teacher'), T('কতবার', 'Entries'), T('মোট পরিশোধ', 'Total paid'), T('শেষ পেআউট', 'Last payout'), ''], rows, T('এখনো কোনো অনুমোদিত টিচার নেই', 'No approved teacher yet'))) +
+    return roCard('payouts') +
+      UI.card(T('টিচার পে-আউট রিকোয়েস্ট', 'Teacher payout requests'), table([T('তারিখ', 'Date'), T('টিচার', 'Teacher'), T('পরিমাণ', 'Amount'), T('অ্যাকাউন্ট', 'Account'), T('অবস্থা', 'Status'), T('রেফারেন্স', 'Reference'), ''], reqRows, T('এখনো কোনো পে-আউট রিকোয়েস্ট আসেনি।', 'No payout requests yet.'))) +
+      UI.card(T('টিচার আয়, বাকি ও পে-আউট', 'Teacher earnings, due & payouts'), `<p class="soft">${T('“আয়” অ্যাডমিন বসায় (এডিট করা যায়); বাকি = আয় − পরিশোধিত। পরিশোধিত স্বয়ংক্রিয়ভাবে পে-আউট রেকর্ড থেকে হিসাব হয়। টিচারের সেভ করা অ্যাকাউন্ট এখানেই দেখায়।', 'You set “Earned” (editable); Due = Earned − Paid. Paid is summed automatically from payout records. The teacher’s saved account shows here.')}</p>` + table([T('টিচার', 'Teacher'), T('পে-আউট অ্যাকাউন্ট', 'Payout account'), T('আয়', 'Earned'), T('পরিশোধিত', 'Paid'), T('বাকি', 'Due'), ''], rows, T('এখনো কোনো অনুমোদিত টিচার নেই', 'No approved teacher yet'))) +
       UI.card(T('পেআউট ইতিহাস', 'Payout history'), PX.exportTop('a', 'payouts') + table([T('তারিখ', 'Date'), T('টিচার', 'Teacher'), T('পরিমাণ', 'Amount'), T('মেথড', 'Method'), T('রেফারেন্স', 'Reference'), T('নোট', 'Note'), T('অবস্থা', 'Status'), ''], hist, T('এখনো কোনো পেআউট রেকর্ড নেই', 'No payout recorded yet')) +
         `<p class="soft">${T('ভুল এন্ট্রি মোছা বা বদলানো যায় না; "বাতিল করুন" দিলে সেটি মোট হিসাব থেকে বাদ যায়, কিন্তু তালিকায় থেকে যায়।', 'A wrong entry cannot be edited or removed. "Cancel entry" takes it out of the totals but keeps it in the list.')}</p>`);
   });
-  A.rpoform = writer('payouts', a => {
-    const t = teach(a.dataset.tid); if (!t) return;
-    PX.modal(`${T('পেআউট রেকর্ড', 'Record a payout')} — ${esc(L(t.n))}`, `<p class="soft">${T('টাকা আগে নিজে পাঠান, তারপর এখানে লিখে রাখুন। এখান থেকে কোনো টাকা যায় না।', 'Send the money yourself first, then note it here. No money is sent from this page.')}</p><form data-pf="rpo" data-tid="${esc(t.id)}" class="fgrid">
-      ${UI.fi({ name: 'date', label: T('পেআউট তারিখ', 'Payout date'), type: 'date', val: today(), half: 1, req: 1 })}
-      ${UI.fi({ name: 'amount', label: T('পরিমাণ ৳', 'Amount ৳'), type: 'number', half: 1, req: 1, min: 1 })}
-      ${UI.fi({ name: 'method', label: T('পেআউট মেথড', 'Payout method'), half: 1, req: 1, opts: METHODS() })}
-      ${UI.fi({ name: 'ref', label: T('রেফারেন্স (ট্রানজেকশন আইডি)', 'Reference (transaction ID)'), half: 1, req: 1 })}
-      ${UI.fi({ name: 'note', label: T('নোট (ঐচ্ছিক)', 'Note (optional)'), rows: 2 })}${submit(T('রেকর্ড করুন', 'Record'))}</form>`, 1);
-  });
+  A.rpoform = writer('payouts', a => { const t = teach(a.dataset.tid); if (!t) return; poModal(t.id, '', dueOf(t.id) || ''); });
+  A.preqok = writer('payouts', a => { const r = (DB.payoutReqs || []).find(x => x.id === a.dataset.id); if (!r || r.status !== 'pending') return; poModal(r.tid, r.id, r.amount); });
+  A.preqno = writer('payouts', a => { const r = (DB.payoutReqs || []).find(x => x.id === a.dataset.id); if (!r || r.status !== 'pending') return; r.status = 'rejected'; r.decidedAt = today(); done(T('রিকোয়েস্ট বাতিল হয়েছে', 'Request rejected')); });
+  A.earnset = writer('payouts', a => { const t = teach(a.dataset.tid); if (!t) return; PX.modal(`${T('আয় সেট করুন', 'Set earned')} — ${esc(L(t.n))}`, `<form data-pf="earnsave" data-tid="${esc(t.id)}" class="fgrid">${UI.fi({ name: 'earned', label: T('মোট আয় ৳ (টিচারের প্রাপ্য)', 'Total earned ৳ (teacher payable)'), type: 'number', val: earnedOf(t.id), min: 0, req: 1 })}<div class="fld"><small class="soft">${T('বাকি = আয় − পরিশোধিত। পরিশোধিত স্বয়ংক্রিয়ভাবে হিসাব হয়।', 'Due = earned − paid. Paid is summed automatically.')}</small></div>${submit(T('সংরক্ষণ', 'Save'))}</form>`); });
+  F.earnsave = writer('payouts', (f, d) => { const t = teach(f.dataset.tid); if (!t) return; const v = whole(d.earned); if (!(v >= 0)) return bad(f, T('সঠিক অঙ্ক দিন (পূর্ণ সংখ্যা)', 'Enter a valid whole amount')); DB.tflags[f.dataset.tid] = DB.tflags[f.dataset.tid] || { id: f.dataset.tid, name: cut(L(t.n), 200) || '—', share: null, banned: false, note: '' }; DB.tflags[f.dataset.tid].earned = v; done(T('আয় সংরক্ষিত হয়েছে', 'Earned saved')); });
   F.rpo = writer('payouts', (f, d) => {
-    const t = teach(f.dataset.tid), amount = whole(d.amount), ref = cut(d.ref, 120); if (!t) return;
+    const tid = f.dataset.tid, t = teach(tid), amount = whole(d.amount), ref = cut(d.ref, 120), reqId = f.dataset.req;
+    if (!tid) return;
+    const nm = cut(t ? L(t.n) : ((accOf(tid) || {}).accName || (((DB.payoutReqs || []).find(x => x.id === reqId) || {}).name) || tid), 200) || '—';
     if (!d.date || d.date > today()) return bad(f, T('পেআউট তারিখ আজকের বা আগের হতে হবে', 'Payout date cannot be in the future'));
     if (!(amount >= 1 && amount <= 1e7)) return bad(f, T('পরিমাণ পূর্ণ সংখ্যায় দিন (১ থেকে ১ কোটি)', 'Enter a whole amount from 1 to 10,000,000'));
     if (!ref) return bad(f, T('রেফারেন্স দিন', 'Enter the reference'));
     if (refUsed(DB.payouts, ref)) return bad(f, T('এই রেফারেন্স আগেই ব্যবহৃত', 'This reference is already used'));
-    PX.confirm('accept', `${L(t.n)} — ${mny(amount)} · ${ref}`, () => {
-      DB.payouts.unshift({ id: 'po' + PX.newId(), tid: t.id, name: cut(L(t.n), 200) || '—', amount, method: d.method, ref, date: d.date, note: cut(d.note, 1000), voided: false, voidReason: '' });
+    PX.confirm('accept', `${nm} — ${mny(amount)} · ${ref}`, () => {
+      DB.payouts.unshift({ id: 'po' + PX.newId(), tid, name: nm, amount, method: d.method, ref, date: d.date, note: cut(d.note, 1000), voided: false, voidReason: '' });
+      if (reqId) { const r = (DB.payoutReqs || []).find(x => x.id === reqId); if (r && r.status === 'pending') { r.status = 'paid'; r.ref = ref; r.decidedAt = today(); } }
       done(T('পেআউট রেকর্ড হয়েছে', 'Payout recorded'));
     });
   });
