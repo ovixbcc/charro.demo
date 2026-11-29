@@ -149,7 +149,14 @@
     return UI.card(T('কোর্স সম্পাদনা', 'Edit course'), PX.courseForm(c.data, false));
   };
 
-  const profileView = () => UI.card(T('আমার প্রোফাইল', 'My profile'), `<dl class="adm-kv"><div><dt>${T('নাম', 'Name')}</dt><dd>${esc(A.user.name || '—')}</dd></div><div><dt>${T('ইমেইল', 'Email')}</dt><dd>${esc(A.user.email || '—')}</dd></div><div><dt>${T('ভূমিকা', 'Role')}</dt><dd>${T('টিচার (অ্যাডমিন অনুমোদিত)', 'Teacher (admin approved)')}</dd></div></dl><p class="mute">${T('নাম ও ইমেইল আপনার Google অ্যাকাউন্ট থেকে আসে।', 'Name and e-mail come from your Google account.')}</p>`);
+  const profileView = () => {
+    const r = need(); if (r.html) return r.html;
+    const p = r.d.profile || { video: '', bio: '' };
+    const prev = p.video && window.CH && CH.ytId(p.video) ? `<div class="ytp" style="margin:.4rem 0">${CH.player(p.video, '', '')}</div>` : '';
+    return UI.card(T('আমার প্রোফাইল', 'My profile'), `<dl class="adm-kv"><div><dt>${T('নাম', 'Name')}</dt><dd>${esc(A.user.name || '—')}</dd></div><div><dt>${T('ইমেইল', 'Email')}</dt><dd>${esc(A.user.email || '—')}</dd></div><div><dt>${T('ভূমিকা', 'Role')}</dt><dd>${T('টিচার (অ্যাডমিন অনুমোদিত)', 'Teacher (admin approved)')}</dd></div></dl><p class="mute">${T('নাম ও ইমেইল আপনার Google অ্যাকাউন্ট থেকে আসে।', 'Name and e-mail come from your Google account.')}</p>`)
+      + UI.card(T('পরিচিতি ভিডিও ও বায়ো (পাবলিক প্রোফাইলে দেখায়)', 'Intro video & bio (shown on your public profile)'),
+        `<form data-tlp="1">${prev}${UI.fi({ name: 'video', label: T('ইউটিউব ভিডিও লিংক', 'YouTube video link'), val: p.video, ph: 'https://youtu.be/…' })}${UI.fi({ name: 'bio', label: T('পরিচিতি (বায়ো)', 'About you (bio)'), rows: 4, val: p.bio })}<div class="fld"><small class="err" data-tlpe role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('সংরক্ষণ', 'Save')}</button></div></form>`);
+  };
 
   const NAV = () => [
     { k: 'home', l: T('ড্যাশবোর্ড', 'Dashboard'), i: 'home' },
@@ -262,6 +269,21 @@
     else if (a === 'do-withdraw') doAct('withdraw', b.dataset.id, b.dataset.ver);
     else if (a === 'do-delete') doAct('delete', b.dataset.id, b.dataset.ver);
     else if (a === 'draft-discard') { const f = (b.closest && b.closest('form[data-pf="newcourse"]')) || curForm(); if (f) clearDraft(f); PX.refresh(); }
+  });
+
+  /* save the teacher's intro video + bio (their public profile) */
+  document.addEventListener('submit', async e => {
+    if (!(A.user && A.role === 'teacher' && /^#t-profile/.test(location.hash))) return;
+    const f = e.target.closest && e.target.closest('form[data-tlp]'); if (!f) return;
+    e.preventDefault();
+    const er = f.querySelector('[data-tlpe]'), btn = f.querySelector('button[type=submit]');
+    const video = (f.elements.video.value || '').trim(), bio = (f.elements.bio.value || '').trim();
+    if (video && !/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(video)) { if (er) er.textContent = T('সঠিক ইউটিউব লিংক দিন (youtube.com বা youtu.be)', 'Enter a valid YouTube link (youtube.com or youtu.be)'); return; }
+    if (btn) btn.disabled = true;
+    const r = await api('/api/teacher', { op: 'profile', data: { video, bio } });
+    if (btn) btn.disabled = false;
+    if (r.status === 200 && r.j && r.j.ok) { A.notify(T('প্রোফাইল হালনাগাদ হয়েছে। পাবলিক পেজে এক মিনিটের মধ্যে দেখাবে।', 'Profile updated. It shows on your public page within a minute.'), false); S.data = null; PX.refresh(); }
+    else if (er) er.textContent = r.status === 404 ? T('আপনার অনুমোদিত টিচার আবেদন পাওয়া যায়নি।', 'No approved teacher application was found.') : r.status === 400 ? T('তথ্য ঠিকভাবে পূরণ করুন।', 'Please check the fields.') : r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.');
   });
 
   /* a fresh sign-in or sign-out should drop any cached data from the previous account */

@@ -91,4 +91,24 @@ const deleteOne = async (userId, id, version) => {
   return { id, version: r.rows[0].version };
 };
 
-module.exports = { myRequests, myCourses, createOne, updateOne, withdrawOne, deleteOne, fail };
+/* the teacher's own public profile bits (intro video + bio), kept on their approved teacher_applications row */
+const YT = /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i;
+const myProfile = async userId => {
+  const r = await SB.rest('teacher_applications?user_id=eq.' + userId + '&review_status=eq.approved&select=video_url,bio,created_at&order=created_at.desc&limit=1');
+  if (r === null) throw fail(503, 'DB_ERROR');
+  const a = r[0] || {};
+  return { video: a.video_url || '', bio: a.bio || '' };
+};
+const updateProfile = async (userId, d) => {
+  const video = typeof d.video === 'string' ? d.video.trim().slice(0, 300) : '';
+  if (video && !YT.test(video)) throw fail(400, 'BAD_VIDEO');
+  const bio = typeof d.bio === 'string' ? d.bio.trim().slice(0, 3000) : '';
+  if (bio && bio.length < 10) throw fail(400, 'BAD_BIO');
+  const patch = { video_url: video }; if (bio) patch.bio = bio;
+  const r = await SB.write('PATCH', 'teacher_applications?user_id=eq.' + userId + '&review_status=eq.approved&select=user_id', patch);
+  if (!r.ok) throw fail(503, 'DB_ERROR');
+  if (!r.rows.length) throw fail(404, 'NO_APPLICATION');
+  return { video, bio };
+};
+
+module.exports = { myRequests, myCourses, myProfile, updateProfile, createOne, updateOne, withdrawOne, deleteOne, fail };

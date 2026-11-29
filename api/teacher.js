@@ -18,16 +18,20 @@ module.exports = async (req, res) => {
 
   if (req.method === 'GET') {
     try {
-      const [requests, courses] = await Promise.all([SRV.myRequests(who.user.id), SRV.myCourses(who.user.id)]);
-      return res.status(200).json({ ok: true, teacher: { id: who.user.id, name: who.user.name || who.user.email || '' }, requests, courses: courses.map(c => c.data) });
+      const [requests, courses, profile] = await Promise.all([SRV.myRequests(who.user.id), SRV.myCourses(who.user.id), SRV.myProfile(who.user.id)]);
+      return res.status(200).json({ ok: true, teacher: { id: who.user.id, name: who.user.name || who.user.email || '' }, requests, courses: courses.map(c => c.data), profile });
     } catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
   }
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
   const op = b && b.op;
-  if (!['save', 'submit', 'withdraw', 'delete'].includes(op)) return fail(400, 'BAD_BODY');
+  if (!['save', 'submit', 'withdraw', 'delete', 'profile'].includes(op)) return fail(400, 'BAD_BODY');
 
   try {
+    if (op === 'profile') {
+      const r = await SRV.updateProfile(who.user.id, (b && b.data) || {});
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    }
     if (op === 'withdraw' || op === 'delete') {
       const r = op === 'withdraw' ? await SRV.withdrawOne(who.user.id, b.id, b.version) : await SRV.deleteOne(who.user.id, b.id, b.version);
       return res.status(200).json(Object.assign({ ok: true }, r));
