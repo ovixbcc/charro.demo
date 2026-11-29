@@ -15,7 +15,7 @@ module.exports = async (req, res) => {
   /* লগইন করা থাকলে Authorization: Bearer <token>। token সার্ভারে যাচাই হয়; না থাকলে গেস্ট (user_id NULL)। */
   const m = /^Bearer\s+(.+)$/i.exec(String(req.headers.authorization || '')); let user = null;
   if (m && SB.on()) { user = await SB.verifyUser(m[1].trim()); if (!user) { res.status(401).json({ ok: false, code: 'AUTH_INVALID', error: 'Your login session has expired. Please log in again.' }); return; } }
-  let pr; try { pr = P.price(b); } catch (e) { res.status(e.status || 400).json({ ok: false, code: e.code, error: e.message }); return; }
+  let pr; try { pr = await P.price(b); } catch (e) { res.status(e.status || 400).json({ ok: false, code: e.code, error: e.message }); return; }
   const amount = Math.round(pr.amount * 100) / 100;
   if (!(amount > 0) || amount > 500000) { res.status(400).json({ ok: false, error: 'Invalid amount' }); return; }
   const name = String(b.name || (user && user.name) || '').trim().slice(0, 80); if (!name) { res.status(400).json({ ok: false, error: 'Name is required' }); return; }

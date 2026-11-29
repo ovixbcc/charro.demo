@@ -49,6 +49,7 @@
   const sync = async () => {
     const D = PX.DB; if (!A.user || A.provisional || !D || syncing) return; syncing = true;
     try {
+      if (window.CHCAT) { await CHCAT.ready; await CHCAT.reloadMine(); }   /* paid courses (even switched-off ones) must be in COURSES before they are matched */
       const rows = await A.orders(); const key = A.user.id + ':' + rows.map(r => r.txn).join(',');
       if (key === synced) return; synced = key;
       D.enr.length = 0; for (let i = D.pays.length - 1; i >= 0; i--) if (D.pays[i].sid === 'u1') D.pays.splice(i, 1);

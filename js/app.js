@@ -21,6 +21,7 @@
   };
   const fdate = iso => { const [y, m, d] = iso.split('-').map(Number); return num(d) + ' ' + MON[lang][m - 1] + (lang === 'bn' ? ' ' : ', ') + num(y); };
   const byId = (arr, id) => arr.find(x => x.id === id);
+  const pubTeachers = () => TEACHERS.filter(x => !x.off);   /* a teacher kept only for a student's paid course is never listed */
   const PCOLOR = { cadet: '#8C52FF', 'du-ka': '#0E0B16', 'du-kha': '#241545', 'du-ga': '#4A2BA8', 'du-gha': '#6B34E0', bup: '#7A3FF0', buet: '#17102B' };
   const tx = (bn, en) => lang === 'bn' ? bn : en;
   const ctName = f => L(ctype(f)), isOneF = f => f === 'one';
@@ -109,9 +110,12 @@
     const pr = pricingFor(c); const f = fmt && fmt !== 'all' && c.formats.includes(fmt) ? fmt : c.formats[0];
     return pr[f] ? pr[f].fullD : pr[c.formats[0]].fullD;
   };
-  const MAXP = Math.ceil(Math.max(...COURSES.flatMap(c => c.formats.map(f => pricingFor(c)[f].fullD))) / 500) * 500;
+  const calcMax = () => { const p = COURSES.flatMap(c => c.formats.map(f => (pricingFor(c)[f] || { fullD: 0 }).fullD)); return p.length ? Math.ceil(Math.max(...p) / 500) * 500 : 0; };
+  let MAXP = calcMax();
   const F0 = { q: '', program: 'all', subject: 'all', kind: 'all', format: 'all', teacher: 'all', max: MAXP, sort: 'rec' };
   let F = Object.assign({}, F0);
+  /* the live catalog arrives after this file loads (js/catalog-live.js): refresh the price slider's top value */
+  if (window.CHCAT) CHCAT.hooks.push(() => { MAXP = calcMax(); F0.max = MAXP; F.max = MAXP; });
   let TF = { q: '', inst: 'all', subject: 'all' };
 
   function matchesQ(c, q) {
@@ -276,7 +280,7 @@
         ${sel('subject', t('f_subject'), [['all', t('all')]].concat(SUBJECTS.map(s => [s.id, L(s)])), F.subject)}
         ${sel('kind', t('f_kind'), [['all', t('all')], ['regular', t('regular')], ['crash', t('crash')]], F.kind)}
         ${sel('format', t('f_format'), [['all', t('all')]].concat(CTYPES.filter(x => x.on).map(x => [x.id, L(x)])), F.format)}
-        ${sel('teacher', t('f_teacher'), [['all', t('all')]].concat(TEACHERS.map(x => [x.id, L(x.n)])), F.teacher)}
+        ${sel('teacher', t('f_teacher'), [['all', t('all')]].concat(pubTeachers().map(x => [x.id, L(x.n)])), F.teacher)}
         ${sel('sort', t('f_sort'), [['rec', t('s_rec')], ['pa', t('s_pa')], ['pd', t('s_pd')], ['rt', t('s_rt')], ['dt', t('s_dt')]], F.sort)}
         <label class="rng" for="f-max"><span>${t('f_price')} <b id="maxv">${money(F.max)}</b></span><input id="f-max" data-f="max" type="range" min="1500" max="${MAXP}" step="50" value="${F.max}"></label>
       </div>
@@ -417,10 +421,10 @@
 
   function viewHome() {
     const feat = liveCourses().filter(c => c.featured);
-    const ftch = TEACHERS.filter(x => ['t01', 't02', 't08'].includes(x.id));
-    const none = !COURSES.length;
-    const avg = COURSES.length ? (COURSES.reduce((s, c) => s + c.rating, 0) / COURSES.length).toFixed(1) : '0';
-    const stu = COURSES.reduce((s, c) => s + c.enrolled, 0);
+    const ftch = pubTeachers().filter(x => ['t01', 't02', 't08'].includes(x.id));
+    const LC = liveCourses(), none = !LC.length;
+    const avg = LC.length ? (LC.reduce((s, c) => s + c.rating, 0) / LC.length).toFixed(1) : '0';
+    const stu = LC.reduce((s, c) => s + c.enrolled, 0);
     return `
     <section class="banner"><div class="wrap">
       <div class="slides" role="region" aria-roledescription="carousel" aria-label="${t('banner_label')}">
@@ -448,7 +452,7 @@
     ${none ? '' : sec('sec-filter', sechead(t('home_find_t'), t('home_find_d')), `${filterBar(true)}<div class="grid grid-c" id="results"></div>
       <div class="more"><a class="btn btn-o" href="#courses">${t('see_all_courses')}${ic('arrow')}</a></div>`)}
 
-    ${none ? '' : sec('sec-soft', sechead(t('brt_t'), t('brt_d'), `<a class="btn btn-o" href="#teachers">${t('all_teachers')}${ic('arrow')}</a>`), scroller(TEACHERS.map(x => `<div class="scr-i scr-t1">${teacherCard(x)}</div>`).join(''), 'teachers'))}
+    ${none ? '' : sec('sec-soft', sechead(t('brt_t'), t('brt_d'), `<a class="btn btn-o" href="#teachers">${t('all_teachers')}${ic('arrow')}</a>`), scroller(pubTeachers().map(x => `<div class="scr-i scr-t1">${teacherCard(x)}</div>`).join(''), 'teachers'))}
 
     ${none ? '' : sec('', sechead(t('subj_t'), t('subj_d')), scroller(SUBJECTS.map(s => {
       const n = COURSES.filter(c => c.subject === s.id).length;
@@ -463,8 +467,8 @@
     </div>`)}
 
     ${none ? '' : sec('', sechead(t('stats_t')), `<div class="stats">
-      <div><b>${num(COURSES.length)}</b><span>${t('st_courses')}</span></div>
-      <div><b>${num(TEACHERS.length)}</b><span>${t('st_teachers')}</span></div>
+      <div><b>${num(LC.length)}</b><span>${t('st_courses')}</span></div>
+      <div><b>${num(pubTeachers().length)}</b><span>${t('st_teachers')}</span></div>
       <div><b>${num(stu)}+</b><span>${t('st_students')}</span></div>
       <div><b>${num(avg)}</b><span>${t('st_rating')}</span></div></div>`)}
 
@@ -484,7 +488,7 @@
 
   function viewCourses() {
     return pagehead(t('nav_courses'), t('courses_d'), `<span>/</span><span>${t('nav_courses')}</span>`) +
-      (!COURSES.length ? soonSec() : sec('sec-filter', '', `${filterBar()}<div class="grid grid-c" id="results"></div>`));
+      (!liveCourses().length ? soonSec() : sec('sec-filter', '', `${filterBar()}<div class="grid grid-c" id="results"></div>`));
   }
 
   /* ---------- course detail ---------- */
@@ -551,7 +555,7 @@
   }
 
   function viewCourse(id) {
-    const c = byId(COURSES, id); if (!c || !progOn(c.program)) return view404();
+    const c = byId(COURSES, id); if (!c || c.off || !progOn(c.program)) return view404();
     const tc = byId(TEACHERS, c.teacher), prog = byId(PROGRAMS, c.program), sub = byId(SUBJECTS, c.subject);
     if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false };
     const topics = TOPICS[c.kind === 'crash' ? 'crash' : c.subject] || TOPICS.combined;
@@ -639,7 +643,7 @@
   /* ---------- teachers ---------- */
   function teachersFiltered() {
     const q = TF.q.toLowerCase().trim();
-    return TEACHERS.filter(x => (TF.inst === 'all' || x.ik === TF.inst) && (TF.subject === 'all' || x.subs.includes(TF.subject)) &&
+    return pubTeachers().filter(x => (TF.inst === 'all' || x.ik === TF.inst) && (TF.subject === 'all' || x.subs.includes(TF.subject)) &&
       (!q || [x.n.bn, x.n.en, x.inst.bn, x.inst.en, x.dept.bn, x.dept.en].join(' ').toLowerCase().includes(q)));
   }
   function teachersGrid() {
@@ -649,7 +653,7 @@
   }
   function viewTeachers() {
     return pagehead(t('nav_teachers'), t('teachers_d'), `<span>/</span><span>${t('nav_teachers')}</span>`) +
-      (!TEACHERS.length ? soonSec() : sec('sec-filter', '', `<div class="fb"><div class="fb-top"><label class="srch" for="t-q">${ic('search')}<input id="t-q" data-tf="q" type="search" value="${esc(TF.q)}" placeholder="${t('t_ph')}" autocomplete="off"></label></div>
+      (!pubTeachers().length ? soonSec() : sec('sec-filter', '', `<div class="fb"><div class="fb-top"><label class="srch" for="t-q">${ic('search')}<input id="t-q" data-tf="q" type="search" value="${esc(TF.q)}" placeholder="${t('t_ph')}" autocomplete="off"></label></div>
       <div class="fb-row">
         ${sel('t-inst', t('t_inst'), [['all', t('all')]].concat(INSTITUTIONS.map(i => [i.id, L(i)])), TF.inst).replace('data-f="t-inst"', 'data-tf="inst"')}
         ${sel('t-subj', t('f_subject'), [['all', t('all')]].concat(SUBJECTS.map(s => [s.id, L(s)])), TF.subject).replace('data-f="t-subj"', 'data-tf="subject"')}
@@ -657,8 +661,8 @@
   }
 
   function viewTeacher(id) {
-    const tc = byId(TEACHERS, id); if (!tc) return view404();
-    const cs = liveCourses().filter(c => c.teacher === tc.id);
+    const tc = byId(TEACHERS, id); if (!tc || tc.off) return view404();
+    const cs = liveCourses().filter(c => c.teacher === tc.id); if (!cs.length) return view404();
     const revs = REVIEWS.filter(r => cs.some(c => c.id === r.course) || r.teacher === tc.id);
     return `
     <div class="phead phead-t"><div class="wrap tp-h">
@@ -988,7 +992,7 @@
     else show('close', lang === 'bn' ? 'পেমেন্ট ব্যর্থ হয়েছে' : 'Payment failed', lang === 'bn' ? 'অনুগ্রহ করে আবার চেষ্টা করুন।' : 'Please try again.');
   }
   function viewCheckout(id) {
-    const c = byId(COURSES, id); if (!c || !progOn(c.program)) return view404();
+    const c = byId(COURSES, id); if (!c || c.off || !progOn(c.program)) return view404();
     if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false };
     CO.pay = 'online'; /* online payment only; there is no cash option */
     const k = calc(c, CO), tc = byId(TEACHERS, c.teacher);
@@ -1331,6 +1335,8 @@
   window.CH = { SLIDES: SLIDES_ALL, ytId, player, lang: () => lang, num, money, esc, L, fdate, byId, ic, avatar, rate, PCOLOR, planOptions, planLabel, firstOf, cyc, couponFor, rerender: () => render(true), t };
   window.addEventListener('hashchange', () => { menuOpen = false; closeModal(); if (CH.beforeRoute) CH.beforeRoute(); render(false); });
   window.addEventListener('chauth', () => { const r = route(); if (r.name === 'login' || r.name === 'signup') { if (authUser() && roleReady()) location.replace(homeHash()); return; } if (r.name === 'portal') render(true); else if (r.name !== 'authcb') { $('#hd').innerHTML = header(r); prefillAuth(); } });
-  document.addEventListener('DOMContentLoaded', () => render(false));
-  if (document.readyState !== 'loading') render(false);
+  /* the first page is drawn once the live catalog has arrived (catalog-live.js waits at most 3 seconds) */
+  const boot = () => { render(false); };
+  const first = () => (window.CHCAT ? CHCAT.ready : Promise.resolve()).then(boot);
+  if (document.readyState !== 'loading') first(); else document.addEventListener('DOMContentLoaded', first);
 })();

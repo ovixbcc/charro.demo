@@ -1,13 +1,7 @@
-/* সার্ভার-সাইড দাম হিসাব। ব্রাউজারের পাঠানো amount বিশ্বাস করা হয় না।
-   js/data.js (কোর্স, বান্ডেল, কুপন, দামের ফাংশন) একবার লোড করে এখানে একই নিয়মে দাম বের করা হয়। */
-const fs = require('fs'), path = require('path'), vm = require('vm');
-let cat = null;
-const catalog = () => {
-  if (cat) return cat;
-  const src = fs.readFileSync(path.join(process.cwd(), 'js', 'data.js'), 'utf8');
-  cat = vm.runInContext(src + '\n;({ COURSES, BUNDLES, COUPONS, pricingFor, planTotal, bundleCalc })', vm.createContext({}), { timeout: 2000 });
-  return cat;
-};
+/* Server-side price calculation. The browser's amount is never trusted.
+   The courses, bundles and coupons come from the database (server/catalog.js: admin_records, only courses that are live, with an approved teacher).
+   The price formulas come from js/data.js (the same code the website uses), run with those courses. */
+const K = require('../server/catalog');
 const planOptions = (C, c, fmt) => {
   if (c.plans && c.plans[fmt]) return c.plans[fmt];
   const p = C.pricingFor(c)[fmt];
@@ -18,12 +12,21 @@ const cut = (cp, base) => (cp ? (cp.type === 'pct' ? Math.round(base * cp.v / 10
 const bad = (error, code) => Object.assign(new Error(error), { status: 400, code });
 
 /* b = অনুরোধের body. ফেরত: { amount, product } অথবা error ছোঁড়ে */
-const price = b => {
-  let C; try { C = catalog(); } catch (e) { throw Object.assign(new Error('Price catalog is unavailable'), { status: 503, code: 'NO_CATALOG' }); }
+const price = async b => {
   const kind = String(b.kind || '');
+  if (kind === 'p2p') throw bad('P2P online payment is temporarily closed.', 'P2P_CLOSED');
+  let C, K0; try { K0 = await K.load(); C = K0.B; } catch (e) { throw Object.assign(new Error('Price catalog is unavailable'), { status: e.status || 503, code: e.code || 'NO_CATALOG' }); }
+  /* the formulas read these lists, so they hold the database items (nothing else) while this request is priced */
+  C.COURSES.length = 0; K0.courses.forEach(c => C.COURSES.push(c));
+  C.BUNDLES.length = 0; K0.bundles.forEach(x => C.BUNDLES.push(x));
+  C.CTYPES.length = 0; K0.ctypes.forEach(x => C.CTYPES.push(x));
+  Object.keys(C.COUPONS).forEach(k => delete C.COUPONS[k]);
+  const today = K.todayDhaka();
+  Object.keys(K0.coupons).forEach(k => { const x = K0.coupons[k]; if (x.active !== false && (!x.expiry || x.expiry >= today) && !(x.limit > 0 && x.uses >= x.limit)) C.COUPONS[k] = x; });
   if (kind === 'course') {
     const c = C.COURSES.find(x => x.id === String(b.cid || '')); if (!c) throw bad('Unknown course');
     const fmt = c.formats.includes(b.fmt) ? b.fmt : null; if (!fmt) throw bad('Unknown class format');
+    if (!(c.plans && c.plans[fmt]) && !C.pricingFor(c)[fmt]) throw bad('Unknown class format');
     const opts = planOptions(C, c, fmt), o = opts.find(x => x.key === b.plan) || opts[0];
     const tt = C.planTotal(c, o), cp = C.COUPONS[String(b.code || '')], ok = cp && cp.active !== false && (!cp.scope || cp.scope === c.id || cp.scope === 't:' + c.teacher || cp.scope === c.id.split('-')[0]);
     const cu = ok ? cut(cp, tt.d) : 0, f = firstOf(o);
@@ -38,10 +41,6 @@ const price = b => {
     const bd = C.BUNDLES.find(x => x.id === String(b.bid || '')); if (!bd || !bd.active) throw bad('Unknown bundle');
     const k = C.bundleCalc(bd), cp = C.COUPONS[String(b.code || '')], ok = cp && cp.active !== false && (cp.scope === 'bundles' || cp.scope === 'b:' + bd.id);
     return { amount: k.price - (ok ? cut(cp, k.price) : 0), bundle: bd };
-  }
-  if (kind === 'p2p') {
-    /* P2P অনলাইন পেমেন্ট আপাতত বন্ধ: দাম সার্ভারে যাচাই করার ব্যবস্থা না হওয়া পর্যন্ত কোনো P2P পেমেন্ট শুরু হবে না। */
-    throw bad('P2P online payment is temporarily closed.', 'P2P_CLOSED');
   }
   throw bad('Unknown order type');
 };

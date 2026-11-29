@@ -207,6 +207,7 @@
     fill(PROGRAMS, clone(BUILTIN.programs)); fill(CTYPES, clone(BUILTIN.course_types)); fill(COURSES, clone(BUILTIN.courses)); fill(BUNDLES, clone(BUILTIN.bundles));
     fill(REVIEWS, clone(BUILTIN.reviews)); fill(BLOG, clone(BUILTIN.posts)); fill(DB.newCourses, []); if (DB.offList) fill(DB.offList, []); fill(TEACHERS, []);
     if (DB.announcements) fill(DB.announcements, []); if (DB.blogReq) fill(DB.blogReq, []);
+    if (window.CHCAT) CHCAT.apply(true);   /* the public site shows the live catalog (courses and teachers from the database) */
     SITE.noStore = false; SITE.use(BUILTIN_SITE);
     emptyLists();
     DB.policies = clone(DEF.policies); DB.badges = []; DB.coupons = []; DB.employees = []; DB.history = [];

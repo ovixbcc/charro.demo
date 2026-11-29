@@ -256,7 +256,7 @@ const CTYPES = [
 const ctype = id => CTYPES.find(x => x.id === id) || CTYPES[1];
 const ctSeats = id => ctype(id).seats;
 const progOn = id => { const p = PROGRAMS.find(x => x.id === id); return !p || !p.hidden; };
-const liveCourses = () => COURSES.filter(c => progOn(c.program));
+const liveCourses = () => COURSES.filter(c => !c.off && progOn(c.program));   /* off = a course kept only for a student who paid for it */
 
 /* ---------- হিসাব / helpers ---------- */
 const round50 = x => Math.round(x / 50) * 50;

@@ -1,8 +1,8 @@
 /* GET /api/admin/file?path=teacher/CHT-T-12345/cv-0.pdf   (admin only; levels super + academic)
    Returns { url, expiresIn:60 }: a 60-second signed link to a file that belongs to a saved teacher application.
    The path must match a file really recorded on an application, so this cannot be used to read other storage objects. */
-const SB = require('./../_sb');
-const { requireRole } = require('./../_auth');
+const SB = require('../../api/_sb');
+const { requireRole } = require('../../api/_auth');
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');

@@ -1,8 +1,8 @@
 /* GET /api/admin/students?q=&page=1&size=20   (admin only: 401 not logged in, 403 not an allowed admin)
    Returns real registered students (profiles.role = 'student', newest first) with each student's orders.
    Allowed admin levels mirror the portal's permission matrix: super, accounts, academic. */
-const SB = require('./../_sb');
-const { requireRole } = require('./../_auth');
+const SB = require('../../api/_sb');
+const { requireRole } = require('../../api/_auth');
 const num = (v, d, lo, hi) => { const n = parseInt(v, 10); return isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 
 module.exports = async (req, res) => {
