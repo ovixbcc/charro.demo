@@ -9,6 +9,7 @@ add('nav_teachers', 'টিচার', 'Teachers');
 add('nav_how', 'কীভাবে কাজ করে', 'How it works');
 add('nav_faq', 'প্রশ্নোত্তর', 'FAQ');
 add('nav_contact', 'যোগাযোগ', 'Contact');
+add('nav_mycourses', 'আমার কোর্স', 'My Courses');
 add('nav_about', 'আমাদের কথা', 'About us');
 add('nav_become', 'বিকাম এ টিচার', 'Become a Teacher');
 add('login', 'লগইন', 'Log in');
