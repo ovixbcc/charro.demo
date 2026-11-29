@@ -830,3 +830,8 @@ img, video, iframe, svg, canvas, table { max-width: 100%; }
 .notice-h { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; margin-bottom: .3rem; }
 .notice-h small { color: var(--mute); white-space: nowrap; }
 .notice-item p { margin: 0; white-space: pre-wrap; }
+
+/* upcoming-holidays note (course schedule) */
+.hol-note { display: flex; gap: .7rem; align-items: flex-start; margin-top: 1rem; padding: .8rem 1rem; border: 1.5px solid var(--line); border-left: 4px solid #E8590C; border-radius: 12px; background: #FFF4E6; }
+.hol-note > .ic { color: #E8590C; flex: none; margin-top: .15rem; }
+.hol-note ul { margin: .35rem 0 0; padding-left: 1.1rem; display: grid; gap: .25rem; }

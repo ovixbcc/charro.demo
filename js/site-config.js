@@ -53,7 +53,9 @@
     try {
       const r = await fetch('/api/public', { cache: 'default' }); if (!r.ok) return;
       const j = await r.json(); if (!j || !j.ok || !Array.isArray(j.site)) return;
+      window.CHHOL = Array.isArray(j.holidays) ? j.holidays : [];
       dbRows = j.site; applyDB();
+      if (window.CHHOL.length && window.CH && CH.rerender && !(window.CHAUTH && CHAUTH.role === 'admin')) { const el = document.activeElement, typing = el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName); if (!typing) CH.rerender(); }
     } catch (e) { /* keep localStorage / defaults */ }
   };
   loadDB();

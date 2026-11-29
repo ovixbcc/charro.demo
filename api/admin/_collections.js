@@ -120,6 +120,8 @@ const C = {
   payout_requests: { read: MONEY, write: MONEY, canDelete: true, shape: obj({ id, tid: id, name: str(200), amount: int(1, 1e7), note: str(500), status: one(['pending', 'approved', 'rejected', 'paid']), ref: str(120), date, decidedAt: str(40) }) },
   /* a course notice a teacher publishes for one of their courses; enrolled students see it on that course */
   course_notices: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, cid: id, tid: id, title: str(200, 1), body: str(5000, 1), date }) },
+  /* a blocked day (government holiday etc.): one row per day. No class happens or can be scheduled on these dates. */
+  holidays: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, name: str(160, 1), date }) },
 };
 
 const MAX_BYTES = 1400000;   /* one record; the database refuses more than 1.5 MB */

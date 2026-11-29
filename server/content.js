@@ -25,11 +25,12 @@ const records = async name => {
 /* the website settings as the admin saved them: one record per part (brand, bar, nav, texts, slide_*).
    Served raw; js/site-config.js assembles them into the shape the site reads. No secrets here. */
 const site = () => records('site');
+const holidays = () => records('holidays');
 
 /* everything the public endpoint serves in one shot (cached briefly upstream) */
 const publicContent = async () => {
-  const [siteRows] = await Promise.all([site()]);
-  return { site: siteRows };
+  const [siteRows, holRows] = await Promise.all([site(), holidays()]);
+  return { site: siteRows, holidays: holRows };
 };
 
 /* a short-lived signed URL for an approved teacher's onboarding photo (private "form-files" bucket).

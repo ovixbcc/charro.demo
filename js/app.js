@@ -603,6 +603,7 @@
             ${c.kind === 'crash' ? `<div>${ic('award')}<span><small>${t('model_tests')}</small><b>${t('mt_val')}</b></span></div>` : `<div>${ic('book')}<span><small>${t('duration')}</small><b>${num(c.weeks)} ${t('weeks')}</b></span></div>`}
             ${!c.formats.includes('one') ? `<div>${ic('users')}<span><small>${t('seats_left')}</small><b>${num(c.seats)} / ${num(ctSeats(c.formats[0]))}</b></span></div>` : `<div>${ic('users')}<span><small>${t('co_fmt')}</small><b>${t('priv_val')}</b></span></div>`}
           </div>
+          ${(() => { const today = new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10); const up = (window.CHHOL || []).filter(h => h && h.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8); return up.length ? `<div class="hol-note">${ic('calendar')}<div><b>${lang === 'bn' ? 'আসন্ন ছুটি — এই দিনগুলোতে ক্লাস বন্ধ' : 'Upcoming holidays — no class on these days'}</b><ul>${up.map(h => `<li><b>${fdate(h.date)}</b> — ${esc(h.name)}</li>`).join('')}</ul></div></div>` : ''; })()}
           <p class="mute sm">${t('sched_note')}</p></section>
 
         <section class="blk"><h2>${t('reviews')}</h2>

@@ -15,7 +15,7 @@
   const DEF = { policies: clone(DB.policies), badges: clone(DB.badges), refS: clone(DB.settings.refS), refT: clone(DB.settings.refT), share: DB.settings.share, channels: clone(DB.settings.channels) };
   /* batch 4 lists (the built-in sample entries are removed for a real admin, so these start empty) */
   const emptyLists = () => {
-    ['payouts', 'tickets', 'inst', 'resched', 'tgroups', 'manualPays', 'subOrders', 'payoutReqs'].forEach(k => { if (DB[k]) DB[k].length = 0; else DB[k] = []; });
+    ['payouts', 'tickets', 'inst', 'resched', 'tgroups', 'manualPays', 'subOrders', 'payoutReqs', 'holidays'].forEach(k => { if (DB[k]) DB[k].length = 0; else DB[k] = []; });
     DB.subFlags = {}; DB.stuNotes = {}; DB.tflags = {}; DB.tpayAcc = {};
   };
   DB.manualPays = []; DB.subOrders = []; DB.subFlags = {}; DB.stuNotes = {}; DB.tflags = {};
@@ -119,6 +119,7 @@
     teacher_flags: { list: () => values(DB.tflags), put: rows => { DB.tflags = byKey(rows); } },
     teacher_payouts: { list: () => values(DB.tpayAcc), put: rows => { DB.tpayAcc = byKey(rows); } },
     payout_requests: { list: () => DB.payoutReqs, put: rows => fill(DB.payoutReqs, newestFirst(rows)), canDelete: true },
+    holidays: { list: () => DB.holidays, put: rows => fill(DB.holidays, copies(rows)), canDelete: true },
     student_notes: { list: () => values(DB.stuNotes), put: rows => { DB.stuNotes = byKey(rows); } },
     /* src: read-only rows from elsewhere that the page shows next to what is saved */
     sub_flags: {
@@ -158,7 +159,7 @@
     policies: { r: DEV, w: DEV }, badges: { r: DEV, w: DEV }, coupons: { r: PRICE_R, w: SUPER }, referral: { r: PRICE_R, w: SUPER }, settings: { r: DEV, w: DEV }, gateway: { r: DEV, w: DEV }, staff: { r: SUPER, w: SUPER }, history: { r: DEV, w: [] },
     payouts: { r: MONEY, w: MONEY }, manual_payments: { r: MONEY, w: MONEY }, sub_flags: { r: MONEY, w: MONEY }, reschedules: { r: ACADEMIC, w: ACADEMIC }, tickets: { r: HELP, w: ACADEMIC },
     institutions: { r: ACADEMIC, w: ACADEMIC }, student_notes: { r: HELP, w: SUPER }, teacher_groups: { r: ACADEMIC, w: ACADEMIC }, teacher_flags: { r: ACADEMIC, w: ACADEMIC },
-    teacher_payouts: { r: MONEY, w: MONEY }, payout_requests: { r: MONEY, w: MONEY },
+    teacher_payouts: { r: MONEY, w: MONEY }, payout_requests: { r: MONEY, w: MONEY }, holidays: { r: ACADEMIC, w: ACADEMIC },
   };
   /* page -> who may open it and what it needs ("featured" must come after "courses") */
   const COURSE_PAGE = { who: ACADEMIC, cols: ['programs', 'course_types', 'courses', 'course_requests', 'bundles'], teachers: true };
@@ -175,6 +176,7 @@
     students: { who: HELP, cols: ['student_notes'] }, payments: { who: MONEY, cols: ['courses', 'manual_payments'] },
     payouts: { who: MONEY, cols: ['payouts', 'teacher_payouts', 'payout_requests', 'teacher_flags'], teachers: true }, subs: { who: MONEY, cols: ['sub_flags'] },
     schedule: { who: ACADEMIC, cols: ['courses', 'reschedules'], teachers: true }, support: { who: HELP, cols: ['tickets'] },
+    holidays: { who: ACADEMIC, cols: ['holidays'] },
     inst: { who: ACADEMIC, cols: ['courses', 'institutions'] }, export: { who: ALL, cols: [] },
   };
   const names = Object.keys(COLS);
