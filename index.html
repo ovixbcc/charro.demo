@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="css/portal.css">
 </head>
 <body>
+  <div id="boot-splash" class="boot-splash"><img src="img/logo.png" alt="ছাত্র.com" class="boot-logo" width="400" height="120"></div>
   <header class="hd" id="hd"></header>
   <main id="app"></main>
   <footer class="ft" id="ft"></footer>
@@ -57,6 +58,17 @@
   <script src="js/portal-teacher-live.js"></script>
   <script src="js/portal-auth.js"></script>
   <script src="js/portal-boot.js"></script>
+  <script>
+  /* hide the loading splash once the app has rendered its first view into #app (fallback: a few seconds) */
+  (function () {
+    var sp = document.getElementById('boot-splash'); if (!sp) return;
+    var app = document.getElementById('app'), done = false;
+    function hide() { if (done) return; done = true; sp.classList.add('boot-hide'); setTimeout(function () { if (sp && sp.parentNode) sp.parentNode.removeChild(sp); }, 450); }
+    if (app && app.children.length) return hide();
+    try { var mo = new MutationObserver(function () { if (app && app.children.length) { mo.disconnect(); hide(); } }); if (app) mo.observe(app, { childList: true }); } catch (e) {}
+    setTimeout(hide, 6000);
+  })();
+  </script>
   <!--Start of Tawk.to Script-->
   <script type="text/javascript">
   var Tawk_API = Tawk_API || {}, Tawk_LoadStart = new Date();
