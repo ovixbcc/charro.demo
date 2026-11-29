@@ -22,7 +22,7 @@ const price = async b => {
   C.CTYPES.length = 0; K0.ctypes.forEach(x => C.CTYPES.push(x));
   Object.keys(C.COUPONS).forEach(k => delete C.COUPONS[k]);
   const today = K.todayDhaka();
-  Object.keys(K0.coupons).forEach(k => { const x = K0.coupons[k]; if (x.active !== false && (!x.expiry || x.expiry >= today) && !(x.limit > 0 && x.uses >= x.limit)) C.COUPONS[k] = x; });
+  Object.keys(K0.coupons).forEach(k => { const x = K0.coupons[k]; if (x.active !== false && (!x.expiry || x.expiry >= today) && !(x.limit > 0 && x.uses >= x.limit) && (!x.status || x.status === 'approved')) C.COUPONS[k] = x; });
   if (kind === 'course') {
     const c = C.COURSES.find(x => x.id === String(b.cid || '')); if (!c) throw bad('Unknown course');
     const fmt = c.formats.includes(b.fmt) ? b.fmt : null; if (!fmt) throw bad('Unknown class format');

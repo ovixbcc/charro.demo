@@ -89,7 +89,12 @@ const load = async () => {
 /* what the website may show to anyone */
 const publicView = async () => {
   const k = await load(), t = await publicTeachers(k.courses.map(c => c.teacher), k.courses);
-  return { courses: k.courses.filter(c => t[c.teacher]), teachers: Object.values(t), bundles: k.bundles, programs: k.programs, ctypes: k.ctypes };
+  /* usable coupons the checkout can honour now (active, not expired, under limit, and approved). Minimal fields only. */
+  const today = todayDhaka();
+  const coupons = Object.values(k.coupons)
+    .filter(c => c && c.active !== false && (!c.expiry || c.expiry >= today) && !(c.limit > 0 && c.uses >= c.limit) && (!c.status || c.status === 'approved'))
+    .map(c => ({ id: c.id, code: c.code, type: c.type, v: c.v, scope: c.scope || '', active: true, expiry: c.expiry || '' }));
+  return { courses: k.courses.filter(c => t[c.teacher]), teachers: Object.values(t), bundles: k.bundles, programs: k.programs, ctypes: k.ctypes, coupons };
 };
 
 /* courses a student has PAID for, even when the course is switched off later, so "My courses" keeps working. { courses, teachers } */

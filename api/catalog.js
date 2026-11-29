@@ -6,7 +6,7 @@ const SB = require('./_sb');
 const K = require('../server/catalog');
 module.exports = async (req, res) => {
   if (req.method !== 'GET') { res.setHeader('Cache-Control', 'no-store'); return res.status(405).json({ ok: false, code: 'METHOD' }); }
-  if (!SB.on()) { res.setHeader('Cache-Control', 'no-store'); return res.status(200).json({ ok: true, courses: [], teachers: [], bundles: [], programs: [], ctypes: [], mine: { courses: [], teachers: [] } }); }
+  if (!SB.on()) { res.setHeader('Cache-Control', 'no-store'); return res.status(200).json({ ok: true, courses: [], teachers: [], bundles: [], programs: [], ctypes: [], coupons: [], mine: { courses: [], teachers: [] } }); }
   try {
     const v = await K.publicView();
     let mine = { courses: [], teachers: [] }, user = null;
@@ -18,7 +18,7 @@ module.exports = async (req, res) => {
     }
     /* the public part may be cached for a minute; anything for a logged-in student never is */
     res.setHeader('Cache-Control', user ? 'private, no-store' : 'public, s-maxage=60, stale-while-revalidate=300');
-    res.status(200).json({ ok: true, courses: v.courses, teachers: v.teachers, bundles: v.bundles, programs: v.programs, ctypes: v.ctypes, mine });
+    res.status(200).json({ ok: true, courses: v.courses, teachers: v.teachers, bundles: v.bundles, programs: v.programs, ctypes: v.ctypes, coupons: v.coupons || [], mine });
   } catch (e) {
     res.setHeader('Cache-Control', 'no-store');
     res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' });
