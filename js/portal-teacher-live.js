@@ -160,11 +160,22 @@
 
   const NAV = () => [
     { k: 'home', l: T('ড্যাশবোর্ড', 'Dashboard'), i: 'home' },
-    { k: 'requests', l: T('আমার কোর্স রিকোয়েস্ট', 'My course requests'), i: 'file', also: ['edit'] },
+    { k: 'courses', l: T('লাইভ কোর্স', 'Live courses'), i: 'book', also: ['edit'] },
     { k: 'new', l: T('নতুন কোর্স তৈরি', 'Create course'), i: 'plus' },
-    { k: 'courses', l: T('লাইভ কোর্স', 'Live courses'), i: 'book' },
-    { k: 'profile', l: T('প্রোফাইল', 'Profile'), i: 'user' },
+    { k: 'requests', l: T('কোর্স রিকোয়েস্ট', 'Course requests'), i: 'file' },
+    { k: 'students', l: T('স্টুডেন্ট', 'Students'), i: 'users' },
+    { k: 'schedule', l: T('শিডিউল', 'Schedule'), i: 'calendar' },
+    { k: 'notices', l: T('নোটিশ ও রেজাল্ট', 'Notices & results'), i: 'file' },
+    { k: 'earnings', l: T('আয়', 'Earnings'), i: 'award' },
+    { k: 'coupons', l: T('কুপন ও রেফারেল', 'Coupons & referral'), i: 'users' },
+    { k: 'reviews', l: T('রিভিউ', 'Reviews'), i: 'check' },
+    { k: 'support', l: T('সাপোর্ট', 'Support'), i: 'phone' },
+    { k: 'policies', l: T('পলিসি', 'Policies'), i: 'shield' },
+    { k: 'profile', l: T('প্রোফাইল ও ভেরিফিকেশন', 'Profile & verification'), i: 'user' },
   ];
+  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'profile'];
+  const comingSoon = title => `<div class="alert warn" style="margin-bottom:1rem"><div><b>${T('এই অংশটি এখনো চালু হয়নি', 'This section is not active yet')}</b><p>${T('টিচার পোর্টালের টুলগুলো ধাপে ধাপে আসল ডেটার সঙ্গে যুক্ত হচ্ছে। যুক্ত হলে এখানে আসল তথ্য দেখা যাবে — ততক্ষণ নকল কিছু দেখানো হচ্ছে না।', 'The teacher tools are being connected to real data step by step. Real information will appear here once connected — no sample data is shown in the meantime.')}</p></div></div>`
+    + (title === T('সাপোর্ট', 'Support') ? UI.card(T('সাপোর্ট', 'Support'), `<p>${T('কোনো সমস্যা হলে যোগাযোগ করুন:', 'For any problem, contact us:')} <b>support@chaatro.com</b></p>`) : '');
 
   /* ---------- shell (same look as the admin / student portals) ---------- */
   PX.teacherLive = (sec, arg) => {
@@ -178,6 +189,7 @@
     else if (sec === 'edit') body = editView(arg);
     else if (sec === 'courses') body = coursesView();
     else if (sec === 'profile') body = profileView();
+    else if (cur) body = comingSoon(String(cur.l));
     else body = msg(T('পেজ পাওয়া যায়নি', 'Page not found'), '');
     const title = cur ? String(cur.l) : sec === 'edit' ? T('কোর্স সম্পাদনা', 'Edit course') : T('টিচার পোর্টাল', 'Teacher portal');
     PX.S.sec = sec; PX.S.title = title;
@@ -185,7 +197,7 @@
     return `<div class="pt pt-t ${PX.S.collapsed ? 'pt-collapsed' : ''}"><aside class="pt-side ${PX.S.side ? 'open' : ''}" id="pt-side">
       <a class="pt-logo" href="#home"><img src="img/logo.png" alt="Chaatro.com" width="400" height="120"></a>
       <div class="pt-role">${T('টিচার পোর্টাল', 'Teacher portal')}</div>
-      <nav aria-label="teacher">${nav.map(x => `<a href="#t-${x.k}" ${x === cur ? 'aria-current="page"' : ''}>${CH.ic(x.i)}<span>${x.l}</span></a>`).join('')}</nav>
+      <nav aria-label="teacher">${nav.map(x => `<a href="#t-${x.k}" ${x === cur ? 'aria-current="page"' : ''}>${CH.ic(x.i)}<span>${x.l}</span>${LIVE.includes(x.k) ? '' : `<small class="adm-soon">${T('শিগগির', 'Soon')}</small>`}</a>`).join('')}</nav>
       <div class="pt-foot"><a href="#home">${T('সাইটে ফিরুন', 'Back to site')}</a><a href="#home" data-act="logout">${T('লগআউট', 'Log out')}</a></div></aside>
       <div class="pt-main"><header class="pt-top"><button class="burger pt-burger" data-pa="side" aria-label="menu">${CH.ic('menu')}</button><h1>${title}</h1><div class="pt-tools"><button class="lang" data-act="lang">${CH.ic('globe')}<span>${bn() ? 'EN' : 'বাংলা'}</span></button><span class="pt-user"><span class="av" style="--s:32px;--c:#8C52FF">${esc(String(A.user.name || 'T').charAt(0).toUpperCase())}</span><b title="${esc(A.user.email || '')}">${esc(A.user.name || A.user.email || '')}</b></span></div></header>
       <div class="pt-body">${body}</div></div>${PX.S.side ? '<div class="pt-scrim" data-pa="side"></div>' : ''}</div>`;
