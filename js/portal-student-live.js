@@ -58,7 +58,62 @@
   const origRefer = PX.sec.s.refer;
   PX.sec.s.refer = (...a) => isLive() ? referView() : (origRefer ? origRefer(...a) : '');
 
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-sl="retry"]'); if (b && isLive()) { S.data = null; S.err = ''; load(); } });
+  /* ---------- live class schedule (real classes of the student's paid courses) + the review-gate ---------- */
+  const L = o => esc(window.CH ? CH.L(o) : o);
+  const cname = cid => { const c = (typeof COURSES !== 'undefined' && CH.byId) ? CH.byId(COURSES, cid) : null; return c ? L(c.title) : esc(cid); };
+  const SC = { loaded: false, loading: false, rows: [], err: '' };
+  const loadSched = async () => {
+    if (SC.loading) return; SC.loading = true; SC.err = '';
+    const r = await api('/api/me?sessions=1');
+    SC.loading = false;
+    if (r.status === 200 && r.j && r.j.ok) { SC.rows = r.j.sessions || []; SC.loaded = true; }
+    else SC.err = r.status === 401 ? 'login' : 'load';
+    if (/^#s-schedule/.test(location.hash) && PX.refresh) PX.refresh();
+  };
+  const schedView = () => {
+    if (!SC.loaded && !SC.err && !SC.loading) setTimeout(loadSched, 0);
+    if (SC.loading || (!SC.loaded && !SC.err)) return UI.card(T('ক্লাস শিডিউল', 'Class schedule'), `<p class="soft">${T('লোড হচ্ছে…', 'Loading…')}</p>`);
+    if (SC.err) return UI.card(T('ক্লাস শিডিউল', 'Class schedule'), `<div class="alert bad"><div><p>${SC.err === 'login' ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('লোড করা যায়নি।', 'Could not load.')} <button class="btn btn-o btn-sm" type="button" data-sl="schretry">${T('আবার চেষ্টা', 'Retry')}</button></p></div></div>`);
+    const rows = SC.rows || [];
+    if (!rows.length) return UI.card(T('ক্লাস শিডিউল', 'Class schedule'), UI.empty(T('আপনার কোনো ক্লাস নেই। কোর্সে এনরোল করলে ক্লাসগুলো এখানে দেখাবে।', 'No classes yet. Once you enrol in a course, your classes appear here.')));
+    const today = new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10);
+    const list = rows.map(s => {
+      const when = fd(s.date) + (s.start_time ? ' · ' + (PX.t24to12(s.start_time) || s.start_time) : '');
+      let right;
+      if (s.status === 'cancelled') right = UI.chip(T('বাতিল', 'Cancelled'), 'bad');
+      else if (s.locked) right = UI.chip('🔒 ' + T('আগের ক্লাসের রিভিউ দিন', 'Review the previous class'), 'warn');
+      else if (s.needsReview) right = `<form data-slrev="1" data-id="${esc(s.id)}" class="srev"><select name="rating" aria-label="${T('রেটিং', 'Rating')}">${[5, 4, 3, 2, 1].map(i => `<option value="${i}">${i} ★</option>`).join('')}</select><input name="text" placeholder="${T('মন্তব্য (ঐচ্ছিক)', 'Comment (optional)')}" autocomplete="off"><button class="btn btn-p btn-sm" type="submit">${T('রিভিউ দিন', 'Review')}</button></form>`;
+      else if (s.canJoin) right = `<a class="btn btn-p btn-sm" href="${esc(s.join_url)}" target="_blank" rel="noopener">${T('ক্লাসে যোগ দিন', 'Join class')}</a>`;
+      else if (s.reviewed) right = UI.chip(T('রিভিউ হয়েছে', 'Reviewed'), 'ok');
+      else if (s.date < today) right = UI.chip(T('হয়ে গেছে', 'Done'), 'ok');
+      else right = UI.chip(T('আসন্ন', 'Upcoming'), 'info') + ` <small class="soft">${T('লিংক ক্লাসের সময় আসবে', 'Link appears at class time')}</small>`;
+      return `<div class="srow ${s.needsReview ? 'srow-rev' : ''}"><div class="srow-m"><b>${cname(s.course_id)}</b>${s.title ? ` — ${esc(s.title)}` : ''}<small>${when}</small></div><div class="srow-a">${right}</div></div>`;
+    }).join('');
+    return UI.card(T('ক্লাস শিডিউল', 'Class schedule'), list + `<p class="soft">${T('প্রতিটি ক্লাসের পর রিভিউ দিতে হবে — আগের ক্লাসের রিভিউ না দিলে পরের ক্লাস খুলবে না।', 'You must review each class — the next class stays locked until you review the previous one.')}</p>`);
+  };
+  const origSched = PX.sec.s.schedule;
+  PX.sec.s.schedule = (...a) => isLive() ? schedView() : (origSched ? origSched(...a) : '');
+
+  document.addEventListener('click', e => {
+    if (!isLive()) return;
+    if (e.target.closest && e.target.closest('[data-sl="retry"]')) { S.data = null; S.err = ''; load(); }
+    else if (e.target.closest && e.target.closest('[data-sl="schretry"]')) { SC.loaded = false; SC.err = ''; loadSched(); }
+  });
+  /* submit a class review (unlocks the next class) */
+  document.addEventListener('submit', async e => {
+    if (!(isLive() && /^#s-schedule/.test(location.hash))) return;
+    const f = e.target.closest && e.target.closest('form[data-slrev]'); if (!f) return;
+    e.preventDefault();
+    const btn = f.querySelector('button[type=submit]');
+    const rating = +(f.elements.rating && f.elements.rating.value) || 0;
+    const text = (f.elements.text && f.elements.text.value || '').trim();
+    if (!(rating >= 1 && rating <= 5)) { if (PX.toast) PX.toast(T('রেটিং দিন।', 'Pick a rating.')); return; }
+    if (btn) btn.disabled = true;
+    const r = await api('/api/me', { op: 'review', session_id: f.dataset.id, rating, text });
+    if (btn) btn.disabled = false;
+    if (r.status === 200 && r.j && r.j.ok) { if (PX.toast) PX.toast(T('রিভিউ জমা হয়েছে — পরের ক্লাস খুলে গেছে।', 'Review saved — the next class is unlocked.')); SC.loaded = false; loadSched(); }
+    else { const c = r.j && r.j.code; if (PX.toast) PX.toast(c === 'NOT_ENROLLED' ? T('আপনি এই কোর্সে এনরোল নন।', 'You are not enrolled in this course.') : c === 'NOT_YET' ? T('ক্লাসটি এখনো হয়নি।', 'This class has not happened yet.') : T('রিভিউ জমা হয়নি। আবার চেষ্টা করুন।', 'Could not save the review. Please try again.')); }
+  });
   document.addEventListener('submit', async e => {
     if (!(isLive() && /^#s-support/.test(location.hash))) return;
     const nf = e.target.closest && e.target.closest('form[data-sls]'), rf = e.target.closest && e.target.closest('form[data-slsr]');
@@ -82,5 +137,5 @@
       else if (PX.toast) PX.toast((r.j && r.j.code) === 'CLOSED' ? T('টিকিটটি সমাধান হয়ে গেছে।', 'This ticket is already closed.') : T('পাঠানো যায়নি। আবার চেষ্টা করুন।', 'Could not send. Please try again.'));
     }
   });
-  window.addEventListener('chauth', () => { S.data = null; S.err = ''; R.code = null; R.wallet = null; });
+  window.addEventListener('chauth', () => { S.data = null; S.err = ''; R.code = null; R.wallet = null; SC.loaded = false; SC.loading = false; SC.rows = []; SC.err = ''; });
 })();

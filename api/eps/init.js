@@ -19,6 +19,25 @@ module.exports = async (req, res) => {
   if (m && SB.on()) { user = await SB.verifyUser(m[1].trim()); }
   if (!user) { res.status(401).json({ ok: false, code: 'LOGIN_REQUIRED', error: 'Please log in to buy a course.' }); return; }
   let pr; try { pr = await P.price(b); } catch (e) { res.status(e.status || 400).json({ ok: false, code: e.code, error: e.message }); return; }
+  /* a student cannot enrol in two courses whose classes fall at the same time (shared weekday + overlapping time).
+     Fail-open: any lookup problem never blocks a purchase. */
+  if (pr.course && pr.course.id) {
+    try {
+      const live = String(process.env.VERCEL_ENV || '') === 'production';
+      const ords = await SB.rest('orders?user_id=eq.' + encodeURIComponent(user.id) + '&status=eq.SUCCESS' + (live ? '&sandbox=eq.false' : '') + '&select=cid');
+      const mineCids = [...new Set((ords || []).map(o => o && o.cid).filter(Boolean))].filter(id => id !== pr.course.id);
+      if (mineCids.length) {
+        const rows = await SB.rest('admin_records?collection=eq.courses&deleted_at=is.null&id=in.(' + mineCids.map(encodeURIComponent).join(',') + ')&select=data');
+        const DM = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+        const toMin = s => { s = String(s == null ? '' : s).trim(); let mm = /^(\d{1,2}):(\d{2})\s*([AaPp])[Mm]?$/.exec(s); if (mm) { let h = (+mm[1]) % 12; if (/[Pp]/.test(mm[3])) h += 12; return h * 60 + (+mm[2]); } mm = /^(\d{1,2}):(\d{2})$/.exec(s); if (mm) return (+mm[1]) * 60 + (+mm[2]); return null; };
+        const sched = c => ({ days: (c.days || []).map(d => DM[d]).filter(x => x != null), start: toMin(c.time), dur: 60 });
+        const a = sched(pr.course);
+        const clash = x => { if (a.start == null || x.start == null) return false; if (!a.days.some(d => x.days.includes(d))) return false; return a.start < x.start + x.dur && x.start < a.start + a.dur; };
+        const hit = (rows || []).map(r => r.data).find(cd => cd && clash(sched(cd)));
+        if (hit) { const tl = hit.title && (hit.title.en || hit.title.bn) || hit.title || ''; res.status(409).json({ ok: false, code: 'TIME_CONFLICT', error: 'This clashes with a course you are already enrolled in at the same time' + (tl ? ': ' + String(tl).slice(0, 80) : '') + '.' }); return; }
+      }
+    } catch (e) { /* fail open */ }
+  }
   /* Referral + wallet. A course purchase is never blocked by a referral/wallet problem (it is a bonus, not a gate). */
   let refInfo = null, walletApplied = 0, bonus = 0;
   if (b.ref) {

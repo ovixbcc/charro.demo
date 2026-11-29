@@ -138,6 +138,16 @@ hr { border: 0; border-top: 1.5px solid var(--line); margin: .3rem 0; }
 .cal-e.upcoming, .cal-e.today { background: var(--pl); color: var(--pd); } .cal-e.done { background: #ECECEC; color: #555; } .cal-e.cancelled { background: #FDE4E4; color: #A02323; text-decoration: line-through !important; } .cal-e.quiz { background: #FFF1D6; color: #8A5A00; }
 .cal-c.holiday { background: repeating-linear-gradient(135deg, #FFF6F6, #FFF6F6 7px, #FFECEC 7px, #FFECEC 14px); border-color: #F6C9C9; }
 .cal-e.holiday { background: #FBD5D5; color: #9A2A2A; font-weight: 600; }
+/* student class-schedule rows */
+.srow { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .6rem 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.srow:last-child { border-bottom: 0; }
+.srow-m { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.srow-m small { color: var(--mute); }
+.srow-a { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.srow-rev { background: #FFF8EC; border-radius: 10px; padding: .6rem; }
+.srev { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; }
+.srev select, .srev input { padding: .4rem .5rem; border: 1.5px solid var(--line); border-radius: 8px; font-size: .9rem; }
+.srev input { min-width: 140px; }
 .cal-key { display: flex; gap: .5rem; flex-wrap: wrap; }
 .hub { min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; background: linear-gradient(160deg, #F6F3FC, #EADFFF); }
 .hub-in { text-align: center; display: grid; gap: 1rem; justify-items: center; max-width: 900px; }
