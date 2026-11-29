@@ -122,6 +122,8 @@ const C = {
   course_notices: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, cid: id, tid: id, title: str(200, 1), body: str(5000, 1), date }) },
   /* a blocked day (government holiday etc.): one row per day. No class happens or can be scheduled on these dates. */
   holidays: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, name: str(160, 1), date }) },
+  /* a two-way support ticket a teacher opens from their portal; admins (support) see it, reply and set status */
+  support_tickets: { read: HELP, write: HELP, canDelete: false, shape: obj({ id, tid: id, name: str(200), subject: str(200, 1), cat: str(40), status: one(['open', 'progress', 'closed']), date, msgs: arr(obj({ from: one(['u', 'a']), text: str(3000, 1), at: str(30) }), 1, 100) }) },
 };
 
 const MAX_BYTES = 1400000;   /* one record; the database refuses more than 1.5 MB */

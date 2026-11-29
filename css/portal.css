@@ -368,3 +368,17 @@ fieldset { min-width: 0; }
 .cc-topic { flex: 1 1 auto; padding: .42rem .65rem; border: 1.5px solid var(--line); border-radius: 8px; font: inherit; min-width: 0; }
 .cc-addt { margin-top: .15rem; }
 .cc-empty, .cc-badd { margin-top: .15rem; }
+
+/* ---------- support ticket thread (teacher portal + admin modal) ---------- */
+.tk { margin-bottom: .8rem; }
+.tk-h { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-bottom: .2rem; }
+.tk-h small { color: var(--mute); margin-left: auto; }
+.tk-msgs { display: grid; gap: .5rem; }
+.tk-msg { max-width: 85%; background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: .5rem .8rem; }
+.tk-msg.me { justify-self: end; background: var(--pl); border-color: #D8C6FB; }
+.tk-msg.ad { justify-self: start; }
+.tk-msg small { color: var(--mute); font-size: .76rem; }
+.tk-msg p { margin: .1rem 0 0; white-space: pre-wrap; }
+.tk-reply { display: flex; gap: .5rem; margin-top: .6rem; }
+.tk-reply input { flex: 1 1 auto; padding: .5rem .7rem; border: 1.5px solid var(--line); border-radius: 9px; font: inherit; min-width: 0; }
+.adm-tkmsgs { max-height: 50vh; overflow-y: auto; margin-bottom: .8rem; }

@@ -274,8 +274,29 @@
     const f = PX.S.tab.tkf || 'all', count = s => DB.tickets.filter(t => s === 'all' || t.status === s).length, l = DB.tickets.filter(t => f === 'all' || t.status === f);
     return roCard('tickets') + UI.tabs('tkf', [['all', T('সব', 'All') + ' (' + n(count('all')) + ')']].concat(Object.keys(ST()).map(s => [s, ST()[s][0] + ' (' + n(count(s)) + ')'])), f) +
       UI.card(T('যোগাযোগ ফর্মের বার্তা (সর্বশেষ ২০০টি)', 'Contact form messages (latest 200)'), PX.exportTop('a', 'tickets') + table([T('তারিখ', 'Date'), T('নাম', 'Name'), T('ফোন', 'Phone'), T('বিষয়', 'Topic'), T('বার্তা', 'Message'), T('অবস্থা', 'Status'), ''],
-        l.map(t => [date(t.date), `<b class="nm">${esc(t.name)}</b>`, esc(t.phone), esc(t.subject), esc(t.text.length > 90 ? t.text.slice(0, 90) + '…' : t.text), tkChip(t.status) + (t.notes.length ? small(n(t.notes.length) + T('টি নোট', ' notes')) : ''), `<a class="btn btn-o btn-sm" href="#a-support-${esc(t.id)}">${T('খুলুন', 'Open')}</a>`]), T('কোনো বার্তা নেই', 'No messages')));
+        l.map(t => [date(t.date), `<b class="nm">${esc(t.name)}</b>`, esc(t.phone), esc(t.subject), esc(t.text.length > 90 ? t.text.slice(0, 90) + '…' : t.text), tkChip(t.status) + (t.notes.length ? small(n(t.notes.length) + T('টি নোট', ' notes')) : ''), `<a class="btn btn-o btn-sm" href="#a-support-${esc(t.id)}">${T('খুলুন', 'Open')}</a>`]), T('কোনো বার্তা নেই', 'No messages'))) +
+      teacherTicketsCard();
   });
+  /* teacher support tickets (from the teacher portal): a two-way thread the admin can reply to and set status on */
+  const teacherTicketsCard = () => UI.card(T('টিচার সাপোর্ট টিকিট', 'Teacher support tickets'),
+    table([T('তারিখ', 'Date'), T('টিচার', 'Teacher'), T('বিষয়', 'Subject'), T('বিভাগ', 'Category'), T('বার্তা', 'Messages'), T('অবস্থা', 'Status'), ''],
+      (DB.stickets || []).map(t => [date(t.date), `<b class="nm">${esc(t.name || t.tid)}</b>`, esc(t.subject), esc(t.cat || '—'), n((t.msgs || []).length), tkChip(t.status), btn('stkopen', T('খুলুন / রিপ্লাই', 'Open / reply'), `data-id="${esc(t.id)}"`, 'btn-p')]),
+      T('টিচারদের কোনো সাপোর্ট টিকিট নেই।', 'No teacher support tickets.')));
+  A.stkopen = writer('support_tickets', a => {
+    const t = (DB.stickets || []).find(x => x.id === a.dataset.id); if (!t) return;
+    const thread = (t.msgs || []).map(m => `<div class="tk-msg ${m.from === 'u' ? 'me' : 'ad'}"><small>${m.from === 'u' ? esc(t.name || T('টিচার', 'Teacher')) : T('সাপোর্ট', 'Support')} · ${esc(m.at || '')}</small><p class="adm-pre">${esc(m.text)}</p></div>`).join('');
+    const stBtns = Object.keys(ST()).filter(s => s !== t.status).map(s => btn('stkst', T('অবস্থা: ', 'Set: ') + ST()[s][0], `data-id="${esc(t.id)}" data-v="${s}"`)).join(' ');
+    PX.modal(`${esc(t.subject)} — ${esc(t.name || t.tid)}`, `<div class="tk-meta">${tkChip(t.status)} <span>${esc(t.cat || '')}</span> · <span>${date(t.date)}</span></div><div class="tk-msgs adm-tkmsgs">${thread}</div>${t.status === 'closed' ? `<p class="soft">${T('টিকিটটি সমাধান হয়েছে।', 'This ticket is closed.')}</p>` : `<form data-pf="stkreply" data-id="${esc(t.id)}" class="fgrid">${UI.fi({ name: 'text', label: T('টিচারকে রিপ্লাই দিন', 'Reply to the teacher'), rows: 3, req: 1 })}${submit(T('রিপ্লাই পাঠান', 'Send reply'))}</form>`}<div class="btns" style="margin-top:.6rem">${stBtns}</div>`, 1);
+  });
+  F.stkreply = writer('support_tickets', (f, d) => {
+    const t = (DB.stickets || []).find(x => x.id === f.dataset.id), text = cut(d.text, 3000); if (!t) return;
+    if (!text) return bad(f, T('রিপ্লাই লিখুন', 'Write a reply'));
+    if (t.status === 'closed') return bad(f, T('টিকিটটি সমাধান হয়েছে', 'This ticket is closed'));
+    t.msgs = (t.msgs || []).concat([{ from: 'a', text, at: new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 16).replace('T', ' ') }]).slice(-100);
+    if (t.status === 'open') t.status = 'progress';
+    done(T('রিপ্লাই পাঠানো হয়েছে', 'Reply sent'));
+  });
+  A.stkst = writer('support_tickets', a => { const t = (DB.stickets || []).find(x => x.id === a.dataset.id); if (t && ST()[a.dataset.v]) { t.status = a.dataset.v; done(T('অবস্থা বদলানো হয়েছে', 'Status changed')); } });
   A.rtkst = writer('tickets', a => { const t = DB.tickets.find(x => x.id === a.dataset.id); if (t && ST()[a.dataset.v]) { t.status = a.dataset.v; done(T('অবস্থা বদলানো হয়েছে', 'Status changed')); } });
   F.rtknote = writer('tickets', (f, d) => {
     const t = DB.tickets.find(x => x.id === f.dataset.id), text = cut(d.text, 2000); if (!t) return;

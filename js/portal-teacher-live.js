@@ -236,6 +236,18 @@
     return form + UI.card(T('আমার নোটিশ', 'My notices'), list);
   };
 
+  /* Support: a teacher opens a two-way ticket; admins reply and set status, and the teacher sees it here */
+  const supportView = () => {
+    const r = need(); if (r.html) return r.html; const d = r.d;
+    const tickets = d.tickets || [];
+    const stC = s => s === 'closed' ? UI.chip(T('সমাধান', 'Closed'), 'ok') : s === 'progress' ? UI.chip(T('চলমান', 'In progress'), 'info') : UI.chip(T('খোলা', 'Open'), 'warn');
+    const form = UI.card(T('নতুন সাপোর্ট টিকিট', 'New support ticket'), `<form data-tlt="1" class="fgrid">${UI.fi({ name: 'cat', label: T('বিভাগ', 'Category'), half: 1, opts: [['Payment', T('পেমেন্ট', 'Payment')], ['Class', T('ক্লাস', 'Class')], ['Technical', T('টেকনিক্যাল', 'Technical')], ['Other', T('অন্যান্য', 'Other')]] })}${UI.fi({ name: 'subject', label: T('বিষয়', 'Subject'), half: 1 })}${UI.fi({ name: 'msg', label: T('বিস্তারিত', 'Details'), rows: 4 })}<div class="fld"><small class="err" data-tlte role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('টিকিট খুলুন', 'Open ticket')}</button></div></form><p class="soft">${T('জরুরি হলে ইমেইল করুন:', 'For anything urgent, email:')} <b>support@chaatro.com</b></p>`);
+    const list = tickets.length
+      ? tickets.map(t => `<div class="tk"><header class="tk-h"><b>${esc(t.subject)}</b> ${stC(t.status)}<small>${esc(t.cat)} · ${fd(t.date)}</small></header><div class="tk-msgs">${(t.msgs || []).map(m => `<div class="tk-msg ${m.from === 'u' ? 'me' : 'ad'}"><small>${m.from === 'u' ? T('আপনি', 'You') : T('সাপোর্ট', 'Support')} · ${esc(m.at || '')}</small><p>${esc(m.text)}</p></div>`).join('')}</div>${t.status === 'closed' ? `<p class="soft tk-closed">${T('এই টিকিট সমাধান হয়েছে।', 'This ticket is closed.')}</p>` : `<form class="tk-reply" data-tltr="1" data-id="${esc(t.id)}"><input name="text" placeholder="${T('উত্তর লিখুন…', 'Reply…')}" autocomplete="off"><button class="btn btn-o btn-sm" type="submit">${T('পাঠান', 'Send')}</button></form>`}</div>`).join('')
+      : UI.empty(T('এখনো কোনো টিকিট নেই।', 'No tickets yet.'));
+    return form + UI.card(T('আমার টিকিট', 'My tickets'), list);
+  };
+
   const NAV = () => [
     { k: 'home', l: T('ড্যাশবোর্ড', 'Dashboard'), i: 'home' },
     { k: 'courses', l: T('লাইভ কোর্স', 'Live courses'), i: 'book', also: ['edit'] },
@@ -251,7 +263,7 @@
     { k: 'policies', l: T('পলিসি', 'Policies'), i: 'shield' },
     { k: 'profile', l: T('প্রোফাইল ও ভেরিফিকেশন', 'Profile & verification'), i: 'user' },
   ];
-  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings', 'notices'];
+  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings', 'notices', 'support'];
   const comingSoon = title => `<div class="alert warn" style="margin-bottom:1rem"><div><b>${T('এই অংশটি এখনো চালু হয়নি', 'This section is not active yet')}</b><p>${T('টিচার পোর্টালের টুলগুলো ধাপে ধাপে আসল ডেটার সঙ্গে যুক্ত হচ্ছে। যুক্ত হলে এখানে আসল তথ্য দেখা যাবে — ততক্ষণ নকল কিছু দেখানো হচ্ছে না।', 'The teacher tools are being connected to real data step by step. Real information will appear here once connected — no sample data is shown in the meantime.')}</p></div></div>`
     + (title === T('সাপোর্ট', 'Support') ? UI.card(T('সাপোর্ট', 'Support'), `<p>${T('কোনো সমস্যা হলে যোগাযোগ করুন:', 'For any problem, contact us:')} <b>support@chaatro.com</b></p>`) : '');
 
@@ -269,6 +281,7 @@
     else if (sec === 'coupons') body = couponsView();
     else if (sec === 'earnings') body = payoutView();
     else if (sec === 'notices') body = noticesView();
+    else if (sec === 'support') body = supportView();
     else if (sec === 'profile') body = profileView();
     else if (cur) body = comingSoon(String(cur.l));
     else body = msg(T('পেজ পাওয়া যায়নি', 'Page not found'), '');
@@ -446,6 +459,31 @@
     if (btn) btn.disabled = false;
     if (r.status === 200 && r.j && r.j.ok) { A.notify(T('পে-আউট রিকোয়েস্ট পাঠানো হয়েছে।', 'Payout request sent.'), false); S.data = null; PX.refresh(); }
     else { const c = r.j && r.j.code; if (er) er.textContent = c === 'NO_ACCOUNT' ? T('আগে পে-আউট অ্যাকাউন্ট সেভ করুন।', 'Save a payout account first.') : c === 'BAD_AMOUNT' ? T('সঠিক পরিমাণ দিন।', 'Enter a valid amount.') : T('পাঠানো যায়নি। আবার চেষ্টা করুন।', 'Could not send. Please try again.'); }
+  });
+
+  /* open a support ticket, or reply to one */
+  document.addEventListener('submit', async e => {
+    if (!(A.user && A.role === 'teacher' && /^#t-support/.test(location.hash))) return;
+    const nf = e.target.closest && e.target.closest('form[data-tlt]'), rf = e.target.closest && e.target.closest('form[data-tltr]');
+    if (!nf && !rf) return;
+    e.preventDefault();
+    if (nf) {
+      const er = nf.querySelector('[data-tlte]'), btn = nf.querySelector('button[type=submit]');
+      const data = { cat: nf.elements.cat && nf.elements.cat.value, subject: (nf.elements.subject && nf.elements.subject.value || '').trim(), msg: (nf.elements.msg && nf.elements.msg.value || '').trim() };
+      if (!data.subject || !data.msg) { if (er) er.textContent = T('বিষয় ও বিস্তারিত দিন।', 'Enter a subject and details.'); return; }
+      if (btn) btn.disabled = true;
+      const r = await api('/api/teacher', { op: 'ticket', data });
+      if (btn) btn.disabled = false;
+      if (r.status === 200 && r.j && r.j.ok) { A.notify(T('টিকিট খোলা হয়েছে।', 'Ticket opened.'), false); S.data = null; PX.refresh(); }
+      else if (er) er.textContent = T('টিকিট খোলা যায়নি। আবার চেষ্টা করুন।', 'Could not open the ticket. Please try again.');
+    } else {
+      const inp = rf.elements.text, text = (inp && inp.value || '').trim(); if (!text) return;
+      const btn = rf.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+      const r = await api('/api/teacher', { op: 'ticketreply', id: rf.dataset.id, text });
+      if (btn) btn.disabled = false;
+      if (r.status === 200 && r.j && r.j.ok) { S.data = null; PX.refresh(); }
+      else A.notify((r.j && r.j.code) === 'CLOSED' ? T('টিকিটটি সমাধান হয়ে গেছে।', 'This ticket is already closed.') : T('পাঠানো যায়নি। আবার চেষ্টা করুন।', 'Could not send. Please try again.'), true);
+    }
   });
 
   /* a fresh sign-in or sign-out should drop any cached data from the previous account */
