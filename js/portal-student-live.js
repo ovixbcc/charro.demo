@@ -94,6 +94,26 @@
   const origSched = PX.sec.s.schedule;
   PX.sec.s.schedule = (...a) => isLive() ? schedView() : (origSched ? origSched(...a) : '');
 
+  /* a small "upcoming classes + join" card at the top of the student dashboard (home) */
+  const upcomingCard = () => {
+    if (!SC.loaded && !SC.err && !SC.loading) setTimeout(loadSched, 0);
+    if (!SC.loaded) return '';
+    const today = new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10);
+    const up = (SC.rows || []).filter(s => s.status !== 'cancelled' && s.date >= today).slice(0, 3);
+    if (!up.length) return '';
+    const items = up.map(s => {
+      const when = fd(s.date) + (s.start_time ? ' · ' + (PX.t24to12(s.start_time) || s.start_time) : '');
+      let act;
+      if (s.locked) act = UI.chip('🔒 ' + T('আগের ক্লাসের রিভিউ দিন', 'Review the previous class'), 'warn');
+      else if (s.canJoin) act = `<a class="btn btn-p btn-sm" href="${esc(s.join_url)}" target="_blank" rel="noopener">${T('যোগ দিন', 'Join')}</a>`;
+      else act = `<small class="soft">${T('লিংক ক্লাসের সময়ে', 'Link at class time')}</small>`;
+      return `<div class="srow"><div class="srow-m"><b>${cname(s.course_id)}</b>${s.title ? ` — ${esc(s.title)}` : ''}<small>${when}</small></div><div class="srow-a">${act}</div></div>`;
+    }).join('');
+    return UI.card(T('আসন্ন ক্লাস', 'Upcoming classes'), items + `<p class="soft"><a href="#s-schedule">${T('সব ক্লাস দেখুন', 'See all classes')} →</a></p>`);
+  };
+  const origHome = PX.sec.s.home;
+  PX.sec.s.home = (...a) => isLive() ? (upcomingCard() + (origHome ? origHome(...a) : '')) : (origHome ? origHome(...a) : '');
+
   document.addEventListener('click', e => {
     if (!isLive()) return;
     if (e.target.closest && e.target.closest('[data-sl="retry"]')) { S.data = null; S.err = ''; load(); }
