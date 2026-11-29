@@ -22,4 +22,43 @@
     },
   };
   SITE.apply();
+
+  /* On a real deployment the website settings come from the database: the admin panel's "Website settings" save to
+     the `site` collection through /api/admin/data, and /api/public serves them back to everyone. We load them here and
+     apply them, so whatever the admin saves shows on the public pages for every visitor. The localStorage read above
+     is only an instant first paint / offline fallback; the database wins whenever it answers. */
+  let dbRows = null;
+  /* one record per part (brand, bar, nav, texts, slide_*) -> the shape the site reads; mirrors the admin panel's
+     assembly in js/portal-admin-sync.js so what the admin sees and what the site shows stay identical. */
+  const fromDB = rows => {
+    const d = def();
+    (rows || []).forEach(r => {
+      if (!r || typeof r !== 'object' || typeof r.id !== 'string') return;
+      const v = Object.assign({}, r); delete v.id;
+      if (r.id.indexOf('slide_') === 0) d.slides[r.id.slice(6)] = v;
+      else if (d[r.id]) d[r.id] = Object.assign(d[r.id], v);
+    });
+    return d;
+  };
+  const applyDB = () => {
+    if (!dbRows || !dbRows.length) return;
+    const A = window.CHAUTH;
+    if (A && A.role === 'admin') return;   /* the admin panel manages SITE itself (js/portal-admin-sync.js) */
+    SITE.noStore = true;                   /* the database is the source now: never write it back to this browser */
+    SITE.use(fromDB(dbRows));
+    const el = document.activeElement, typing = el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+    if (!typing && window.CH && CH.rerender) CH.rerender();
+  };
+  const loadDB = async () => {
+    try {
+      const r = await fetch('/api/public', { cache: 'default' }); if (!r.ok) return;
+      const j = await r.json(); if (!j || !j.ok || !Array.isArray(j.site)) return;
+      window.CHHOL = Array.isArray(j.holidays) ? j.holidays : [];
+      dbRows = j.site; applyDB();
+      if (window.CHHOL.length && window.CH && CH.rerender && !(window.CHAUTH && CHAUTH.role === 'admin')) { const el = document.activeElement, typing = el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName); if (!typing) CH.rerender(); }
+    } catch (e) { /* keep localStorage / defaults */ }
+  };
+  loadDB();
+  /* when the user signs in or out, re-apply the database settings for anyone who is not using the admin panel */
+  window.addEventListener('chauth', () => { if (!(window.CHAUTH && CHAUTH.role === 'admin')) applyDB(); });
 })();

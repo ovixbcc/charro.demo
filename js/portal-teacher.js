@@ -125,23 +125,34 @@
   /* ---------- কোর্স তৈরি/সম্পাদনা ফর্ম ---------- */
   const TEN = [[0, () => T('একবারে (পুরো কোর্স)', 'One-time (full course)')], [1, () => T('প্রতি ১ মাসে', 'Every 1 month')], [3, () => T('প্রতি ৩ মাসে', 'Every 3 months')], [6, () => T('প্রতি ৬ মাসে', 'Every 6 months')], [12, () => T('প্রতি ১২ মাসে', 'Every 12 months')]];
   PX.courseForm = (c, admin) => {
-    c = c || { program: 'cadet', subject: 'math', kind: 'regular', weeks: 12, cpw: 2, days: [], time: '', formats: ['group'], plans: {}, tid: TID, title: '', desc: '', video: '' };
+    c = c || { program: 'cadet', subject: 'math', kind: 'regular', medium: 'bangla', weeks: 12, cpw: 2, days: [], time: '', formats: ['group'], plans: {}, tid: TID, title: '', desc: '', video: '' };
     const pl = (f, m) => (c.plans[f] || []).find(x => x.m === m) || null;
     const cur = (c.formats && c.formats[0]) || 'group';
+    const topicsText = (c.topics || []).map(x => x.t + (x.subs && x.subs.length ? ' : ' + x.subs.join(', ') : '')).join('\n');
     const fmt = f => `<div class="pf" data-f="${f}"${f === cur ? '' : ' hidden'}><h4 class="sub">${esc(L(ctype(f)))} — ${T('মূল্য', 'pricing')}</h4><p class="soft">${T('যে মেয়াদ চালু রাখতে চান তাতে টিক দিন। স্টুডেন্ট এনরোলের সময় এগুলো থেকে বেছে নেবে। “প্রথম পেমেন্ট” ঘরে প্রথম মাসের আলাদা দাম দিতে পারেন।', 'Tick the tenures to offer. Students choose at enrollment. Use “first payment” for a different first-period price.')}</p>${UI.tbl([T('চালু', 'On'), T('মেয়াদ', 'Tenure'), T('আসল দাম ৳', 'Actual ৳'), T('ছাড়ের দাম ৳', 'Discounted ৳'), T('প্রথম পেমেন্ট ৳ (ঐচ্ছিক)', 'First payment ৳ (optional)')], TEN.map(([m, lb]) => { const p = pl(f, m), k = `p_${f}_${m}`; return [`<input type="checkbox" name="${k}_on" ${p ? 'checked' : ''}>`, lb(), `<input type="number" min="0" name="${k}_a" value="${p ? p.actual : ''}">`, `<input type="number" min="0" name="${k}_d" value="${p ? p.disc : ''}">`, m ? `<input type="number" min="0" name="${k}_f" value="${p && p.first != null ? p.first : ''}">` : '—']; }))}</div>`;
+    /* a program/subject select with an extra "Other — type your own" entry; choosing it reveals a free-text box */
+    const selOther = (name, label, opts, val, otherVal) => {
+      const list = opts.filter(x => x[0] !== 'other'), isOther = val === 'other';
+      return `<div class="fld half"><label for="pf-${name}">${label}</label>
+        <select id="pf-${name}" name="${name}" data-pc="othersel" data-other="${name}_other">${list.map(x => `<option value="${x[0]}"${String(x[0]) === String(val) ? ' selected' : ''}>${esc(x[1])}</option>`).join('')}<option value="other"${isOther ? ' selected' : ''}>${T('অন্যান্য — নিজে লিখুন', 'Other — type your own')}</option></select></div>
+        <div class="fld half" id="pf-${name}_other-wrap"${isOther ? '' : ' hidden'}><label for="pf-${name}_other">${T('অন্যান্য — নাম লিখুন', 'Other — type the name')}</label><input id="pf-${name}_other" name="${name}_other" type="text" value="${esc(otherVal || '')}" maxlength="80" autocomplete="off"></div>`;
+    };
     return `<form data-pf="newcourse" data-id="${c.id || ''}" data-admin="${admin ? 1 : ''}" class="fgrid">
       ${admin ? UI.fi({ name: 'tid', label: T('টিচার', 'Teacher'), half: 1, req: 1, opts: TEACHERS.map(t => [t.id, t.n.bn]), val: c.tid }) : ''}
       <fieldset class="fld cks"><legend>${T('ক্লাসের ধরন — আগে বেছে নিন', 'Class type — choose first')} <b class="rq">*</b></legend><div class="ck-g">${CTYPES.filter(x => x.on || x.id === cur).map(x => `<label class="ck"><input type="radio" name="formats" value="${x.id}" ${x.id === cur ? 'checked' : ''} data-pc="ctsel"><span>${esc(L(x))}${x.seats > 1 ? ' (' + T('সর্বোচ্চ ', 'max ') + n(x.seats) + ')' : ''}</span></label>`).join('')}</div><small class="soft">${T('একটি কোর্স একটিমাত্র ধরনের হয়। নিচে শুধু বেছে নেওয়া ধরনের মূল্য বসাবেন; অন্য ধরনের জন্য আলাদা কোর্স বানান।', 'A course has exactly one class type. You price only the chosen type below; create a separate course for another type.')}</small></fieldset>
       ${UI.fi({ name: 'title', label: T('কোর্সের নাম', 'Course title'), req: 1, val: c.title, half: !admin })}
-      ${UI.fi({ name: 'program', label: T('প্রোগ্রাম', 'Program'), half: 1, opts: PROGRAMS.filter(p => !p.hidden || p.id === c.program).map(p => [p.id, L(p)]), val: c.program })}
-      ${UI.fi({ name: 'subject', label: T('বিষয়', 'Subject'), half: 1, opts: SUBJECTS.map(s => [s.id, L(s)]), val: c.subject })}
+      ${selOther('program', T('প্রোগ্রাম', 'Program'), PROGRAMS.filter(p => !p.hidden || p.id === c.program).map(p => [p.id, L(p)]), c.program, c.programOther)}
+      ${selOther('subject', T('বিষয়', 'Subject'), SUBJECTS.map(s => [s.id, L(s)]), c.subject, c.subjectOther)}
       ${UI.fi({ name: 'kind', label: T('ধরন', 'Kind'), half: 1, opts: [['regular', T('রেগুলার', 'Regular')], ['crash', T('ক্র্যাশ কোর্স', 'Crash course')]], val: c.kind })}
+      ${UI.fi({ name: 'medium', label: T('ভার্সন / মাধ্যম', 'Version / medium'), half: 1, opts: [['bangla', T('বাংলা ভার্সন', 'Bangla version')], ['english', T('ইংলিশ ভার্সন', 'English version')], ['em', T('ইংলিশ মিডিয়াম', 'English medium')]], val: c.medium || 'bangla' })}
       ${UI.fi({ name: 'weeks', label: T('মোট সপ্তাহ', 'Total weeks'), type: 'number', min: 1, half: 1, req: 1, val: c.weeks })}
       ${UI.fi({ name: 'cpw', label: T('সপ্তাহে ক্লাস', 'Classes / week'), type: 'number', min: 1, half: 1, req: 1, val: c.cpw })}
-      ${UI.fi({ name: 'time', label: T('ক্লাসের সময়', 'Class time'), req: 1, half: 1, val: c.time, ph: 'রাত ৯:০০' })}
+      ${UI.fi({ name: 'time', label: T('ক্লাসের সময়', 'Class time'), req: 1, half: 1, val: PX.t12to24(c.time), opts: [['', T('— সময় বাছুন —', '— pick time —')]].concat(PX.timeSlots()) })}
+      ${UI.fi({ name: 'start', label: T('শুরুর তারিখ', 'Start date'), type: 'date', half: 1, val: c.start || '' })}
       ${UI.checks('days', Object.keys(DAYS).map(d => [d, L(DAYS[d])]), c.days, T('ক্লাসের দিন', 'Class days'))}
 
-      ${UI.fi({ name: 'desc', label: T('কোর্সের বিবরণ', 'Description'), rows: 3, val: c.desc })}
+      ${UI.fi({ name: 'desc', label: T('কোর্সের সংক্ষিপ্ত বিবরণ', 'Short description'), rows: 2, val: c.desc, hint: T('এক-দুই লাইনে কোর্সটি কী শেখায়। লম্বা করে লিখবেন না; বিস্তারিত নিচে টপিকে দিন।', 'One or two lines on what the course teaches. Keep it short; put the detail in the topics below.') })}
+      ${PX.ccBuilder(c.topics)}
       ${PX.thumbField(c.thumb, T('কোর্সের থাম্বনেল', 'Course thumbnail'))}
       ${PX.ytField(c.video, T('পরিচিতি ভিডিও (ইউটিউব লিংক)', 'Intro video (YouTube link)'))}
       <div class="fld full" id="pf-blocks">${CTYPES.filter(x => x.on || x.id === cur).map(x => fmt(x.id)).join('')}</div>
@@ -152,6 +163,8 @@
   S.edit = id => { const c = DB.newCourses.find(x => x.id === id); return c ? UI.card(T('কোর্স সম্পাদনা', 'Edit course'), PX.courseForm(c, false)) : UI.card('', UI.empty('—')); };
 
   PX.CHG.ctsel = el => { const f = el.form, v = el.value; f.querySelectorAll('#pf-blocks .pf').forEach(b => { b.hidden = b.dataset.f !== v; }); };
+  /* "Other — type your own": show/hide the free-text box next to a program/subject select */
+  PX.CHG.othersel = el => { const w = el.form.querySelector('#pf-' + el.dataset.other + '-wrap'); if (!w) return; const other = el.value === 'other'; w.hidden = !other; const inp = w.querySelector('input'); if (inp && !other) inp.value = ''; };
   PX.buildPlans = d => {
     const out = {};
     CTYPES.map(x => x.id).forEach(f => {
@@ -163,15 +176,33 @@
     return out;
   };
   PX.newId = () => Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
+  /* parse the topics textarea: one topic per line, "Topic : sub, sub" -> [{ t, subs: [] }] */
+  PX.buildTopics = raw => String(raw || '').split(/\r?\n/).map(line => {
+    const s = line.trim(); if (!s) return null;
+    const i = s.indexOf(':'), t = (i >= 0 ? s.slice(0, i) : s).trim(); if (!t) return null;
+    const subs = (i >= 0 ? s.slice(i + 1) : '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 30).map(x => x.slice(0, 200));
+    return { t: t.slice(0, 200), subs };
+  }).filter(Boolean).slice(0, 60);
   PX.publishCourse = nc => {
-    const months = Math.max(1, Math.ceil(nc.weeks / 4)), made = [];
-    nc.formats.forEach(f => {
-      const id = 'c' + PX.newId() + (f === 'group' ? '' : '-' + (f === 'one' ? '1on1' : f)), g = (nc.plans[f] || nc.plans.group || nc.plans.one || Object.values(nc.plans)[0])[0];
-      const ct = ctype(f), sx = [' · ' + ct.bn, ' · ' + ct.en];
-      const live = { id, pid: Math.max(nextCoursePid(), ...(DB.offList || []).map(c => (c.pid || 0) + 1)), program: nc.program, subject: nc.subject, kind: nc.kind, teacher: nc.tid, base: g.actual, months, cpw: nc.cpw, weeks: nc.weeks, start: '2026-12-05', seats: ctSeats(f), formats: [f], rating: 0, reviews: 0, enrolled: 0, featured: false, video: nc.video || '', thumb: nc.thumb || '', days: nc.days, time: { bn: nc.time, en: nc.time }, title: { bn: nc.title + sx[0], en: nc.title + sx[1] }, short: { bn: nc.desc || nc.title, en: nc.desc || nc.title }, plans: { [f]: nc.plans[f] } };
-      COURSES.push(live); made.push(live);
-    });
-    nc.liveId = made[0].id; nc.status = 'live'; return made[0];
+    const months = Math.max(1, Math.ceil(nc.weeks / 4)), f = nc.formats[0];
+    const g = (nc.plans[f] || nc.plans.group || nc.plans.one || Object.values(nc.plans)[0])[0];
+    const ct = ctype(f), sx = [' · ' + ct.bn, ' · ' + ct.en];
+    /* the fields an edit may change; id / pid / rating / reviews / enrolled stay as they are */
+    const fields = { program: nc.program, subject: nc.subject, programOther: nc.programOther || '', subjectOther: nc.subjectOther || '', kind: nc.kind, medium: nc.medium || 'bangla', teacher: nc.tid, base: g.actual, months, cpw: nc.cpw, weeks: nc.weeks, seats: ctSeats(f), formats: [f], video: nc.video || '', thumb: nc.thumb || '', days: nc.days, time: { bn: nc.time, en: nc.time }, title: { bn: nc.title + sx[0], en: nc.title + sx[1] }, short: { bn: nc.desc || nc.title, en: nc.desc || nc.title }, plans: { [f]: nc.plans[f] }, topics: Array.isArray(nc.topics) ? nc.topics : [] };
+    if ((nc.start || '').trim()) fields.start = nc.start.trim();
+    /* editing an already-live course: update it in place instead of creating a duplicate */
+    const ex = nc.liveId ? (COURSES.find(c => c.id === nc.liveId) || (DB.offList || []).find(c => c.id === nc.liveId)) : null;
+    if (ex) { Object.assign(ex, fields); nc.status = 'live'; return ex; }
+    const id = 'c' + PX.newId() + (f === 'group' ? '' : '-' + (f === 'one' ? '1on1' : f));
+    const live = Object.assign({ id, pid: Math.max(nextCoursePid(), ...(DB.offList || []).map(c => (c.pid || 0) + 1)), start: '2026-12-05', rating: 0, reviews: 0, enrolled: 0, featured: false }, fields);
+    COURSES.push(live); nc.liveId = id; nc.status = 'live'; return live;
+  };
+  /* a live course -> the shape PX.courseForm edits (used when admin edits a course that has no backing request) */
+  PX.liveToForm = c => {
+    const f = (c.formats && c.formats[0]) || 'group', ct = ctype(f);
+    let title = (c.title && (c.title.bn || c.title.en)) || '';
+    [' · ' + ct.bn, ' · ' + ct.en].forEach(s => { if (title.endsWith(s)) title = title.slice(0, -s.length); });
+    return { tid: c.teacher, title, program: c.program, subject: c.subject, programOther: c.programOther || '', subjectOther: c.subjectOther || '', kind: c.kind, medium: c.medium || 'bangla', weeks: c.weeks, cpw: c.cpw, days: c.days || [], time: (c.time && (c.time.bn || c.time.en)) || '', formats: [f], plans: c.plans || {}, desc: (c.short && (c.short.bn || c.short.en)) || '', video: c.video || '', thumb: c.thumb || '', topics: c.topics || [], start: c.start || '', liveId: c.id };
   };
   PX.FORMS.newcourse = (f, d) => {
     d.formats = [].concat(d.formats || []).slice(0, 1);
@@ -179,9 +210,11 @@
     if (!(d.days || []).length || !(d.formats || []).length) { PX.toast(T('ক্লাসের দিন ও ধরন বেছে নিন', 'Pick class days and a class type')); return; }
     if (!(d.formats || []).every(x => plans[x])) { PX.toast(T('বেছে নেওয়া ধরনের জন্য অন্তত একটি মেয়াদের দাম দিন', 'Add at least one priced tenure for the chosen class type')); return; }
     const ye = PX.ytCheck(d.video); if (ye) { const e = f.querySelector('[data-yte]'); if (e) e.textContent = ye; PX.toast(ye); return; }
+    if (d.program === 'other' && !(d.program_other || '').trim()) { PX.toast(T('অন্যান্য প্রোগ্রামের নাম লিখুন', 'Type the name of the other program')); return; }
+    if (d.subject === 'other' && !(d.subject_other || '').trim()) { PX.toast(T('অন্যান্য বিষয়ের নাম লিখুন', 'Type the name of the other subject')); return; }
     const admin = !!f.dataset.admin, tid = admin ? d.tid : TID;
-    const rec = { id: f.dataset.id || 'n' + PX.newId(), tid, title: d.title, program: d.program, subject: d.subject, kind: d.kind, weeks: +d.weeks, cpw: +d.cpw, days: d.days, time: d.time, formats: d.formats, desc: d.desc, video: (d.video || '').trim(), thumb: d.thumb || '', plans, date: PX.realDate(), status: d.status, reason: '' };
-    const ex = DB.newCourses.findIndex(x => x.id === rec.id); if (ex >= 0) DB.newCourses[ex] = rec; else DB.newCourses.push(rec);
+    const rec = { id: f.dataset.id || 'n' + PX.newId(), tid, title: d.title, program: d.program, subject: d.subject, programOther: d.program === 'other' ? (d.program_other || '').trim().slice(0, 80) : '', subjectOther: d.subject === 'other' ? (d.subject_other || '').trim().slice(0, 80) : '', kind: d.kind, medium: d.medium || 'bangla', weeks: +d.weeks, cpw: +d.cpw, days: d.days, time: d.time, formats: d.formats, desc: d.desc, video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.ccTopics(d.topics_raw), start: (d.start || '').trim(), date: PX.realDate(), status: d.status, reason: '' };
+    const ex = DB.newCourses.findIndex(x => x.id === rec.id); if (ex >= 0) { rec.liveId = DB.newCourses[ex].liveId; DB.newCourses[ex] = rec; } else DB.newCourses.push(rec);
     if (admin && d.status === 'live') PX.publishCourse(rec);
     PX.toast(admin ? (d.status === 'live' ? T('কোর্স লাইভ হয়েছে', 'Course is live') : T('খসড়া সংরক্ষিত', 'Saved')) : (d.status === 'review' ? T('অ্যাডমিন রিভিউয়ে জমা হয়েছে', 'Submitted for review') : T('খসড়া সংরক্ষিত', 'Draft saved')));
     location.hash = admin ? '#a-courses' : '#t-courses';
@@ -189,6 +222,33 @@
 
   /* ---------- অ্যাকশন ---------- */
   const A = PX.ACT, F = PX.FORMS;
+
+  /* ---------- Course content builder (headings -> topics; add / edit / delete / reorder) ----------
+     Produces the same `topics` structure the public course page already renders. Its state lives in the visible rows
+     plus a hidden input (name="topics_raw") so the course form's draft auto-save and submit both pick it up. */
+  const ccRows = secs => (((secs && secs.length) ? secs : []).map((s, i) => `<div class="cc-head" data-i="${i}">
+      <div class="cc-hrow"><input type="text" class="cc-htitle" value="${esc(s.t || '')}" placeholder="${T('হেডিং / মডিউল', 'Heading / module')}" maxlength="200">
+        <span class="cc-hb"><button type="button" class="cc-ib" data-pa="cchmove" data-i="${i}" data-d="-1" aria-label="${T('উপরে', 'Up')}">↑</button><button type="button" class="cc-ib" data-pa="cchmove" data-i="${i}" data-d="1" aria-label="${T('নিচে', 'Down')}">↓</button><button type="button" class="cc-ib cc-x" data-pa="cchdel" data-i="${i}" aria-label="${T('হেডিং মুছুন', 'Delete heading')}">✕</button></span></div>
+      <div class="cc-topics">${(s.subs || []).map((tp, j) => `<div class="cc-trow"><span class="cc-dot"></span><input type="text" class="cc-topic" value="${esc(tp)}" placeholder="${T('টপিক', 'Topic')}" maxlength="200"><button type="button" class="cc-ib cc-x" data-pa="cctdel" data-i="${i}" data-j="${j}" aria-label="${T('টপিক মুছুন', 'Delete topic')}">✕</button></div>`).join('')}</div>
+      <button type="button" class="btn btn-o btn-xs cc-addt" data-pa="ccaddtopic" data-i="${i}">${ic('plus')} ${T('টপিক যোগ করুন', 'Add topic')}</button>
+    </div>`).join('')) || `<p class="mute sm cc-empty">${T('এখনো কোনো হেডিং নেই। নিচের বোতাম দিয়ে শুরু করুন।', 'No headings yet. Start with the button below.')}</p>`;
+  PX.ccBuilder = topics => `<div class="fld full"><label>${T('কোর্স কন্টেন্ট (হেডিং ও টপিক)', 'Course content (headings & topics)')}</label>
+    <div class="cc-builder" id="cc-builder">${ccRows(topics || [])}</div>
+    <input type="hidden" name="topics_raw" id="cc-json" value="${esc(JSON.stringify(topics || []))}">
+    <div class="cc-badd"><button type="button" class="btn btn-o btn-sm" data-pa="ccaddhead">${ic('plus')} ${T('হেডিং যোগ করুন', 'Add heading')}</button></div>
+    <small class="hint">${T('প্রতিটি হেডিং-এর নিচে এক এক করে টপিক যোগ করুন; এডিট, মুছে ফেলা ও উপরে-নিচে সরানো যায়। পাবলিক কোর্স পেজে এটাই “কোর্স কন্টেন্ট” সেকশনে দেখাবে।', 'Add topics one by one under each heading; you can edit, delete and reorder. This is what shows in the public “Course content” section.')}</small></div>`;
+  PX.ccReadDom = () => { const box = document.getElementById('cc-builder'); if (!box) return null; return Array.prototype.map.call(box.querySelectorAll('.cc-head'), h => ({ t: (h.querySelector('.cc-htitle') || {}).value || '', subs: Array.prototype.map.call(h.querySelectorAll('.cc-topic'), i => i.value || '') })); };
+  const ccSync = () => { const j = document.getElementById('cc-json'), dom = PX.ccReadDom(); if (j && dom) j.value = JSON.stringify(dom); };
+  const ccRerender = arr => { const box = document.getElementById('cc-builder'); if (box) { box.innerHTML = ccRows(arr); ccSync(); } };
+  PX.ccRebuild = () => { const j = document.getElementById('cc-json'); if (!j) return; let a = []; try { a = JSON.parse(j.value || '[]'); } catch (e) {} if (Array.isArray(a)) ccRerender(a); };
+  PX.ccClean = arr => (arr || []).map(s => ({ t: String(s.t || '').trim().slice(0, 200), subs: (s.subs || []).map(x => String(x || '').trim().slice(0, 200)).filter(Boolean).slice(0, 30) })).filter(s => s.t || s.subs.length).slice(0, 60);
+  PX.ccTopics = raw => { const dom = PX.ccReadDom(); if (dom) return PX.ccClean(dom); try { const j = JSON.parse(raw || '[]'); if (Array.isArray(j)) return PX.ccClean(j); } catch (e) {} return PX.buildTopics(raw); };
+  A.ccaddhead = () => { const a = PX.ccReadDom() || []; a.push({ t: '', subs: [''] }); ccRerender(a); };
+  A.ccaddtopic = el => { const a = PX.ccReadDom() || [], i = +el.dataset.i; if (a[i]) a[i].subs.push(''); ccRerender(a); };
+  A.cchdel = el => { const a = PX.ccReadDom() || []; a.splice(+el.dataset.i, 1); ccRerender(a); };
+  A.cctdel = el => { const a = PX.ccReadDom() || [], i = +el.dataset.i, j = +el.dataset.j; if (a[i]) a[i].subs.splice(j, 1); ccRerender(a); };
+  A.cchmove = el => { const a = PX.ccReadDom() || [], i = +el.dataset.i, d = +el.dataset.d, k = i + d; if (k >= 0 && k < a.length) { const t = a[i]; a[i] = a[k]; a[k] = t; } ccRerender(a); };
+  document.addEventListener('input', e => { if (e.target && e.target.closest && e.target.closest('#cc-builder')) ccSync(); });
   A.tjoin = a => { const s = PX.session(a.dataset.sid); PX.modal(T('ক্লাস শুরু হচ্ছে', 'Starting class'), `<p>${esc(UI.sessLine(s))}</p><p class="soft">${T('ডেমোতে আসল ভিডিও কল নেই; বাস্তবে এখান থেকে লাইভ ক্লাস রুম খুলবে।', 'No real call in the demo.')}</p><button class="btn btn-p" data-pa="close">OK</button>`); };
   A.goposts = a => { PX.S.tab['tc' + a.dataset.cid] = 'posts'; location.hash = '#t-course-' + a.dataset.cid; PX.refresh(); };
   A.bonus = a => { const m = DB.extra[a.dataset.cid] = DB.extra[a.dataset.cid] || {}; m[a.dataset.uid] = (m[a.dataset.uid] || 0) + 5; PX.refresh(); };

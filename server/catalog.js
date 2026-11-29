@@ -1,0 +1,123 @@
+/* The catalog the website sells: courses, bundles, programs, class types and coupons saved by the admin panel
+   (table admin_records, read with the server key). It is used by
+   - api/catalog.js  (public: live courses and the PUBLIC facts of their approved teachers), and
+   - api/_price.js   (the server prices a checkout from this data, never from what the browser sends).
+   A course is "for sale" only when: state is live, its teacher has the teacher role (approved), its program is not hidden,
+   and its program and subject are known. The price formulas stay in js/data.js (one place for the website and the server). */
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const SB = require('../api/_sb');
+
+const fail = (status, code, message) => Object.assign(new Error(message || code), { status, code });
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+let SRC = null;
+
+/* js/data.js in a fresh sandbox: the built-in programs, subjects, class types and the price functions. Its sample lists are empty. */
+const base = () => {
+  try {
+    if (!SRC) SRC = fs.readFileSync(path.join(process.cwd(), 'js', 'data.js'), 'utf8');
+    return vm.runInContext(SRC + '\n;({ COURSES, BUNDLES, COUPONS, PROGRAMS, SUBJECTS, CTYPES, pricingFor, planTotal, bundleCalc })', vm.createContext({}), { timeout: 2000 });
+  } catch (e) { throw fail(503, 'NO_CATALOG', 'Price catalog is unavailable'); }
+};
+
+/* every saved (not deleted) record of one collection -> array of data objects; null from the database means an error */
+const records = async name => {
+  const out = [];
+  for (let from = 0; from < 5000; from += 1000) {
+    const r = await SB.restPage('admin_records?collection=eq.' + name + '&deleted_at=is.null&select=id,data&order=created_at.asc', from, from + 999);
+    if (!r) throw fail(503, 'DB_ERROR', 'The catalog could not be read');
+    r.rows.forEach(x => { if (x && x.data && typeof x.data === 'object' && !x.data.removed) out.push(x.data); });
+    if (r.rows.length < 1000) break;
+  }
+  return out;
+};
+
+/* teachers who have the teacher role: Set of ids */
+const teacherIds = async ids => {
+  const want = [...new Set(ids.filter(x => UUID.test(x || '')))];
+  if (!want.length) return new Set();
+  const r = await SB.rest('profiles?id=in.(' + want.join(',') + ')&role=eq.teacher&select=id');
+  if (r === null) throw fail(503, 'DB_ERROR', 'The catalog could not be read');
+  return new Set(r.map(x => x.id));
+};
+
+/* the public facts of teachers (id -> object shaped like the website's TEACHERS). Never: phone, e-mail, district, files, referral. */
+const publicTeachers = async (ids, courses) => {
+  const want = [...new Set(ids.filter(x => UUID.test(x || '')))], out = {};
+  if (!want.length) return out;
+  const list = want.join(',');
+  const [pr, ap] = await Promise.all([
+    SB.rest('profiles?id=in.(' + list + ')&select=id,full_name'),
+    SB.rest('teacher_applications?user_id=in.(' + list + ')&review_status=eq.approved&select=user_id,institution,dept,year,subjects,experience_years,bio,video_url,files,created_at&order=created_at.desc'),
+  ]);
+  if (pr === null || ap === null) throw fail(503, 'DB_ERROR', 'The catalog could not be read');
+  const two = s => { const v = String(s == null ? '' : s).slice(0, 2000); return { bn: v, en: v }; };
+  /* the teacher's public intro video: only a real YouTube link is passed through (the site shows its thumbnail and plays it) */
+  const ytOk = u => (typeof u === 'string' && /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(u.trim()) ? u.trim().slice(0, 300) : '');
+  pr.forEach(p => {
+    const a = ap.find(x => x.user_id === p.id) || {}, mine = courses.filter(c => c.teacher === p.id);
+    const stu = mine.reduce((s, c) => s + (+c.enrolled || 0), 0), rev = mine.reduce((s, c) => s + (+c.reviews || 0), 0);
+    out[p.id] = {
+      id: p.id, n: two(p.full_name || 'Teacher'), inst: two(a.institution), dept: two(a.dept), yr: two(a.year),
+      subs: Array.isArray(a.subjects) ? a.subjects.slice(0, 10) : [], exp: +a.experience_years || 0, bio: two(a.bio),
+      rating: rev ? Math.round(mine.reduce((s, c) => s + (+c.rating || 0) * (+c.reviews || 0), 0) / rev * 10) / 10 : 0, stu,
+      hsc: two(''), ssc: two(''), certs: [], co: [], badges: { id: true, pay: true, doc: true }, color: '#8C52FF', video: ytOk(a.video_url),
+      photo: (Array.isArray(a.files) && a.files.some(f => f && f.key === 'photo' && f.path)) ? '/api/public?tphoto=' + p.id : '',
+    };
+  });
+  return out;
+};
+
+const todayDhaka = () => new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10);
+
+/* -> { B: built-in sandbox, programs, ctypes, courses (for sale), bundles (active, every course for sale), coupons } */
+const load = async () => {
+  const B = base();
+  const [programs, ctypes, courses, bundles, coupons, featured] = await Promise.all(['programs', 'course_types', 'courses', 'bundles', 'coupons', 'featured'].map(records));
+  const star = new Set([].concat(...featured.map(f => (Array.isArray(f.courses) ? f.courses : []))));
+  /* a saved item replaces the built-in one with the same id; new ones are added */
+  const merge = (built, saved) => { const m = new Map(); built.forEach(x => m.set(x.id, x)); saved.forEach(x => m.set(x.id, Object.assign({}, m.get(x.id) || {}, x))); return [...m.values()]; };
+  const progAll = merge(B.PROGRAMS, programs), typeAll = merge(B.CTYPES, ctypes);
+  const progOk = new Map(progAll.map(p => [p.id, p])), subOk = new Set(B.SUBJECTS.map(s => s.id));
+  const okTeachers = await teacherIds(courses.filter(c => c.state === 'live').map(c => c.teacher));
+  const sale = courses.map(c => Object.assign({}, c, { featured: star.has(c.id) })).filter(c => c.state === 'live' && okTeachers.has(c.teacher) && progOk.has(c.program) && !progOk.get(c.program).hidden && subOk.has(c.subject) && Array.isArray(c.formats) && c.formats.length >= 1);
+  const ids = new Set(sale.map(c => c.id));
+  const bundleOk = bundles.filter(b => b.active && Array.isArray(b.courses) && b.courses.length > 1 && b.courses.every(id => ids.has(id)));
+  const cp = {}; coupons.forEach(c => { cp[c.code] = c; });
+  return { B, programs: progAll, ctypes: typeAll, courses: sale, bundles: bundleOk, coupons: cp, saved: courses };
+};
+
+/* what the website may show to anyone */
+const publicView = async () => {
+  const k = await load(), t = await publicTeachers(k.courses.map(c => c.teacher), k.courses);
+  /* usable coupons the checkout can honour now (active, not expired, under limit, and approved). Minimal fields only. */
+  const today = todayDhaka();
+  const coupons = Object.values(k.coupons)
+    .filter(c => c && c.active !== false && (!c.expiry || c.expiry >= today) && !(c.limit > 0 && c.uses >= c.limit) && (!c.status || c.status === 'approved'))
+    .map(c => ({ id: c.id, code: c.code, type: c.type, v: c.v, scope: c.scope || '', active: true, expiry: c.expiry || '' }));
+  return { courses: k.courses.filter(c => t[c.teacher]), teachers: Object.values(t), bundles: k.bundles, programs: k.programs, ctypes: k.ctypes, coupons };
+};
+
+/* courses a student has PAID for, even when the course is switched off later, so "My courses" keeps working. { courses, teachers } */
+const ownView = async (userId, sandboxOk, liveCourses) => {
+  if (!UUID.test(userId || '')) return { courses: [], teachers: [] };
+  const o = await SB.rest('orders?user_id=eq.' + userId + '&status=eq.SUCCESS' + (sandboxOk ? '' : '&sandbox=eq.false') + '&select=kind,cid');
+  if (o === null) throw fail(503, 'DB_ERROR', 'Orders could not be read');
+  const wantC = new Set(), wantB = new Set();
+  o.forEach(r => { if (r.cid) (r.kind === 'bundle' ? wantB : wantC).add(r.cid); });
+  if (!wantC.size && !wantB.size) return { courses: [], teachers: [] };
+  const [all, bundles] = await Promise.all([records('courses'), wantB.size ? records('bundles') : []]);
+  bundles.filter(b => wantB.has(b.id)).forEach(b => (b.courses || []).forEach(id => wantC.add(id)));
+  const have = new Set(liveCourses.map(c => c.id));
+  const mine = all.filter(c => wantC.has(c.id) && !have.has(c.id)).map(c => Object.assign({}, c, { off: true }));
+  const t = await publicTeachers(mine.map(c => c.teacher), mine);
+  /* notices for every course this student owns (live or off) — only their own courses' notices are ever sent */
+  const owned = [...wantC].filter(x => /^[A-Za-z0-9_-]{1,80}$/.test(x || ''));
+  let notices = [];
+  if (owned.length) {
+    const nr = await SB.rest('admin_records?collection=eq.course_notices&deleted_at=is.null&data->>cid=in.(' + owned.join(',') + ')&select=data&order=created_at.desc');
+    if (nr) notices = nr.map(x => x.data).filter(x => x && x.title);
+  }
+  return { courses: mine, teachers: Object.values(t), notices };
+};
+
+module.exports = { load, publicView, ownView, todayDhaka, fail };

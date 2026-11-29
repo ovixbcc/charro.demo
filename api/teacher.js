@@ -1,0 +1,86 @@
+/* The approved-teacher portal API. Teacher role only (server-verified, see api/_auth.js); a teacher only ever
+   reads or writes their OWN course requests and courses (enforced in server/teacher.js, never trusted from the browser).
+   GET  /api/teacher  -> { ok, teacher:{id,name}, requests:[{id,data,version}], courses:[...] }
+   POST /api/teacher  { op:'save'|'submit', data }                 -> create or update a draft / submit for review
+        { op:'withdraw'|'delete', id, version }                    -> move a submitted request back to draft / remove a draft or rejected one
+   Only admin (api/admin/data.js) may approve, reject or publish a request to the live site.
+   The course form's program/subject/type lists come from the browser's own js/data.js, so this endpoint
+   does not load the catalog — keeping it free of the js/data.js file dependency. */
+const { requireRole } = require('./_auth');
+const SRV = require('../server/teacher');
+const SUP = require('../server/support');
+const REF = require('../server/referral');
+const { ID } = require('./admin/_collections');
+
+module.exports = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ ok: false, code: 'METHOD' });
+  const who = await requireRole(req, res, ['teacher']); if (!who) return;
+  const fail = (st, code) => res.status(st).json({ ok: false, code });
+
+  if (req.method === 'GET') {
+    try {
+      const [requests, courses, profile, coupons, payout, payoutReqs, payouts, notices, tickets, refcode, refBalance] = await Promise.all([SRV.myRequests(who.user.id), SRV.myCourses(who.user.id), SRV.myProfile(who.user.id), SRV.myCoupons(who.user.id), SRV.myPayout(who.user.id), SRV.myPayoutReqs(who.user.id), SRV.myPayouts(who.user.id), SRV.myNotices(who.user.id), SUP.myTickets(who.user.id), REF.getOrCreateCode(who.user.id, 't', who.user.name || who.user.email || '').catch(() => null), REF.refBalanceTeacher(who.user.id).catch(() => 0)]);
+      return res.status(200).json({ ok: true, teacher: { id: who.user.id, name: who.user.name || who.user.email || '' }, requests, courses: courses.map(c => c.data), profile, coupons, payout, payoutReqs, payouts, notices, tickets, refcode: (refcode && refcode.id) || '', refBalance });
+    } catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
+  }
+
+  let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
+  const op = b && b.op;
+  if (!['save', 'submit', 'withdraw', 'delete', 'profile', 'coupon', 'payout', 'payoutreq', 'refpayout', 'notice', 'noticedel', 'ticket', 'ticketreply'].includes(op)) return fail(400, 'BAD_BODY');
+
+  try {
+    if (op === 'profile') {
+      const r = await SRV.updateProfile(who.user.id, (b && b.data) || {});
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    }
+    if (op === 'coupon') {
+      const r = await SRV.createCoupon(who.user.id, (b && b.data) || {});
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    }
+    if (op === 'payout') {
+      const r = await SRV.savePayout(who.user.id, (b && b.data) || {});
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    }
+    if (op === 'payoutreq') {
+      const r = await SRV.createPayoutReq(who.user.id, who.user.name || who.user.email || '', (b && b.data) || {});
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    }
+    if (op === 'refpayout') {   /* cash out referral balance: a payout request tagged [REF], capped at the withdrawable balance */
+      const amount = Math.round(Number(b && b.data && b.data.amount) || 0);
+      const bal = await REF.refBalanceTeacher(who.user.id);
+      if (!(amount > 0)) return fail(400, 'BAD_AMOUNT');
+      if (amount > bal) return fail(400, 'OVER_BALANCE');
+      const note = (REF.REF_TAG + ' ' + String((b && b.data && b.data.note) || 'Referral cash-out').trim()).slice(0, 500);
+      const r = await SRV.createPayoutReq(who.user.id, who.user.name || who.user.email || '', { amount, note });
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    }
+    if (op === 'notice') {
+      const r = await SRV.createNotice(who.user.id, (b && b.data) || {});
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    }
+    if (op === 'noticedel') {
+      const r = await SRV.deleteNotice(who.user.id, b && b.id);
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    }
+    if (op === 'ticket') {
+      const r = await SUP.createTicket(who.user.id, who.user.name || who.user.email || '', 't', (b && b.data) || {});
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    }
+    if (op === 'ticketreply') {
+      const r = await SUP.replyTicket(who.user.id, b && b.id, b && b.text);
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    }
+    if (op === 'withdraw' || op === 'delete') {
+      const r = op === 'withdraw' ? await SRV.withdrawOne(who.user.id, b.id, b.version) : await SRV.deleteOne(who.user.id, b.id, b.version);
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    }
+    const d = b.data; if (!d || typeof d !== 'object') return fail(400, 'BAD_BODY');
+    const status = op === 'submit' ? 'review' : 'draft';
+    const id = typeof d.id === 'string' && ID.test(d.id) ? d.id : '';
+    const r = id
+      ? await SRV.updateOne(who.user.id, id, b.version, d, status)
+      : await SRV.createOne(who.user.id, Object.assign({}, d, { id: 'cr' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36) }), status);
+    return res.status(200).json(Object.assign({ ok: true }, r));
+  } catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
+};

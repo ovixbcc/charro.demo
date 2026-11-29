@@ -10,6 +10,8 @@
   const perms = () => DB.levels[PX.S.level].perms;
   const NAV = [
     ['home', 'ড্যাশবোর্ড', 'Dashboard', 'home', null],
+    ['analytics', 'অ্যানালিটিক্স', 'Analytics', 'chart', null],
+    ['classes', 'ক্লাস শিডিউল', 'Class schedule', 'calendar', 'schedule'],
     ['applications', 'টিচার আবেদন', 'Teacher applications', 'file', 'applications'],
     ['teachers', 'টিচার CRM', 'Teachers CRM', 'users', 'teachers'],
     ['courses', 'কোর্স অনুমোদন', 'Courses', 'book', 'courses'],
@@ -18,7 +20,7 @@
     ['payments', 'পেমেন্ট', 'Payments', 'award', 'payments'],
     ['payouts', 'পেআউট ও আয়', 'Payouts & earnings', 'award', 'payouts'],
     ['subs', 'সাবস্ক্রিপশন', 'Subscriptions', 'repeat', 'subs'],
-    ['schedule', 'শিডিউল অনুরোধ', 'Schedule requests', 'calendar', 'schedule'],
+    ['holidays', 'ছুটির দিন', 'Holidays', 'calendar', 'schedule'],
     ['content', 'কনটেন্ট ও ঘোষণা', 'Content & banners', 'chat', 'content'],
     ['pricing', 'কুপন, রেফারেল ও প্রাইসিং', 'Coupons, referral, pricing', 'plus', 'pricing'],
     ['referral', 'রেফারেল (স্টুডেন্ট ও টিচার)', 'Referral (students & teachers)', 'users', 'pricing'],
@@ -30,7 +32,7 @@
     ['settings', 'সেটিংস', 'Settings', 'menu', 'settings'],
     ['website', 'ওয়েবসাইট সেটিংস', 'Website settings', 'globe', 'settings'],
   ];
-  const ALSO = { courses: ['newcourse'] };
+  const ALSO = { courses: ['newcourse', 'coursedit'] };
   const badge = {
     applications: () => DB.apps.filter(a => a.status === 'pending').length,
     courses: () => DB.newCourses.filter(c => c.status === 'review').length,
@@ -85,11 +87,19 @@
     const rv = DB.newCourses.filter(c => c.status === 'review'), dr = DB.newCourses.filter(c => c.status === 'draft');
     const drafts = dr.length ? UI.card(T('খসড়া কোর্স', 'Draft courses'), UI.tbl([T('কোর্স', 'Course'), T('টিচার', 'Teacher'), T('মূল্য', 'Price'), ''], dr.map(c => [esc(c.title), esc(L((TEACH(c.tid) || { n: { bn: '—', en: '—' } }).n)), priceTxt(c), `<button class="btn btn-o btn-sm" data-pa="cview" data-id="${c.id}">${T('রিভিউ', 'Review')}</button>`]))) : '';
     return UI.card(T('অনুমোদনের অপেক্ষায়', 'Awaiting approval'), UI.tbl([T('কোর্স', 'Course'), T('টিচার', 'Teacher'), T('মূল্য (গ্রুপ)', 'Price (group)'), T('জমা', 'Submitted'), ''], rv.map(c => [esc(c.title), esc(TEACH(c.tid).n.bn), priceTxt(c), fd(c.date), `<button class="btn btn-o btn-sm" data-pa="cview" data-id="${c.id}">${T('রিভিউ', 'Review')}</button>`])), `<a class="btn btn-p btn-sm" href="#a-newcourse">${ic('plus')} ${T('যে কোনো টিচারের জন্য কোর্স তৈরি', 'Create course for any teacher')}</a>`) + drafts +
-      UI.card(T('সব লাইভ কোর্স', 'All live courses'), PX.exportTop('a', 'courses') + UI.tbl([T('কোর্স', 'Course'), T('টিচার', 'Teacher'), T('স্টুডেন্ট', 'Students'), T('অবস্থা', 'Status'), ''], COURSES.map(c => [bn(c.title), esc(TEACH(c.teacher).n.bn), n(PX.roster(c.id).length), UI.stChip('live'), `<button class="btn btn-o btn-sm" data-pa="exhist" data-kind="cstu" data-id="${c.id}" data-fmt="xlsx" title="${T('স্টুডেন্ট ও পেমেন্ট — Excel', 'Students & payments — Excel')}">${ic('download')} Excel</button> <button class="btn btn-o btn-sm" data-pa="exhist" data-kind="cstu" data-id="${c.id}" data-fmt="pdf">${ic('download')} PDF</button> <button class="btn btn-o btn-sm" data-pa="coff" data-id="${c.id}">${T('সাইট থেকে বন্ধ', 'Take off site')}</button>`])) +
+      UI.card(T('সব লাইভ কোর্স', 'All live courses'), PX.exportTop('a', 'courses') + UI.tbl([T('কোর্স', 'Course'), T('টিচার', 'Teacher'), T('স্টুডেন্ট', 'Students'), T('অবস্থা', 'Status'), ''], COURSES.map(c => [bn(c.title), esc(TEACH(c.teacher).n.bn), n(PX.roster(c.id).length), UI.stChip('live'), `<button class="btn btn-o btn-sm" data-pa="exhist" data-kind="cstu" data-id="${c.id}" data-fmt="xlsx" title="${T('স্টুডেন্ট ও পেমেন্ট — Excel', 'Students & payments — Excel')}">${ic('download')} Excel</button> <button class="btn btn-o btn-sm" data-pa="exhist" data-kind="cstu" data-id="${c.id}" data-fmt="pdf">${ic('download')} PDF</button> <a class="btn btn-o btn-sm" href="#a-coursedit-${c.id}">${ic('edit')} ${T('এডিট', 'Edit')}</a> <button class="btn btn-o btn-sm" data-pa="coff" data-id="${c.id}">${T('সাইট থেকে বন্ধ', 'Take off site')}</button>`])) +
         (DB.offList && DB.offList.length ? `<h4 class="sub">${T('বন্ধ কোর্স', 'Switched off')}</h4>` + UI.tbl([T('কোর্স', 'Course'), ''], DB.offList.map(c => [bn(c.title), `<button class="btn btn-o btn-sm" data-pa="con" data-id="${c.id}">${T('আবার চালু', 'Switch on')}</button>`])) : ''));
   }];
   const priceTxt = c => { const p = (c.plans.group || c.plans.one || [])[0]; return p ? mny(p.disc) + (p.m ? ' / ' + T(`${n(p.m)} মাস`, `${p.m} mo`) : '') : '—'; };
   def.newcourse = ['courses', () => UI.card(T('অ্যাডমিন: কোর্স তৈরি', 'Admin: create course'), `<p class="soft">${T('অ্যাডমিন যে কোর্স তৈরি করে সেটি সরাসরি লাইভ হতে পারে।', 'Courses created by admin can go live directly.')}</p>` + PX.courseForm(null, true))];
+  /* admin edits a live course: seed the form from its backing request (clean, form-shaped), or from the live course itself */
+  def.coursedit = ['courses', arg => {
+    const course = COURSES.find(c => c.id === arg) || (DB.offList || []).find(c => c.id === arg);
+    if (!course) return `<p><a class="btn btn-o btn-sm" href="#a-courses">← ${T('সব কোর্স', 'All courses')}</a></p>` + UI.card('', UI.empty(T('কোর্স পাওয়া যায়নি', 'Course not found')));
+    let req = DB.newCourses.find(r => r.liveId === arg);
+    if (!req) { req = Object.assign(PX.liveToForm(course), { id: 'n' + PX.newId(), date: PX.realDate(), status: 'live' }); DB.newCourses.push(req); }
+    return `<p><a class="btn btn-o btn-sm" href="#a-courses">← ${T('সব কোর্স', 'All courses')}</a></p>` + UI.card(T('কোর্স এডিট', 'Edit course'), `<p class="soft">${T('পরিবর্তন সেভ করলে কোর্সটি সাইটে সঙ্গে সঙ্গে আপডেট হবে।', 'Saving updates the course on the site right away.')}</p>` + PX.courseForm(req, true));
+  }];
   A.cview = a => {
     const c = DB.newCourses.find(x => x.id === a.dataset.id), row = (f, l) => (c.plans[f] || []).map(p => `<tr><td>${l}</td><td>${p.m ? T(`প্রতি ${n(p.m)} মাস`, `every ${p.m} mo`) : T('একবারে', 'One-time')}</td><td>${mny(p.actual)}</td><td>${mny(p.disc)}</td><td>${p.first != null ? mny(p.first) : '—'}</td></tr>`).join('');
     PX.modal(esc(c.title), `<p class="soft">${esc(TEACH(c.tid).n.bn)} · ${n(c.weeks)} ${T('সপ্তাহ', 'weeks')} · ${n(c.cpw)} ${T('ক্লাস/সপ্তাহ', 'classes/wk')} · ${c.days.map(d => esc(L(DAYS[d]))).join(', ')} · ${esc(c.time)}</p><p>${esc(c.desc || '')}</p><div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('ধরন', 'Type')}</th><th>${T('মেয়াদ', 'Tenure')}</th><th>${T('আসল', 'Actual')}</th><th>${T('ছাড়ের', 'Disc.')}</th><th>${T('প্রথম পেমেন্ট', 'First')}</th></tr></thead><tbody>${row('group', T('গ্রুপ', 'Group'))}${row('one', '১-টু-১')}</tbody></table></div>
@@ -98,6 +108,8 @@
   A.cdecset = a => { const f = a.closest('form'); f.elements.dec.value = a.dataset.v; f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })); };
   F.cdec = (f, d) => { const c = DB.newCourses.find(x => x.id === f.dataset.id); if (d.dec === 'approve') { PX.publishCourse(c); PX.toast(T('কোর্স অনুমোদিত — সাইটে লাইভ', 'Approved — live on the site')); } else { c.status = 'rejected'; c.reason = d.reason || ''; PX.toast(T('কোর্স বাতিল', 'Rejected')); } PX.closeModal(); PX.refresh(); };
   DB.offList = [];
+  A.capprove = a => { const c = DB.coupons.find(x => x.code === a.dataset.code); if (c) { c.active = true; c.status = 'approved'; delete c.reason; PX.toast(T('কুপন অনুমোদিত — এখন চেকআউটে কাজ করবে', 'Coupon approved — now active at checkout')); PX.refresh(); } };
+  A.creject = a => { const c = DB.coupons.find(x => x.code === a.dataset.code); if (c) { c.active = false; c.status = 'rejected'; PX.toast(T('কুপন বাতিল', 'Coupon rejected')); PX.refresh(); } };
   A.coff = a => { const i = COURSES.findIndex(c => c.id === a.dataset.id); DB.offList.push(COURSES.splice(i, 1)[0]); PX.refresh(); };
   A.con = a => { const i = DB.offList.findIndex(c => c.id === a.dataset.id); COURSES.push(DB.offList.splice(i, 1)[0]); PX.refresh(); };
 
@@ -227,8 +239,27 @@
 
   /* ---------- শিডিউল ---------- */
   def.schedule = ['schedule', () => UI.card(T('শিডিউল পরিবর্তনের অনুরোধ', 'Schedule change requests'), `<p class="soft">${T('টিচার বিকল্প শিডিউল পোস্ট করেন; ক্লাসের সব স্টুডেন্ট অনুমোদন দিলে তবেই ক্লাস রিশিডিউল হয়, নইলে হয় না। শুধু সুপার ও একাডেমিক অ্যাডমিন টিচারের হয়ে সরাসরি রিশিডিউল করতে পারেন।', 'A teacher posts an alternative schedule; the class is rescheduled only when ALL its students approve. Only Super and Academic admins can reschedule directly on the teacher’s behalf.')}</p>` + UI.tbl([T('টিচার', 'Teacher'), T('ক্লাস', 'Class'), T('বর্তমান শিডিউল', 'Current schedule'), T('অল্টারনেটিভ শিডিউল', 'Alternative schedule'), T('কারণ', 'Reason'), T('অবস্থা', 'Status'), ''], DB.resched.map(r => { const s0 = PX.session(r.sid) || {}; return [esc(TEACH(r.tid).n.bn), bn(COURSE(r.cid).title), `${fd(r.curDate || s0.date)} · ${esc(r.curTime || s0.time || '')}`, `<b>${T('১', '1')}. ${fd(r.newDate)} · ${esc(r.newTime)}</b>` + (r.alt2Date ? `<br><b>${T('২', '2')}. ${fd(r.alt2Date)} · ${esc(r.alt2Time || r.newTime)}</b>` : ''), esc(r.reason), UI.stChip(r.status) + (r.status === 'approved' && r.chosen ? `<small>${T('বিকল্প ' + r.chosen, 'Alt ' + r.chosen)}</small>` : '') + (PX.rqProg ? PX.rqProg(r, true) : ''), r.status === 'pending' && PX.canResched && PX.canResched() ? `<button class="btn btn-p btn-sm" data-pa="rqok" data-id="${r.id}" data-alt="1">${r.alt2Date ? T('অ্যাডমিন রিশিডিউল — বিকল্প ১', 'Admin reschedule — alt 1') : T('অ্যাডমিন রিশিডিউল', 'Admin reschedule')}</button>${r.alt2Date ? ` <button class="btn btn-p btn-sm" data-pa="rqok" data-id="${r.id}" data-alt="2">${T('অ্যাডমিন রিশিডিউল — বিকল্প ২', 'Admin reschedule — alt 2')}</button>` : ''} <button class="btn btn-o btn-sm danger" data-pa="rqno" data-id="${r.id}">${T('বাতিল', 'Reject')}</button>` : '']; }))) + (PX.admReschedCard ? PX.admReschedCard() : '') + UI.card(T('বন্ধ করা ক্লাস', 'Blocked classes'), UI.tbl([T('টিচার', 'Teacher'), T('ক্লাস', 'Class'), T('তারিখ', 'Date')], DB.blocked.map(b => [esc(TEACH(COURSE(b.cid).teacher).n.bn), bn(COURSE(b.cid).title), fd(PX.session(b.sid).date)])))];
-  A.rqok = a => { if (PX.canResched && !PX.canResched()) return; const r = DB.resched.find(x => x.id === a.dataset.id), alt2 = a.dataset.alt === '2' && r.alt2Date; r.status = 'approved'; r.via = 'admin'; r.chosen = alt2 ? 2 : 1; const s = PX.session(r.sid); if (!r.curDate && s) { r.curDate = s.date; r.curTime = s.time; } if (s) { s.date = alt2 ? r.alt2Date : r.newDate; s.time = alt2 ? (r.alt2Time || r.newTime) : r.newTime; } PX.toast(T('অ্যাডমিন রিশিডিউল সম্পন্ন', 'Rescheduled by admin')); PX.refresh(); };
+  const isHoliday = d => (window.CHHOL || []).some(h => h && h.date === d);
+  A.rqok = a => { if (PX.canResched && !PX.canResched()) return; const r = DB.resched.find(x => x.id === a.dataset.id), alt2 = a.dataset.alt === '2' && r.alt2Date; const nd = alt2 ? r.alt2Date : r.newDate; if (isHoliday(nd)) { PX.toast(T('ওই দিন ছুটি — ক্লাস রিশিডিউল করা যাবে না', 'That day is a holiday — cannot reschedule a class to it')); return; } r.status = 'approved'; r.via = 'admin'; r.chosen = alt2 ? 2 : 1; const s = PX.session(r.sid); if (!r.curDate && s) { r.curDate = s.date; r.curTime = s.time; } if (s) { s.date = alt2 ? r.alt2Date : r.newDate; s.time = alt2 ? (r.alt2Time || r.newTime) : r.newTime; } PX.toast(T('অ্যাডমিন রিশিডিউল সম্পন্ন', 'Rescheduled by admin')); PX.refresh(); };
   A.rqno = a => { if (PX.canResched && !PX.canResched()) return; const r = DB.resched.find(x => x.id === a.dataset.id); r.status = 'rejected'; r.via = 'admin'; PX.refresh(); };
+
+  /* ---------- ছুটির দিন / Holidays (academic + super admin) ---------- */
+  const nextDay = s => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+  def.holidays = ['schedule', () => {
+    const hs = (DB.holidays || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    return UI.card(T('ছুটির দিন যোগ করুন', 'Add holidays'), `<form data-pf="holadd" class="fgrid">${UI.fi({ name: 'name', label: T('ছুটির নাম', 'Holiday name'), req: 1 })}${UI.fi({ name: 'from', label: T('তারিখ (শুরু)', 'Date (from)'), type: 'date', half: 1, req: 1 })}${UI.fi({ name: 'to', label: T('তারিখ (শেষ — ঐচ্ছিক)', 'Date (to — optional)'), type: 'date', half: 1 })}<div class="fld"><small class="hint">${T('এক দিনের ছুটি হলে শুধু “শুরু” দিন। কয়েক দিন হলে শুরু ও শেষ দিন দিন — মাঝের সব দিন ছুটি হবে। আলাদা আলাদা দিনের জন্য একাধিকবার যোগ করুন।', 'For a single day fill only “from”. For several days fill from and to — every day in between becomes a holiday. Add again for non-consecutive days.')}</small><button class="btn btn-p btn-sm">${T('যোগ করুন', 'Add')}</button></div></form>`) +
+      UI.card(T('ছুটির তালিকা', 'Holiday list'), `<p class="soft">${T('এই দিনগুলোতে কোনো ক্লাস হবে না; টিচার ও স্টুডেন্ট সবাই দেখবে, এবং এই দিনগুলোতে ক্লাস রিশিডিউল করা যাবে না।', 'No class happens on these days; teachers and students all see it, and a class cannot be rescheduled onto them.')}</p>` + UI.tbl([T('তারিখ', 'Date'), T('নাম', 'Name'), ''], hs.map(h => [fd(h.date), `<b>${esc(h.name)}</b>`, `<button class="btn btn-o btn-sm danger" data-pa="holdel" data-id="${esc(h.id)}">${T('মুছুন', 'Delete')}</button>`]), T('এখনো কোনো ছুটি যোগ করা হয়নি।', 'No holidays added yet.')));
+  }];
+  F.holadd = (f, d) => {
+    const name = (d.name || '').replace(/</g, '‹').trim().slice(0, 160); if (!name) return PX.toast(T('ছুটির নাম দিন', 'Enter a holiday name'));
+    const from = d.from, to = (d.to || '').trim() || from;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return PX.toast(T('সঠিক তারিখ দিন', 'Enter a valid date'));
+    if (to < from) return PX.toast(T('শেষ তারিখ শুরুর দিন বা পরে হতে হবে', 'End date must be on or after the start'));
+    DB.holidays = DB.holidays || []; let dt = from, guard = 0, added = 0;
+    while (dt <= to && guard++ < 400) { if (!DB.holidays.some(h => h.date === dt && h.name === name)) { DB.holidays.push({ id: 'hl' + PX.newId(), name, date: dt }); added++; } dt = nextDay(dt); }
+    PX.toast(added ? T('ছুটি যোগ হয়েছে', 'Holidays added') : T('এই দিনগুলো আগেই আছে', 'Those days are already listed')); PX.refresh();
+  };
+  A.holdel = a => { DB.holidays = (DB.holidays || []).filter(h => h.id !== a.dataset.id); PX.toast(T('মুছে ফেলা হয়েছে', 'Deleted')); PX.refresh(); };
 
   /* ---------- কনটেন্ট ---------- */
   def.content = ['content', () => UI.card(T('ড্যাশবোর্ড ঘোষণা/ব্যানার', 'Dashboard announcements'), `<form data-pf="ann" class="fgrid">${UI.fi({ name: 'title', label: T('শিরোনাম', 'Title'), req: 1, half: 1 })}${UI.fi({ name: 'aud', label: T('কাদের জন্য', 'Audience'), half: 1, opts: [['all', T('সবাই', 'Everyone')], ['student', T('স্টুডেন্ট', 'Students')], ['teacher', T('টিচার', 'Teachers')]] })}${UI.fi({ name: 'body', label: T('বার্তা', 'Message'), rows: 2, req: 1 })}<div class="fld"><button class="btn btn-p btn-sm">${T('প্রকাশ করুন', 'Publish')}</button></div></form>`) +
@@ -242,6 +273,7 @@
   /* ---------- প্রাইসিং, কুপন, রেফারেল ---------- */
   def.pricing = ['pricing', () => {
     return UI.card(T('কুপন তৈরি', 'Create coupon'), `<form data-pf="coupon" data-by="admin" class="fgrid">${UI.fi({ name: 'code', label: T('কোড', 'Code'), req: 1, half: 1 })}${UI.fi({ name: 'type', label: T('ধরন', 'Type'), half: 1, opts: [['pct', T('শতকরা %', 'Percent')], ['flat', T('ফিক্সড ৳', 'Fixed ৳')]] })}${UI.fi({ name: 'v', label: T('পরিমাণ', 'Value'), type: 'number', req: 1, half: 1, min: 1 })}${UI.fi({ name: 'scope', label: T('প্রযোজ্য (সব / টিচারের সব কোর্স / একটি কোর্স)', 'Applies to (all / a teacher\'s courses / one course)'), opts: PX.scopeOpts('') })}${UI.fi({ name: 'limit', label: T('সর্বোচ্চ ব্যবহার', 'Max uses'), type: 'number', val: 100, half: 1 })}${UI.fi({ name: 'expiry', label: T('মেয়াদ', 'Expiry'), type: 'date', val: '2026-12-31', half: 1 })}<div class="fld"><button class="btn btn-p btn-sm">${T('তৈরি', 'Create')}</button></div></form>`) +
+      (() => { const pend = DB.coupons.filter(c => c.status === 'pending'); return pend.length ? UI.card(T('টিচারের কুপন — অনুমোদনের অপেক্ষায়', 'Teacher coupons — awaiting approval'), UI.tbl([T('কোড', 'Code'), T('টিচার', 'Teacher'), T('ছাড়', 'Off'), T('প্রযোজ্য', 'Applies to'), T('মেয়াদ', 'Expiry'), ''], pend.map(c => [`<b>${esc(c.code)}</b>`, esc(TEACH(c.by) ? L(TEACH(c.by).n) : c.by), c.type === 'pct' ? n(c.v) + '%' : mny(c.v), esc(PX.scopeLabel(c.scope)), fd(c.expiry), `<button class="btn btn-p btn-sm" data-pa="capprove" data-code="${esc(c.code)}">${T('অনুমোদন', 'Approve')}</button> <button class="btn btn-o btn-sm danger" data-pa="creject" data-code="${esc(c.code)}">${T('বাতিল', 'Reject')}</button>`]))) : ''; })() +
       UI.card(T('সব কুপন (অ্যাডমিন ও টিচার)', 'All coupons'), PX.couponTbl(DB.coupons, true)) +
       `<div class="alert info">${ic('check')}<div><p>${T('রেফারেল বোনাস কনফিগ ও তালিকা এখন আলাদা “রেফারেল” মেনুতে — স্টুডেন্ট ও টিচারের জন্য আলাদা।', 'Referral bonus settings and lists moved to the separate “Referral” menu — separate for students and teachers.')} <a href="#a-referral">${T('রেফারেল খুলুন', 'Open referral')}</a></p></div></div>` +
       UI.card(T('ক্লাসের ধরন', 'Class types'), `<p class="soft">${T('কোর্স টাইপ (যেমন গ্রুপ অফ ৭), সর্বোচ্চ সিট ও নতুন টাইপ এখন আলাদা মেনুতে।', 'Course types (e.g. Group of 7), max seats and new types are managed in a separate menu.')} <a href="#a-programs">${T('প্রোগ্রাম ও কোর্স টাইপ খুলুন', 'Open Programs & course types')}</a></p><p class="soft">${T('মূল্য ও মেয়াদ (১/৩/৬/১২ মাস) টিচার কোর্স তৈরির সময় নির্ধারণ করে; অ্যাডমিন অনুমোদনের সময় যাচাই করে।', 'Tenure and price are set by teachers at course creation; admin reviews them.')}</p>`);
@@ -263,12 +295,14 @@
     const k = PX.S.tab.rf || 's', st = k === 's', cfg = st ? DB.settings.refS : DB.settings.refT, rows = DB.refAll[k];
     const conv = rows.filter(rfConv), due = conv.filter(x => !x.paid).reduce((a, x) => a + x.bonus, 0), paid = rows.filter(x => x.paid).reduce((a, x) => a + x.bonus, 0);
     const rate = cfg.type === 'pct' ? n(cfg.v) + '%' : mny(cfg.v);
-    return UI.tabs('rf', [['s', T('স্টুডেন্ট রেফারেল', 'Student referral')], ['t', T('টিচার রেফারেল', 'Teacher referral')]], k) +
+    const rd = DB.settings.refDisc || { type: 'pct', v: 0 };
+    return UI.card(T('নতুন স্টুডেন্টের রেফারেল ছাড় (চেকআউটে)', "New student's referral discount (at checkout)"), `<form data-pf="refcfg" data-k="disc" class="fgrid">${UI.fi({ name: 'type', label: T('ধরন', 'Type'), half: 1, opts: [['pct', T('শতকরা %', 'Percent')], ['fixed', T('ফিক্সড ৳', 'Fixed ৳')]], val: rd.type })}${UI.fi({ name: 'v', label: T('ছাড়', 'Discount'), type: 'number', half: 1, val: rd.v, min: 0, req: 1 })}<div class="fld"><p class="soft">${T('কেউ রেফারেল কোড দিয়ে কোর্স কিনলে নতুন স্টুডেন্ট চেকআউটে এই ছাড় পাবে: ', 'A new student who buys with a referral code gets this discount at checkout: ')}<b>${rd.type === 'pct' ? n(rd.v) + '%' : mny(rd.v)}</b></p><button class="btn btn-p btn-sm">${T('সংরক্ষণ', 'Save')}</button></div></form>`) +
+      UI.tabs('rf', [['s', T('স্টুডেন্ট রেফারেল', 'Student referral')], ['t', T('টিচার রেফারেল', 'Teacher referral')]], k) +
       `<div class="kpis">${UI.kpi(T('মোট রেফারেল', 'Total referrals'), n(rows.length))}${UI.kpi(st ? T('এনরোল হয়েছে', 'Enrolled') : T('অনুমোদিত', 'Approved'), n(conv.length), '', 'ok')}${UI.kpi(T('বোনাস বাকি', 'Bonus due'), mny(due), '', due ? 'warn' : '')}${UI.kpi(T('বোনাস পরিশোধিত', 'Bonus paid'), mny(paid), '', 'ok')}</div>` +
       UI.card(st ? T('স্টুডেন্ট রেফারেল বোনাস কনফিগ', 'Student referral bonus config') : T('টিচার রেফারেল বোনাস কনফিগ', 'Teacher referral bonus config'), `<form data-pf="refcfg" data-k="${k}" class="fgrid">${UI.fi({ name: 'type', label: T('ধরন', 'Type'), half: 1, opts: [['pct', st ? T('শতকরা % (প্রথম পেমেন্টের)', 'Percent (of first payment)') : T('শতকরা %', 'Percent')], ['fixed', T('ফিক্সড ৳', 'Fixed ৳')]], val: cfg.type })}${UI.fi({ name: 'v', label: T('বোনাস', 'Bonus'), type: 'number', half: 1, val: cfg.v, min: 0, req: 1 })}<div class="fld"><p class="soft">${st ? T('বন্ধুকে রেফার করলে এনরোলমেন্টের পর স্টুডেন্ট পাবেন: ', 'A student earns this after the referred friend enrolls: ') : T('অন্য টিচারকে রেফার করলে অনুমোদনের পর টিচার পাবেন: ', 'A teacher earns this after the referred teacher is approved: ')}<b>${rate}</b></p><button class="btn btn-p btn-sm">${T('সংরক্ষণ', 'Save')}</button></div></form>`) +
       UI.card(st ? T('স্টুডেন্ট রেফারেল তালিকা', 'Student referral list') : T('টিচার রেফারেল তালিকা', 'Teacher referral list'), UI.tbl([st ? T('রেফারকারী স্টুডেন্ট', 'Referring student') : T('রেফারকারী টিচার', 'Referring teacher'), st ? T('রেফার করা স্টুডেন্ট', 'Referred student') : T('রেফার করা টিচার', 'Referred teacher'), T('তারিখ', 'Date'), T('অবস্থা', 'Status'), T('বোনাস', 'Bonus'), T('বোনাস অবস্থা', 'Bonus status'), ''], rows.map((x, i) => [`<b>${esc(x.by.n)}</b>`, esc(x.name), fd(x.date), UI.chip(T(RF_ST[x.status][1], RF_ST[x.status][2]), RF_ST[x.status][0]), x.bonus ? mny(x.bonus) : '—', !rfConv(x) ? '—' : x.paid ? UI.chip(T('পরিশোধিত', 'Paid'), 'ok') : UI.chip(T('বাকি', 'Due'), 'warn'), rfConv(x) && !x.paid ? `<button class="btn btn-p btn-sm" data-pa="refpay" data-k="${k}" data-i="${i}">${T('পরিশোধ', 'Mark paid')}</button>` : ''])));
   }];
-  F.refcfg = (f, d) => { const k = f.dataset.k, v = +d.v; if (!(v >= 0) || (d.type === 'pct' && v > 100)) { PX.toast(T('বোনাসের পরিমাণ ঠিক নয়', 'Invalid bonus value')); return; } DB.settings[k === 's' ? 'refS' : 'refT'] = { type: d.type, v }; PX.toast(T('সংরক্ষিত', 'Saved')); PX.refresh(); };
+  F.refcfg = (f, d) => { const k = f.dataset.k, v = +d.v; if (!(v >= 0) || (d.type === 'pct' && v > 100)) { PX.toast(T('পরিমাণ ঠিক নয়', 'Invalid value')); return; } DB.settings[k === 's' ? 'refS' : k === 'disc' ? 'refDisc' : 'refT'] = { type: d.type, v }; PX.toast(T('সংরক্ষিত', 'Saved')); PX.refresh(); };
   A.refpay = a => { const x = DB.refAll[a.dataset.k][+a.dataset.i]; if (!x) return; x.paid = true; PX.toast(T('বোনাস পরিশোধ হিসেবে চিহ্নিত', 'Bonus marked as paid')); PX.refresh(); };
 
   /* ---------- রিভিউ ---------- */
@@ -469,6 +503,11 @@
     PX.closeModal(); PX.toast(T('কোর্স টাইপ সংরক্ষিত', 'Course type saved')); PX.refresh();
   };
   A.cttoggle = a => { const x = CTYPES.find(y => y.id === a.dataset.id); if (!x) return; if (x.on && CTYPES.filter(y => y.on).length < 2) { PX.toast(T('অন্তত একটি টাইপ চালু থাকতে হবে', 'At least one type must stay on')); return; } x.on = !x.on; PX.refresh(); };
+
+  /* Analytics is a live, database-only dashboard: the real page is defined in portal-admin-real.js. This demo stub only
+     reserves the section so the nav and router work; a real admin sees the live dashboard instead. */
+  def.analytics = [null, () => UI.card(T('অ্যানালিটিক্স', 'Analytics'), `<p class="soft">${T('লাইভ অ্যানালিটিক্স রিয়েল অ্যাডমিন লগইনে দেখা যায় (ডেটাবেজ থেকে)।', 'Live analytics appear with a real admin login (from the database).')}</p>`)];
+  def.classes = ['schedule', () => UI.card(T('ক্লাস শিডিউল', 'Class schedule'), `<p class="soft">${T('রিয়েল অ্যাডমিন লগইনে ক্লাস শিডিউল ম্যানেজ করা যায় (ডেটাবেজ থেকে)।', 'Class scheduling is available with a real admin login (from the database).')}</p>`)];
 
   Object.keys(def).forEach(k => { S[k] = guard(def[k][0], def[k][1]); });
 })();

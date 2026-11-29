@@ -49,6 +49,7 @@
   const sync = async () => {
     const D = PX.DB; if (!A.user || A.provisional || !D || syncing) return; syncing = true;
     try {
+      if (window.CHCAT) { await CHCAT.ready; await CHCAT.reloadMine(); }   /* paid courses (even switched-off ones) must be in COURSES before they are matched */
       const rows = await A.orders(); const key = A.user.id + ':' + rows.map(r => r.txn).join(',');
       if (key === synced) return; synced = key;
       D.enr.length = 0; for (let i = D.pays.length - 1; i >= 0; i--) if (D.pays[i].sid === 'u1') D.pays.splice(i, 1);
@@ -84,6 +85,7 @@
       return `<div class="card" style="max-width:560px;margin:48px auto;padding:24px"><h3>${T('এই পোর্টালে প্রবেশাধিকার নেই', 'No access to this portal')}</h3><p>${T('আপনার অ্যাকাউন্ট এই পোর্টালের জন্য অনুমোদিত নয়।', 'Your account is not allowed to use this portal.')}</p><p><a class="btn btn-p" href="#${own}-home">${NAME[own]} ${T('পোর্টাল', 'portal')}</a></p></div>`;
     }
     if (A.user && role === 'a' && own === 'a' && PX.adminLive) return PX.adminLive(sec, arg);
+    if (A.user && role === 't' && own === 't' && PX.teacherLive) return PX.teacherLive(sec, arg);
     if (A.user && role && own !== 's') {
       return `<div class="card" style="max-width:640px;margin:48px auto;padding:24px"><h3>${NAME[own]} ${T('পোর্টাল', 'portal')}${A.level ? ' · ' + esc0(A.level) : ''}</h3><p>${T('আপনি লগইন করেছেন: ', 'Signed in as: ')}<b>${esc0(A.user.email || A.user.name)}</b></p><p>${T('এই পোর্টালের টুলগুলো ধাপে ধাপে লাইভ ডেটাবেসের সাথে যুক্ত হচ্ছে। এখনও কোনো ডেটা দেখানো হচ্ছে না।', 'The tools in this portal are being connected to the live database step by step. No data is shown yet.')}</p></div>`;
     }

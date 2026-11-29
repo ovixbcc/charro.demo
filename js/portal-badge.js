@@ -47,7 +47,7 @@
     return UI.card(T('আমার ব্যাজ', 'My badges'), `<p class="soft">${T('শর্ত পূরণ হলে ব্যাজ নিজে থেকেই পেয়ে যাবেন।', 'Badges are awarded automatically when you reach the milestone.')} <b>${n(got)} / ${n(l.length)}</b></p><div class="bdg-grid">${l.map(b => tile(b, status(b))).join('')}</div>`);
   };
   /* পাবলিক টিচার পেজে ছোট স্ট্রিপ */
-  window.PXB = { strip: tc => { const l = earnedFor('teacher', tc); return l.length ? `<div class="bdg-strip">${l.map(b => `<span title="${esc(b.name + ' · ' + b.desc)}">${art(b, 34)}</span>`).join('')}</div>` : ''; } };
+  window.PXB = { strip: tc => { const l = earnedFor('teacher', tc); return l.length ? `<div class="bdg-strip">${l.map(b => `<span class="bdg-chip" title="${esc(b.desc)}">${art(b, 26)}<b>${esc(b.name)}</b></span>`).join('')}</div>` : ''; } };
 
   /* ---------- অ্যাডমিন সেটিংস ---------- */
   const canW = () => DB.levels[PX.S.level].perms.settings >= 2;

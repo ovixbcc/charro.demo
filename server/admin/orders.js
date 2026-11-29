@@ -1,8 +1,8 @@
 /* GET /api/admin/orders?page=1&size=20&status=all|paid|pending|failed     (admin only; levels super + accounts)
    GET /api/admin/orders?view=summary                                     (any admin level; each number only if that level may see it)
    Read only. Money totals count real (non-sandbox) successful payments only. */
-const SB = require('./../_sb');
-const { requireRole } = require('./../_auth');
+const SB = require('../../api/_sb');
+const { requireRole } = require('../../api/_auth');
 const num = (v, d, lo, hi) => { const n = parseInt(v, 10); return isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const MONEY = ['super', 'accounts'], PEOPLE = ['super', 'accounts', 'academic'], APPS = ['super', 'academic'];
 const FILTER = { all: '', paid: '&status=eq.SUCCESS', pending: '&status=eq.PENDING', failed: '&status=in.(FAILED,CANCEL,UNKNOWN)' };

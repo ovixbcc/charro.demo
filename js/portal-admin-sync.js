@@ -12,11 +12,11 @@
   const fill = (arr, items) => { arr.length = 0; items.forEach(x => arr.push(x)); };
   const BUILTIN = { programs: clone(PROGRAMS), course_types: clone(CTYPES), courses: clone(COURSES), bundles: clone(BUNDLES), reviews: clone(REVIEWS), posts: clone(BLOG) };
   const BUILTIN_SITE = SITE.data;   /* the panel never changes this object: it is given a fresh one */
-  const DEF = { policies: clone(DB.policies), badges: clone(DB.badges), refS: clone(DB.settings.refS), refT: clone(DB.settings.refT), share: DB.settings.share, channels: clone(DB.settings.channels) };
+  const DEF = { policies: clone(DB.policies), badges: clone(DB.badges), refS: clone(DB.settings.refS), refT: clone(DB.settings.refT), refDisc: clone(DB.settings.refDisc), share: DB.settings.share, channels: clone(DB.settings.channels) };
   /* batch 4 lists (the built-in sample entries are removed for a real admin, so these start empty) */
   const emptyLists = () => {
-    ['payouts', 'tickets', 'inst', 'resched', 'tgroups', 'manualPays', 'subOrders'].forEach(k => { if (DB[k]) DB[k].length = 0; else DB[k] = []; });
-    DB.subFlags = {}; DB.stuNotes = {}; DB.tflags = {};
+    ['payouts', 'tickets', 'inst', 'resched', 'tgroups', 'manualPays', 'subOrders', 'payoutReqs', 'holidays', 'stickets'].forEach(k => { if (DB[k]) DB[k].length = 0; else DB[k] = []; });
+    DB.subFlags = {}; DB.stuNotes = {}; DB.tflags = {}; DB.tpayAcc = {};
   };
   DB.manualPays = []; DB.subOrders = []; DB.subFlags = {}; DB.stuNotes = {}; DB.tflags = {};
   /* text typed by the public may contain "<": swap the look-alike in, so saving a record that quotes it is not refused */
@@ -60,7 +60,7 @@
   /* built-in policies and badges: a deleted one stays in the list as a "removed" mark, so it does not come back */
   const withRemoved = (list, base) => list.concat(base.filter(x => !list.some(y => y.id === x.id)).map(x => ({ id: x.id, removed: true })));
   const kept = (base, rows) => overlay(base, rows).filter(x => !x.removed);
-  const refPart = id => (id === 's' ? 'refS' : 'refT');
+  const refPart = id => (id === 's' ? 'refS' : id === 'disc' ? 'refDisc' : 'refT');
   /* payment switches start with every old cash/card channel off: only what was saved is shown as on */
   const CHANNELS_OFF = { cash: false, bkash: false, ssl: false };
 
@@ -99,8 +99,8 @@
     badges: { list: () => withRemoved(DB.badges, DEF.badges), put: rows => { DB.badges = kept(DEF.badges, rows); }, canDelete: true },
     coupons: { list: () => DB.coupons, put: rows => { DB.coupons = copies(rows).reverse(); } },
     referral: {
-      list: () => ['s', 't'].map(id => ({ id, type: DB.settings[refPart(id)].type, v: DB.settings[refPart(id)].v })),
-      put: rows => ['s', 't'].forEach(id => { const r = rows.find(x => x.id === id); DB.settings[refPart(id)] = r ? { type: r.data.type, v: r.data.v } : clone(DEF[refPart(id)]); }),
+      list: () => ['s', 't', 'disc'].map(id => ({ id, type: DB.settings[refPart(id)].type, v: DB.settings[refPart(id)].v })),
+      put: rows => ['s', 't', 'disc'].forEach(id => { const r = rows.find(x => x.id === id); DB.settings[refPart(id)] = r ? { type: r.data.type, v: r.data.v } : clone(DEF[refPart(id)]); }),
     },
     settings: {
       list: () => [{ id: 'general', share: DB.settings.share, channels: { cash: !!DB.settings.channels.cash, bkash: !!DB.settings.channels.bkash, ssl: !!DB.settings.channels.ssl } }],
@@ -117,6 +117,10 @@
     reschedules: { list: () => DB.resched, put: rows => fill(DB.resched, newestFirst(rows)), canDelete: true },
     teacher_groups: { list: () => DB.tgroups, put: rows => fill(DB.tgroups, copies(rows)), canDelete: true },
     teacher_flags: { list: () => values(DB.tflags), put: rows => { DB.tflags = byKey(rows); } },
+    teacher_payouts: { list: () => values(DB.tpayAcc), put: rows => { DB.tpayAcc = byKey(rows); } },
+    payout_requests: { list: () => DB.payoutReqs, put: rows => fill(DB.payoutReqs, newestFirst(rows)), canDelete: true },
+    holidays: { list: () => DB.holidays, put: rows => fill(DB.holidays, copies(rows)), canDelete: true },
+    support_tickets: { list: () => DB.stickets, put: rows => fill(DB.stickets, newestFirst(rows)) },
     student_notes: { list: () => values(DB.stuNotes), put: rows => { DB.stuNotes = byKey(rows); } },
     /* src: read-only rows from elsewhere that the page shows next to what is saved */
     sub_flags: {
@@ -156,11 +160,12 @@
     policies: { r: DEV, w: DEV }, badges: { r: DEV, w: DEV }, coupons: { r: PRICE_R, w: SUPER }, referral: { r: PRICE_R, w: SUPER }, settings: { r: DEV, w: DEV }, gateway: { r: DEV, w: DEV }, staff: { r: SUPER, w: SUPER }, history: { r: DEV, w: [] },
     payouts: { r: MONEY, w: MONEY }, manual_payments: { r: MONEY, w: MONEY }, sub_flags: { r: MONEY, w: MONEY }, reschedules: { r: ACADEMIC, w: ACADEMIC }, tickets: { r: HELP, w: ACADEMIC },
     institutions: { r: ACADEMIC, w: ACADEMIC }, student_notes: { r: HELP, w: SUPER }, teacher_groups: { r: ACADEMIC, w: ACADEMIC }, teacher_flags: { r: ACADEMIC, w: ACADEMIC },
+    teacher_payouts: { r: MONEY, w: MONEY }, payout_requests: { r: MONEY, w: MONEY }, holidays: { r: ACADEMIC, w: ACADEMIC }, support_tickets: { r: HELP, w: HELP },
   };
   /* page -> who may open it and what it needs ("featured" must come after "courses") */
   const COURSE_PAGE = { who: ACADEMIC, cols: ['programs', 'course_types', 'courses', 'course_requests', 'bundles'], teachers: true };
   const PAGES = {
-    courses: COURSE_PAGE, newcourse: COURSE_PAGE, programs: COURSE_PAGE, bundles: COURSE_PAGE,
+    courses: COURSE_PAGE, newcourse: COURSE_PAGE, coursedit: COURSE_PAGE, programs: COURSE_PAGE, bundles: COURSE_PAGE,
     content: { who: CONTENT_R, cols: ['courses', 'announcements', 'featured'] },
     reviews: { who: ACADEMIC, cols: ['courses', 'reviews'], teachers: true },
     blog: { who: CONTENT_R, cols: ['blog_posts'] },
@@ -170,8 +175,9 @@
     pricing: { who: PRICE_R, cols: ['courses', 'bundles', 'coupons'], teachers: true }, referral: { who: PRICE_R, cols: ['referral'] },
     teachers: { who: ACADEMIC, cols: ['courses', 'settings', 'teacher_groups', 'teacher_flags'], teachers: true },
     students: { who: HELP, cols: ['student_notes'] }, payments: { who: MONEY, cols: ['courses', 'manual_payments'] },
-    payouts: { who: MONEY, cols: ['payouts'], teachers: true }, subs: { who: MONEY, cols: ['sub_flags'] },
-    schedule: { who: ACADEMIC, cols: ['courses', 'reschedules'], teachers: true }, support: { who: HELP, cols: ['tickets'] },
+    payouts: { who: MONEY, cols: ['payouts', 'teacher_payouts', 'payout_requests', 'teacher_flags'], teachers: true }, subs: { who: MONEY, cols: ['sub_flags'] },
+    schedule: { who: ACADEMIC, cols: ['courses', 'reschedules'], teachers: true }, support: { who: HELP, cols: ['tickets', 'support_tickets'] },
+    holidays: { who: ACADEMIC, cols: ['holidays'] },
     inst: { who: ACADEMIC, cols: ['courses', 'institutions'] }, export: { who: ALL, cols: [] },
   };
   const names = Object.keys(COLS);
@@ -207,10 +213,11 @@
     fill(PROGRAMS, clone(BUILTIN.programs)); fill(CTYPES, clone(BUILTIN.course_types)); fill(COURSES, clone(BUILTIN.courses)); fill(BUNDLES, clone(BUILTIN.bundles));
     fill(REVIEWS, clone(BUILTIN.reviews)); fill(BLOG, clone(BUILTIN.posts)); fill(DB.newCourses, []); if (DB.offList) fill(DB.offList, []); fill(TEACHERS, []);
     if (DB.announcements) fill(DB.announcements, []); if (DB.blogReq) fill(DB.blogReq, []);
+    if (window.CHCAT) CHCAT.apply(true);   /* the public site shows the live catalog (courses and teachers from the database) */
     SITE.noStore = false; SITE.use(BUILTIN_SITE);
     emptyLists();
     DB.policies = clone(DEF.policies); DB.badges = []; DB.coupons = []; DB.employees = []; DB.history = [];
-    Object.assign(DB.settings, { share: DEF.share, channels: clone(DEF.channels), refS: clone(DEF.refS), refT: clone(DEF.refT) });
+    Object.assign(DB.settings, { share: DEF.share, channels: clone(DEF.channels), refS: clone(DEF.refS), refT: clone(DEF.refT), refDisc: clone(DEF.refDisc) });
     PGW.hold(null); if (PX.syncCoupons) PX.syncCoupons();   /* checkout must not see coupons that only the panel knows */
     if (!onAdmin() && !S.routing && CH.rerender) CH.rerender();   /* the public page must show the built-in lists */
   };
@@ -223,9 +230,11 @@
       out.push(...r.j.rows); if (r.j.next == null) return out; from = r.j.next;
     }
   };
-  /* approved teachers become the panel's teacher list (course form, course tables) */
+  /* approved teachers become the panel's teacher list (course form, course tables, payout rows).
+     Only names are needed here, so always use the lightweight view=names (profiles only). The full
+     applications query lives on the Teacher-applications page, which loads it on its own. */
   const loadTeachers = async () => {
-    const r = await api('/api/admin/teachers?' + (ACADEMIC.includes(A.level) ? 'page=1&size=5' : 'view=names'));
+    const r = await api('/api/admin/teachers?view=names');
     if (!(r.status === 200 && r.j && r.j.ok)) throw r.status;
     return r.j.teachers.rows;
   };
@@ -241,9 +250,12 @@
     try {
       /* the extra rows are a help, not a condition: if they cannot be read the page still opens and says so */
       const extra = c => (COLS[c].src ? COLS[c].src().catch(e => { if (typeof e !== 'number') console.error('admin data', e); return null; }) : null);
-      const [tch, srcs, ...sets] = await Promise.all([need.teachers ? loadTeachers() : null, Promise.all(need.cols.map(extra)), ...need.cols.map(rowsOf)]);
+      /* the teacher name list is a help, not a condition: if it can't be read the page still opens (course/payout rows just miss names) */
+      const [tch, srcs, ...sets] = await Promise.all([need.teachers ? loadTeachers().catch(e => { S.srcErr.add('teachers'); if (typeof e !== 'number') console.error('admin teachers', e); return null; }) : null, Promise.all(need.cols.map(extra)), ...need.cols.map(rowsOf)]);
       if (gen !== S.gen || !onAdmin()) { S.loading = false; redraw(); return; }
-      S.dirty = true; if (tch) S.tch = tch;
+      /* lists that only exist for a real admin may not have been created yet: make sure each one is an array before filling it */
+      ['payouts', 'tickets', 'inst', 'resched', 'tgroups', 'manualPays', 'subOrders', 'payoutReqs', 'holidays', 'stickets'].forEach(k => { if (!Array.isArray(DB[k])) DB[k] = []; });
+      S.dirty = true; if (need.teachers) S.tch = tch || S.tch || [];   /* [] when the name list failed: the page still opens, it just misses names (never hangs on "loading") */
       need.cols.forEach((c, i) => { COLS[c].put(sets[i], srcs[i]); if (COLS[c].src && !srcs[i]) S.srcErr.add(c); });
       teacherList();
       /* remember how each list looks now; only later differences are sent */
@@ -378,7 +390,8 @@
       if (!S.loading && !S.saving) setTimeout(() => load(sec), 0);   /* after a save in progress, it redraws and loads */
       return `<div class="card adm-msg">${T('লোড হচ্ছে…', 'Loading…')}</div>`;
     }
-    const note = `<div class="alert adm-db"><div><b>${T('এখানকার পরিবর্তন ডেটাবেজে সেভ হয়', 'Changes here are saved to the database')}</b><p>${T('তবে ওয়েবসাইটের পাবলিক পেজ এবং স্টুডেন্ট ও টিচার প্যানেলে এখনো দেখাবে না। সেটা যুক্ত করা পরের ধাপ।', 'They do not show on the public website or the student and teacher panels yet. Connecting that is a later step.')}</p></div></div>`;
+    const liveNote = sec === 'holidays' ? `<div class="alert adm-db"><div><b>${T('এখানকার পরিবর্তন ডেটাবেজে সেভ হয়', 'Changes here are saved to the database')}</b><p>${T('ছুটির দিনগুলো ওয়েবসাইটে এবং স্টুডেন্ট ও টিচারের ক্যালেন্ডারে দেখায়, আর এই দিনগুলোতে নতুন ক্লাস তৈরি করা যায় না।', 'Holidays show on the website and on the student and teacher calendars, and no new class can be created on these days.')}</p></div></div>` : '';
+    const note = liveNote || `<div class="alert adm-db"><div><b>${T('এখানকার পরিবর্তন ডেটাবেজে সেভ হয়', 'Changes here are saved to the database')}</b><p>${T('তবে ওয়েবসাইটের পাবলিক পেজ এবং স্টুডেন্ট ও টিচার প্যানেলে এখনো দেখাবে না। সেটা যুক্ত করা পরের ধাপ।', 'They do not show on the public website or the student and teacher panels yet. Connecting that is a later step.')}</p></div></div>`;
     const need = sec === 'reviews' ? T('রিভিউ যোগ করতে আগে একজন টিচার লাগবে।', 'A review needs a teacher first.') : T('কোর্স তৈরি করতে আগে একজন টিচার লাগবে।', 'A course needs a teacher first.');
     const noTeacher = ['courses', 'newcourse', 'reviews'].includes(sec) && !TEACHERS.some(t => t.pid) ? `<div class="alert warn"><div><b>${T('কোনো অনুমোদিত টিচার নেই', 'No approved teacher yet')}</b><p>${need} <a href="#a-applications">${T('টিচার আবেদন খুলুন', 'Open teacher applications')}</a></p></div></div>` : '';
     const warn = NOTES[sec] ? `<div class="alert warn"><div><p><b>${T(NOTES[sec][0], NOTES[sec][1])}</b></p></div></div>` : '';

@@ -1,0 +1,237 @@
+/* The approved-teacher side of course creation.
+   A teacher owns only the rows in admin_records collection "course_requests" whose data.tid is their own profile id.
+   That is the SAME table and collection the admin panel already reads and writes (js/portal-admin.js: the "Awaiting
+   approval" / "Draft courses" tables, F.cdec -> PX.publishCourse). So once a teacher submits a request here, the
+   existing admin review page sees it, and approving it already creates the real "courses" record the normal way —
+   nothing about the admin side needed to change.
+   A teacher may only ever set status to 'draft' or 'review'; only admin (through /api/admin/data) may set
+   'live' or 'rejected', or write liveId. Editing a live course is allowed and re-enters review (its liveId is
+   preserved from the database so the admin's approval republishes onto the same live course). */
+const SB = require('../api/_sb');
+const K = require('./catalog');
+const { check, ID } = require('../api/admin/_collections');
+
+const fail = (status, code) => Object.assign(new Error(code), { status, code });
+const key = id => 'admin_records?collection=eq.course_requests&id=eq.' + id;
+const stamp = userId => ({ updated_by: userId, updated_at: new Date().toISOString() });
+const OWN_STATUS = ['draft', 'review'];
+
+const myRequests = async tid => {
+  const r = await SB.rest('admin_records?collection=eq.course_requests&deleted_at=is.null&data->>tid=eq.' + tid + '&select=id,data,version&order=created_at.desc');
+  if (r === null) throw fail(503, 'DB_ERROR');
+  return r;
+};
+const myCourses = async tid => {
+  const r = await SB.rest('admin_records?collection=eq.courses&deleted_at=is.null&data->>teacher=eq.' + tid + '&select=id,data&order=created_at.desc');
+  if (r === null) throw fail(503, 'DB_ERROR');
+  return r;
+};
+
+/* a course_requests row the caller owns, fresh from the database (never trust a client-sent copy) */
+const ownRow = async (userId, id) => {
+  if (typeof id !== 'string' || !ID.test(id)) throw fail(400, 'BAD_BODY');
+  const r = await SB.rest(key(id) + '&deleted_at=is.null&select=id,data,version');
+  if (r === null) throw fail(503, 'DB_ERROR');
+  if (!r.length) throw fail(404, 'NOT_FOUND');
+  if (r[0].data.tid !== userId) throw fail(403, 'FORBIDDEN');
+  return r[0];
+};
+
+const createOne = async (userId, raw, status) => {
+  if (!OWN_STATUS.includes(status)) throw fail(400, 'BAD_STATUS');
+  const data = Object.assign({}, raw, { tid: userId, status, date: K.todayDhaka(), liveId: undefined, reason: undefined });
+  const v = check('course_requests', data);
+  if (!v.ok) throw fail(400, 'BAD_DATA');
+  const r = await SB.write('POST', 'admin_records?select=version', Object.assign({ collection: 'course_requests', id: v.data.id, data: v.data }, stamp(userId)));
+  if (!r.ok || !r.rows.length) throw fail(r.status === 409 ? 409 : 503, r.status === 409 ? 'CONFLICT' : 'DB_ERROR');
+  return { id: v.data.id, version: r.rows[0].version, status };
+};
+
+const updateOne = async (userId, id, version, raw, status) => {
+  if (!OWN_STATUS.includes(status)) throw fail(400, 'BAD_STATUS');
+  if (typeof version !== 'number' || version <= 0) throw fail(400, 'BAD_BODY');
+  const old = await ownRow(userId, id);
+  if (old.version !== version) throw fail(409, 'CONFLICT');
+  /* A teacher may edit their own live course: the edit re-enters review, and the admin's approval republishes it
+     onto the same live course (its liveId is preserved from the database, never taken from the browser). The live
+     course keeps showing its current content until the admin approves the change. */
+  const date = status === 'review' && old.data.status !== 'review' ? K.todayDhaka() : old.data.date;
+  const data = Object.assign({}, raw, { id, tid: userId, status, date, liveId: old.data.liveId, reason: undefined });
+  const v = check('course_requests', data);
+  if (!v.ok) throw fail(400, 'BAD_DATA');
+  const r = await SB.write('PATCH', key(id) + '&version=eq.' + version + '&deleted_at=is.null&select=version', Object.assign({ data: v.data, version: version + 1 }, stamp(userId)));
+  if (!r.ok) throw fail(503, 'DB_ERROR');
+  if (!r.rows.length) throw fail(409, 'CONFLICT');
+  return { id, version: r.rows[0].version, status };
+};
+
+const withdrawOne = async (userId, id, version) => {
+  if (typeof version !== 'number' || version <= 0) throw fail(400, 'BAD_BODY');
+  const old = await ownRow(userId, id);
+  if (old.version !== version) throw fail(409, 'CONFLICT');
+  if (old.data.status !== 'review') throw fail(409, 'NOT_IN_REVIEW');
+  const data = Object.assign({}, old.data, { status: 'draft' });
+  const v = check('course_requests', data);
+  if (!v.ok) throw fail(400, 'BAD_DATA');
+  const r = await SB.write('PATCH', key(id) + '&version=eq.' + version + '&deleted_at=is.null&select=version', Object.assign({ data: v.data, version: version + 1 }, stamp(userId)));
+  if (!r.ok) throw fail(503, 'DB_ERROR');
+  if (!r.rows.length) throw fail(409, 'CONFLICT');
+  return { id, version: r.rows[0].version, status: 'draft' };
+};
+
+const deleteOne = async (userId, id, version) => {
+  if (typeof version !== 'number' || version <= 0) throw fail(400, 'BAD_BODY');
+  const old = await ownRow(userId, id);
+  if (old.version !== version) throw fail(409, 'CONFLICT');
+  if (old.data.liveId) throw fail(409, 'NOT_DELETABLE');   /* backs a live course — edit it instead of deleting */
+  if (!['draft', 'rejected'].includes(old.data.status)) throw fail(409, 'NOT_DELETABLE');
+  const r = await SB.write('PATCH', key(id) + '&version=eq.' + version + '&deleted_at=is.null&select=version', Object.assign({ deleted_at: new Date().toISOString(), version: version + 1 }, stamp(userId)));
+  if (!r.ok) throw fail(503, 'DB_ERROR');
+  if (!r.rows.length) throw fail(409, 'CONFLICT');
+  return { id, version: r.rows[0].version };
+};
+
+/* the teacher's own public profile bits (intro video + bio), kept on their approved teacher_applications row */
+const YT = /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i;
+const myProfile = async userId => {
+  const r = await SB.rest('teacher_applications?user_id=eq.' + userId + '&review_status=eq.approved&select=video_url,bio,created_at&order=created_at.desc&limit=1');
+  if (r === null) throw fail(503, 'DB_ERROR');
+  const a = r[0] || {};
+  return { video: a.video_url || '', bio: a.bio || '' };
+};
+const updateProfile = async (userId, d) => {
+  const video = typeof d.video === 'string' ? d.video.trim().slice(0, 300) : '';
+  if (video && !YT.test(video)) throw fail(400, 'BAD_VIDEO');
+  const bio = typeof d.bio === 'string' ? d.bio.trim().slice(0, 3000) : '';
+  if (bio && bio.length < 10) throw fail(400, 'BAD_BIO');
+  const patch = { video_url: video }; if (bio) patch.bio = bio;
+  const r = await SB.write('PATCH', 'teacher_applications?user_id=eq.' + userId + '&review_status=eq.approved&select=user_id', patch);
+  if (!r.ok) throw fail(503, 'DB_ERROR');
+  if (!r.rows.length) throw fail(404, 'NO_APPLICATION');
+  return { video, bio };
+};
+
+/* a teacher's own coupons (they created). Each starts 'pending' and inactive until an admin approves it. */
+const CODE = /^[A-Z0-9_-]{2,30}$/;
+const myCoupons = async tid => {
+  const r = await SB.rest('admin_records?collection=eq.coupons&deleted_at=is.null&data->>by=eq.' + tid + '&select=id,data&order=created_at.desc');
+  if (r === null) throw fail(503, 'DB_ERROR');
+  return r.map(x => x.data);
+};
+/* a teacher may create a coupon only for their OWN course (a specific course id they own, or all of their courses
+   via "t:<their id>"). It is saved inactive and pending; the price engine ignores it until an admin approves it. */
+const createCoupon = async (userId, raw) => {
+  const code = String((raw && raw.code) || '').trim().toUpperCase();
+  if (!CODE.test(code)) throw fail(400, 'BAD_CODE');
+  const type = raw.type === 'flat' ? 'flat' : 'pct';
+  const v = Math.round(Number(raw.v) || 0);
+  if (!(v > 0) || (type === 'pct' && v > 100)) throw fail(400, 'BAD_VALUE');
+  const limit = Math.max(1, Math.min(1e7, Math.round(Number(raw.limit) || 50)));
+  const expiry = String(raw.expiry || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(expiry) || expiry < K.todayDhaka()) throw fail(400, 'BAD_EXPIRY');
+  const scope = String((raw && raw.scope) || '').trim();
+  const mine = await myCourses(userId), ids = new Set(mine.map(c => c.id));
+  if (!(scope === 't:' + userId || ids.has(scope))) throw fail(403, 'BAD_SCOPE');   /* only their own course(s) */
+  const data = { id: code, code, type, v, scope, by: userId, active: false, uses: 0, limit, expiry, status: 'pending' };
+  const chk = check('coupons', data);
+  if (!chk.ok) throw fail(400, 'BAD_DATA');
+  const r = await SB.write('POST', 'admin_records?select=version', Object.assign({ collection: 'coupons', id: code, data: chk.data }, stamp(userId)));
+  if (!r.ok || !r.rows.length) throw fail(r.status === 409 ? 409 : 503, r.status === 409 ? 'CODE_EXISTS' : 'DB_ERROR');
+  return { id: code, status: 'pending' };
+};
+
+/* ---------- the teacher's own payout account (bank / mobile wallet) ----------
+   Stored in admin_records collection "teacher_payouts", one row per teacher (id = their user id). The teacher is the
+   only writer of their own account; admins read it on the payouts page to know where to send the money. */
+const PKEY = tid => 'admin_records?collection=eq.teacher_payouts&id=eq.' + tid;
+const myPayout = async tid => {
+  const r = await SB.rest(PKEY(tid) + '&deleted_at=is.null&select=data');
+  if (r === null) throw fail(503, 'DB_ERROR');
+  return r.length ? r[0].data : null;
+};
+const savePayout = async (tid, raw) => {
+  const method = raw && raw.method === 'bank' ? 'bank' : 'mobile';
+  const s = (k, n) => String((raw && raw[k]) || '').trim().slice(0, n);
+  const data = method === 'bank'
+    ? { id: tid, tid, method, accName: s('accName', 120), accNo: s('accNo', 60), bankName: s('bankName', 120), branch: s('branch', 120), routing: s('routing', 20), walletType: '', walletNo: '' }
+    : { id: tid, tid, method, accName: '', accNo: '', bankName: '', branch: '', routing: '', walletType: ['bkash', 'nagad', 'rocket', 'upay', 'gpay'].includes(raw && raw.walletType) ? raw.walletType : 'bkash', walletNo: s('walletNo', 40) };
+  if (method === 'bank' && !(data.accName && data.accNo && data.bankName)) throw fail(400, 'BAD_DATA');
+  if (method === 'mobile' && !/^01[3-9]\d{8}$/.test(data.walletNo)) throw fail(400, 'BAD_WALLET');   /* wallet number follows the mobile-number rule */
+  const v = check('teacher_payouts', data);
+  if (!v.ok) throw fail(400, 'BAD_DATA');
+  const ex = await SB.rest(PKEY(tid) + '&select=version,deleted_at');
+  if (ex === null) throw fail(503, 'DB_ERROR');
+  if (ex.length) {
+    const r = await SB.write('PATCH', PKEY(tid) + '&version=eq.' + ex[0].version + '&select=version', Object.assign({ data: v.data, deleted_at: null, version: ex[0].version + 1 }, stamp(tid)));
+    if (!r.ok) throw fail(503, 'DB_ERROR');
+    if (!r.rows.length) throw fail(409, 'CONFLICT');
+    return { ok: true };
+  }
+  const r = await SB.write('POST', 'admin_records?select=version', Object.assign({ collection: 'teacher_payouts', id: tid, data: v.data }, stamp(tid)));
+  if (!r.ok || !r.rows.length) throw fail(r.status === 409 ? 409 : 503, r.status === 409 ? 'CONFLICT' : 'DB_ERROR');
+  return { ok: true };
+};
+
+/* ---------- the teacher's own payout requests ----------
+   Stored in admin_records collection "payout_requests". The teacher creates one (pending); only an admin may change its
+   status (approve -> records a payout + marks it paid with a reference, or reject) through /api/admin. */
+const myPayoutReqs = async tid => {
+  const r = await SB.rest('admin_records?collection=eq.payout_requests&deleted_at=is.null&data->>tid=eq.' + tid + '&select=data&order=created_at.desc');
+  if (r === null) throw fail(503, 'DB_ERROR');
+  return r.map(x => x.data);
+};
+/* the teacher's recorded (paid) payouts — both admin-created and from their own approved requests — so the teacher
+   panel shows the same records as the admin panel (same status, method, reference, note). */
+const myPayouts = async tid => {
+  const r = await SB.rest('admin_records?collection=eq.payouts&deleted_at=is.null&data->>tid=eq.' + encodeURIComponent(tid) + '&select=data&order=created_at.desc');
+  if (r === null) throw fail(503, 'DB_ERROR');
+  return r.map(x => x.data);
+};
+const createPayoutReq = async (tid, tname, raw) => {
+  const amount = Math.round(Number(raw && raw.amount) || 0);
+  if (!(amount > 0) || amount > 1e7) throw fail(400, 'BAD_AMOUNT');
+  const acc = await myPayout(tid);
+  if (!acc) throw fail(400, 'NO_ACCOUNT');   /* must save a payout account before requesting */
+  const note = String((raw && raw.note) || '').trim().slice(0, 500);
+  const id = 'pr' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
+  const data = { id, tid, name: String(tname || '').slice(0, 200) || tid, amount, note, status: 'pending', ref: '', date: K.todayDhaka(), decidedAt: '' };
+  const v = check('payout_requests', data);
+  if (!v.ok) throw fail(400, 'BAD_DATA');
+  const r = await SB.write('POST', 'admin_records?select=version', Object.assign({ collection: 'payout_requests', id, data: v.data }, stamp(tid)));
+  if (!r.ok || !r.rows.length) throw fail(r.status === 409 ? 409 : 503, r.status === 409 ? 'CONFLICT' : 'DB_ERROR');
+  return { id, status: 'pending' };
+};
+
+/* ---------- course notices (a teacher publishes a notice for one of their courses) ----------
+   Stored in admin_records collection "course_notices". Enrolled students receive them through the catalog's
+   "mine" payload (server/catalog.js ownView), so only a student who paid for the course sees its notices. */
+const myNotices = async tid => {
+  const r = await SB.rest('admin_records?collection=eq.course_notices&deleted_at=is.null&data->>tid=eq.' + tid + '&select=id,data,version&order=created_at.desc');
+  if (r === null) throw fail(503, 'DB_ERROR');
+  return r.map(x => Object.assign({ version: x.version }, x.data));
+};
+const createNotice = async (tid, raw) => {
+  const cid = String((raw && raw.cid) || '').trim();
+  if (!ID.test(cid)) throw fail(400, 'BAD_BODY');
+  const mine = await myCourses(tid); if (!mine.some(c => c.id === cid)) throw fail(403, 'BAD_SCOPE');   /* only their own course */
+  const title = String((raw && raw.title) || '').trim().slice(0, 200);
+  const body = String((raw && raw.body) || '').trim().slice(0, 5000);
+  if (!title || !body) throw fail(400, 'BAD_DATA');
+  const id = 'nt' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
+  const data = { id, cid, tid, title, body, date: K.todayDhaka() };
+  const v = check('course_notices', data); if (!v.ok) throw fail(400, 'BAD_DATA');
+  const r = await SB.write('POST', 'admin_records?select=version', Object.assign({ collection: 'course_notices', id, data: v.data }, stamp(tid)));
+  if (!r.ok || !r.rows.length) throw fail(r.status === 409 ? 409 : 503, r.status === 409 ? 'CONFLICT' : 'DB_ERROR');
+  return { id };
+};
+const deleteNotice = async (tid, id) => {
+  if (typeof id !== 'string' || !ID.test(id)) throw fail(400, 'BAD_BODY');
+  const r = await SB.rest('admin_records?collection=eq.course_notices&id=eq.' + id + '&deleted_at=is.null&select=id,data,version');
+  if (r === null) throw fail(503, 'DB_ERROR'); if (!r.length) throw fail(404, 'NOT_FOUND');
+  if (r[0].data.tid !== tid) throw fail(403, 'FORBIDDEN');
+  const w = await SB.write('PATCH', 'admin_records?collection=eq.course_notices&id=eq.' + id + '&version=eq.' + r[0].version + '&deleted_at=is.null&select=version', Object.assign({ deleted_at: new Date().toISOString(), version: r[0].version + 1 }, stamp(tid)));
+  if (!w.ok) throw fail(503, 'DB_ERROR'); if (!w.rows.length) throw fail(409, 'CONFLICT');
+  return { id };
+};
+
+module.exports = { myRequests, myCourses, myProfile, updateProfile, myCoupons, createCoupon, createOne, updateOne, withdrawOne, deleteOne, myPayout, savePayout, myPayoutReqs, myPayouts, createPayoutReq, myNotices, createNotice, deleteNotice, fail };

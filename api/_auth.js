@@ -10,12 +10,15 @@ const bearer = req => { const m = /^Bearer\s+(\S+)/.exec(String((req.headers && 
 async function identify(req) {
   const tk = bearer(req); if (!tk) return { ok: false, status: 401, code: 'AUTH_REQUIRED' };
   const user = await SB.verifyUser(tk); if (!user) return { ok: false, status: 401, code: 'AUTH_INVALID' };
-  const rows = await SB.rest('profiles?id=eq.' + encodeURIComponent(user.id) + '&select=role,admin_level');
+  const rows = await SB.rest('profiles?id=eq.' + encodeURIComponent(user.id) + '&select=role,admin_level,full_name,phone');
   if (rows === null) return { ok: false, status: 503, code: 'ROLE_LOOKUP_FAILED' };   /* never guess a higher role when the lookup fails */
   const p = Array.isArray(rows) && rows[0] ? rows[0] : {};
   const role = ROLES.includes(p.role) ? p.role : 'student';
   const level = role === 'admin' && LEVELS.includes(p.admin_level) ? p.admin_level : null;
-  return { ok: true, user, role, level };
+  /* display name + phone: the saved profile wins over the Google token name (the user may have corrected it) */
+  const name = (p.full_name && String(p.full_name).trim()) || user.name || '';
+  const phone = (p.phone && String(p.phone).trim()) || '';
+  return { ok: true, user, role, level, name, phone };
 }
 
 /* Use at the top of any endpoint that changes or reveals protected data:

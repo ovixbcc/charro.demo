@@ -34,6 +34,8 @@ const two = max => obj({ bn: str(max), en: str(max) });
 const DAY = one(['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri']);
 const plan = obj({ key: str(8, 1), m: one([0, 1, 3, 6, 12]), actual: num(0, 1e7), disc: num(0, 1e7), first: opt(num(0, 1e7)) });
 const plans = map(arr(plan, 0, 8), 40);
+/* the course's material: a list of topics, each with its sub-topics (shown on the public course page) */
+const courseTopics = opt(arr(obj({ t: str(200, 1), subs: arr(str(200, 1), 0, 30) }), 0, 60));
 
 const color = (v, p) => (typeof v === 'string' && (v === '' || /^#[0-9a-fA-F]{6}$/.test(v)) ? v : fail(p));
 const date = str(10);
@@ -58,20 +60,27 @@ const orRemoved = shape => { const full = obj(shape), gone = obj({ id, removed: 
 const rule = (shape, test) => (v, p) => { const out = obj(shape)(v, p), bad = test(out); return bad ? fail(p + '.' + bad) : out; };
 const CODE = (v, p) => (typeof v === 'string' && /^[A-Z0-9_-]{2,30}$/.test(v) ? v : fail(p));
 const scope = (v, p) => (typeof v === 'string' && (v === '' || /^([tb]:)?[A-Za-z0-9_-]{1,80}$/.test(v)) ? v : fail(p));
-const coupon = rule({ id: CODE, code: CODE, type: one(['pct', 'flat']), v: num(1, 1e7), scope, by: id, active: bool, uses: int(0, 1e7), limit: int(1, 1e7), expiry: date },
+const coupon = rule({ id: CODE, code: CODE, type: one(['pct', 'flat']), v: num(1, 1e7), scope, by: id, active: bool, uses: int(0, 1e7), limit: int(1, 1e7), expiry: date, status: opt(one(['pending', 'approved', 'rejected'])), reason: opt(str(500)) },
   x => (x.code !== x.id ? 'code' : x.type === 'pct' && x.v > 100 ? 'v' : ''));
-const referral = rule({ id: one(['s', 't']), type: one(['pct', 'fixed']), v: num(0, 1e7) }, x => (x.type === 'pct' && x.v > 100 ? 'v' : ''));
+const referral = rule({ id: one(['s', 't', 'disc']), type: one(['pct', 'fixed']), v: num(0, 1e7) }, x => (x.type === 'pct' && x.v > 100 ? 'v' : ''));
 const LEVEL = one(['super', 'accounts', 'academic', 'dev']);
 
 /* batch 4: money records, support, organisations, schedule and CRM notes. None of these moves money, creates a login or changes an order. */
 const STATUS = one(['pending', 'confirmed', 'voided']);
-const payout = rule({ id, tid: id, name: str(200, 1), amount: int(1, 1e7), method: str(60, 1), ref: str(120, 1), date, note: str(1000), voided: bool, voidReason: str(500) },
+const payout = rule({ id, tid: id, name: str(200, 1), amount: int(1, 1e7), method: str(60, 1), ref: str(120, 1), date, note: str(1000), voided: bool, voidReason: str(500), source: opt(one(['request', 'admin'])), reqId: opt(str(80)) },
   x => (x.voided && !x.voidReason.trim() ? 'voidReason' : ''));
 const manualPay = rule({ id, name: str(120, 1), contact: str(200), cid: str(80), course: str(260, 1), amount: int(1, 1e7), discount: int(0, 1e7), method: str(60, 1), ref: str(120), note: str(1000), date, status: STATUS, voidReason: str(500) },
   x => (x.status === 'confirmed' && x.ref.trim().length < 4 ? 'ref' : x.status === 'voided' && !x.voidReason.trim() ? 'voidReason' : ''));
 /* money records are not rewritten after the fact: may this change be made to the saved record? */
 const same = (a, b, but) => Object.keys(Object.assign({}, a, b)).every(k => but.includes(k) || JSON.stringify(a[k]) === JSON.stringify(b[k]));
-const payoutLock = (old, next) => !old.voided && next.voided === true && same(old, next, ['voided', 'voidReason']);
+/* A recorded (paid) payout: a cancelled one is final; otherwise it may be cancelled, or edited by a Super Admin
+   (only the payment details — method / reference / note / amount / date — never the teacher, name or source).
+   Who may update it at all (Super only, not Accounts) is enforced in api/admin/data.js. */
+const payoutLock = (old, next) => {
+  if (old.voided) return false;
+  if (next.voided === true) return same(old, next, ['voided', 'voidReason']);
+  return same(old, next, ['method', 'ref', 'note', 'amount', 'date', 'voidReason']);
+};
 const manualLock = (old, next) => (old.status === 'pending' ? same(old, next, ['status', 'ref', 'method', 'amount', 'discount', 'note', 'voidReason'])
   : old.status === 'confirmed' ? next.status === 'voided' && same(old, next, ['status', 'voidReason']) : false);
 
@@ -82,8 +91,8 @@ const MONEY = ['super', 'accounts'], HELP = ['super', 'accounts', 'academic'];
 const C = {
   programs: { read: ACADEMIC, write: ACADEMIC, canDelete: false, shape: obj({ id, code: str(20, 1), bn: str(160, 1), en: str(160, 1), s: two(60), d: two(2000), thumb: opt(image), video: opt(link), hidden: opt(bool) }) },
   course_types: { read: ACADEMIC, write: ACADEMIC, canDelete: false, shape: obj({ id, bn: str(60, 1), en: str(60, 1), seats: int(1, 100), on: bool, base: opt(bool) }) },
-  courses: { read: CONTENT_R, write: ACADEMIC, canDelete: false, shape: obj({ id, state: one(['live', 'off']), pid: int(1, 1e9), program: id, subject: id, kind: one(['regular', 'crash']), teacher: id, base: num(0, 1e7), months: num(0, 600), cpw: num(0, 50), weeks: num(0, 1000), start: str(10), seats: num(0, 1000), formats: arr(id, 1, 5), rating: num(0, 5), reviews: num(0, 1e7), enrolled: num(0, 1e7), featured: opt(bool), video: opt(link), thumb: opt(image), days: arr(DAY, 0, 7), time: two(60), title: two(260), short: two(3000), plans: opt(plans) }) },
-  course_requests: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, tid: id, title: str(200, 1), program: id, subject: id, kind: one(['regular', 'crash']), weeks: num(0, 1000), cpw: num(0, 50), days: arr(DAY, 0, 7), time: str(60), formats: arr(id, 1, 5), desc: opt(str(3000)), video: opt(link), thumb: opt(image), plans, date: str(10), status: one(['review', 'draft', 'rejected', 'live']), reason: opt(str(500)), liveId: opt(id) }) },
+  courses: { read: CONTENT_R, write: ACADEMIC, canDelete: false, shape: obj({ id, state: one(['live', 'off']), pid: int(1, 1e9), program: id, subject: id, programOther: opt(str(80)), subjectOther: opt(str(80)), kind: one(['regular', 'crash']), medium: opt(one(['bangla', 'english', 'em'])), teacher: id, base: num(0, 1e7), months: num(0, 600), cpw: num(0, 50), weeks: num(0, 1000), start: str(10), seats: num(0, 1000), formats: arr(id, 1, 5), rating: num(0, 5), reviews: num(0, 1e7), enrolled: num(0, 1e7), featured: opt(bool), video: opt(link), thumb: opt(image), days: arr(DAY, 0, 7), time: two(60), title: two(260), short: two(3000), plans: opt(plans), topics: courseTopics }) },
+  course_requests: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, tid: id, title: str(200, 1), program: id, subject: id, programOther: opt(str(80)), subjectOther: opt(str(80)), kind: one(['regular', 'crash']), medium: opt(one(['bangla', 'english', 'em'])), weeks: num(0, 1000), cpw: num(0, 50), days: arr(DAY, 0, 7), time: str(60), formats: arr(id, 1, 5), desc: opt(str(3000)), video: opt(link), thumb: opt(image), plans, topics: courseTopics, start: opt(str(10)), date: str(10), status: one(['review', 'draft', 'rejected', 'live']), reason: opt(str(500)), liveId: opt(id) }) },
   bundles: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, courses: arr(id, 2, 12), disc: num(1, 70), active: bool, by: str(20), title: two(200), desc: nul(two(1000)) }) },
   announcements: { read: CONTENT_R, write: DEV, canDelete: true, shape: obj({ id, title: str(200, 1), body: str(2000, 1), aud: one(['all', 'student', 'teacher']), active: bool, date }) },
   featured: { read: CONTENT_R, write: DEV, canDelete: false, shape: obj({ id: one(['home']), courses: arr(id, 0, 200) }) },
@@ -109,9 +118,26 @@ const C = {
   tickets: { read: HELP, write: ACADEMIC, canDelete: false, shape: obj({ id, name: str(120), status: one(['open', 'progress', 'closed']), notes: arr(obj({ id, at: str(30), text: str(2000, 1), by: str(200) }), 0, 100) }) },
   /* no password field on purpose */
   institutions: { read: ACADEMIC, write: ACADEMIC, canDelete: false, shape: obj({ id, status: one(['pending', 'active', 'suspended', 'rejected']), name: str(160, 1), type: str(20), address: str(300), contact: str(120), desig: str(80), phone: str(30), email: str(200), est: int(0, 1e6), msg: str(3000), logo: image, seats: int(0, 1e6), cids: arr(id, 0, 200), at: date, apprAt: date, reason: opt(str(500)) }) },
-  student_notes: { read: HELP, write: SUPER, canDelete: false, shape: obj({ id, name: str(200), note: str(3000), blocked: bool }) },
+  student_notes: { read: HELP, write: SUPER, canDelete: false, shape: obj({ id, name: str(200), note: str(3000), blocked: bool, phone: opt(str(40)), remarks: opt(arr(obj({ at: str(30), text: str(2000, 1) }), 0, 100)) }) },
   teacher_groups: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, name: str(80, 1), kind: one(['pct', 'tier', 'amt', 'tfix']), pct: opt(num(0, 100)), first: opt(num(0, 100)), next: opt(num(0, 100)), amt: opt(num(0, 1e7)), tfix: opt(num(0, 1e7)), members: arr(id, 0, 500) }) },
-  teacher_flags: { read: ACADEMIC, write: ACADEMIC, canDelete: false, shape: obj({ id, name: str(200), share: nul(num(0, 100)), banned: bool, note: str(1000) }) },
+  teacher_flags: { read: ACADEMIC, write: ACADEMIC, canDelete: false, shape: obj({ id, name: str(200), share: nul(num(0, 100)), banned: bool, note: str(1000), earned: opt(num(0, 1e9)), phone: opt(str(40)), remarks: opt(arr(obj({ at: str(30), text: str(2000, 1) }), 0, 100)) }) },
+  /* a teacher's own saved payout account (bank or mobile wallet). The teacher writes it through /api/teacher; admins only read it. */
+  teacher_payouts: { read: MONEY, write: MONEY, canDelete: false, shape: obj({ id, tid: id, method: one(['bank', 'mobile']), accName: str(120), accNo: str(60), bankName: str(120), branch: str(120), routing: str(20), walletType: one(['bkash', 'nagad', 'rocket', 'upay', 'gpay', '']), walletNo: str(40) }) },
+  /* a payout request a teacher submits; an admin approves (records a payout + marks it paid, with a reference) or rejects it */
+  payout_requests: { read: MONEY, write: MONEY, canDelete: true, shape: obj({ id, tid: id, name: str(200), amount: int(1, 1e7), note: str(500), status: one(['pending', 'approved', 'rejected', 'paid']), ref: str(120), date, decidedAt: str(40) }) },
+  /* a course notice a teacher publishes for one of their courses; enrolled students see it on that course */
+  course_notices: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, cid: id, tid: id, title: str(200, 1), body: str(5000, 1), date }) },
+  /* a blocked day (government holiday etc.): one row per day. No class happens or can be scheduled on these dates. */
+  holidays: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, name: str(160, 1), date }) },
+  /* a two-way support ticket a teacher opens from their portal; admins (support) see it, reply and set status */
+  support_tickets: { read: HELP, write: HELP, canDelete: false, shape: obj({ id, tid: id, by: opt(one(['t', 's'])), name: str(200), subject: str(200, 1), cat: str(40), status: one(['open', 'progress', 'closed']), date, msgs: arr(obj({ from: one(['u', 'a']), text: str(3000, 1), at: str(30) }), 1, 100) }) },
+  /* a user's own referral code (id = the code). Every student and teacher gets one to share. */
+  referral_codes: { read: PRICE_R, write: PRICE_R, canDelete: false, shape: obj({ id, uid: id, role: one(['s', 't']), name: str(200) }) },
+  /* referral money ledger (server-written). earn = a referrer earned a bonus; spend = a student used wallet credit on a course;
+     payout = a teacher's referral balance paid out. A user's balance = sum(earn) - sum(spend) - sum(payout). */
+  referral_earnings: { read: MONEY, write: MONEY, canDelete: false, shape: obj({ id, uid: id, role: one(['s', 't']), kind: one(['earn', 'spend', 'payout']), amount: num(0, 1e7), order: str(60), note: opt(str(200)), at: str(30) }) },
+  /* what a pending order carries for referral settlement (id = txn); read at eps/return when the payment succeeds */
+  referral_pending: { read: MONEY, write: MONEY, canDelete: true, shape: obj({ id, buyer: id, ref: opt(str(40)), ownerUid: opt(id), ownerRole: opt(one(['s', 't'])), bonus: num(0, 1e7), wallet: num(0, 1e7), order: str(60), at: str(30), coupon: opt(str(40)), couponCounted: opt(bool) }) },
 };
 
 const MAX_BYTES = 1400000;   /* one record; the database refuses more than 1.5 MB */

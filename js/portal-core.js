@@ -59,7 +59,7 @@
       { id: 'ap4', name: 'Shahriar Nafiz', inst: 'Other', dept: 'Commerce', year: 'Graduate', subjects: ['gk'], phone: '01744000444', email: 'shahriar@example.com', district: 'Chattogram', date: '2026-11-05', status: 'rejected', badges: { id: false, pay: false, doc: false }, docs: [['CV', 'cv.pdf', '150 KB']], note: 'ID document not submitted.' },
     ],
     banned: {}, payouts: [{ id: 'po1', tid: 't01', amount: 6000, date: '2026-11-10', note: 'October payout' }, { id: 'po2', tid: 't05', amount: 5000, date: '2026-11-10', note: 'October payout' }],
-    settings: { share: 30, shareTid: {}, channels: { ssl: false, bkash: false, cash: true }, refS: { type: 'pct', v: 5 }, refT: { type: 'fixed', v: 500 }, reminderDay: 'last' },
+    settings: { share: 30, shareTid: {}, channels: { ssl: false, bkash: false, cash: true }, refS: { type: 'pct', v: 5 }, refT: { type: 'fixed', v: 500 }, refDisc: { type: 'pct', v: 10 }, reminderDay: 'last' },
     classTypes: CTYPES,
     coupons: [],
     refS: [{ name: 'Imran Khan', date: '2026-11-05', status: 'enrolled', bonus: 200 }, { name: 'Lamia Haque', date: '2026-11-11', status: 'enrolled', bonus: 200 }, { name: 'Sakib Hasan', date: '2026-11-16', status: 'joined', bonus: 0 }],
@@ -147,6 +147,11 @@
     return `<div class="fld ${o.half ? 'half' : ''}">${lab}${inp}${o.hint ? `<small class="hint">${o.hint}</small>` : ''}</div>`;
   };
   UI.checks = (name, items, sel = [], label = '') => `<fieldset class="fld cks"><legend>${label}</legend><div class="ck-g">${items.map(x => `<label class="ck"><input type="checkbox" name="${name}" value="${x[0]}" ${sel.includes(x[0]) ? 'checked' : ''}><span>${esc(x[1])}</span></label>`).join('')}</div></fieldset>`;
+  /* time helpers: a time picker gives "HH:MM" (24h); we show/store a friendly "h:MM AM/PM" string */
+  PX.t24to12 = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s == null ? '' : s).trim()); if (!m) return ''; const h = +m[1] % 24, ap = h < 12 ? 'AM' : 'PM'; let h12 = h % 12; if (!h12) h12 = 12; return h12 + ':' + m[2] + ' ' + ap; };
+  PX.t12to24 = s => { if (s && typeof s === 'object') s = s.en || s.bn || ''; s = String(s == null ? '' : s).trim(); let m = /^(\d{1,2}):(\d{2})$/.exec(s); if (m && +m[1] <= 23) return String(+m[1]).padStart(2, '0') + ':' + m[2]; m = /^(\d{1,2})(?::(\d{2}))?\s*([AaPp])\.?[Mm]?\.?$/.exec(s); if (m && +m[1] >= 1 && +m[1] <= 12) { let h = +m[1] % 12; if (/[Pp]/.test(m[3])) h += 12; return String(h).padStart(2, '0') + ':' + (m[2] || '00'); } return ''; };
+  /* fixed class-time slots: 6:00 AM → 10:00 PM, every 30 minutes, as [value "HH:MM", label "h:MM AM/PM"] */
+  PX.timeSlots = () => { const out = []; for (let m = 360; m <= 1320; m += 30) { const v = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); out.push([v, PX.t24to12(v)]); } return out; };
   UI.stars = (k, v = 0) => `<div class="starin" role="radiogroup">${[5, 4, 3, 2, 1].map(i => `<input type="radio" id="${k}${i}" name="${k}" value="${i}" ${v === i ? 'checked' : ''} data-pc="rate"><label for="${k}${i}" title="${i}">${CH.ic('award')}</label>`).join('')}</div>`;
   UI.dayName = i => [T('শনি', 'Sat'), T('রবি', 'Sun'), T('সোম', 'Mon'), T('মঙ্গল', 'Tue'), T('বুধ', 'Wed'), T('বৃহ', 'Thu'), T('শুক্র', 'Fri')][i];
   UI.sizeTxt = k => (k > 1024 ? n((k / 1024).toFixed(1)) + ' MB' : n(k) + ' KB');
@@ -176,12 +181,13 @@
       const key = `${m.y}-${String(m.mo + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       const ss = cids.flatMap(c => PX.sessions(c)).filter(s => s.date === key);
       const qq = cids.flatMap(c => PX.quizzesOf(c)).filter(q => q.date === key);
-      cells.push(`<div class="cal-c ${key === TODAY ? 'today' : ''}"><span class="cal-d">${n(d)}</span>${ss.map(s => { const st = PX.sstate(s); return `<a class="cal-e ${st}" href="${base}${s.id}" title="${esc(UI.sessLine(s))}">${esc(COURSE(s.cid).program.toUpperCase().slice(0, 6))} · ${esc(s.time)}</a>`; }).join('')}${qq.map(q => `<span class="cal-e quiz">${T('কুইজ', 'Quiz')}</span>`).join('')}</div>`);
+      const hol = (window.CHHOL || []).find(h => h && h.date === key);
+      cells.push(`<div class="cal-c ${key === TODAY ? 'today' : ''}${hol ? ' holiday' : ''}"${hol ? ` title="${esc(hol.name)}"` : ''}><span class="cal-d">${n(d)}</span>${hol ? `<span class="cal-e holiday">${esc(hol.name)}</span>` : ''}${ss.map(s => { const st = PX.sstate(s); return `<a class="cal-e ${st}" href="${base}${s.id}" title="${esc(UI.sessLine(s))}">${esc(COURSE(s.cid).program.toUpperCase().slice(0, 6))} · ${esc(s.time)}</a>`; }).join('')}${qq.map(q => `<span class="cal-e quiz">${T('কুইজ', 'Quiz')}</span>`).join('')}</div>`);
     }
     const label = CH.lang() === 'bn' ? ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'][m.mo] : ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m.mo];
     return `<div class="cal"><div class="cal-h"><button class="btn btn-o btn-sm" data-pa="calp" aria-label="prev">${ic('left')}</button><b>${label} ${n(m.y)}</b><button class="btn btn-o btn-sm" data-pa="caln" aria-label="next">${ic('right')}</button></div>
       <div class="cal-g">${[0, 1, 2, 3, 4, 5, 6].map(i => `<div class="cal-w">${UI.dayName(i)}</div>`).join('')}${cells.join('')}</div>
-      <div class="cal-key"><span class="cal-e upcoming">${T('আসন্ন ক্লাস', 'Upcoming')}</span><span class="cal-e done">${T('সম্পন্ন', 'Done')}</span><span class="cal-e cancelled">${T('বাতিল', 'Cancelled')}</span><span class="cal-e quiz">${T('কুইজ', 'Quiz')}</span></div></div>`;
+      <div class="cal-key"><span class="cal-e upcoming">${T('আসন্ন ক্লাস', 'Upcoming')}</span><span class="cal-e done">${T('সম্পন্ন', 'Done')}</span><span class="cal-e cancelled">${T('বাতিল', 'Cancelled')}</span><span class="cal-e quiz">${T('কুইজ', 'Quiz')}</span><span class="cal-e holiday">${T('ছুটি', 'Holiday')}</span></div></div>`;
   };
   PX.ACT.calp = () => { const c = PX.S.cal; c.mo--; if (c.mo < 0) { c.mo = 11; c.y--; } PX.refresh(); };
   PX.ACT.caln = () => { const c = PX.S.cal; c.mo++; if (c.mo > 11) { c.mo = 0; c.y++; } PX.refresh(); };

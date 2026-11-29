@@ -3,8 +3,8 @@
    POST approves or rejects one application (see below).
    ?view=names returns only the approved teachers' names (also for level accounts).
    Files are NOT linked here: the admin asks /api/admin/file for a short-lived link per file. */
-const SB = require('./../_sb');
-const { requireRole } = require('./../_auth');
+const SB = require('../../api/_sb');
+const { requireRole } = require('../../api/_auth');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /* POST { id, decision: 'approved' | 'rejected' }
