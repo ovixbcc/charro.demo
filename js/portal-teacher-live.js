@@ -300,7 +300,7 @@
         ${UI.fi({ name: 'course_id', label: T('কোন কোর্স', 'Which course'), opts: cs.map(c => [c.id, L(c.title)]) })}
         ${UI.fi({ name: 'title', label: T('ক্লাসের শিরোনাম (ঐচ্ছিক)', 'Class title (optional)'), half: 1 })}
         ${UI.fi({ name: 'date', label: T('তারিখ', 'Date'), type: 'date', half: 1 })}
-        ${UI.fi({ name: 'start_time', label: T('সময়', 'Time'), type: 'time', half: 1 })}
+        ${UI.fi({ name: 'start_time', label: T('সময়', 'Time'), half: 1, opts: [['', T('— সময় বাছুন —', '— pick time —')]].concat(PX.timeSlots()) })}
         ${UI.fi({ name: 'duration_min', label: T('সময়কাল (মিনিট)', 'Duration (min)'), type: 'number', half: 1, val: 60, min: 1 })}
         ${UI.fi({ name: 'join_url', label: T('ক্লাসের লিংক (Zoom/Meet)', 'Class link (Zoom/Meet)'), ph: 'https://…' })}
         <div class="fld"><small class="err" data-tlsche role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('ক্লাস যোগ করুন', 'Add class')}</button></div>
