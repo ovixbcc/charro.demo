@@ -1,11 +1,13 @@
 /* Real (Supabase) session -> student portal identity.
-   Rules: a Google user is a STUDENT only. Teacher / admin / institution portals are never opened from
-   client-side data for a real-session user; those stay demo logins until server-side roles exist. */
+   Rules: the portal a real user may open is decided by the role the SERVER reports (CHAUTH.role from /api/me). A student never opens
+   teacher/admin/institution portals and vice versa. Teacher/admin/institution portals still hold only sample data in the code,
+   so for now they open as an empty 'being connected' page (no sample data is ever shown to a real user). */
 (function () {
   'use strict';
   const A = window.CHAUTH; if (!A || !window.PX) return;
   const T = (b, e) => (window.CH && CH.lang() === 'bn' ? b : e);
   const me = () => (PX.DB && PX.DB.me) || null;
+  const esc0 = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let demo = null;
 
   const apply = () => {
@@ -32,6 +34,18 @@
   let synced = '', syncing = false, tries = 0, loaded = false;
   setTimeout(() => { if (!loaded) { loaded = true; if (PX.refresh && /^#s-/.test(location.hash)) PX.refresh(); } }, 6000);   /* never hang on the loading card */
   const addMonths = (d, m) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCMonth(x.getUTCMonth() + m); return x.toISOString().slice(0, 10); };
+  /* a paid bundle order (orders.cid = bundle id) enrols the student in every course of that bundle, paid in full */
+  const addBundle = (D, r) => {
+    const b = BUNDLES.find(x => x.id === r.cid); if (!b) return;
+    const cs = b.courses.map(id => COURSES.find(c => c.id === id)).filter(Boolean); if (!cs.length) return;
+    const date = String(r.created_at || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+    cs.forEach(c => {
+      let e = D.enr.find(x => x.cid === c.id);
+      if (!e) { e = { id: 'e' + (D.enr.length + 1), cid: c.id, fmt: c.formats[0], paid: 0 }; D.enr.push(e); }
+      Object.assign(e, { plan: 'full', m: 0, per: 0, cycles: 1, nextDue: null, state: 'active' }); e.paid++;
+    });
+    D.pays.unshift({ id: 'p' + D.nextPid++, sid: 'u1', cid: cs[0].id, bundle: b.id, title: b.title, amount: Number(r.amount), ch: 'EPS', status: 'confirmed', date, note: 'EPS ' + r.txn, txn: r.txn });
+  };
   const sync = async () => {
     const D = PX.DB; if (!A.user || A.provisional || !D || syncing) return; syncing = true;
     try {
@@ -39,6 +53,7 @@
       if (key === synced) return; synced = key;
       D.enr.length = 0; for (let i = D.pays.length - 1; i >= 0; i--) if (D.pays[i].sid === 'u1') D.pays.splice(i, 1);
       rows.forEach(r => {
+        if (r.kind === 'bundle') { addBundle(D, r); return; }
         const cid = r.cid; if (!cid || !(r.kind === 'course' || r.kind === 'sub') || !COURSES.some(c => c.id === cid)) return;
         const date = String(r.created_at || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
         let e = D.enr.find(x => x.cid === cid);
@@ -63,10 +78,16 @@
   const view = PX.view;
   PX.view = function (role, sec, arg) {
     apply();
-    if (A.user && role === 's' && !loaded) return `<div class="card" style="max-width:560px;margin:48px auto;padding:24px;text-align:center">${T('আপনার কোর্স লোড হচ্ছে…', 'Loading your courses…')}</div>`;
-    if (A.user && role && role !== 's') {
-      return `<div class="card" style="max-width:560px;margin:48px auto;padding:24px"><h3>${T('এই পোর্টালে প্রবেশাধিকার নেই', 'No access to this portal')}</h3><p>${T('আপনি Google অ্যাকাউন্ট দিয়ে লগইন করেছেন — এটি শুধু শিক্ষার্থী পোর্টালের জন্য।', 'You are signed in with Google — this account can only use the student portal.')}</p><p><a class="btn btn-p" href="#s-home">${T('শিক্ষার্থী পোর্টাল', 'Student portal')}</a></p></div>`;
+    if (A.user && role && !A.roleLoaded) return `<div class="card" style="max-width:560px;margin:48px auto;padding:24px;text-align:center">${T('লোড হচ্ছে…', 'Loading…')}</div>`;
+    const own = A.user ? A.letter() : null, NAME = { s: T('শিক্ষার্থী', 'Student'), t: T('টিচার', 'Teacher'), a: T('অ্যাডমিন', 'Admin'), i: T('ইনস্টিটিউশন', 'Institution') };
+    if (A.user && role && role !== own) {
+      return `<div class="card" style="max-width:560px;margin:48px auto;padding:24px"><h3>${T('এই পোর্টালে প্রবেশাধিকার নেই', 'No access to this portal')}</h3><p>${T('আপনার অ্যাকাউন্ট এই পোর্টালের জন্য অনুমোদিত নয়।', 'Your account is not allowed to use this portal.')}</p><p><a class="btn btn-p" href="#${own}-home">${NAME[own]} ${T('পোর্টাল', 'portal')}</a></p></div>`;
     }
+    if (A.user && role === 'a' && own === 'a' && PX.adminLive) return PX.adminLive(sec, arg);
+    if (A.user && role && own !== 's') {
+      return `<div class="card" style="max-width:640px;margin:48px auto;padding:24px"><h3>${NAME[own]} ${T('পোর্টাল', 'portal')}${A.level ? ' · ' + esc0(A.level) : ''}</h3><p>${T('আপনি লগইন করেছেন: ', 'Signed in as: ')}<b>${esc0(A.user.email || A.user.name)}</b></p><p>${T('এই পোর্টালের টুলগুলো ধাপে ধাপে লাইভ ডেটাবেসের সাথে যুক্ত হচ্ছে। এখনও কোনো ডেটা দেখানো হচ্ছে না।', 'The tools in this portal are being connected to the live database step by step. No data is shown yet.')}</p></div>`;
+    }
+    if (A.user && role === 's' && !loaded) return `<div class="card" style="max-width:560px;margin:48px auto;padding:24px;text-align:center">${T('আপনার কোর্স লোড হচ্ছে…', 'Loading your courses…')}</div>`;
     let h = view.apply(this, arguments);
     if (A.user && role === 's' && PX.DB.enr.length && ['home', 'schedule', 'notices', 'attendance', 'messages'].includes(sec || 'home')) {
       const note = `<div class="alert warn"><div><b>${T('ক্লাসের সময়সূচি এখনও প্রকাশিত হয়নি', 'Your class schedule is not published yet')}</b><p>${T('টিচার ক্লাস, নোটিশ ও কুইজ প্রকাশ করলে এখানে দেখা যাবে।', 'Classes, notices and quizzes will appear here once your teacher publishes them.')}</p></div></div>`;

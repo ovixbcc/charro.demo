@@ -13,10 +13,30 @@
     const f = el.files[0], box = el.closest('.thf'), er = box.querySelector('[data-the]'); if (!f) return;
     if (!/^image\/(png|jpe?g|webp)$/.test(f.type) || f.size > MAX) { el.value = ''; er.textContent = T('১.৫ এমবির মধ্যে JPG/PNG/WebP ছবি দিন', 'Choose a JPG/PNG/WebP under 1.5 MB'); return; }
     er.textContent = '';
-    const r = new FileReader();
-    r.onload = () => { box.querySelector('input[name=thumb]').value = r.result; box.querySelector('[data-thp]').innerHTML = `<img src="${r.result}" alt="">`; };
-    r.readAsDataURL(f);
+    PX.shrink(f, { side: 960, limit: 360000 }).then(url => { box.querySelector('input[name=thumb]').value = url; box.querySelector('[data-thp]').innerHTML = `<img src="${url}" alt="">`; },
+      () => { el.value = ''; er.textContent = T('ছবিটি পড়া যায়নি; অন্য ছবি দিন', 'Could not read this image; choose another'); });
   };
+  /* resize a chosen picture so it can be saved quickly: at most `side` pixels wide or high and about `limit` characters.
+     type 'image/jpeg' (default) puts a white background; 'image/webp' or 'image/png' keep transparency (logos, icons). */
+  PX.shrink = (file, o) => new Promise((done, bad) => {
+    const type = o.type || 'image/jpeg', r = new FileReader();
+    r.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas'); let k = Math.min(1, o.side / img.width, o.side / img.height), q = 0.82, url = '';
+        for (let i = 0; i < 24; i++) {
+          c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+          const g = c.getContext('2d'); if (type === 'image/jpeg') { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); } g.drawImage(img, 0, 0, c.width, c.height);
+          url = c.toDataURL(type, q);
+          if (url.length <= o.limit) break;
+          if (q > 0.45 && !url.startsWith('data:image/png')) q -= 0.12; else k *= 0.8;
+        }
+        done(url);
+      };
+      img.onerror = bad; img.src = r.result;
+    };
+    r.onerror = bad; r.readAsDataURL(file);
+  });
   PX.ACT.thumbclear = a => { const box = a.closest('.thf'); box.querySelector('input[name=thumb]').value = ''; box.querySelector('[data-thp]').textContent = T('১৬:৯ ছবি', '16:9 image'); a.remove(); };
   /* ইউটিউব লিংক ফিল্ড ও লাইভ প্রিভিউ */
   PX.ytField = (cur, label, name) => `<div class="fld full"><label>${label || T('ইউটিউব ভিডিও লিংক', 'YouTube video link')}</label>

@@ -1,0 +1,73 @@
+/* GET /api/admin/teachers?page=1&size=20   (admin only; levels super + academic)
+   Returns the saved teacher applications (newest first, all saved fields, status) and, separately, approved teachers (profiles.role = 'teacher').
+   POST approves or rejects one application (see below).
+   ?view=names returns only the approved teachers' names (also for level accounts).
+   Files are NOT linked here: the admin asks /api/admin/file for a short-lived link per file. */
+const SB = require('./../_sb');
+const { requireRole } = require('./../_auth');
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/* POST { id, decision: 'approved' | 'rejected' }
+   Only the account that actually submitted the application (user_id, set by the server from a verified login) can get the teacher role.
+   The typed e-mail is never used for that. Admin and institution accounts keep their role.
+   Rejecting an application that was approved before takes the teacher role back, unless another approved application remains.
+   The role is changed first: if saving the status then fails, pressing the button again completes it. */
+const decide = async (req, res) => {
+  const fail = (st, code) => res.status(st).json({ ok: false, code });
+  let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
+  const id = String((b && b.id) || ''), decision = b && b.decision;
+  if (!UUID.test(id) || !['approved', 'rejected'].includes(decision)) return fail(400, 'BAD_BODY');
+  const found = await SB.rest('teacher_applications?id=eq.' + id + '&select=id,user_id,review_status');
+  if (found === null) return fail(503, 'DB_ERROR');
+  if (!found.length) return fail(404, 'NOT_FOUND');
+  const app = found[0], uid = app.user_id;
+  let account = 'nolink';
+  if (uid) {
+    const p = await SB.rest('profiles?id=eq.' + encodeURIComponent(uid) + '&select=role');
+    if (p === null) return fail(503, 'DB_ERROR');
+    const role = p[0] && p[0].role;
+    if (!role) account = 'nolink';
+    else if (role === 'admin' || role === 'institution') account = 'kept';
+    else if (decision === 'approved') {
+      if (role === 'teacher') account = 'already';
+      else { if ((await SB.patchRows('profiles?id=eq.' + encodeURIComponent(uid) + '&role=eq.student', { role: 'teacher' })) !== true) return fail(503, 'DB_ERROR'); account = 'granted'; }
+    } else if (role === 'teacher' && app.review_status === 'approved') {
+      const other = await SB.rest('teacher_applications?user_id=eq.' + encodeURIComponent(uid) + '&review_status=eq.approved&id=neq.' + id + '&select=id&limit=1');
+      if (other === null) return fail(503, 'DB_ERROR');
+      if (other.length) account = 'still';
+      else { if ((await SB.patchRows('profiles?id=eq.' + encodeURIComponent(uid) + '&role=eq.teacher', { role: 'student' })) !== true) return fail(503, 'DB_ERROR'); account = 'removed'; }
+    } else account = 'unchanged';
+  }
+  if ((await SB.patchRows('teacher_applications?id=eq.' + id, { review_status: decision })) !== true) return fail(503, 'DB_ERROR');
+  res.status(200).json({ ok: true, review: decision, account });
+};
+
+const num = (v, d, lo, hi) => { const n = parseInt(v, 10); return isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+
+module.exports = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ ok: false, code: 'METHOD' });
+  const names = req.method === 'GET' && !!req.query && req.query.view === 'names';   /* the payout page needs teacher names only */
+  const who = await requireRole(req, res, ['admin'], names ? ['super', 'accounts', 'academic'] : ['super', 'academic']); if (!who) return;
+  if (req.method === 'POST') return decide(req, res);
+  if (names) {
+    const t = await SB.restPage('profiles?role=eq.teacher&select=id,full_name,email,created_at&order=created_at.desc', 0, 99);
+    if (!t) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
+    return res.status(200).json({ ok: true, teachers: { total: t.total, rows: t.rows.map(x => ({ id: x.id, name: x.full_name || x.email || '' })) } });
+  }
+
+  const size = num(req.query && req.query.size, 20, 5, 50), page = num(req.query && req.query.page, 1, 1, 100000), from = (page - 1) * size;
+  const apps = await SB.restPage('teacher_applications?select=*&order=created_at.desc', from, from + size - 1);
+  const tch = await SB.restPage('profiles?role=eq.teacher&select=id,full_name,email,created_at&order=created_at.desc', 0, 99);
+  if (!apps || !tch) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
+  /* which account (if any) sent each application, so the admin can see who would become a teacher */
+  const ids = [...new Set(apps.rows.map(a => a.user_id).filter(x => UUID.test(x || '')))];
+  const acc = ids.length ? await SB.rest('profiles?id=in.(' + ids.join(',') + ')&select=id,email,role') : [];
+  if (acc === null) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
+  const accOf = a => { const p = acc.find(x => x.id === a.user_id); return p ? { email: p.email || '', role: p.role } : null; };
+  res.status(200).json({
+    ok: true, page, size,
+    applications: { total: apps.total, rows: apps.rows.map(a => ({ account: accOf(a), id: a.id, ref: a.ref, name: a.full_name, phone: a.phone, email: a.email, district: a.district, institution: a.institution, dept: a.dept, status: a.status, year: a.year, subjects: a.subjects || [], programs: a.programs || [], formats: a.formats || [], experience: a.experience_years, video: a.video_url, bio: a.bio, referral: a.referral, review: a.review_status, at: a.created_at, files: (a.files || []).map(f => ({ key: f.key, name: f.name, size: f.size, path: f.path })) })) },
+    teachers: { total: tch.total, rows: tch.rows.map(t => ({ id: t.id, name: t.full_name || '', email: t.email || '', joined: t.created_at })) },
+  });
+};

@@ -145,6 +145,8 @@
   const schedule = c => c.days.map(d => L(DAYS[d])).join(' · ') + ' · ' + L(c.time);
 
   const fmtTag = c => c.formats[0] === 'one' ? `<span class="tag tag-one">${t('fmt_tag_one')}</span>` : `<span class="tag tag-grp">${esc(ctName(c.formats[0]))}</span>`;
+  /* order summary picture: the course's own thumbnail, otherwise the same artwork the course card uses */
+  const ckImg = c => (c.thumb ? `<img class="cc-thumb" src="${c.thumb}" alt="">` : courseArt(c.program));
   function courseCard(c) {
     const tc = byId(TEACHERS, c.teacher), pr = pricingFor(c), prog = byId(PROGRAMS, c.program), sub = byId(SUBJECTS, c.subject);
     const gf = c.formats.find(f => f !== 'one'), g = gf ? pr[gf] : null, one = c.formats.includes('one') ? pr.one : null;
@@ -211,7 +213,9 @@
 
   /* logged-in (Supabase) user: name + Log out instead of "Log in" */
   const authUser = () => (window.CHAUTH && CHAUTH.user) || null;
-  const authNav = act => { const u = authUser(); return u ? `<a class="btn btn-o btn-sm" href="#s-home" title="${esc(u.email)}">${esc((u.name || u.email || '').split(' ')[0])}</a><button class="btn btn-o btn-sm" type="button" data-act="logout">${lang === 'bn' ? 'লগআউট' : 'Log out'}</button>` : `<a class="btn btn-o btn-sm" href="#login"${act('login')}>${t('login')}</a>`; };
+  const homeHash = () => (window.CHAUTH && CHAUTH.home ? CHAUTH.home() : '#s-home');
+  const roleReady = () => !window.CHAUTH || !CHAUTH.user || CHAUTH.roleLoaded;
+  const authNav = act => { const u = authUser(); return u ? `<a class="btn btn-o btn-sm" href="${homeHash()}" title="${esc(u.email)}">${esc((u.name || u.email || '').split(' ')[0])}</a><button class="btn btn-o btn-sm" type="button" data-act="logout">${lang === 'bn' ? 'লগআউট' : 'Log out'}</button>` : `<a class="btn btn-o btn-sm" href="#login"${act('login')}>${t('login')}</a>`; };
   /* checkout: prefill name/email for logged-in users (never overwrites what the user already typed) */
   function prefillAuth() { const u = authUser(); if (!u) return; [['en_name', u.name], ['en_email', u.email]].forEach(([n, v]) => { $$(`#app [name="${n}"], #modal [name="${n}"]`).forEach(el => { if (v && !el.value) el.value = v; }); }); }
   function header(r) {
@@ -238,6 +242,7 @@
       <div class="ft-top"><a class="logo" href="#home" aria-label="${esc(sname())}"><img src="${BR().logoFooter || BR().logo || 'img/logo-footer.png'}" alt="${esc(sname())}" width="800" height="240"></a><p>${t('ft_short')}</p></div>
       <nav class="ft-links" aria-label="footer">${lk('about', 'nav_about')}${lk('how-it-works', 'nav_how')}${lk('blog', 'nav_blog')}${lk('faq', 'nav_faq')}${lk('become-teacher', 'nav_become')}<a href="#institution-onboard">${lang === 'bn' ? 'ইনস্টিটিউশন হিসেবে অনবোর্ড হন' : 'Onboard as an institution'}</a>${lk('contact', 'nav_contact')}</nav>
       <nav class="ft-pol" aria-label="policies">${lk('policy-payment', 'p_payment')}${lk('policy-refund', 'p_refund')}${lk('policy-cookie', 'p_cookie')}${lk('policy-terms', 'p_terms')}${lk('policy-privacy', 'p_privacy')}</nav>
+      <div class="ft-pay"><picture><source srcset="img/pay-eps.webp" type="image/webp"><img src="img/pay-eps.png" alt="${lang === 'bn' ? 'ভিসা, মাস্টারকার্ড, বিকাশ-সহ সব মাধ্যমে পেমেন্ট করুন — EPS দ্বারা যাচাইকৃত' : 'Pay with Visa, Mastercard, mobile wallets and more. Verified by EPS (Easy Payment System)'}" width="1600" height="284" loading="lazy"></picture></div>
       <div class="ft-bot"><span>${BR().copyright ? esc(BR().copyright) : `© ${num(2026)} ${esc(sname())} · ${t('ft_rights')}`}</span></div>
     </div>`;
   }
@@ -297,10 +302,10 @@
   let slide = 0, timer = null;
 
   const SART = {
-    bangla: ['#FF8A5B', '#FFD6A5', '<path d="M40 150 L120 128 L200 150 L200 70 L120 48 L40 70Z" fill="#fff" opacity=".95"/><path d="M120 48 V128" stroke="#E8590C" stroke-width="3"/><text x="78" y="112" font-size="44" font-weight="800" fill="#E8590C" text-anchor="middle" font-family="sans-serif">অ</text><text x="162" y="112" font-size="44" font-weight="800" fill="#8C52FF" text-anchor="middle" font-family="sans-serif">আ</text>'],
-    english: ['#5B8CFF', '#C7D9FF', '<rect x="48" y="44" width="144" height="96" rx="12" fill="#fff" opacity=".95"/><text x="96" y="112" font-size="52" font-weight="800" fill="#2F5BE0" text-anchor="middle" font-family="Georgia,serif">A</text><text x="146" y="112" font-size="40" font-weight="700" fill="#8C52FF" text-anchor="middle" font-family="Georgia,serif">a</text><path d="M168 36 L196 64 L176 74 L158 56Z" fill="#FFC53D"/><path d="M158 56 L176 74 L152 80Z" fill="#0E0B16"/>'],
+    bangla: ['#FF8A5B', '#FFD6A5', '<path d="M40 150 L120 128 L200 150 L200 70 L120 48 L40 70Z" fill="#fff" opacity=".95"/><path d="M120 48 V128" stroke="#E8590C" stroke-width="3"/><text x="78" y="112" font-size="44" font-weight="600" fill="#E8590C" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">অ</text><text x="162" y="112" font-size="44" font-weight="600" fill="#8C52FF" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">আ</text>'],
+    english: ['#5B8CFF', '#C7D9FF', '<rect x="48" y="44" width="144" height="96" rx="12" fill="#fff" opacity=".95"/><text x="96" y="112" font-size="52" font-weight="600" fill="#2F5BE0" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">A</text><text x="146" y="112" font-size="40" font-weight="600" fill="#8C52FF" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">a</text><path d="M168 36 L196 64 L176 74 L158 56Z" fill="#FFC53D"/><path d="M158 56 L176 74 L152 80Z" fill="#0E0B16"/>'],
     gk: ['#22B8A0', '#BFF2E8', '<circle cx="120" cy="92" r="52" fill="#fff" opacity=".95"/><ellipse cx="120" cy="92" rx="22" ry="52" fill="none" stroke="#12907C" stroke-width="3"/><path d="M68 92 H172 M76 66 H164 M76 118 H164" stroke="#12907C" stroke-width="3"/><path d="M96 70 q14 -8 22 4 q-6 14 -20 10z M124 100 q16 -6 22 8 q-8 14 -22 6z" fill="#34C38F"/><rect x="104" y="144" width="32" height="8" rx="4" fill="#0E0B16" opacity=".6"/>'],
-    math: ['#9B5CFF', '#DCC8FF', '<rect x="44" y="40" width="152" height="104" rx="12" fill="#fff" opacity=".95"/><text x="76" y="92" font-size="34" font-weight="800" fill="#6B34E0" text-anchor="middle" font-family="sans-serif">π</text><text x="126" y="92" font-size="30" font-weight="800" fill="#E8590C" text-anchor="middle" font-family="sans-serif">∑</text><text x="170" y="92" font-size="30" font-weight="800" fill="#12907C" text-anchor="middle" font-family="sans-serif">√x</text><text x="120" y="128" font-size="26" font-weight="700" fill="#0E0B16" text-anchor="middle" font-family="sans-serif">x² + y² = r²</text>'],
+    math: ['#9B5CFF', '#DCC8FF', '<rect x="44" y="40" width="152" height="104" rx="12" fill="#fff" opacity=".95"/><text x="76" y="92" font-size="34" font-weight="600" fill="#6B34E0" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">π</text><text x="126" y="92" font-size="30" font-weight="600" fill="#E8590C" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">∑</text><text x="170" y="92" font-size="30" font-weight="600" fill="#12907C" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">√x</text><text x="120" y="128" font-size="26" font-weight="600" fill="#0E0B16" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">x² + y² = r²</text>'],
     combined: ['#FF5BA7', '#FFD0E6', '<rect x="56" y="104" width="128" height="22" rx="5" fill="#8C52FF"/><rect x="68" y="80" width="112" height="22" rx="5" fill="#FFC53D"/><rect x="50" y="56" width="120" height="22" rx="5" fill="#22B8A0"/><rect x="62" y="132" width="116" height="20" rx="5" fill="#2F5BE0"/><path d="M110 56 l10 -22 l10 22z" fill="#fff"/><path d="M96 36 l24 -10 l24 10 l-24 10z" fill="#0E0B16"/>'],
   };
   const subjArt = id => { const a = SART[id] || SART.combined; return `<svg class="sc-art" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a[0]}"/><stop offset="1" stop-color="${a[1]}"/></linearGradient></defs><rect width="240" height="160" fill="url(#g-${id})"/><circle cx="26" cy="26" r="40" fill="#fff" opacity=".18"/><circle cx="220" cy="150" r="50" fill="#fff" opacity=".15"/>${a[2]}</svg>`; };
@@ -331,9 +336,9 @@
     const T1 = LOOK.t01, T2 = LOOK.t02, st = i => RLOOK[i % RLOOK.length];
     if (k === 's1') return `<svg viewBox="0 0 480 340" aria-hidden="true"><circle cx="400" cy="60" r="90" fill="#fff" opacity=".12"/><circle cx="60" cy="300" r="70" fill="#fff" opacity=".1"/>
       <rect x="50" y="40" width="340" height="220" rx="18" fill="#fff"/><rect x="64" y="54" width="312" height="192" rx="10" fill="#F1E9FF"/>
-      <rect x="76" y="68" width="172" height="118" rx="8" fill="#fff" stroke="#D8C6FB" stroke-width="2"/><text x="162" y="112" font-size="22" font-weight="800" fill="#6B34E0" text-anchor="middle" font-family="sans-serif">x² + y² = r²</text><path d="M104 168 L150 132 L196 168Z" fill="none" stroke="#FF8A5B" stroke-width="3"/><circle cx="222" cy="86" r="5" fill="#FFC53D"/>
-      <rect x="76" y="74" width="46" height="18" rx="9" fill="#E03131"/><circle cx="88" cy="83" r="4" fill="#fff"/><text x="97" y="87" font-size="10" font-weight="800" fill="#fff" font-family="sans-serif">LIVE</text>
-      ${avs(T1, 262, 66, 104)}<rect x="262" y="166" width="104" height="20" rx="10" fill="#8C52FF"/><text x="314" y="180" font-size="11" font-weight="700" fill="#fff" text-anchor="middle" font-family="sans-serif">Teacher</text>
+      <rect x="76" y="68" width="172" height="118" rx="8" fill="#fff" stroke="#D8C6FB" stroke-width="2"/><text x="162" y="112" font-size="22" font-weight="600" fill="#6B34E0" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">x² + y² = r²</text><path d="M104 168 L150 132 L196 168Z" fill="none" stroke="#FF8A5B" stroke-width="3"/><circle cx="222" cy="86" r="5" fill="#FFC53D"/>
+      <rect x="76" y="74" width="46" height="18" rx="9" fill="#E03131"/><circle cx="88" cy="83" r="4" fill="#fff"/><text x="97" y="87" font-size="10" font-weight="600" fill="#fff" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">LIVE</text>
+      ${avs(T1, 262, 66, 104)}<rect x="262" y="166" width="104" height="20" rx="10" fill="#8C52FF"/><text x="314" y="180" font-size="11" font-weight="600" fill="#fff" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">Teacher</text>
       ${[0, 1, 2, 3].map(i => `<rect x="${76 + i * 74}" y="196" width="64" height="42" rx="8" fill="#fff" stroke="#D8C6FB" stroke-width="2"/>${avs(st(i + 1), 86 + i * 74, 198, 38)}`).join('')}
       <rect x="196" y="260" width="48" height="16" fill="#E8DEFF"/><rect x="150" y="274" width="140" height="12" rx="6" fill="#fff" opacity=".9"/>
       <g transform="translate(372 34)"><rect width="84" height="54" rx="16" fill="#fff"/><path d="M18 54 L10 72 L36 54Z" fill="#fff"/><circle cx="24" cy="27" r="5" fill="#8C52FF"/><circle cx="42" cy="27" r="5" fill="#8C52FF"/><circle cx="60" cy="27" r="5" fill="#8C52FF"/></g>
@@ -341,17 +346,17 @@
       <path d="M430 150 l6 14 l15 2 l-11 10 l3 15 l-13 -8 l-13 8 l3 -15 l-11 -10 l15 -2z" fill="#FFC53D"/></svg>`;
     if (k === 's2') return `<svg viewBox="0 0 480 340" aria-hidden="true"><circle cx="420" cy="50" r="80" fill="#8C52FF" opacity=".25"/>
       <rect x="24" y="30" width="340" height="250" rx="22" fill="#1E1638" stroke="#4A3B7A" stroke-width="2"/>
-      <rect x="40" y="46" width="176" height="146" rx="12" fill="#EFE7FF"/>${avs(T2, 78, 52, 100)}<rect x="52" y="160" width="76" height="22" rx="11" fill="#8C52FF"/><text x="90" y="175" font-size="11" font-weight="700" fill="#fff" text-anchor="middle" font-family="sans-serif">Teacher</text><circle cx="196" cy="62" r="8" fill="#E03131"/>
+      <rect x="40" y="46" width="176" height="146" rx="12" fill="#EFE7FF"/>${avs(T2, 78, 52, 100)}<rect x="52" y="160" width="76" height="22" rx="11" fill="#8C52FF"/><text x="90" y="175" font-size="11" font-weight="600" fill="#fff" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">Teacher</text><circle cx="196" cy="62" r="8" fill="#E03131"/>
       ${[0, 1].map(c => [0, 1, 2].map(r => `<rect x="${228 + c * 62}" y="${46 + r * 50}" width="56" height="44" rx="9" fill="#2A2050" stroke="#4A3B7A"/>${avs(st(c * 3 + r + 2), 232 + c * 62, 46 + r * 50 + 2, 40)}`).join('')).join('')}
       <rect x="40" y="200" width="76" height="46" rx="9" fill="#2A2050" stroke="#4A3B7A"/>${avs(st(7), 56, 202, 42)}
       ${[0, 1, 2].map(i => `<circle cx="${160 + i * 40}" cy="256" r="13" fill="${i === 2 ? '#E03131' : '#3B2F5C'}"/>`).join('')}<rect x="232" y="206" width="120" height="40" rx="9" fill="#2A2050"/><path d="M244 226 h20 m6 0 h20 m6 0 h20" stroke="#8C52FF" stroke-width="5" stroke-linecap="round"/>
-      <rect x="290" y="8" width="96" height="36" rx="18" fill="#8C52FF"/><text x="338" y="32" font-size="19" font-weight="800" fill="#fff" text-anchor="middle" font-family="sans-serif">${num('1 : 7')}</text>
-      <g transform="translate(318 196)"><rect width="152" height="112" rx="18" fill="#fff"/><rect x="8" y="8" width="136" height="68" rx="10" fill="#F1E9FF"/>${avs(T1, 16, 10, 60)}${avs(st(3), 78, 10, 60)}<path d="M72 44 h10" stroke="#8C52FF" stroke-width="3" stroke-dasharray="3 3"/><rect x="40" y="84" width="72" height="22" rx="11" fill="#17102B"/><text x="76" y="100" font-size="13" font-weight="800" fill="#fff" text-anchor="middle" font-family="sans-serif">${num('1 : 1')}</text></g></svg>`;
+      <rect x="290" y="8" width="96" height="36" rx="18" fill="#8C52FF"/><text x="338" y="32" font-size="19" font-weight="600" fill="#fff" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">${num('1 : 7')}</text>
+      <g transform="translate(318 196)"><rect width="152" height="112" rx="18" fill="#fff"/><rect x="8" y="8" width="136" height="68" rx="10" fill="#F1E9FF"/>${avs(T1, 16, 10, 60)}${avs(st(3), 78, 10, 60)}<path d="M72 44 h10" stroke="#8C52FF" stroke-width="3" stroke-dasharray="3 3"/><rect x="40" y="84" width="72" height="22" rx="11" fill="#17102B"/><text x="76" y="100" font-size="13" font-weight="600" fill="#fff" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">${num('1 : 1')}</text></g></svg>`;
     return `<svg viewBox="0 0 480 340" aria-hidden="true"><defs><clipPath id="cl3"><rect x="60" y="30" width="330" height="250" rx="26"/></clipPath></defs><circle cx="420" cy="70" r="70" fill="#8C52FF" opacity=".15"/><circle cx="40" cy="290" r="60" fill="#8C52FF" opacity=".12"/>
       <rect x="52" y="38" width="330" height="250" rx="26" fill="#8C52FF" opacity=".25"/><g clip-path="url(#cl3)"><svg x="60" y="30" width="330" height="250" viewBox="0 0 320 260" preserveAspectRatio="xMidYMid slice">${PSCENE.cadet()}</svg></g>
       <circle cx="108" cy="236" r="62" fill="#fff"/>${avs(st(3), 52, 180, 112)}<path d="M62 190 l46 -20 l46 20 l-46 20z" fill="#17102B"/><path d="M82 200 v14 q26 14 52 0 v-14" fill="none" stroke="#17102B" stroke-width="5"/><path d="M154 190 v26" stroke="#FFC53D" stroke-width="3"/>
       <g transform="translate(372 176)"><path d="M-14 -4 L-22 40 L0 30 L22 40 L14 -4Z" fill="#E03131"/><circle r="34" fill="#FFC53D" stroke="#F2A900" stroke-width="5"/><path d="M0 -18 l6 13 l14 2 l-10 10 l3 14 l-13 -7 l-13 7 l3 -14 l-10 -10 l14 -2z" fill="#fff"/></g>
-      <g transform="translate(366 20) rotate(8)"><rect width="84" height="104" rx="8" fill="#fff" stroke="#D8C6FB" stroke-width="2"/><text x="42" y="56" font-size="34" font-weight="800" fill="#E03131" text-anchor="middle" font-family="sans-serif">A+</text><path d="M14 74 h56 M14 86 h40" stroke="#D8C6FB" stroke-width="4" stroke-linecap="round"/></g>
+      <g transform="translate(366 20) rotate(8)"><rect width="84" height="104" rx="8" fill="#fff" stroke="#D8C6FB" stroke-width="2"/><text x="42" y="56" font-size="34" font-weight="600" fill="#E03131" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">A+</text><path d="M14 74 h56 M14 86 h40" stroke="#D8C6FB" stroke-width="4" stroke-linecap="round"/></g>
       <g transform="translate(190 292) rotate(-8)"><rect width="110" height="14" rx="3" fill="#FFC53D"/><path d="M110 0 l16 7 l-16 7z" fill="#F2D9B8"/><rect x="-10" width="10" height="14" rx="3" fill="#E03131"/></g></svg>`;
   };
 
@@ -399,11 +404,13 @@
         <div class="row">${fld({ name: 'en_name', label: t('f_name'), req: true, auto: 'name' })}${fld({ name: 'en_phone', label: t('f_phone'), req: true, type: 'tel', ph: '01XXXXXXXXX', auto: 'tel' })}</div>
         <div class="row">${fld({ name: 'en_email', label: t('f_email'), type: 'email', auto: 'email' })}${fld({ name: 'en_ref', label: t('f_ref'), ph: 'CHAATRO-XXXX' })}</div>
         <h3 class="fs-t">${t('ck_pay')}</h3>
-        <fieldset class="co-g pays"><label class="opt on"><input type="radio" name="bpay" value="cash" checked><span><b>${t('ck_cash')}</b><small>${t('ck_cash_d')}</small></span></label></fieldset>
-        <p class="paynote ok">${ic('check')}${t('ck_cash_note')}</p>
-        <button class="btn btn-p btn-lg btn-block" type="submit">${t('ck_place')}${ic('arrow')}</button></form>
-        <aside class="checkout"><h3>${t('ck_summary')}</h3><div class="ck-c" style="--cc:${progColor(k.cs[0].program)}"><span class="ck-code">${t('bd_tag')}</span><span><b>${esc(L(b.title))}</b><small>${num(k.cs.length)} ${t('bd_n')}</small></span></div>
-          <ul class="ck-l">${k.cs.map(c => `<li><span>${esc(L(c.title))}</span><b>${money(pricingFor(c)[c.formats[0]].fullD)}</b></li>`).join('')}</ul>
+        ${payBox()}
+        <small class="err" id="e-pay" role="alert"></small>
+        <button class="btn btn-p btn-lg btn-block" type="submit">${lang === 'bn' ? 'এখনই পেমেন্ট করুন' : 'Pay Now'}${ic('arrow')}</button>
+        <div id="pay-note" aria-live="polite">${bpayNote()}</div>
+      </form>
+        <aside class="checkout"><h3>${t('ck_summary')}</h3><div class="ck-c" style="--cc:${progColor(k.cs[0].program)}"><span><b>${esc(L(b.title))}</b><small>${t('bd_tag')} · ${num(k.cs.length)} ${t('bd_n')}</small></span></div>
+          <ul class="ck-l ck-courses">${k.cs.map(c => `<li><i class="ck-mini" style="--cc:${progColor(c.program)}">${c.thumb ? ckImg(c) : subjArt(c.subject)}</i><span>${esc(L(c.title))}</span><b>${money(pricingFor(c)[c.formats[0]].fullD)}</b></li>`).join('')}</ul>
           <dl class="sum"><div><dt>${t('bd_sep')}</dt><dd><s class="pr-old">${money(k.total)}</s></dd></div><div class="ok"><dt>${t('bd_disc')}</dt><dd class="pr-off">− ${money(k.save)}</dd></div>${k.cut ? `<div class="ok"><dt>${t('sum_cp')}</dt><dd class="pr-off">− ${money(k.cut)}</dd></div>` : ''}<div class="tot"><dt>${t('sum_total')}</dt><dd class="pr-new">${money(k.final)}</dd></div></dl>${cpn}
           <a class="btn btn-o btn-block" href="#bundle-${b.id}">${t('ck_change')}</a></aside></div>`);
   }
@@ -595,7 +602,7 @@
       </div>
       <aside class="cd-side"><div class="checkout" id="checkout">${checkoutCard(c)}</div></aside>
     </div>
-    <div class="mbar"><div><small>${planLabel(k.opt)}</small><b id="mbar-p">${money(k.now)}</b></div><button class="btn btn-p" data-act="scroll-co">${t(c.formats[0] === 'one' ? 'enroll_one' : 'enroll_grp')}</button></div>`;
+    <div class="mbar"><div><small>${planLabel(k.opt)}</small><b id="mbar-p">${money(k.now)}</b></div><button class="btn btn-p" data-act="enroll">${t(c.formats[0] === 'one' ? 'enroll_one' : 'enroll_grp')}</button></div>`;
   }
 
   function refreshCheckout() {
@@ -855,9 +862,9 @@
   /* ---------- blog ---------- */
   /* ব্লগ থাম্বনেইল */
   const BART = {
-    b1: () => ['#7A3FF0', '#C7A8FF', `<rect x="70" y="34" width="190" height="130" rx="14" fill="#fff"/><rect x="70" y="34" width="190" height="28" rx="14" fill="#E03131"/><rect x="70" y="48" width="190" height="14" fill="#E03131"/><g font-family="sans-serif" font-weight="800" font-size="13" text-anchor="middle">${[['বা', '#FF8A5B'], ['En', '#2F5BE0'], ['∑', '#8C52FF'], ['GK', '#22B8A0']].map((x, i) => `<rect x="${82 + (i % 2) * 88}" y="${72 + Math.floor(i / 2) * 42}" width="80" height="34" rx="8" fill="${x[1]}"/><text x="${122 + (i % 2) * 88}" y="${94 + Math.floor(i / 2) * 42}" fill="#fff">${x[0]}</text>`).join('')}</g><circle cx="108" cy="34" r="5" fill="#fff"/><circle cx="222" cy="34" r="5" fill="#fff"/><g transform="translate(300 96)"><circle r="40" fill="#fff"/><circle r="34" fill="#FFF6D8" stroke="#FFC53D" stroke-width="5"/><path d="M0 -22 V0 L16 10" stroke="#17102B" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="-26" cy="-38" r="10" fill="#FFC53D"/><circle cx="26" cy="-38" r="10" fill="#FFC53D"/></g><g transform="translate(40 150) rotate(-35)"><rect width="90" height="12" rx="3" fill="#FFC53D"/><path d="M90 0 l16 6 l-16 6z" fill="#F2D9B8"/><rect x="-10" width="10" height="12" rx="3" fill="#E03131"/></g>`],
-    b2: () => ['#2F5BE0', '#A9C4FF', `<rect x="72" y="26" width="150" height="150" rx="10" fill="#fff"/><path d="M88 54 h118 M88 74 h118 M88 94 h90 M88 114 h118 M88 134 h70" stroke="#D3DEFB" stroke-width="5" stroke-linecap="round"/><g fill="none" stroke="#22B8A0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M92 50 l6 6 l10 -12"/><path d="M92 90 l6 6 l10 -12"/></g><path d="M94 112 l12 12 M106 112 l-12 12" stroke="#E03131" stroke-width="5" stroke-linecap="round"/><circle cx="196" cy="132" r="22" fill="#FFC53D"/><text x="196" y="140" font-size="22" font-weight="800" fill="#17102B" text-anchor="middle" font-family="sans-serif">A+</text><g transform="translate(300 100)"><rect x="-8" y="-62" width="16" height="12" rx="3" fill="#17102B"/><circle r="44" fill="#fff"/><circle r="36" fill="#EAF0FF" stroke="#2F5BE0" stroke-width="5"/><path d="M0 -26 V0 L18 12" stroke="#E03131" stroke-width="4" fill="none" stroke-linecap="round"/><g stroke="#2F5BE0" stroke-width="3">${[0, 90, 180, 270].map(a => `<path d="M0 -36 V-30" transform="rotate(${a})"/>`).join('')}</g></g>`],
-    b3: () => ['#6B34E0', '#E0CCFF', `<rect x="24" y="30" width="160" height="140" rx="16" fill="#fff"/><rect x="216" y="30" width="160" height="140" rx="16" fill="#fff"/>${avs(LOOK.t02, 44, 44, 58)}${avs(RLOOK[3], 102, 90, 58)}<path d="M80 86 l30 20" stroke="#8C52FF" stroke-width="3" stroke-dasharray="4 4"/><text x="104" y="158" font-size="16" font-weight="800" fill="#6B34E0" text-anchor="middle" font-family="sans-serif">${num('1 : 1')}</text>${avs(LOOK.t01, 270, 40, 54)}${[0, 1, 2, 3, 4, 5].map(i => avs(RLOOK[i + 1], 228 + (i % 3) * 46, 94 + Math.floor(i / 3) * 30, 34)).join('')}<text x="296" y="168" font-size="16" font-weight="800" fill="#6B34E0" text-anchor="middle" font-family="sans-serif">${num('1 : 7')}</text><circle cx="200" cy="100" r="18" fill="#17102B"/><text x="200" y="106" font-size="14" font-weight="800" fill="#fff" text-anchor="middle" font-family="sans-serif">vs</text>`],
+    b1: () => ['#7A3FF0', '#C7A8FF', `<rect x="70" y="34" width="190" height="130" rx="14" fill="#fff"/><rect x="70" y="34" width="190" height="28" rx="14" fill="#E03131"/><rect x="70" y="48" width="190" height="14" fill="#E03131"/><g font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif" font-weight="600" font-size="13" text-anchor="middle">${[['বা', '#FF8A5B'], ['En', '#2F5BE0'], ['∑', '#8C52FF'], ['GK', '#22B8A0']].map((x, i) => `<rect x="${82 + (i % 2) * 88}" y="${72 + Math.floor(i / 2) * 42}" width="80" height="34" rx="8" fill="${x[1]}"/><text x="${122 + (i % 2) * 88}" y="${94 + Math.floor(i / 2) * 42}" fill="#fff">${x[0]}</text>`).join('')}</g><circle cx="108" cy="34" r="5" fill="#fff"/><circle cx="222" cy="34" r="5" fill="#fff"/><g transform="translate(300 96)"><circle r="40" fill="#fff"/><circle r="34" fill="#FFF6D8" stroke="#FFC53D" stroke-width="5"/><path d="M0 -22 V0 L16 10" stroke="#17102B" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="-26" cy="-38" r="10" fill="#FFC53D"/><circle cx="26" cy="-38" r="10" fill="#FFC53D"/></g><g transform="translate(40 150) rotate(-35)"><rect width="90" height="12" rx="3" fill="#FFC53D"/><path d="M90 0 l16 6 l-16 6z" fill="#F2D9B8"/><rect x="-10" width="10" height="12" rx="3" fill="#E03131"/></g>`],
+    b2: () => ['#2F5BE0', '#A9C4FF', `<rect x="72" y="26" width="150" height="150" rx="10" fill="#fff"/><path d="M88 54 h118 M88 74 h118 M88 94 h90 M88 114 h118 M88 134 h70" stroke="#D3DEFB" stroke-width="5" stroke-linecap="round"/><g fill="none" stroke="#22B8A0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M92 50 l6 6 l10 -12"/><path d="M92 90 l6 6 l10 -12"/></g><path d="M94 112 l12 12 M106 112 l-12 12" stroke="#E03131" stroke-width="5" stroke-linecap="round"/><circle cx="196" cy="132" r="22" fill="#FFC53D"/><text x="196" y="140" font-size="22" font-weight="600" fill="#17102B" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">A+</text><g transform="translate(300 100)"><rect x="-8" y="-62" width="16" height="12" rx="3" fill="#17102B"/><circle r="44" fill="#fff"/><circle r="36" fill="#EAF0FF" stroke="#2F5BE0" stroke-width="5"/><path d="M0 -26 V0 L18 12" stroke="#E03131" stroke-width="4" fill="none" stroke-linecap="round"/><g stroke="#2F5BE0" stroke-width="3">${[0, 90, 180, 270].map(a => `<path d="M0 -36 V-30" transform="rotate(${a})"/>`).join('')}</g></g>`],
+    b3: () => ['#6B34E0', '#E0CCFF', `<rect x="24" y="30" width="160" height="140" rx="16" fill="#fff"/><rect x="216" y="30" width="160" height="140" rx="16" fill="#fff"/>${avs(LOOK.t02, 44, 44, 58)}${avs(RLOOK[3], 102, 90, 58)}<path d="M80 86 l30 20" stroke="#8C52FF" stroke-width="3" stroke-dasharray="4 4"/><text x="104" y="158" font-size="16" font-weight="600" fill="#6B34E0" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">${num('1 : 1')}</text>${avs(LOOK.t01, 270, 40, 54)}${[0, 1, 2, 3, 4, 5].map(i => avs(RLOOK[i + 1], 228 + (i % 3) * 46, 94 + Math.floor(i / 3) * 30, 34)).join('')}<text x="296" y="168" font-size="16" font-weight="600" fill="#6B34E0" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">${num('1 : 7')}</text><circle cx="200" cy="100" r="18" fill="#17102B"/><text x="200" y="106" font-size="14" font-weight="600" fill="#fff" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">vs</text>`],
     b4: () => ['#12907C', '#BFF2E8', `<rect x="40" y="150" width="320" height="14" rx="7" fill="#fff" opacity=".9"/><rect x="100" y="52" width="150" height="96" rx="10" fill="#fff"/><rect x="110" y="62" width="130" height="76" rx="6" fill="#E3FBF5"/>${avs(LOOK.t06, 150, 66, 60)}<rect x="124" y="124" width="26" height="8" rx="4" fill="#22B8A0"/><rect x="60" y="148" width="210" height="6" fill="#fff"/><path d="M85 148 h180 l10 -4 h-200z" fill="#E3FBF5"/><g transform="translate(96 40)"><path d="M0 40 a30 30 0 0 1 60 0" fill="none" stroke="#17102B" stroke-width="7" stroke-linecap="round" transform="translate(24 -28) scale(.85)"/><rect x="14" y="-6" width="14" height="22" rx="6" fill="#17102B" transform="translate(4 0)"/><rect x="82" y="-6" width="14" height="22" rx="6" fill="#17102B"/></g><g transform="translate(300 86)"><rect width="46" height="82" rx="8" fill="#17102B"/><rect x="4" y="8" width="38" height="62" rx="3" fill="#fff"/><circle cx="23" cy="34" r="14" fill="#FFE3E3"/><path d="M13 44 L33 24" stroke="#E03131" stroke-width="4" stroke-linecap="round"/><path d="M17 26 a8 8 0 0 1 12 0 M15 38 h16" stroke="#E03131" stroke-width="3" fill="none"/></g><g transform="translate(46 100)"><path d="M0 50 q-8 -34 12 -40 q6 -22 22 -4 q22 -2 14 24 q4 14 -8 20z" fill="#34C38F"/><rect x="8" y="50" width="34" height="28" rx="5" fill="#FF8A5B"/></g>`],
     b5: () => ['#E8590C', '#FFD9B8', `<rect x="94" y="22" width="150" height="156" rx="10" fill="#fff"/><rect x="94" y="22" width="16" height="156" rx="6" fill="#E8590C"/><g stroke="#F2D9C4" stroke-width="3">${[48, 78, 108, 138].map(y => `<path d="M122 ${y} H230"/>`).join('')}</g><path d="M126 52 l14 14 M140 52 l-14 14" stroke="#E03131" stroke-width="5" stroke-linecap="round"/><path d="M152 59 h60" stroke="#E03131" stroke-width="3" opacity=".5"/><path d="M126 112 l9 9 l17 -19" stroke="#22B8A0" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M164 112 h50" stroke="#22B8A0" stroke-width="3" opacity=".6"/><g transform="translate(292 70)"><circle r="40" fill="#FFF6D8" stroke="#FFC53D" stroke-width="5"/><path d="M-12 14 h24 M-9 24 h18" stroke="#17102B" stroke-width="4" stroke-linecap="round"/><path d="M-14 8 q-12 -22 14 -30 q26 8 14 30z" fill="#FFC53D"/><g stroke="#FFC53D" stroke-width="4" stroke-linecap="round"><path d="M0 -56 v-10 M42 -40 l8 -6 M-42 -40 l-8 -6"/></g></g><g transform="translate(40 150) rotate(-30)"><rect width="84" height="12" rx="3" fill="#2F5BE0"/><path d="M84 0 l15 6 l-15 6z" fill="#F2D9B8"/><rect x="-14" width="14" height="12" rx="3" fill="#FF8FB1"/></g>`],
   };
@@ -888,7 +895,7 @@
   function payNote() {
     if (payClosed()) return `<p class="paynote bad">${ic('close')}${closedMsg()}</p>`;
     if (CO.pay === 'online' && epsOn()) return `<p class="paynote ok">${ic('check')}${lang === 'bn' ? 'পেমেন্ট সম্পন্ন করতে আপনাকে EPS-এর নিরাপদ পেজে নিয়ে যাওয়া হবে।' : 'You will be taken to the secure EPS page to complete the payment.'}</p>`;
-    return CO.pay === 'cash' ? `<p class="paynote ok">${ic('check')}${t('ck_cash_note')}</p>` : `<p class="paynote bad">${ic('close')}${t('ck_online_err')}</p>`;
+    return `<p class="paynote bad">${ic('close')}${t('ck_online_err')}</p>`;
   }
 
   /* ---------- EPS অনলাইন পেমেন্ট ---------- */
@@ -907,8 +914,32 @@
     try {
       const r = await fetch('/api/eps/init', { method: 'POST', headers: await epsHeaders(), body: JSON.stringify({ kind: 'course', cid: c.id, fmt: CO.fmt, plan: k.opt.key, code: couponFor(c, CO.code) ? CO.code : '', orderId: oid, name: nm, phone: ph, email: em, product: L(c.title) }) });
       const d = await r.json().catch(() => ({}));
-      if (!d.ok) throw new Error(d.code === 'NOT_CONFIGURED' ? (lang === 'bn' ? 'অনলাইন পেমেন্ট এখনও সম্পূর্ণ চালু হয়নি। অনুগ্রহ করে ক্যাশ পেমেন্ট বেছে নিন।' : 'Online payment is not fully set up yet. Please choose cash payment.') : (d.error || 'Payment could not start'));
+      if (!d.ok) throw new Error(d.code === 'NOT_CONFIGURED' ? (lang === 'bn' ? 'অনলাইন পেমেন্ট এখনও সম্পূর্ণ চালু হয়নি। অনুগ্রহ করে একটু পরে আবার চেষ্টা করুন।' : 'Online payment is not fully set up yet. Please try again later.') : (d.error || 'Payment could not start'));
       try { localStorage.setItem(PEND, JSON.stringify({ txn: d.txn, cid: c.id, fmt: CO.fmt, pref: CO.pref || '', amount: k.now, oid, name: nm, phone: ph, email: em, at: Date.now() })); } catch (e) {}
+      location.href = d.redirectUrl;
+    } catch (e) { er.textContent = e.message; btn.disabled = false; btn.innerHTML = lbl; }
+  }
+  /* payment methods and the EPS image: information only, nothing to select */
+  const payBox = () => `<div class="pay-one"><b>${lang === 'bn' ? 'অনলাইন পেমেন্ট (EPS)' : 'Online payment (EPS)'}</b><span>${lang === 'bn' ? 'যেসব মাধ্যমে পেমেন্ট করতে পারবেন:' : 'You can pay with:'}</span>
+          <ul class="pay-chips" aria-label="${lang === 'bn' ? 'পেমেন্ট মাধ্যম' : 'Payment methods'}">${(lang === 'bn' ? ['ভিসা কার্ড', 'মাস্টারকার্ড', 'বিকাশ', 'নগদ', 'উপায়', 'রকেট'] : ['Visa', 'Mastercard', 'bKash', 'Nagad', 'Upay', 'Rocket']).map(x => `<li>${x}</li>`).join('')}</ul>
+          <picture><source srcset="img/pay-info.webp" type="image/webp"><img class="pay-img" src="img/pay-info.png" alt="${lang === 'bn' ? 'EPS ইজি পেমেন্ট সিস্টেম' : 'EPS Easy Payment System'}" width="998" height="231"></picture></div>`;
+  function bpayNote() {
+    if (payClosed()) return `<p class="paynote bad">${ic('close')}${closedMsg()}</p>`;
+    if (epsOn()) return `<p class="paynote ok">${ic('check')}${lang === 'bn' ? 'পেমেন্ট সম্পন্ন করতে আপনাকে EPS-এর নিরাপদ পেজে নিয়ে যাওয়া হবে। কোর্সগুলো “আমার কোর্স”-এ দেখতে পেমেন্টের আগে Google দিয়ে লগইন করুন।' : 'You will be taken to the secure EPS page to complete the payment. To see the courses in “My courses”, log in with Google before you pay.'}</p>`;
+    return `<p class="paynote bad">${ic('close')}${t('ck_online_err')}</p>`;
+  }
+  async function startBundleEps(f) {
+    const b = byId(BUNDLES, f.dataset.id), k = bdFinal(b), btn = f.querySelector('button[type=submit]'), er = $('#e-pay'), oid = 'CHT-' + String(100000 + Math.floor(Math.random() * 899999));
+    const nm = fv(f, 'en_name'), ph = fv(f, 'en_phone'), em = fv(f, 'en_email');
+    er.textContent = ''; btn.disabled = true; const lbl = btn.innerHTML; btn.textContent = lang === 'bn' ? 'EPS-এ নেওয়া হচ্ছে…' : 'Redirecting to EPS…';
+    try {
+      const h = await epsHeaders(), member = !!h.Authorization;
+      /* the page shows a logged-in user but there is no session token: do not silently pay as a guest */
+      if (!member && authUser()) throw new Error(lang === 'bn' ? 'আপনার লগইন সেশন শেষ হয়েছে। অনুগ্রহ করে আবার লগইন করুন।' : 'Your login session has expired. Please log in again.');
+      const r = await fetch('/api/eps/init', { method: 'POST', headers: h, body: JSON.stringify({ kind: 'bundle', bid: b.id, code: k.cp ? BCO.code : '', orderId: oid, name: nm, phone: ph, email: em, product: L(b.title) }) });
+      const d = await r.json().catch(() => ({}));
+      if (!d.ok) throw new Error(d.code === 'NOT_CONFIGURED' ? (lang === 'bn' ? 'অনলাইন পেমেন্ট এখনও সম্পূর্ণ চালু হয়নি। অনুগ্রহ করে একটু পরে আবার চেষ্টা করুন।' : 'Online payment is not fully set up yet. Please try again later.') : (d.error || 'Payment could not start'));
+      try { localStorage.setItem(PEND, JSON.stringify({ kind: 'bundle', txn: d.txn, bid: b.id, member, amount: k.final, oid, name: nm, phone: ph, email: em, at: Date.now() })); } catch (e) {}
       location.href = d.redirectUrl;
     } catch (e) { er.textContent = e.message; btn.disabled = false; btn.innerHTML = lbl; }
   }
@@ -932,9 +963,16 @@
         return;
       }
       if (pend && pend.txn === txn && pend.kind === 'p2p') {
+        show('check', lang === 'bn' ? 'পেমেন্ট সফল হয়েছে' : 'Payment successful', (lang === 'bn' ? 'P2P সেবা এখন বন্ধ আছে। সাপোর্টে যোগাযোগ করুন। লেনদেন আইডি: ' : 'P2P is closed at the moment. Please contact support. Transaction ID: ') + txn);
+        return;
+      }
+      if (pend && pend.txn === txn && pend.kind === 'bundle') {
         if (d.amount != null && Math.abs(d.amount - pend.amount) > 0.5) { show('close', lang === 'bn' ? 'পরিমাণ মেলেনি' : 'Amount mismatch', (lang === 'bn' ? 'সাপোর্টে যোগাযোগ করুন। লেনদেন আইডি: ' : 'Please contact support. Transaction ID: ') + txn); return; }
-        if (!pend.done) { try { const l = JSON.parse(localStorage.getItem('chaatro_eps_paid_p2p') || '[]'); if (!l.some(x => x.txn === txn)) l.push({ txn, pid: pend.pid, amount: pend.amount, snap: pend.snap, date: new Date().toISOString().slice(0, 10) }); localStorage.setItem('chaatro_eps_paid_p2p', JSON.stringify(l)); pend.done = true; localStorage.setItem(PEND, JSON.stringify(pend)); } catch (e) {} }
-        show('check', lang === 'bn' ? 'পেমেন্ট সফল হয়েছে' : 'Payment successful', (lang === 'bn' ? 'আপনি এখন টিচারের সঙ্গে P2P ক্লাসে যুক্ত। লেনদেন আইডি: ' : 'You are now enrolled in the P2P class. Transaction ID: ') + txn, `<div class="btns"><a class="btn btn-p" href="#s-p2p">${lang === 'bn' ? 'আমার P2P দেখুন' : 'View my P2P'}</a></div>`);
+        const b = byId(BUNDLES, pend.bid);
+        if (b) LASTRC = { heading: t('rc_title'), no: pend.oid, date: new Date().toISOString().slice(0, 10), lines: [[t('f_name'), pend.name], [t('f_phone'), pend.phone], [t('f_email'), pend.email]].filter(x => x[1]).concat([[t('bd_tag'), L(b.title)]], bundleCourses(b).map(x => [t('nav_courses'), L(x.title)]), [[t('rc_method'), 'EPS'], ['EPS Transaction ID', txn]]), amount: money(pend.amount), status: lang === 'bn' ? 'পরিশোধিত' : 'Paid', note: t('rc_note') };
+        const msg = pend.member ? (lang === 'bn' ? 'ধন্যবাদ! বান্ডেলের কোর্সগুলো “আমার কোর্স”-এ যুক্ত হয়েছে। লেনদেন আইডি: ' : 'Thank you! The bundle courses are now in “My courses”. Transaction ID: ') : (lang === 'bn' ? 'ধন্যবাদ! আপনি লগইন ছাড়া পেমেন্ট করেছেন, তাই কোর্সগুলো “আমার কোর্স”-এ নিজে থেকে দেখাবে না। লেনদেন আইডি রেখে সাপোর্টে যোগাযোগ করুন: ' : 'Thank you! You paid without logging in, so the courses will not appear in “My courses” automatically. Keep this transaction ID and contact support: ');
+        const btns = (pend.member ? `<a class="btn btn-p" href="#s-courses">${lang === 'bn' ? 'আমার কোর্স দেখুন' : 'View my courses'}</a> ` : '') + (b ? `<button type="button" class="btn btn-o" data-act="receipt">${ic('download')} ${t('rc_btn')}</button>` : '');
+        show('check', lang === 'bn' ? 'পেমেন্ট সফল হয়েছে' : 'Payment successful', msg + txn, `<div class="btns">${btns}</div>`);
         return;
       }
       const c = pend && pend.txn === txn ? byId(COURSES, pend.cid) : null;
@@ -947,14 +985,13 @@
       show('check', lang === 'bn' ? 'পেমেন্ট সফল হয়েছে' : 'Payment successful', (lang === 'bn' ? 'ধন্যবাদ! আপনার এনরোলমেন্ট নিশ্চিত হয়েছে। লেনদেন আইডি: ' : 'Thank you! Your enrolment is confirmed. Transaction ID: ') + txn, LASTRC && pend && pend.txn === txn ? `<div class="btns"><button type="button" class="btn btn-p" data-act="receipt">${ic('download')} ${t('rc_btn')}</button></div>` : '');
     } else if (d.status === 'CANCEL') show('close', lang === 'bn' ? 'পেমেন্ট বাতিল করা হয়েছে' : 'Payment cancelled', lang === 'bn' ? 'আপনার কোনো টাকা কাটা হয়নি।' : 'You have not been charged.');
     else if (d.status === 'PENDING') show('clock', lang === 'bn' ? 'পেমেন্ট প্রক্রিয়াধীন' : 'Payment pending', (lang === 'bn' ? 'কিছুক্ষণ পর আবার দেখুন। লেনদেন আইডি: ' : 'Please check again shortly. Transaction ID: ') + txn);
-    else show('close', lang === 'bn' ? 'পেমেন্ট ব্যর্থ হয়েছে' : 'Payment failed', lang === 'bn' ? 'আবার চেষ্টা করুন বা ক্যাশ পেমেন্ট বেছে নিন।' : 'Please try again or choose cash payment.');
+    else show('close', lang === 'bn' ? 'পেমেন্ট ব্যর্থ হয়েছে' : 'Payment failed', lang === 'bn' ? 'অনুগ্রহ করে আবার চেষ্টা করুন।' : 'Please try again.');
   }
   function viewCheckout(id) {
     const c = byId(COURSES, id); if (!c || !progOn(c.program)) return view404();
     if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false };
-    if (!CO.pay) CO.pay = epsOn() ? 'online' : 'cash';
+    CO.pay = 'online'; /* online payment only; there is no cash option */
     const k = calc(c, CO), tc = byId(TEACHERS, c.teacher);
-    const pay = (v, ti, de, on, soon) => `<label class="opt ${CO.pay === v ? 'on' : ''}"><input type="radio" name="pay" value="${v}" ${CO.pay === v ? 'checked' : ''}><span><b>${ti}</b><small>${de}</small></span>${soon ? `<em class="soon">${t('ck_soon')}</em>` : ''}</label>`;
     return pagehead(t('ck_t'), t('ck_d'), `<span>/</span><a href="#course-${c.id}">${esc(L(c.title))}</a><span>/</span><span>${t('ck_t')}</span>`) +
       sec('', '', `<div class="ck-wrap" id="ck-wrap">
       <form class="bt-form" data-form="checkout" novalidate>
@@ -962,16 +999,14 @@
         <div class="row">${fld({ name: 'en_name', label: t('f_name'), req: true, auto: 'name' })}${fld({ name: 'en_phone', label: t('f_phone'), req: true, type: 'tel', ph: '01XXXXXXXXX', auto: 'tel' })}</div>
         <div class="row">${fld({ name: 'en_email', label: t('f_email'), type: 'email', auto: 'email' })}${fld({ name: 'en_ref', label: t('f_ref'), ph: 'CHAATRO-XXXX' })}</div>
         <h3 class="fs-t">${t('ck_pay')}</h3>
-        <fieldset class="co-g pays"><legend class="sr">${t('ck_pay')}</legend>
-          ${epsOn() ? pay('online', PGW.get().eps[lang] || 'EPS', lang === 'bn' ? 'নিরাপদ EPS পেজে গিয়ে পেমেন্ট করুন' : 'Pay on the secure EPS page', true, false) : pay('online', t('ck_online'), t('ck_online_d'), false, true)}
-          ${pay('cash', t('ck_cash'), t('ck_cash_d'), true, false)}
-        </fieldset>
-        <div id="pay-note" aria-live="polite">${payNote()}</div>
+        ${payBox()}
         <small class="err" id="e-pay" role="alert"></small>
-        <button class="btn btn-p btn-lg btn-block" type="submit">${t('ck_place')}${ic('arrow')}</button>
+        <button class="btn btn-p btn-lg btn-block" type="submit">${lang === 'bn' ? 'এখনই পেমেন্ট করুন' : 'Pay Now'}${ic('arrow')}</button>
+        <div id="pay-note" aria-live="polite">${payNote()}</div>
       </form>
       <aside class="checkout"><h3>${t('ck_summary')}</h3>
-        <div class="ck-c" style="--cc:${progColor(c.program)}"><span class="ck-code">${esc(byId(PROGRAMS, c.program).code)}</span><span><b>${esc(L(c.title))}</b><small>${avatar(tc, 20)} ${esc(L(tc.n))}</small></span></div>
+        <div class="cc-top ck-thumb" style="--cc:${progColor(c.program)}">${ckImg(c)}<span class="cc-shade"></span><span class="cc-code">${esc(byId(PROGRAMS, c.program).code)}</span><span class="cc-emb">${subjArt(c.subject)}</span></div>
+        <div class="ck-c" style="--cc:${progColor(c.program)}"><span><b>${esc(L(c.title))}</b><small>${avatar(tc, 20)} ${esc(L(tc.n))}</small></span></div>
         <ul class="ck-l"><li><span>${t('co_fmt')}</span><b>${esc(ctName(CO.fmt))}</b></li><li><span>${t('co_plan')}</span><b>${planLabel(k.opt)}</b></li><li><span>${t('starts')}</span><b>${fdate(c.start)}</b></li>${CO.fmt === 'one' ? `<li><span>${t('pref_time')}</span><b>${esc(CO.pref || t('pref_none'))}</b></li>` : `<li><span>${t('batch_l')}</span><b>${t('batch_v')}</b></li>`}</ul>
         <dl class="sum"><div><dt>${t('sum_price')}</dt><dd>${money(k.disc)}</dd></div>${k.cut ? `<div class="ok"><dt>${t('sum_cp')}</dt><dd>− ${money(k.cut)}</dd></div>` : ''}<div class="tot"><dt>${t('sum_total')}</dt><dd>${money(k.total)}</dd></div><div class="now"><dt>${k.one ? t('sum_now') : t('sum_first')}</dt><dd>${money(k.now)}</dd></div></dl>
         <a class="btn btn-o btn-block" href="#course-${c.id}">${t('ck_change')}</a>
@@ -1116,9 +1151,9 @@
   function render(keep) {
     stopSlides();
     const r = route();
-    if ((r.name === 'login' || r.name === 'signup') && authUser()) { location.replace('#s-home'); return; }
+    if ((r.name === 'login' || r.name === 'signup') && authUser() && roleReady()) { location.replace(homeHash()); return; }
     /* portals need a real Supabase login; teacher/admin/institution roles do not exist server-side yet (PX.view blocks them) */
-    if (r.name === 'portal') { if (!authUser()) { if (window.CHAUTH && !CHAUTH.settled) { $('#app').innerHTML = `<section class="sec"><div class="wrap" style="padding:80px 0;text-align:center">${lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'}</div></section>`; return; } location.replace('#login'); return; } if (!r.role) { location.replace('#s-home'); return; } }
+    if (r.name === 'portal') { if (!authUser()) { if (window.CHAUTH && !CHAUTH.settled) { $('#app').innerHTML = `<section class="sec"><div class="wrap" style="padding:80px 0;text-align:center">${lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'}</div></section>`; return; } location.replace('#login'); return; } if (!roleReady()) { $('#app').innerHTML = `<section class="sec"><div class="wrap" style="padding:80px 0;text-align:center">${lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'}</div></section>`; return; } if (!r.role) { location.replace(homeHash()); return; } }
     const snap = keep && r.name !== 'portal' ? snapshot() : null;
     const V = {
       home: viewHome, blog: viewBlog, post: () => viewPost(r.id), checkout: () => viewCheckout(r.id), epsres: () => viewEpsRes(r.id), bundles: viewBundles, bundle: () => viewBundle(r.id), bpay: () => viewBundlePay(r.id), courses: viewCourses, course: () => viewCourse(r.id), teachers: viewTeachers, teacher: () => viewTeacher(r.id),
@@ -1258,32 +1293,15 @@
     showErrors(f, errs); if (Object.keys(errs).length) return;
     if (dest) { location.hash = dest; return; }
     if ((kind === 'checkout' || kind === 'enroll' || kind === 'bcheckout') && payClosed()) { const e = $('#e-pay') || $('.m-box .err'); if (e) e.textContent = closedMsg(); else alert(closedMsg()); return; }
-    if (kind === 'bcheckout') {
-      const b = byId(BUNDLES, f.dataset.id), k0 = bdFinal(b), k = Object.assign({}, k0, { price: k0.final }), oid = 'CHT-' + String(100000 + Math.floor(Math.random() * 899999));
-      mkRc(f, oid, [[t('bd_tag'), L(b.title)]].concat(k.cs.map(x => [t('nav_courses'), L(x.title)])), money(k.price));
-      $('#ck-wrap').innerHTML = `<div class="bt-form done-w"><div class="done"><span class="done-i">${ic('check')}</span><h3>${t('ck_done_t')}</h3><p>${t('ck_done_d')}</p>
-        <dl class="sum"><div><dt>${t('order_id')}</dt><dd>${oid}</dd></div><div><dt>${t('bd_tag')}</dt><dd>${esc(L(b.title))}</dd></div><div><dt>${t('bd_n')}</dt><dd>${num(k.cs.length)}</dd></div><div><dt>${t('sum_total')}</dt><dd>${money(k.price)}</dd></div><div><dt>${t('f_name')}</dt><dd>${esc(f.elements.en_name.value.trim())}</dd></div><div><dt>${t('status')}</dt><dd>${t('ck_status')}</dd></div></dl>
-        <div class="btns"><button type="button" class="btn btn-p" data-act="receipt">${ic('download')} ${t('rc_btn')}</button> <a class="btn btn-o" href="#home">${t('back_home')}</a></div></div></div>`;
-      window.scrollTo(0, 0); return;
-    }
+    const noOnline = () => { const e = $('#e-pay'); if (e) e.textContent = t('ck_online_err'); };
+    if (kind === 'bcheckout') { if (epsOn()) startBundleEps(f); else noOnline(); return; }
     if (kind === 'checkout' || kind === 'enroll') {
       const c0 = byId(COURSES, CO.id);
       if (c0 && !c0.formats.includes('one')) {
         if (c0.seats <= 0) { const e = $('#e-pay') || $('.m-box .err'); if (e) e.textContent = t('seats_full'); else alert(t('seats_full')); return; }
       }
     }
-    if (kind === 'checkout') {
-      if (CO.pay === 'online' && epsOn()) { startEps(f); return; }
-      if (CO.pay !== 'cash') { $('#e-pay').textContent = t('ck_online_err'); $('#pay-note').scrollIntoView({ block: 'center' }); return; }
-      const c = byId(COURSES, CO.id), k = calc(c, CO), oid = 'CHT-' + String(100000 + Math.floor(Math.random() * 899999));
-      mkRc(f, oid, [[t('nav_courses'), L(c.title)], [t('rc_teacher'), L(byId(TEACHERS, c.teacher).n)]], money(k.now));
-      $('#ck-wrap').innerHTML = `<div class="bt-form done-w"><div class="done"><span class="done-i">${ic('check')}</span><h3>${t('ck_done_t')}</h3><p>${t('ck_done_d')}</p>
-        <dl class="sum"><div><dt>${t('order_id')}</dt><dd>${oid}</dd></div><div><dt>${t('nav_courses')}</dt><dd>${esc(L(c.title))}</dd></div><div><dt>${t('f_name')}</dt><dd>${esc(f.elements.en_name.value.trim())}</dd></div>${CO.fmt === 'one' ? `<div><dt>${t('pref_time')}</dt><dd>${esc(CO.pref || t('pref_none'))}</dd></div>` : ''}<div><dt>${t('status')}</dt><dd>${t('ck_status')}</dd></div><div class="now"><dt>${k.one ? t('sum_now') : t('sum_first')}</dt><dd>${money(k.now)}</dd></div></dl>
-        <h4>${t('ck_next')}</h4><ol class="steps steps-s"><li><span class="sn">${num(1)}</span><b>${t('ck_n1')}</b></li><li><span class="sn">${num(2)}</span><b>${t('ck_n2')}</b></li><li><span class="sn">${num(3)}</span><b>${t('ck_n3')}</b></li></ol>
-        <div class="btns"><button type="button" class="btn btn-p" data-act="receipt">${ic('download')} ${t('rc_btn')}</button> <a class="btn btn-o" href="#home">${t('back_home')}</a></div></div></div>`;
-      { const c1 = byId(COURSES, CO.id); if (!c1.formats.includes('one')) c1.seats = Math.max(0, c1.seats - 1); }
-      window.scrollTo(0, 0); return;
-    }
+    if (kind === 'checkout') { if (epsOn()) startEps(f); else noOnline(); return; }
     if (kind === 'enroll') {
       { const c1 = byId(COURSES, CO.id); if (!c1.formats.includes('one')) c1.seats = Math.max(0, c1.seats - 1); }
       const c = byId(COURSES, CO.id), k = calc(c, CO), oid = 'CHT-' + String(100000 + Math.floor(Math.random() * 899999));
@@ -1311,8 +1329,8 @@
   }));
 
   window.CH = { SLIDES: SLIDES_ALL, ytId, player, lang: () => lang, num, money, esc, L, fdate, byId, ic, avatar, rate, PCOLOR, planOptions, planLabel, firstOf, cyc, couponFor, rerender: () => render(true), t };
-  window.addEventListener('hashchange', () => { menuOpen = false; closeModal(); render(false); });
-  window.addEventListener('chauth', () => { const r = route(); if (r.name === 'login' || r.name === 'signup') { if (authUser()) location.replace('#s-home'); return; } if (r.name === 'portal') render(true); else if (r.name !== 'authcb') { $('#hd').innerHTML = header(r); prefillAuth(); } });
+  window.addEventListener('hashchange', () => { menuOpen = false; closeModal(); if (CH.beforeRoute) CH.beforeRoute(); render(false); });
+  window.addEventListener('chauth', () => { const r = route(); if (r.name === 'login' || r.name === 'signup') { if (authUser() && roleReady()) location.replace(homeHash()); return; } if (r.name === 'portal') render(true); else if (r.name !== 'authcb') { $('#hd').innerHTML = header(r); prefillAuth(); } });
   document.addEventListener('DOMContentLoaded', () => render(false));
   if (document.readyState !== 'loading') render(false);
 })();

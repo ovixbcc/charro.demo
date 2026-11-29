@@ -10,6 +10,8 @@
   const TEACH = id => CH.byId(TEACHERS, id);
   const TODAY = '2026-11-21';
   Object.assign(PX, { T, n, mny, esc, fd, ic, H, COURSE, TEACH, TODAY });
+  /* today's date in Bangladesh, for things that are really saved (TODAY above belongs to the sample timetable) */
+  PX.realDate = () => new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10);
 
   /* ============ মক ডেটাবেজ ============ */
   const NAMES = ['Tasnim Jahan', 'Arif Hossain', 'Sumaiya Rahman', 'Naim Islam', 'Fatima Akter', 'Rafi Ahmed', 'Mim Sultana', 'Imran Khan', 'Jannat Ferdous', 'Tanvir Rahman', 'Lamia Haque', 'Sakib Hasan'];

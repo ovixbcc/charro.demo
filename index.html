@@ -7,7 +7,7 @@
   <meta name="description" content="ছাত্র.com: দেশের নামকরা বিশ্ববিদ্যালয়ের টিচারদের কাছে লাইভ অনলাইন ক্লাস।">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@300;400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap">
   <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
   <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
   <link rel="apple-touch-icon" href="img/favicon-180.png">
@@ -39,7 +39,7 @@
   <script src="js/portal-access.js"></script>
   <script src="js/portal-ids.js"></script>
   <script src="js/portal-payout.js"></script>
-  <script src="js/portal-p2p.js"></script>
+  <!-- P2P is closed for now. To reopen it, restore the portal-p2p.js script tag here AND add server-side P2P pricing in api/_price.js. -->
   <script src="js/portal-resched.js"></script>
   <script src="js/portal-blog.js"></script>
   <script src="js/portal-badge.js"></script>
@@ -50,7 +50,72 @@
   <script src="js/portal-curr.js"></script>
   <script src="js/portal-settings.js"></script>
   <script src="js/portal-fav.js"></script>
+  <script src="js/portal-admin-real.js"></script>
+  <script src="js/portal-admin-sync.js"></script>
+  <script src="js/portal-admin-live.js"></script>
   <script src="js/portal-auth.js"></script>
   <script src="js/portal-boot.js"></script>
+  <!--Start of Tawk.to Script-->
+  <script type="text/javascript">
+  var Tawk_API = Tawk_API || {}, Tawk_LoadStart = new Date();
+  /* bottom right, a little above the edge (clears the STAGING strip) */
+  Tawk_API.customStyle = { visibility: {
+    desktop: { position: 'br', xOffset: 20, yOffset: 30 },
+    mobile: { position: 'br', xOffset: 12, yOffset: 30 } } };
+  var chaatroTawkShown = null, chaatroTawkQueued = false;
+  var chaatroTawkW = 130, chaatroTawkH = 145;   /* corner used by the button and its "We are here" picture */
+  /* true while a menu or pop-up is open, or while the chat button would sit on top of a pay button */
+  function chaatroTawkInTheWay() {
+    if (document.querySelector('.nav.open, .pt-side.open, .modal, .cf-ov')) return true;
+    /* if Tawk shows something bigger there (a greeting message), keep that much room too */
+    [].forEach.call(document.querySelectorAll('iframe[title*="chat" i]'), function (f) {
+      var r = f.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2 || r.height > window.innerHeight * 0.6) return;   /* hidden, or the open chat window */
+      chaatroTawkW = Math.max(chaatroTawkW, window.innerWidth - r.left);
+      chaatroTawkH = Math.max(chaatroTawkH, window.innerHeight - r.top);
+    });
+    var x = window.innerWidth - chaatroTawkW, y = window.innerHeight - chaatroTawkH;
+    return [].some.call(document.querySelectorAll('#ck-wrap button[type="submit"], [data-pa="paynow"]'), function (el) {
+      var r = el.getBoundingClientRect();
+      return r.width > 0 && r.right > x && r.bottom > y && r.top < window.innerHeight;
+    });
+  }
+  /* onlyIfChanged is true for scroll / screen updates, so Tawk is not called again and again */
+  function chaatroTawkToggle(onlyIfChanged) {
+    if (!Tawk_API.hideWidget) return;
+    var h = location.hash.slice(1) || 'home';
+    var show = ['home', 's-home', 't-home'].indexOf(h) !== -1 ||
+               h.indexOf('checkout-') === 0 || h.indexOf('bpay-') === 0;
+    var chatting = Tawk_API.isChatMaximized && Tawk_API.isChatMaximized();   /* do not close an open chat while scrolling */
+    if (show && !chatting && chaatroTawkInTheWay()) show = false;
+    if (onlyIfChanged === true && show === chaatroTawkShown) return;
+    chaatroTawkShown = show;
+    if (show) Tawk_API.showWidget(); else Tawk_API.hideWidget();
+  }
+  function chaatroTawkRecheck() {
+    if (chaatroTawkQueued) return;
+    chaatroTawkQueued = true;
+    requestAnimationFrame(function () { chaatroTawkQueued = false; chaatroTawkToggle(true); });
+  }
+  Tawk_API.onBeforeLoad = function () { chaatroTawkToggle(); };
+  Tawk_API.onLoad = function () { chaatroTawkToggle(); };
+  Tawk_API.onChatMinimized = function () { chaatroTawkToggle(); };
+  Tawk_API.onChatMessageAgent = function () { chaatroTawkToggle(); };
+  window.addEventListener('hashchange', function () { chaatroTawkToggle(); });
+  window.addEventListener('scroll', chaatroTawkRecheck, { passive: true });
+  window.addEventListener('resize', chaatroTawkRecheck);
+  new MutationObserver(chaatroTawkRecheck).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  (function load() {
+    /* after Google sign-in the address bar briefly holds login tokens: load the chat only once they are gone */
+    if (/(access_token|refresh_token|provider_token)=/.test(location.href)) return setTimeout(load, 300);
+    var s1=document.createElement("script"),s0=document.getElementsByTagName("script")[0];
+    s1.async=true;
+    s1.src='https://embed.tawk.to/6b0ad87c90ccab3cb300ac87/1k8h5rajt';
+    s1.charset='UTF-8';
+    s1.setAttribute('crossorigin','*');
+    s0.parentNode.insertBefore(s1,s0);
+  })();
+  </script>
+  <!--End of Tawk.to Script-->
 </body>
 </html>

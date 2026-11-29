@@ -18,7 +18,10 @@
   ];
   let loaded = null; try { loaded = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* ignore */ }
   DB.inst = Array.isArray(loaded) ? loaded : SEED();
-  const save = PX.instSave = () => { try { localStorage.setItem(KEY, JSON.stringify(DB.inst)); } catch (e) { PX.toast && PX.toast(T('ছবি বড় হওয়ায় সংরক্ষণ হয়নি', 'Could not save (image too large)')); } };
+  const realA = () => !!(PX.realAdmin && PX.realAdmin());
+  const now = () => (realA() ? PX.realDate() : TODAY);
+  const save = PX.instSave = () => { if (realA()) return;   /* a real admin saves to the database (portal-admin-sync.js), never to this browser */
+    try { localStorage.setItem(KEY, JSON.stringify(DB.inst)); } catch (e) { PX.toast && PX.toast(T('ছবি বড় হওয়ায় সংরক্ষণ হয়নি', 'Could not save (image too large)')); } };
   const byId = id => DB.inst.find(x => x.id === id);
   const nextId = () => 'INST-' + (Math.max(1000, ...DB.inst.map(x => parseInt(String(x.id).replace(/\D/g, ''), 10) || 0)) + 1);
   const pw = () => { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < 8; i++) s += a[Math.floor(Math.random() * a.length)]; return s; };
@@ -98,34 +101,36 @@
   F.instsave = (f, d) => {
     const er = f.querySelector('#inst-err'), msg = validate(d); if (msg) { er.textContent = msg; return; }
     let i = byId(f.dataset.id);
-    if (!i) { i = { id: nextId(), status: 'active', pw: pw(), seats: 0, cids: [], members: [], at: TODAY, apprAt: TODAY, msg: '', logo: '' }; DB.inst.unshift(i); }
-    Object.assign(i, { name: d.name.trim(), type: d.type, address: d.address.trim(), contact: d.contact.trim(), desig: (d.desig || '').trim(), phone: d.phone.trim(), email: d.email.trim(), est: +d.est || 0 });
+    if (!i) { i = { id: realA() ? 'INST-' + PX.newId() : nextId(), status: 'active', pw: realA() ? '' : pw(), seats: 0, cids: [], members: [], at: now(), apprAt: now(), msg: '', logo: '', type: '', address: '', contact: '', desig: '', phone: '', email: '', est: 0 }; DB.inst.unshift(i); }
+    const max = (v, len) => (realA() ? v.slice(0, len) : v);   /* the database refuses longer text */
+    Object.assign(i, { name: max(d.name.trim(), 160), type: d.type, address: max(d.address.trim(), 300), contact: max(d.contact.trim(), 120), desig: max((d.desig || '').trim(), 80), phone: max(d.phone.trim(), 30), email: max(d.email.trim(), 200), est: Math.max(0, Math.min(1000000, Math.round(+d.est || 0))) });
     if (PX.S.tmpLogo) i.logo = PX.S.tmpLogo; PX.S.tmpLogo = null; save(); PX.closeModal(); PX.toast(T('সংরক্ষণ হয়েছে', 'Saved')); location.hash = '#a-inst-' + i.id; PX.refresh();
   };
-  A.instappr = a => { const i = byId(a.dataset.id); if (!i) return; i.status = 'active'; i.apprAt = TODAY; if (!i.pw) i.pw = pw(); save(); PX.S.tab.inst = 'seats'; PX.toast(T('অনুমোদিত। এখন সিট সংখ্যা ও কোর্স দিন', 'Approved. Now set seats and courses')); PX.refresh(); };
-  A.instrej = a => PX.modal(T('আবেদন বাতিল', 'Reject application'), `<form data-pf="instrejdo" data-id="${a.dataset.id}">${UI.fi({ name: 'reason', label: T('কারণ (ইনস্টিটিউশনকে জানানো হবে)', 'Reason'), rows: 3, req: true })}<button class="btn btn-p">${T('বাতিল করুন', 'Reject')}</button></form>`);
-  F.instrejdo = (f, d) => { const i = byId(f.dataset.id); i.status = 'rejected'; i.reason = d.reason; save(); PX.closeModal(); PX.toast(T('আবেদন বাতিল হয়েছে', 'Rejected')); PX.refresh(); };
+  A.instappr = a => { const i = byId(a.dataset.id); if (!i) return; i.status = 'active'; i.apprAt = now(); if (!i.pw && !realA()) i.pw = pw(); save(); PX.S.tab.inst = 'seats'; PX.toast(T('অনুমোদিত। এখন সিট সংখ্যা ও কোর্স দিন', 'Approved. Now set seats and courses')); PX.refresh(); };
+  A.instrej = a => PX.modal(T('আবেদন বাতিল', 'Reject application'), `<form data-pf="instrejdo" data-id="${a.dataset.id}">${UI.fi({ name: 'reason', label: realA() ? T('কারণ (শুধু অ্যাডমিনে থাকে, প্রতিষ্ঠানকে পাঠানো হয় না)', 'Reason (kept in the admin panel, not sent to the organisation)') : T('কারণ (ইনস্টিটিউশনকে জানানো হবে)', 'Reason'), rows: 3, req: true })}<button class="btn btn-p">${T('বাতিল করুন', 'Reject')}</button></form>`);
+  F.instrejdo = (f, d) => { const i = byId(f.dataset.id); i.status = 'rejected'; i.reason = realA() ? String(d.reason || '').slice(0, 500) : d.reason; save(); PX.closeModal(); PX.toast(T('আবেদন বাতিল হয়েছে', 'Rejected')); PX.refresh(); };
   A.instsus = a => { const i = byId(a.dataset.id); i.status = i.status === 'active' ? 'suspended' : 'active'; save(); PX.toast(i.status === 'active' ? T('আবার সক্রিয়', 'Reactivated') : T('স্থগিত করা হয়েছে', 'Suspended')); PX.refresh(); };
   A.instpw = a => { const i = byId(a.dataset.id); i.pw = pw(); save(); PX.toast(T('নতুন পাসওয়ার্ড তৈরি হয়েছে', 'New password generated')); PX.refresh(); };
   F.instseats = (f, d) => {
     const i = byId(f.dataset.id), seats = parseInt(d.seats, 10), er = f.querySelector('#seat-err'), cids = d.cids || [];
-    if (!(seats >= 0)) { er.textContent = T('সঠিক সংখ্যা দিন', 'Enter a valid number'); return; }
+    if (!(seats >= 0) || (realA() && seats > 1000000)) { er.textContent = T('সঠিক সংখ্যা দিন', 'Enter a valid number'); return; }
     if (seats < used(i)) { er.textContent = T('ইতিমধ্যে ' + n(used(i)) + 'জন স্টুডেন্ট যোগ আছে, এর কম দেওয়া যাবে না', used(i) + ' students already added; seats cannot be lower'); return; }
-    i.seats = seats; i.cids = cids; i.members.forEach(m => { m.cids = m.cids.filter(c => cids.includes(c)); }); save(); PX.toast(T('সিট ও কোর্স সংরক্ষণ হয়েছে। এখন PDF ডাউনলোড করতে পারেন', 'Seats and courses saved. You can now download the PDF')); PX.refresh();
+    i.seats = seats; i.cids = cids; i.members.forEach(m => { m.cids = m.cids.filter(c => cids.includes(c)); }); save(); PX.toast(realA() ? T('সিট ও কোর্স সংরক্ষণ হয়েছে', 'Seats and courses saved') : T('সিট ও কোর্স সংরক্ষণ হয়েছে। এখন PDF ডাউনলোড করতে পারেন', 'Seats and courses saved. You can now download the PDF')); PX.refresh();
   };
 
   const adminDetail = id => {
     const i = byId(id); if (!i) return UI.card('', UI.empty(T('ইনস্টিটিউশন পাওয়া যায়নি', 'Institution not found')));
     if (PX.S.instLast !== id) { PX.S.instLast = id; PX.S.tab.inst = 'info'; }
-    const tab = PX.S.tab.inst || 'info';
-    const tabs = UI.tabs('inst', [['info', T('তথ্য', 'Details')], ['seats', T('সিট ও কোর্স', 'Seats & courses')], ['students', T('স্টুডেন্ট (' + n(used(i)) + ')', 'Students (' + used(i) + ')')], ['access', T('লগইন ও PDF', 'Access & PDF')]], tab);
+    let tab = PX.S.tab.inst || 'info'; if (realA() && !['info', 'seats'].includes(tab)) tab = 'info';
+    const list = [['info', T('তথ্য', 'Details')], ['seats', T('সিট ও কোর্স', 'Seats & courses')], ['students', T('স্টুডেন্ট (' + n(used(i)) + ')', 'Students (' + used(i) + ')')], ['access', T('লগইন ও PDF', 'Access & PDF')]];
+    const tabs = UI.tabs('inst', realA() ? list.slice(0, 2) : list, tab);   /* organisation login and student lists are not connected yet */
     const dl = (k, v) => `<div><dt>${k}</dt><dd>${v || '—'}</dd></div>`;
     let body = '';
     if (tab === 'info') {
       const acts = i.status === 'pending' ? `<button class="btn btn-p btn-sm" data-pa="instappr" data-id="${i.id}">${ic('check')} ${T('অনুমোদন', 'Approve')}</button> <button class="btn btn-o btn-sm" data-pa="instrej" data-id="${i.id}">${T('বাতিল', 'Reject')}</button>` : (i.status === 'active' || i.status === 'suspended' ? `<button class="btn btn-o btn-sm" data-pa="instsus" data-id="${i.id}">${i.status === 'active' ? T('স্থগিত করুন', 'Suspend') : T('আবার সক্রিয় করুন', 'Reactivate')}</button>` : `<button class="btn btn-p btn-sm" data-pa="instappr" data-id="${i.id}">${T('আবার অনুমোদন', 'Approve again')}</button>`);
       body = UI.card(esc(i.name), `<div class="inst-head">${logo(i, 'inst-lg')}<div>${stChip(i.status)} <small class="soft">${esc(i.id)}</small></div></div><dl class="sum">${dl(T('ধরন', 'Type'), esc(typeLbl(i.type)))}${dl(T('ঠিকানা', 'Address'), esc(i.address))}${dl(T('যোগাযোগকারী', 'Contact person'), esc(i.contact) + (i.desig ? ' · ' + esc(i.desig) : ''))}${dl(T('ফোন', 'Phone'), esc(i.phone))}${dl(T('ইমেইল', 'Email'), esc(i.email))}${dl(T('আনুমানিক স্টুডেন্ট', 'Approx. students'), i.est ? n(i.est) : '')}${dl(T('আবেদনের তারিখ', 'Applied'), i.at)}${i.msg ? dl(T('বার্তা', 'Message'), esc(i.msg)) : ''}${i.reason ? dl(T('বাতিলের কারণ', 'Reason'), esc(i.reason)) : ''}</dl><div class="btns">${acts} <button class="btn btn-o btn-sm" data-pa="instedit" data-id="${i.id}">${T('সম্পাদনা', 'Edit')}</button></div>`);
     } else if (tab === 'seats') {
-      body = i.status === 'pending' || i.status === 'rejected' ? UI.card('', UI.empty(T('আগে আবেদন অনুমোদন করুন', 'Approve the application first'))) : UI.card(T('সাবস্ক্রিপশন সিট ও কোর্স', 'Subscription seats & courses'), `<p>${T('ব্যবহৃত', 'Used')}: <b>${n(used(i))} / ${n(i.seats)}</b></p>${meter(i)}<form data-pf="instseats" data-id="${i.id}"><div class="fgrid">${UI.fi({ name: 'seats', label: T('মোট সাবস্ক্রিপশন (স্টুডেন্ট সিট)', 'Total subscriptions (student seats)'), type: 'number', val: i.seats, min: used(i), req: true, half: true })}</div>${courseChecks(i.cids)}<p class="err" id="seat-err" style="color:#c0392b"></p><div class="btns"><button class="btn btn-p">${T('সংরক্ষণ করুন', 'Save')}</button> <button type="button" class="btn btn-o" data-pa="instpdf" data-id="${i.id}" data-pw="1">${ic('download')} ${T('PDF ডাউনলোড', 'Download PDF')}</button></div></form>`);
+      body = i.status === 'pending' || i.status === 'rejected' ? UI.card('', UI.empty(T('আগে আবেদন অনুমোদন করুন', 'Approve the application first'))) : UI.card(T('সাবস্ক্রিপশন সিট ও কোর্স', 'Subscription seats & courses'), `<p>${T('ব্যবহৃত', 'Used')}: <b>${n(used(i))} / ${n(i.seats)}</b></p>${meter(i)}<form data-pf="instseats" data-id="${i.id}"><div class="fgrid">${UI.fi({ name: 'seats', label: T('মোট সাবস্ক্রিপশন (স্টুডেন্ট সিট)', 'Total subscriptions (student seats)'), type: 'number', val: i.seats, min: used(i), req: true, half: true })}</div>${courseChecks(i.cids)}<p class="err" id="seat-err" style="color:#c0392b"></p><div class="btns"><button class="btn btn-p">${T('সংরক্ষণ করুন', 'Save')}</button> ${realA() ? '' : `<button type="button" class="btn btn-o" data-pa="instpdf" data-id="${i.id}" data-pw="1">${ic('download')} ${T('PDF ডাউনলোড', 'Download PDF')}</button>`}</div></form>`);
     } else if (tab === 'students') {
       body = UI.card(T('স্টুডেন্ট তালিকা', 'Students'), UI.tbl(memHead, i.members.map(m => [esc(m.email) || '—', esc(m.phone) || '—', esc(m.sid) || '—', chips(m.cids), m.at])), `<span class="bar-b"><button class="btn btn-o btn-sm" data-pa="instexp" data-id="${i.id}" data-fmt="xlsx">${ic('download')} Excel</button> <button class="btn btn-o btn-sm" data-pa="instexp" data-id="${i.id}" data-fmt="pdf">${ic('download')} PDF</button></span>`);
     } else {

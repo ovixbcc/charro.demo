@@ -9,6 +9,7 @@
   let ST = null;
   const stBox = () => {
     if (!ST) return `<p class="soft">${T('সার্ভারের অবস্থা দেখতে "কানেকশন চেক" চাপুন।', 'Press "Check connection" to see the server status.')}</p>`;
+    if (ST.denied) return `<div class="alert bad">${ic('close')}<div><b>${T('এই তথ্য দেখার অনুমতি নেই', 'You are not allowed to see this')}</b><p>${T('অ্যাডমিন হিসেবে আবার লগইন করে চেষ্টা করুন।', 'Log in again as an admin and retry.')}</p></div></div>`;
     if (ST.err) return `<div class="alert bad">${ic('close')}<div><b>${T('সার্ভারে পৌঁছানো যায়নি', 'Could not reach the server')}</b><p>${T('এই API শুধু Vercel-এ ডেপ্লয় করা সাইটে চলে। লোকাল ফাইল থেকে খুললে কাজ করবে না।', 'These APIs only run on the deployed Vercel site, not from a local file.')}</p></div></div>`;
     const miss = ST.missing || [];
     return `<div class="alert ${ST.configured ? 'ok' : 'warn'}">${ic(ST.configured ? 'check' : 'shield')}<div><b>${ST.configured ? T('সব কী সেট করা আছে', 'All keys are set') : T('কিছু কী বাকি', 'Some keys are missing')} · ${ST.mode === 'sandbox' ? T('স্যান্ডবক্স (টেস্ট) মোড', 'Sandbox (test) mode') : T('লাইভ মোড', 'Live mode')}</b>
@@ -35,7 +36,11 @@
   };
   PX.ACT.epscheck = async a => {
     const box = document.getElementById('eps-st'), t = a.dataset.t === '1'; if (box) box.innerHTML = `<p class="soft">${T('চেক করা হচ্ছে…', 'Checking…')}</p>`;
-    try { const r = await fetch('/api/eps/status' + (t ? '?test=1' : '')); ST = await r.json(); if (!ST || ST.ok !== true) ST = { err: 1 }; } catch (e) { ST = { err: 1 }; }
+    try {
+      const tk = window.CHAUTH ? await CHAUTH.token() : null;
+      const r = await fetch('/api/eps/status' + (t ? '?test=1' : ''), { headers: tk ? { Authorization: 'Bearer ' + tk } : {}, cache: 'no-store' });
+      ST = r.status === 401 || r.status === 403 ? { err: 1, denied: 1 } : await r.json(); if (!ST || (ST.ok !== true && !ST.denied)) ST = { err: 1 };
+    } catch (e) { ST = { err: 1 }; }
     const b = document.getElementById('eps-st'); if (b) b.innerHTML = stBox();
   };
   const pn = PX.nav.a; PX.nav.a = () => { const l = pn(); if (DB.levels[PX.S.level].perms.settings) l.push({ k: 'gateway', l: T('পেমেন্ট গেটওয়ে', 'Payment gateways'), i: 'award', also: [], badge: '' }); return l; };

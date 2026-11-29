@@ -108,7 +108,7 @@
       UI.card(T('টিচার রেফারেল', 'Teacher referral'), `<p>${T(`অন্য টিচারকে রেফার করলে অনুমোদনের পর পাবেন ${r.type === 'pct' ? n(r.v) + '%' : mny(r.v)} বোনাস। কোড: `, 'Bonus per approved teacher: ')}<b>TANVIR-T9</b></p>` + UI.tbl([T('নাম', 'Name'), T('তারিখ', 'Date'), T('অবস্থা', 'Status'), T('বোনাস', 'Bonus')], DB.refT.map(x => [esc(x.name), fd(x.date), x.status === 'approved' ? UI.chip(T('অনুমোদিত', 'Approved'), 'ok') : UI.chip(T('আবেদন করেছে', 'Applied'), 'warn'), mny(x.bonus)])));
   };
   function couponTbl(l, showBy) {
-    const byL = c => c.by === 'admin' ? T('অ্যাডমিন', 'Admin') : esc(L(TEACH(c.by).n));
+    const byL = c => { if (c.by === 'admin') return T('অ্যাডমিন', 'Admin'); const t = TEACH(c.by); return esc(t ? L(t.n) : c.by); };
     return UI.tbl([T('কোড', 'Code'), T('ছাড়', 'Off'), T('প্রযোজ্য', 'Applies to')].concat(showBy ? [T('কে বানিয়েছেন', 'Created by')] : [], [T('ব্যবহার', 'Used'), T('মেয়াদ', 'Expiry'), T('অবস্থা', 'Status'), '']), l.map(c => [`<b>${esc(c.code)}</b>`, c.type === 'pct' ? n(c.v) + '%' : mny(c.v), esc(PX.scopeLabel(c.scope))].concat(showBy ? [byL(c)] : [], [`${n(c.uses)}/${n(c.limit)}`, fd(c.expiry), c.active ? UI.chip(T('চালু', 'Active'), 'ok') : UI.chip(T('বন্ধ', 'Off')), `<button class="btn btn-o btn-sm" data-pa="cptoggle" data-code="${esc(c.code)}">${c.active ? T('বন্ধ করুন', 'Disable') : T('চালু করুন', 'Enable')}</button>`])));
   }
   PX.couponTbl = couponTbl;
@@ -162,12 +162,13 @@
     });
     return out;
   };
+  PX.newId = () => Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
   PX.publishCourse = nc => {
     const months = Math.max(1, Math.ceil(nc.weeks / 4)), made = [];
     nc.formats.forEach(f => {
-      const id = 'c' + String(COURSES.length + 1).padStart(2, '0') + (f === 'group' ? '' : '-' + (f === 'one' ? '1on1' : f)), g = (nc.plans[f] || nc.plans.group || nc.plans.one || Object.values(nc.plans)[0])[0];
+      const id = 'c' + PX.newId() + (f === 'group' ? '' : '-' + (f === 'one' ? '1on1' : f)), g = (nc.plans[f] || nc.plans.group || nc.plans.one || Object.values(nc.plans)[0])[0];
       const ct = ctype(f), sx = [' · ' + ct.bn, ' · ' + ct.en];
-      const live = { id, pid: nextCoursePid(), program: nc.program, subject: nc.subject, kind: nc.kind, teacher: nc.tid, base: g.actual, months, cpw: nc.cpw, weeks: nc.weeks, start: '2026-12-05', seats: ctSeats(f), formats: [f], rating: 4.5, reviews: 0, enrolled: 0, featured: false, video: nc.video || '', thumb: nc.thumb || '', days: nc.days, time: { bn: nc.time, en: nc.time }, title: { bn: nc.title + sx[0], en: nc.title + sx[1] }, short: { bn: nc.desc || nc.title, en: nc.desc || nc.title }, plans: { [f]: nc.plans[f] } };
+      const live = { id, pid: Math.max(nextCoursePid(), ...(DB.offList || []).map(c => (c.pid || 0) + 1)), program: nc.program, subject: nc.subject, kind: nc.kind, teacher: nc.tid, base: g.actual, months, cpw: nc.cpw, weeks: nc.weeks, start: '2026-12-05', seats: ctSeats(f), formats: [f], rating: 0, reviews: 0, enrolled: 0, featured: false, video: nc.video || '', thumb: nc.thumb || '', days: nc.days, time: { bn: nc.time, en: nc.time }, title: { bn: nc.title + sx[0], en: nc.title + sx[1] }, short: { bn: nc.desc || nc.title, en: nc.desc || nc.title }, plans: { [f]: nc.plans[f] } };
       COURSES.push(live); made.push(live);
     });
     nc.liveId = made[0].id; nc.status = 'live'; return made[0];
@@ -179,7 +180,7 @@
     if (!(d.formats || []).every(x => plans[x])) { PX.toast(T('বেছে নেওয়া ধরনের জন্য অন্তত একটি মেয়াদের দাম দিন', 'Add at least one priced tenure for the chosen class type')); return; }
     const ye = PX.ytCheck(d.video); if (ye) { const e = f.querySelector('[data-yte]'); if (e) e.textContent = ye; PX.toast(ye); return; }
     const admin = !!f.dataset.admin, tid = admin ? d.tid : TID;
-    const rec = { id: f.dataset.id || 'n' + (DB.newCourses.length + 1), tid, title: d.title, program: d.program, subject: d.subject, kind: d.kind, weeks: +d.weeks, cpw: +d.cpw, days: d.days, time: d.time, formats: d.formats, desc: d.desc, video: (d.video || '').trim(), thumb: d.thumb || '', plans, date: TODAY, status: d.status, reason: '' };
+    const rec = { id: f.dataset.id || 'n' + PX.newId(), tid, title: d.title, program: d.program, subject: d.subject, kind: d.kind, weeks: +d.weeks, cpw: +d.cpw, days: d.days, time: d.time, formats: d.formats, desc: d.desc, video: (d.video || '').trim(), thumb: d.thumb || '', plans, date: PX.realDate(), status: d.status, reason: '' };
     const ex = DB.newCourses.findIndex(x => x.id === rec.id); if (ex >= 0) DB.newCourses[ex] = rec; else DB.newCourses.push(rec);
     if (admin && d.status === 'live') PX.publishCourse(rec);
     PX.toast(admin ? (d.status === 'live' ? T('কোর্স লাইভ হয়েছে', 'Course is live') : T('খসড়া সংরক্ষিত', 'Saved')) : (d.status === 'review' ? T('অ্যাডমিন রিভিউয়ে জমা হয়েছে', 'Submitted for review') : T('খসড়া সংরক্ষিত', 'Draft saved')));
@@ -221,11 +222,12 @@
   F.att = (f, d) => { const s = f.dataset.sid; DB.att[s] = {}; PX.roster(PX.session(s).cid).forEach(u => { DB.att[s][u.id] = (d.p || []).includes(u.id); }); PX.toast(T('উপস্থিতি সংরক্ষিত', 'Saved')); PX.refresh(); };
   F.coupon = (f, d) => {
     const code = d.code.trim().toUpperCase(); if (DB.coupons.some(c => c.code === code)) { PX.toast(T('এই কোড আগে থেকেই আছে', 'Code exists')); return; }
+    if (!/^[A-Z0-9_-]{2,30}$/.test(code)) { PX.toast(T('কোডে শুধু ইংরেজি অক্ষর ও সংখ্যা দিন (২–৩০টি, ফাঁকা ছাড়া)', 'Use only English letters and numbers in the code (2–30, no spaces)')); return; }
     const by = f.dataset.by, ok = PX.scopeOpts(by === 'admin' ? '' : by).some(x => x[0] === (d.scope || ''));
     if (!ok) { PX.toast(T('এই কোর্স/স্কোপে কুপন দেওয়ার অনুমতি নেই', 'Not allowed for this scope')); return; }
     if (!(+d.v > 0) || (d.type === 'pct' && +d.v > 100)) { PX.toast(T('ছাড়ের পরিমাণ ঠিক নয় (শতকরা ১–১০০)', 'Invalid value (percent must be 1–100)')); return; }
-    if (!d.expiry || d.expiry < PX.TODAY) { PX.toast(T('মেয়াদ আজকের পরে হতে হবে', 'Expiry must be in the future')); return; }
-    DB.coupons.unshift({ code, type: d.type, v: +d.v, scope: d.scope || '', by: f.dataset.by, active: true, uses: 0, limit: +d.limit || 50, expiry: d.expiry }); PX.toast(T('কুপন তৈরি হয়েছে', 'Coupon created')); PX.refresh();
+    if (!d.expiry || d.expiry < (PX.realAdmin && PX.realAdmin() ? PX.realDate() : PX.TODAY)) { PX.toast(T('মেয়াদ আজকের পরে হতে হবে', 'Expiry must be in the future')); return; }
+    DB.coupons.unshift({ id: code, code, type: d.type, v: +d.v, scope: d.scope || '', by: f.dataset.by, active: true, uses: 0, limit: Math.max(1, Math.round(+d.limit) || 50), expiry: d.expiry }); PX.toast(T('কুপন তৈরি হয়েছে', 'Coupon created')); PX.refresh();
   };
   PX.CHG.upnote = el => { const s = PX.session(el.dataset.sid); Array.from(el.files).forEach(f => s.notes.push({ name: f.name, size: Math.max(1, Math.round(f.size / 1024)) })); PX.toast(T('নোট যোগ হয়েছে', 'Note added')); PX.refresh(); };
   PX.CHG.tdoc = () => PX.toast(T('ডকুমেন্ট জমা হয়েছে, অ্যাডমিন যাচাই করবে', 'Uploaded; admin will verify'));
