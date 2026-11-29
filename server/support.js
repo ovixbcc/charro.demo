@@ -2,7 +2,7 @@
    (api/teacher) and the student portal (api/me). A user only ever reads or writes their OWN tickets (enforced by
    data.tid === the signed-in user id); admins reply and set status through the admin panel (api/admin/data).
    `by` records who opened it ('t' teacher, 's' student) so the admin can tell them apart. */
-const SB = require('./_sb');
+const SB = require('../api/_sb');
 const { check, ID } = require('../api/admin/_collections');
 
 const fail = (status, code) => Object.assign(new Error(code), { status, code });

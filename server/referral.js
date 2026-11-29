@@ -1,7 +1,7 @@
 /* Referral codes. Every signed-in student and teacher gets ONE shareable code, stored in admin_records
    collection "referral_codes" (id = the code). get-or-create is idempotent: the same user always gets the
    same code back. codeOwner(code) looks up who a code belongs to (used later when a code is redeemed). */
-const SB = require('./_sb');
+const SB = require('../api/_sb');
 const { check } = require('../api/admin/_collections');
 
 const fail = (status, code) => Object.assign(new Error(code), { status, code });
