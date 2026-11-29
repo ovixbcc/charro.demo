@@ -661,6 +661,8 @@ button, input[type="submit"], input[type="button"], input[type="reset"] { font-w
 .phead-c .cd-hero .crumbs, .phead-c .cd-hero .crumbs a { color: var(--p); }
 .cd-hero .thl { align-items: flex-start; }
 .cd-hero .thl p, .cd-hero > .cd-hero-t p { margin: 0; }
+/* course hero card spans the full desktop width on large screens (mobile/tablet layout unchanged) */
+@media (min-width: 1024px) { .cd-hero { max-width: none; } .phead-c .wrap h1, .phead-c .wrap > p { max-width: 70%; } }
 @media (min-width: 720px) { .cd-hero { grid-template-columns: 1.15fr 1fr; align-items: start; } }
 
 /* Mobile fit: stop the horizontal overflow / right-side gap on every page (iOS Safari & Chrome).

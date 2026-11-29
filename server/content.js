@@ -32,4 +32,15 @@ const publicContent = async () => {
   return { site: siteRows };
 };
 
-module.exports = { publicContent, records, fail };
+/* a short-lived signed URL for an approved teacher's onboarding photo (private "form-files" bucket).
+   Served through GET /api/public?tphoto=<user id> as a redirect, so the public catalog can show the photo. */
+const UUID = /^[0-9a-fA-F-]{36}$/;
+const teacherPhotoUrl = async tid => {
+  if (!UUID.test(String(tid || ''))) return null;
+  const r = await SB.rest('teacher_applications?user_id=eq.' + tid + '&review_status=eq.approved&select=files&order=created_at.desc&limit=1');
+  const a = r && r[0]; if (!a || !Array.isArray(a.files)) return null;
+  const ph = a.files.find(f => f && f.key === 'photo' && f.path); if (!ph) return null;
+  return await SB.signDownload('form-files', ph.path, 600);
+};
+
+module.exports = { publicContent, records, teacherPhotoUrl, fail };

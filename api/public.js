@@ -8,6 +8,17 @@ const C = require('../server/content');
 
 module.exports = async (req, res) => {
   if (req.method !== 'GET') { res.setHeader('Cache-Control', 'no-store'); return res.status(405).json({ ok: false, code: 'METHOD' }); }
+  /* teacher onboarding photo: redirect to a short-lived signed URL (the storage bucket is private) */
+  const tphoto = req.query && req.query.tphoto;
+  if (tphoto) {
+    if (!SB.on()) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
+    try {
+      const url = await C.teacherPhotoUrl(String(tphoto));
+      if (!url) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.writeHead(302, { Location: url }); return res.end();
+    } catch (e) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
+  }
   if (!SB.on()) { res.setHeader('Cache-Control', 'no-store'); return res.status(200).json({ ok: true, site: [] }); }
   try {
     const d = await C.publicContent();
