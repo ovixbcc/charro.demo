@@ -277,11 +277,12 @@
         l.map(t => [date(t.date), `<b class="nm">${esc(t.name)}</b>`, esc(t.phone), esc(t.subject), esc(t.text.length > 90 ? t.text.slice(0, 90) + '…' : t.text), tkChip(t.status) + (t.notes.length ? small(n(t.notes.length) + T('টি নোট', ' notes')) : ''), `<a class="btn btn-o btn-sm" href="#a-support-${esc(t.id)}">${T('খুলুন', 'Open')}</a>`]), T('কোনো বার্তা নেই', 'No messages'))) +
       teacherTicketsCard();
   });
-  /* teacher support tickets (from the teacher portal): a two-way thread the admin can reply to and set status on */
-  const teacherTicketsCard = () => UI.card(T('টিচার সাপোর্ট টিকিট', 'Teacher support tickets'),
-    table([T('তারিখ', 'Date'), T('টিচার', 'Teacher'), T('বিষয়', 'Subject'), T('বিভাগ', 'Category'), T('বার্তা', 'Messages'), T('অবস্থা', 'Status'), ''],
-      (DB.stickets || []).map(t => [date(t.date), `<b class="nm">${esc(t.name || t.tid)}</b>`, esc(t.subject), esc(t.cat || '—'), n((t.msgs || []).length), tkChip(t.status), btn('stkopen', T('খুলুন / রিপ্লাই', 'Open / reply'), `data-id="${esc(t.id)}"`, 'btn-p')]),
-      T('টিচারদের কোনো সাপোর্ট টিকিট নেই।', 'No teacher support tickets.')));
+  /* teacher & student support tickets (from the portals): a two-way thread the admin can reply to and set status on */
+  const byLabel = t => t.by === 's' ? T('স্টুডেন্ট', 'Student') : T('টিচার', 'Teacher');
+  const teacherTicketsCard = () => UI.card(T('টিচার ও স্টুডেন্ট সাপোর্ট টিকিট', 'Teacher & student support tickets'),
+    table([T('তারিখ', 'Date'), T('কে', 'From'), T('নাম', 'Name'), T('বিষয়', 'Subject'), T('বিভাগ', 'Category'), T('বার্তা', 'Messages'), T('অবস্থা', 'Status'), ''],
+      (DB.stickets || []).map(t => [date(t.date), UI.chip(byLabel(t), t.by === 's' ? 'info' : ''), `<b class="nm">${esc(t.name || t.tid)}</b>`, esc(t.subject), esc(t.cat || '—'), n((t.msgs || []).length), tkChip(t.status), btn('stkopen', T('খুলুন / রিপ্লাই', 'Open / reply'), `data-id="${esc(t.id)}"`, 'btn-p')]),
+      T('কোনো সাপোর্ট টিকিট নেই।', 'No support tickets.')));
   A.stkopen = writer('support_tickets', a => {
     const t = (DB.stickets || []).find(x => x.id === a.dataset.id); if (!t) return;
     const thread = (t.msgs || []).map(m => `<div class="tk-msg ${m.from === 'u' ? 'me' : 'ad'}"><small>${m.from === 'u' ? esc(t.name || T('টিচার', 'Teacher')) : T('সাপোর্ট', 'Support')} · ${esc(m.at || '')}</small><p class="adm-pre">${esc(m.text)}</p></div>`).join('');

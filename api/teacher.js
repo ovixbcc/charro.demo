@@ -8,6 +8,7 @@
    does not load the catalog — keeping it free of the js/data.js file dependency. */
 const { requireRole } = require('./_auth');
 const SRV = require('../server/teacher');
+const SUP = require('../server/support');
 const { ID } = require('./admin/_collections');
 
 module.exports = async (req, res) => {
@@ -18,7 +19,7 @@ module.exports = async (req, res) => {
 
   if (req.method === 'GET') {
     try {
-      const [requests, courses, profile, coupons, payout, payoutReqs, notices, tickets] = await Promise.all([SRV.myRequests(who.user.id), SRV.myCourses(who.user.id), SRV.myProfile(who.user.id), SRV.myCoupons(who.user.id), SRV.myPayout(who.user.id), SRV.myPayoutReqs(who.user.id), SRV.myNotices(who.user.id), SRV.myTickets(who.user.id)]);
+      const [requests, courses, profile, coupons, payout, payoutReqs, notices, tickets] = await Promise.all([SRV.myRequests(who.user.id), SRV.myCourses(who.user.id), SRV.myProfile(who.user.id), SRV.myCoupons(who.user.id), SRV.myPayout(who.user.id), SRV.myPayoutReqs(who.user.id), SRV.myNotices(who.user.id), SUP.myTickets(who.user.id)]);
       return res.status(200).json({ ok: true, teacher: { id: who.user.id, name: who.user.name || who.user.email || '' }, requests, courses: courses.map(c => c.data), profile, coupons, payout, payoutReqs, notices, tickets });
     } catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
   }
@@ -53,11 +54,11 @@ module.exports = async (req, res) => {
       return res.status(200).json(Object.assign({ ok: true }, r));
     }
     if (op === 'ticket') {
-      const r = await SRV.createTicket(who.user.id, who.user.name || who.user.email || '', (b && b.data) || {});
+      const r = await SUP.createTicket(who.user.id, who.user.name || who.user.email || '', 't', (b && b.data) || {});
       return res.status(200).json(Object.assign({ ok: true }, r));
     }
     if (op === 'ticketreply') {
-      const r = await SRV.replyTicket(who.user.id, b && b.id, b && b.text);
+      const r = await SUP.replyTicket(who.user.id, b && b.id, b && b.text);
       return res.status(200).json(Object.assign({ ok: true }, r));
     }
     if (op === 'withdraw' || op === 'delete') {
