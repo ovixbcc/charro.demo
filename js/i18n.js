@@ -221,7 +221,7 @@ add('t_ph', 'টিচারের নাম বা বিভাগ লিখু
 add('t_inst', 'প্রতিষ্ঠান', 'Institution');
 add('teachers_found', 'জন টিচার', 'teachers');
 add('featured_inst', 'ফিচার্ড প্রতিষ্ঠান', 'Featured institution');
-add('intro2', '২ মিনিটের পরিচিতি ভিডিও', '2-minute intro video');
+add('intro2', '২ মিনিটে আমাকে জানুন', 'Know me in 2 minutes');
 add('video_note_t', 'টিচার YouTube-এ আপলোড করা ভিডিওর লিংক দেবেন।', 'The teacher adds a link to a video on YouTube.');
 add('about_teacher', 'টিচার সম্পর্কে', 'About the teacher');
 add('education', 'শিক্ষাগত যোগ্যতা', 'Education');
