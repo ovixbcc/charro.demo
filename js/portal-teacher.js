@@ -152,7 +152,7 @@
       ${UI.checks('days', Object.keys(DAYS).map(d => [d, L(DAYS[d])]), c.days, T('ক্লাসের দিন', 'Class days'))}
 
       ${UI.fi({ name: 'desc', label: T('কোর্সের সংক্ষিপ্ত বিবরণ', 'Short description'), rows: 2, val: c.desc, hint: T('এক-দুই লাইনে কোর্সটি কী শেখায়। লম্বা করে লিখবেন না; বিস্তারিত নিচে টপিকে দিন।', 'One or two lines on what the course teaches. Keep it short; put the detail in the topics below.') })}
-      ${UI.fi({ name: 'topics_raw', label: T('কোর্সের টপিক ও সাব-টপিক (কোর্স ম্যাটেরিয়াল)', 'Course topics & sub-topics (course material)'), rows: 6, val: topicsText, hint: T('প্রতি লাইনে একটি টপিক। টপিকের পরে কোলন ( : ) দিয়ে কমা দিয়ে আলাদা করে সাব-টপিক। যেমন —  বীজগণিত : সমীকরণ, অসমতা, ফাংশন', 'One topic per line. After the topic, a colon ( : ) then comma-separated sub-topics. Example —  Algebra : equations, inequalities, functions') })}
+      ${PX.ccBuilder(c.topics)}
       ${PX.thumbField(c.thumb, T('কোর্সের থাম্বনেল', 'Course thumbnail'))}
       ${PX.ytField(c.video, T('পরিচিতি ভিডিও (ইউটিউব লিংক)', 'Intro video (YouTube link)'))}
       <div class="fld full" id="pf-blocks">${CTYPES.filter(x => x.on || x.id === cur).map(x => fmt(x.id)).join('')}</div>
@@ -213,7 +213,7 @@
     if (d.program === 'other' && !(d.program_other || '').trim()) { PX.toast(T('অন্যান্য প্রোগ্রামের নাম লিখুন', 'Type the name of the other program')); return; }
     if (d.subject === 'other' && !(d.subject_other || '').trim()) { PX.toast(T('অন্যান্য বিষয়ের নাম লিখুন', 'Type the name of the other subject')); return; }
     const admin = !!f.dataset.admin, tid = admin ? d.tid : TID;
-    const rec = { id: f.dataset.id || 'n' + PX.newId(), tid, title: d.title, program: d.program, subject: d.subject, programOther: d.program === 'other' ? (d.program_other || '').trim().slice(0, 80) : '', subjectOther: d.subject === 'other' ? (d.subject_other || '').trim().slice(0, 80) : '', kind: d.kind, medium: d.medium || 'bangla', weeks: +d.weeks, cpw: +d.cpw, days: d.days, time: d.time, formats: d.formats, desc: d.desc, video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.buildTopics(d.topics_raw), start: (d.start || '').trim(), date: PX.realDate(), status: d.status, reason: '' };
+    const rec = { id: f.dataset.id || 'n' + PX.newId(), tid, title: d.title, program: d.program, subject: d.subject, programOther: d.program === 'other' ? (d.program_other || '').trim().slice(0, 80) : '', subjectOther: d.subject === 'other' ? (d.subject_other || '').trim().slice(0, 80) : '', kind: d.kind, medium: d.medium || 'bangla', weeks: +d.weeks, cpw: +d.cpw, days: d.days, time: d.time, formats: d.formats, desc: d.desc, video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.ccTopics(d.topics_raw), start: (d.start || '').trim(), date: PX.realDate(), status: d.status, reason: '' };
     const ex = DB.newCourses.findIndex(x => x.id === rec.id); if (ex >= 0) { rec.liveId = DB.newCourses[ex].liveId; DB.newCourses[ex] = rec; } else DB.newCourses.push(rec);
     if (admin && d.status === 'live') PX.publishCourse(rec);
     PX.toast(admin ? (d.status === 'live' ? T('কোর্স লাইভ হয়েছে', 'Course is live') : T('খসড়া সংরক্ষিত', 'Saved')) : (d.status === 'review' ? T('অ্যাডমিন রিভিউয়ে জমা হয়েছে', 'Submitted for review') : T('খসড়া সংরক্ষিত', 'Draft saved')));
@@ -222,6 +222,33 @@
 
   /* ---------- অ্যাকশন ---------- */
   const A = PX.ACT, F = PX.FORMS;
+
+  /* ---------- Course content builder (headings -> topics; add / edit / delete / reorder) ----------
+     Produces the same `topics` structure the public course page already renders. Its state lives in the visible rows
+     plus a hidden input (name="topics_raw") so the course form's draft auto-save and submit both pick it up. */
+  const ccRows = secs => (((secs && secs.length) ? secs : []).map((s, i) => `<div class="cc-head" data-i="${i}">
+      <div class="cc-hrow"><input type="text" class="cc-htitle" value="${esc(s.t || '')}" placeholder="${T('হেডিং / মডিউল', 'Heading / module')}" maxlength="200">
+        <span class="cc-hb"><button type="button" class="cc-ib" data-pa="cchmove" data-i="${i}" data-d="-1" aria-label="${T('উপরে', 'Up')}">↑</button><button type="button" class="cc-ib" data-pa="cchmove" data-i="${i}" data-d="1" aria-label="${T('নিচে', 'Down')}">↓</button><button type="button" class="cc-ib cc-x" data-pa="cchdel" data-i="${i}" aria-label="${T('হেডিং মুছুন', 'Delete heading')}">✕</button></span></div>
+      <div class="cc-topics">${(s.subs || []).map((tp, j) => `<div class="cc-trow"><span class="cc-dot"></span><input type="text" class="cc-topic" value="${esc(tp)}" placeholder="${T('টপিক', 'Topic')}" maxlength="200"><button type="button" class="cc-ib cc-x" data-pa="cctdel" data-i="${i}" data-j="${j}" aria-label="${T('টপিক মুছুন', 'Delete topic')}">✕</button></div>`).join('')}</div>
+      <button type="button" class="btn btn-o btn-xs cc-addt" data-pa="ccaddtopic" data-i="${i}">${ic('plus')} ${T('টপিক যোগ করুন', 'Add topic')}</button>
+    </div>`).join('')) || `<p class="mute sm cc-empty">${T('এখনো কোনো হেডিং নেই। নিচের বোতাম দিয়ে শুরু করুন।', 'No headings yet. Start with the button below.')}</p>`;
+  PX.ccBuilder = topics => `<div class="fld full"><label>${T('কোর্স কন্টেন্ট (হেডিং ও টপিক)', 'Course content (headings & topics)')}</label>
+    <div class="cc-builder" id="cc-builder">${ccRows(topics || [])}</div>
+    <input type="hidden" name="topics_raw" id="cc-json" value="${esc(JSON.stringify(topics || []))}">
+    <div class="cc-badd"><button type="button" class="btn btn-o btn-sm" data-pa="ccaddhead">${ic('plus')} ${T('হেডিং যোগ করুন', 'Add heading')}</button></div>
+    <small class="hint">${T('প্রতিটি হেডিং-এর নিচে এক এক করে টপিক যোগ করুন; এডিট, মুছে ফেলা ও উপরে-নিচে সরানো যায়। পাবলিক কোর্স পেজে এটাই “কোর্স কন্টেন্ট” সেকশনে দেখাবে।', 'Add topics one by one under each heading; you can edit, delete and reorder. This is what shows in the public “Course content” section.')}</small></div>`;
+  PX.ccReadDom = () => { const box = document.getElementById('cc-builder'); if (!box) return null; return Array.prototype.map.call(box.querySelectorAll('.cc-head'), h => ({ t: (h.querySelector('.cc-htitle') || {}).value || '', subs: Array.prototype.map.call(h.querySelectorAll('.cc-topic'), i => i.value || '') })); };
+  const ccSync = () => { const j = document.getElementById('cc-json'), dom = PX.ccReadDom(); if (j && dom) j.value = JSON.stringify(dom); };
+  const ccRerender = arr => { const box = document.getElementById('cc-builder'); if (box) { box.innerHTML = ccRows(arr); ccSync(); } };
+  PX.ccRebuild = () => { const j = document.getElementById('cc-json'); if (!j) return; let a = []; try { a = JSON.parse(j.value || '[]'); } catch (e) {} if (Array.isArray(a)) ccRerender(a); };
+  PX.ccClean = arr => (arr || []).map(s => ({ t: String(s.t || '').trim().slice(0, 200), subs: (s.subs || []).map(x => String(x || '').trim().slice(0, 200)).filter(Boolean).slice(0, 30) })).filter(s => s.t || s.subs.length).slice(0, 60);
+  PX.ccTopics = raw => { const dom = PX.ccReadDom(); if (dom) return PX.ccClean(dom); try { const j = JSON.parse(raw || '[]'); if (Array.isArray(j)) return PX.ccClean(j); } catch (e) {} return PX.buildTopics(raw); };
+  A.ccaddhead = () => { const a = PX.ccReadDom() || []; a.push({ t: '', subs: [''] }); ccRerender(a); };
+  A.ccaddtopic = el => { const a = PX.ccReadDom() || [], i = +el.dataset.i; if (a[i]) a[i].subs.push(''); ccRerender(a); };
+  A.cchdel = el => { const a = PX.ccReadDom() || []; a.splice(+el.dataset.i, 1); ccRerender(a); };
+  A.cctdel = el => { const a = PX.ccReadDom() || [], i = +el.dataset.i, j = +el.dataset.j; if (a[i]) a[i].subs.splice(j, 1); ccRerender(a); };
+  A.cchmove = el => { const a = PX.ccReadDom() || [], i = +el.dataset.i, d = +el.dataset.d, k = i + d; if (k >= 0 && k < a.length) { const t = a[i]; a[i] = a[k]; a[k] = t; } ccRerender(a); };
+  document.addEventListener('input', e => { if (e.target && e.target.closest && e.target.closest('#cc-builder')) ccSync(); });
   A.tjoin = a => { const s = PX.session(a.dataset.sid); PX.modal(T('ক্লাস শুরু হচ্ছে', 'Starting class'), `<p>${esc(UI.sessLine(s))}</p><p class="soft">${T('ডেমোতে আসল ভিডিও কল নেই; বাস্তবে এখান থেকে লাইভ ক্লাস রুম খুলবে।', 'No real call in the demo.')}</p><button class="btn btn-p" data-pa="close">OK</button>`); };
   A.goposts = a => { PX.S.tab['tc' + a.dataset.cid] = 'posts'; location.hash = '#t-course-' + a.dataset.cid; PX.refresh(); };
   A.bonus = a => { const m = DB.extra[a.dataset.cid] = DB.extra[a.dataset.cid] || {}; m[a.dataset.uid] = (m[a.dataset.uid] || 0) + 5; PX.refresh(); };

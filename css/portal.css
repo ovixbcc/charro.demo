@@ -351,3 +351,20 @@ fieldset { min-width: 0; }
 :where(.pt-side nav em, .pt-foot, .pt-user b, .lvsel, .lvsel select, .soft, .kpi span, .ptbl, .alert p, .banner-a p, .fc p, .msg small, .fchip, .po em, .cal-d, .cal-e, .hub-c span, .demo-p p, .att b, .att small, .ptbl.acc select, .kv2 small, .sitetxt code, .tsrch input, code, .adm-count) { font-weight: 400; }
 .alert.adm-db { background: #F1ECFB; border-color: #D9CBFF; }
 .alert.adm-db p { margin: .2rem 0 0; }
+
+/* ---------- course content builder (course form) ---------- */
+.btn-xs { padding: .28rem .6rem; font-size: .8rem; }
+.cc-builder { display: grid; gap: .7rem; margin: .3rem 0 .5rem; }
+.cc-head { border: 1.5px solid var(--line); border-radius: 12px; padding: .7rem .7rem .6rem; background: #faf8ff; }
+.cc-hrow { display: flex; gap: .5rem; align-items: center; }
+.cc-htitle { flex: 1 1 auto; padding: .5rem .7rem; border: 1.5px solid var(--line); border-radius: 9px; font: inherit; font-weight: 600; min-width: 0; }
+.cc-hb { display: flex; gap: .25rem; flex: none; }
+.cc-ib { width: 30px; height: 30px; border: 1.5px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; font-size: .95rem; line-height: 1; display: grid; place-items: center; color: var(--ink); }
+.cc-ib:hover { border-color: var(--p); }
+.cc-ib.cc-x:hover { border-color: #e03131; color: #e03131; }
+.cc-topics { display: grid; gap: .4rem; margin: .55rem 0 .5rem; padding-left: .2rem; }
+.cc-trow { display: flex; gap: .45rem; align-items: center; }
+.cc-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--p); flex: none; }
+.cc-topic { flex: 1 1 auto; padding: .42rem .65rem; border: 1.5px solid var(--line); border-radius: 8px; font: inherit; min-width: 0; }
+.cc-addt { margin-top: .15rem; }
+.cc-empty, .cc-badd { margin-top: .15rem; }

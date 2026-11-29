@@ -83,6 +83,8 @@
     const fr = form.querySelector('input[name=formats]:checked'); if (fr && PX.CHG && PX.CHG.ctsel) { try { PX.CHG.ctsel(fr); } catch (e) {} }
     const th = form.querySelector('input[name=thumb]'), tp = form.querySelector('[data-thp]'); if (th && th.value && tp) tp.innerHTML = '<img src="' + th.value + '" alt="">';
     const vd = form.querySelector('input[name=video]'); if (vd && vd.value && window.CH && CH.ytId) { const fl = vd.closest('.fld'), box = fl && fl.querySelector('[data-ytp]'); if (box) box.innerHTML = CH.ytId(vd.value) ? CH.player(vd.value, '', '') : ''; }
+    if (PX.ccRebuild) { try { PX.ccRebuild(); } catch (e) {} }   /* rebuild the course-content builder from the restored hidden field */
+    const ms = form.querySelector('select[name=program], select[name=subject]'); if (ms && PX.CHG && PX.CHG.othersel) { form.querySelectorAll('select[data-pc=othersel]').forEach(s => { try { PX.CHG.othersel(s); } catch (e) {} }); }
     if (!form.querySelector('.tdraft-note')) {
       const note = document.createElement('div'); note.className = 'alert info tdraft-note';
       note.innerHTML = '<div><b>' + T('সংরক্ষিত খসড়া ফিরিয়ে আনা হয়েছে', 'Restored your saved draft') + '</b><p>' + T('আগে যা লিখেছিলেন তা এখানে আছে। নতুন করে শুরু করতে চাইলে পাশের বোতামে চাপুন।', 'What you had typed is back. Use the button to start fresh.') + '</p></div><button class="btn btn-o btn-sm" type="button" data-tl="draft-discard">' + T('খসড়া মুছুন', 'Discard draft') + '</button>';
@@ -285,7 +287,7 @@
     const id = (f.dataset.id || '').trim();
     const version = id && editVer.id === id ? editVer.version : undefined;
     const op = d.status === 'review' ? 'submit' : 'save';
-    const data = { title: d.title, program: d.program, subject: d.subject, kind: d.kind, weeks: +d.weeks, cpw: +d.cpw, days: d.days, time: d.time, formats: d.formats, desc: d.desc || '', video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.buildTopics(d.topics_raw), start: (d.start || '').trim() };
+    const data = { title: d.title, program: d.program, subject: d.subject, programOther: d.program === 'other' ? (d.program_other || '').trim().slice(0, 80) : '', subjectOther: d.subject === 'other' ? (d.subject_other || '').trim().slice(0, 80) : '', kind: d.kind, medium: d.medium || 'bangla', weeks: +d.weeks, cpw: +d.cpw, days: d.days, time: d.time, formats: d.formats, desc: d.desc || '', video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.ccTopics(d.topics_raw), start: (d.start || '').trim() };
     if (id) data.id = id;
 
     const btn = f.querySelector('button[type=submit],button:not([type])');
