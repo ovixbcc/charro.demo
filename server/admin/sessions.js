@@ -16,6 +16,15 @@ const ADMIN_OK = ['super', 'academic'];
 
 const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 const enc = encodeURIComponent;
+const toMin = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s == null ? '' : s)); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+/* a teacher cannot hold two live classes at the same time: true if [start,start+dur) overlaps an existing non-cancelled class */
+async function clashes(tid, date, startMin, durMin, exceptId) {
+  if (!tid || startMin == null) return false;   /* no time given -> cannot compare, so do not block */
+  const rows = await SB.rest('class_sessions?teacher_id=eq.' + enc(tid) + '&date=eq.' + enc(date) + '&status=neq.cancelled&select=id,start_time,duration_min');
+  if (!Array.isArray(rows)) return false;
+  const aEnd = startMin + (durMin || 60);
+  return rows.some(r => { if (exceptId && r.id === exceptId) return false; const bs = toMin(r.start_time); if (bs == null) return false; return startMin < bs + (r.duration_min || 60) && bs < aEnd; });
+}
 
 /* course ids a teacher owns (admin_records collection 'courses', data.teacher = their id) */
 async function ownedCourseIds(tid) {
@@ -72,13 +81,17 @@ module.exports = async (req, res) => {
     if (!(await mayTouch(cid))) return fail(403, 'FORBIDDEN');
     const date = str(b.date, 10); if (!DATE.test(date)) return fail(400, 'BAD_DATE');
     const source = b.join_source === 'zoom' ? 'zoom' : 'manual';
+    const tid = isTeacher ? w.user.id : (await courseTeacher(cid)) || null;
+    const startTime = str(b.start_time, 20) || null;
+    const dur = Math.min(600, Math.max(1, parseInt(b.duration_min, 10) || 60));
+    if (await clashes(tid, date, toMin(startTime), dur, null)) return fail(409, 'TIME_CONFLICT');
     const row = {
       course_id: cid,
-      teacher_id: isTeacher ? w.user.id : (await courseTeacher(cid)) || null,
+      teacher_id: tid,
       title: str(b.title, 160) || null,
       date,
-      start_time: str(b.start_time, 20) || null,
-      duration_min: Math.min(600, Math.max(1, parseInt(b.duration_min, 10) || 60)),
+      start_time: startTime,
+      duration_min: dur,
       join_source: source,
       join_url: source === 'manual' ? (str(b.join_url, 500) || null) : null,
       status: 'scheduled',
@@ -92,10 +105,11 @@ module.exports = async (req, res) => {
 
   const id = str(b.id, 40); if (!UUID.test(id)) return fail(400, 'BAD_ID');
   /* load the session to check the caller owns its course */
-  const found = await SB.rest('class_sessions?id=eq.' + enc(id) + '&select=id,course_id&limit=1');
+  const found = await SB.rest('class_sessions?id=eq.' + enc(id) + '&select=id,course_id,teacher_id,date,start_time,duration_min&limit=1');
   if (found === null) return fail(503, 'DB_ERROR');
   if (!found.length) return fail(404, 'NOT_FOUND');
-  if (!(await mayTouch(found[0].course_id))) return fail(403, 'FORBIDDEN');
+  const cur = found[0];
+  if (!(await mayTouch(cur.course_id))) return fail(403, 'FORBIDDEN');
 
   if (op === 'cancel') {
     const r = await SB.patchRows('class_sessions?id=eq.' + enc(id), { status: 'cancelled', updated_at: new Date().toISOString() });
@@ -119,6 +133,14 @@ module.exports = async (req, res) => {
     patch.join_source = b.join_source === 'zoom' ? 'zoom' : 'manual';
     if (patch.join_source === 'manual' && b.join_url != null) patch.join_url = str(b.join_url, 500) || null;
   } else if (b.join_url != null) patch.join_url = str(b.join_url, 500) || null;
+  /* if the timing changed, re-check the teacher does not now clash with another class */
+  if (patch.date || patch.start_time !== undefined || patch.duration_min) {
+    const date = patch.date || cur.date;
+    const startStr = patch.start_time !== undefined ? patch.start_time : cur.start_time;
+    const dur = patch.duration_min || cur.duration_min || 60;
+    const tid = isTeacher ? w.user.id : (cur.teacher_id || (await courseTeacher(cur.course_id)));
+    if (await clashes(tid, date, toMin(startStr), dur, id)) return fail(409, 'TIME_CONFLICT');
+  }
   const r = await SB.patchRows('class_sessions?id=eq.' + enc(id), patch);
   if (r !== true) return fail(503, 'DB_ERROR');
   return res.status(200).json({ ok: true });

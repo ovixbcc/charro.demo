@@ -147,7 +147,7 @@
       ${UI.fi({ name: 'medium', label: T('ভার্সন / মাধ্যম', 'Version / medium'), half: 1, opts: [['bangla', T('বাংলা ভার্সন', 'Bangla version')], ['english', T('ইংলিশ ভার্সন', 'English version')], ['em', T('ইংলিশ মিডিয়াম', 'English medium')]], val: c.medium || 'bangla' })}
       ${UI.fi({ name: 'weeks', label: T('মোট সপ্তাহ', 'Total weeks'), type: 'number', min: 1, half: 1, req: 1, val: c.weeks })}
       ${UI.fi({ name: 'cpw', label: T('সপ্তাহে ক্লাস', 'Classes / week'), type: 'number', min: 1, half: 1, req: 1, val: c.cpw })}
-      ${UI.fi({ name: 'time', label: T('ক্লাসের সময়', 'Class time'), req: 1, half: 1, val: c.time, ph: 'রাত ৯:০০' })}
+      ${UI.fi({ name: 'time', label: T('ক্লাসের সময়', 'Class time'), type: 'time', req: 1, half: 1, val: PX.t12to24(c.time) })}
       ${UI.fi({ name: 'start', label: T('শুরুর তারিখ', 'Start date'), type: 'date', half: 1, val: c.start || '' })}
       ${UI.checks('days', Object.keys(DAYS).map(d => [d, L(DAYS[d])]), c.days, T('ক্লাসের দিন', 'Class days'))}
 

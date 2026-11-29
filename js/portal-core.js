@@ -147,6 +147,9 @@
     return `<div class="fld ${o.half ? 'half' : ''}">${lab}${inp}${o.hint ? `<small class="hint">${o.hint}</small>` : ''}</div>`;
   };
   UI.checks = (name, items, sel = [], label = '') => `<fieldset class="fld cks"><legend>${label}</legend><div class="ck-g">${items.map(x => `<label class="ck"><input type="checkbox" name="${name}" value="${x[0]}" ${sel.includes(x[0]) ? 'checked' : ''}><span>${esc(x[1])}</span></label>`).join('')}</div></fieldset>`;
+  /* time helpers: a time picker gives "HH:MM" (24h); we show/store a friendly "h:MM AM/PM" string */
+  PX.t24to12 = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s == null ? '' : s).trim()); if (!m) return ''; const h = +m[1] % 24, ap = h < 12 ? 'AM' : 'PM'; let h12 = h % 12; if (!h12) h12 = 12; return h12 + ':' + m[2] + ' ' + ap; };
+  PX.t12to24 = s => { s = String(s == null ? '' : s).trim(); let m = /^(\d{1,2}):(\d{2})$/.exec(s); if (m && +m[1] <= 23) return String(+m[1]).padStart(2, '0') + ':' + m[2]; m = /^(\d{1,2}):(\d{2})\s*([AaPp])[Mm]?$/.exec(s); if (m) { let h = +m[1] % 12; if (/[Pp]/.test(m[3])) h += 12; return String(h).padStart(2, '0') + ':' + m[2]; } return ''; };
   UI.stars = (k, v = 0) => `<div class="starin" role="radiogroup">${[5, 4, 3, 2, 1].map(i => `<input type="radio" id="${k}${i}" name="${k}" value="${i}" ${v === i ? 'checked' : ''} data-pc="rate"><label for="${k}${i}" title="${i}">${CH.ic('award')}</label>`).join('')}</div>`;
   UI.dayName = i => [T('শনি', 'Sat'), T('রবি', 'Sun'), T('সোম', 'Mon'), T('মঙ্গল', 'Tue'), T('বুধ', 'Wed'), T('বৃহ', 'Thu'), T('শুক্র', 'Fri')][i];
   UI.sizeTxt = k => (k > 1024 ? n((k / 1024).toFixed(1)) + ' MB' : n(k) + ' KB');
