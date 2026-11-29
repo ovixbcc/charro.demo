@@ -176,12 +176,13 @@
       const key = `${m.y}-${String(m.mo + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       const ss = cids.flatMap(c => PX.sessions(c)).filter(s => s.date === key);
       const qq = cids.flatMap(c => PX.quizzesOf(c)).filter(q => q.date === key);
-      cells.push(`<div class="cal-c ${key === TODAY ? 'today' : ''}"><span class="cal-d">${n(d)}</span>${ss.map(s => { const st = PX.sstate(s); return `<a class="cal-e ${st}" href="${base}${s.id}" title="${esc(UI.sessLine(s))}">${esc(COURSE(s.cid).program.toUpperCase().slice(0, 6))} · ${esc(s.time)}</a>`; }).join('')}${qq.map(q => `<span class="cal-e quiz">${T('কুইজ', 'Quiz')}</span>`).join('')}</div>`);
+      const hol = (window.CHHOL || []).find(h => h && h.date === key);
+      cells.push(`<div class="cal-c ${key === TODAY ? 'today' : ''}${hol ? ' holiday' : ''}"${hol ? ` title="${esc(hol.name)}"` : ''}><span class="cal-d">${n(d)}</span>${hol ? `<span class="cal-e holiday">${esc(hol.name)}</span>` : ''}${ss.map(s => { const st = PX.sstate(s); return `<a class="cal-e ${st}" href="${base}${s.id}" title="${esc(UI.sessLine(s))}">${esc(COURSE(s.cid).program.toUpperCase().slice(0, 6))} · ${esc(s.time)}</a>`; }).join('')}${qq.map(q => `<span class="cal-e quiz">${T('কুইজ', 'Quiz')}</span>`).join('')}</div>`);
     }
     const label = CH.lang() === 'bn' ? ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'][m.mo] : ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m.mo];
     return `<div class="cal"><div class="cal-h"><button class="btn btn-o btn-sm" data-pa="calp" aria-label="prev">${ic('left')}</button><b>${label} ${n(m.y)}</b><button class="btn btn-o btn-sm" data-pa="caln" aria-label="next">${ic('right')}</button></div>
       <div class="cal-g">${[0, 1, 2, 3, 4, 5, 6].map(i => `<div class="cal-w">${UI.dayName(i)}</div>`).join('')}${cells.join('')}</div>
-      <div class="cal-key"><span class="cal-e upcoming">${T('আসন্ন ক্লাস', 'Upcoming')}</span><span class="cal-e done">${T('সম্পন্ন', 'Done')}</span><span class="cal-e cancelled">${T('বাতিল', 'Cancelled')}</span><span class="cal-e quiz">${T('কুইজ', 'Quiz')}</span></div></div>`;
+      <div class="cal-key"><span class="cal-e upcoming">${T('আসন্ন ক্লাস', 'Upcoming')}</span><span class="cal-e done">${T('সম্পন্ন', 'Done')}</span><span class="cal-e cancelled">${T('বাতিল', 'Cancelled')}</span><span class="cal-e quiz">${T('কুইজ', 'Quiz')}</span><span class="cal-e holiday">${T('ছুটি', 'Holiday')}</span></div></div>`;
   };
   PX.ACT.calp = () => { const c = PX.S.cal; c.mo--; if (c.mo < 0) { c.mo = 11; c.y--; } PX.refresh(); };
   PX.ACT.caln = () => { const c = PX.S.cal; c.mo++; if (c.mo > 11) { c.mo = 0; c.y++; } PX.refresh(); };
