@@ -11,6 +11,7 @@
   const NAV = [
     ['home', 'ড্যাশবোর্ড', 'Dashboard', 'home', null],
     ['analytics', 'অ্যানালিটিক্স', 'Analytics', 'chart', null],
+    ['classes', 'ক্লাস শিডিউল', 'Class schedule', 'calendar', 'schedule'],
     ['applications', 'টিচার আবেদন', 'Teacher applications', 'file', 'applications'],
     ['teachers', 'টিচার CRM', 'Teachers CRM', 'users', 'teachers'],
     ['courses', 'কোর্স অনুমোদন', 'Courses', 'book', 'courses'],
@@ -507,6 +508,7 @@
   /* Analytics is a live, database-only dashboard: the real page is defined in portal-admin-real.js. This demo stub only
      reserves the section so the nav and router work; a real admin sees the live dashboard instead. */
   def.analytics = [null, () => UI.card(T('অ্যানালিটিক্স', 'Analytics'), `<p class="soft">${T('লাইভ অ্যানালিটিক্স রিয়েল অ্যাডমিন লগইনে দেখা যায় (ডেটাবেজ থেকে)।', 'Live analytics appear with a real admin login (from the database).')}</p>`)];
+  def.classes = ['schedule', () => UI.card(T('ক্লাস শিডিউল', 'Class schedule'), `<p class="soft">${T('রিয়েল অ্যাডমিন লগইনে ক্লাস শিডিউল ম্যানেজ করা যায় (ডেটাবেজ থেকে)।', 'Class scheduling is available with a real admin login (from the database).')}</p>`)];
 
   Object.keys(def).forEach(k => { S[k] = guard(def[k][0], def[k][1]); });
 })();
