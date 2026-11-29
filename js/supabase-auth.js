@@ -4,7 +4,7 @@
   'use strict';
   const HINT = 'chaatro_auth_hint';            // display-only (name/email) so the header does not flash "Log in" on reload
   const RET = 'chaatro_return';                // where to send the user back after a Google sign-in (e.g. the course they were buying)
-  const A = window.CHAUTH = { user: null, provisional: false, error: '', ready: null, callback: false, settled: false, role: null, level: null, roleLoaded: false, roleError: false };
+  const A = window.CHAUTH = { user: null, provisional: false, error: '', ready: null, callback: false, settled: false, role: null, level: null, roleLoaded: false, roleError: false, needProfile: false };
   const RL = { student: 's', teacher: 't', admin: 'a', institution: 'i' };
   A.letter = () => (A.roleLoaded ? RL[A.role] || 's' : null);   /* portal letter of the signed-in user (null until the role is known) */
   A.home = () => '#' + (A.letter() || 's') + '-home';
@@ -49,16 +49,35 @@
     if (A._rid === u.id) return A._rp;
     A._rid = u.id;
     return (A._rp = (async () => {
-      let role = 'student', level = null, err = false;
+      let role = 'student', level = null, err = false, name = '', phone = '';
       try {
         const tk = await A.token();
         const r = tk ? await fetch('/api/me', { headers: { Authorization: 'Bearer ' + tk }, cache: 'no-store' }) : null;
         const j = r && r.ok ? await r.json() : null;
-        if (j && j.ok) { role = j.role; level = j.level || null; } else err = true;
+        if (j && j.ok) { role = j.role; level = j.level || null; name = j.name || ''; phone = j.phone || ''; } else err = true;
       } catch (e) { err = true; }
       if (!A.user || A.user.id !== u.id) return;
-      A.role = role; A.level = level; A.roleError = err; A.roleLoaded = true; emit();
+      A.role = role; A.level = level; A.roleError = err; A.roleLoaded = true;
+      if (A.user) { if (name) A.user.name = name; A.user.phone = phone; }
+      /* students and teachers must have a name + phone on file; prompt once the role is known and the lookup succeeded */
+      A.needProfile = !err && (role === 'student' || role === 'teacher') && !phone;
+      emit();
     })());
+  };
+
+  /* save the user's own display name + phone after Google sign-in (students & teachers). Updates the in-memory user on success. */
+  A.saveProfile = async (name, phone) => {
+    const tk = await A.token(); if (!tk) return { ok: false, code: 'NOAUTH' };
+    try {
+      const r = await fetch('/api/me', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'profile', name, phone }) });
+      const j = await r.json().catch(() => null);
+      if (r.ok && j && j.ok) {
+        if (A.user) { A.user.name = j.name || name; A.user.phone = j.phone || phone; }
+        A.needProfile = false; emit();
+        return { ok: true, phoneSaved: j.phoneSaved !== false };
+      }
+      return { ok: false, code: (j && j.code) || 'ERR' };
+    } catch (e) { return { ok: false, code: 'NET' }; }
   };
 
   let client = null, loading = null;

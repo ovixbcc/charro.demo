@@ -230,7 +230,50 @@
   const roleReady = () => !window.CHAUTH || !CHAUTH.user || CHAUTH.roleLoaded;
   const authNav = act => { const u = authUser(); return u ? `<a class="btn btn-o btn-sm" href="${homeHash()}" title="${esc(u.email)}">${esc((u.name || u.email || '').split(' ')[0])}</a><button class="btn btn-o btn-sm" type="button" data-act="logout">${lang === 'bn' ? 'লগআউট' : 'Log out'}</button>` : `<a class="btn btn-o btn-sm" href="#login"${act('login')}>${t('login')}</a>`; };
   /* checkout: prefill name/email for logged-in users (never overwrites what the user already typed) */
-  function prefillAuth() { const u = authUser(); if (!u) return; [['en_name', u.name], ['en_email', u.email]].forEach(([n, v]) => { $$(`#app [name="${n}"], #modal [name="${n}"]`).forEach(el => { if (v && !el.value) el.value = v; }); }); }
+  function prefillAuth() {
+    const u = authUser(); if (!u) return;
+    [['en_name', u.name], ['en_email', u.email], ['c_name', u.name]].forEach(([n, v]) => { $$(`#app [name="${n}"], #modal [name="${n}"]`).forEach(el => { if (v && !el.value) el.value = v; }); });
+    if (u.phone) {
+      const sp = splitPhone(u.phone);
+      ['en_phone', 'c_phone'].forEach(n => { $$(`#app [name="${n}"], #modal [name="${n}"]`).forEach(inp => {
+        if (inp.value) return;
+        inp.value = sp ? sp.local : u.phone;
+        const sel = inp.form && inp.form.elements[n + '_cc']; if (sel && sp) sel.value = sp.iso;
+      }); });
+    }
+  }
+
+  /* After a Google sign-in a student/teacher with no phone on file is asked once for their name + phone (CHAUTH.needProfile). */
+  let profileShown = false;
+  function profileModal() {
+    const u = authUser() || {}; const sp = u.phone ? splitPhone(u.phone) : null;
+    openModal(`<button class="m-x" data-act="close" aria-label="${t('close')}">${ic('close')}</button>
+      <div class="m-head"><h3>${t('pf_title')}</h3><p class="soft">${t('pf_sub')}</p></div>
+      <form data-form="profile" novalidate class="pf-form">
+        ${fld({ name: 'pf_name', label: t('f_name'), req: true, auto: 'name' })}
+        ${phoneFld({ name: 'pf_phone', label: t('f_phone'), req: true, cc: sp ? sp.iso : 'BD' })}
+        <button class="btn btn-p btn-block" type="submit">${t('pf_save')}</button>
+      </form>`, 'm-prof');
+    const nmEl = $('#pf_name'); if (nmEl && u.name && !nmEl.value) nmEl.value = u.name;
+    if (sp) { const pEl = $('#pf_phone'); if (pEl) pEl.value = sp.local; }
+  }
+  async function profileSubmit(f) {
+    const errs = {}, nm = fv(f, 'pf_name'), pr = readPhone(f, 'pf_phone');
+    if (nm.length < 2) errs.pf_name = t('e_req');
+    if (!pr.ok) errs.pf_phone = t('e_phone');
+    showErrors(f, errs); if (Object.keys(errs).length) return;
+    const btn = f.querySelector('button[type=submit]'); btn.disabled = true; const lbl = btn.innerHTML; btn.textContent = t('pf_saving');
+    const res = window.CHAUTH ? await CHAUTH.saveProfile(nm, pr.value) : { ok: false };
+    if (!res.ok) { btn.disabled = false; btn.innerHTML = lbl; const e = $('#e-pf_phone'); if (e) e.textContent = t('pf_err'); return; }
+    closeModal(); if (CHAUTH.notify) CHAUTH.notify(t('pf_done'), false); prefillAuth();
+  }
+  function maybeProfilePrompt() {
+    if (!window.CHAUTH) return;
+    if (!CHAUTH.user) { profileShown = false; return; }
+    const r = route(); if (r.name === 'login' || r.name === 'signup' || r.name === 'authcb') return;
+    if (!CHAUTH.needProfile || profileShown) return;
+    profileShown = true; profileModal();
+  }
   function header(r) {
     const act = n => (r.name === n || (n === 'courses' && r.name === 'course') || (n === 'teachers' && r.name === 'teacher') || (n === 'blog' && r.name === 'post')) ? ' aria-current="page"' : '';
     return `${siteBar()}<div class="wrap hd-in">
@@ -414,7 +457,7 @@
     return pagehead(t('ck_t'), t('ck_d'), `<span>/</span><a href="#bundle-${b.id}">${esc(L(b.title))}</a><span>/</span><span>${t('ck_t')}</span>`) +
       sec('', '', `<div class="ck-wrap" id="ck-wrap">${authUser() ? `<form class="bt-form" data-form="bcheckout" data-id="${b.id}" novalidate>
         <h3 class="fs-t">${t('ck_details')}</h3>
-        <div class="row">${fld({ name: 'en_name', label: t('f_name'), req: true, auto: 'name' })}${fld({ name: 'en_phone', label: t('f_phone'), req: true, type: 'tel', ph: '01XXXXXXXXX', auto: 'tel' })}</div>
+        <div class="row">${fld({ name: 'en_name', label: t('f_name'), req: true, auto: 'name' })}${phoneFld({ name: 'en_phone', label: t('f_phone'), req: true })}</div>
         <div class="row">${emailFld()}${fld({ name: 'en_ref', label: t('f_ref'), ph: 'CHAATRO-XXXX' })}</div>
         <h3 class="fs-t">${t('ck_pay')}</h3>
         ${payBox()}
@@ -660,7 +703,7 @@
       <p class="mute sm">${esc(L(c.title))} · ${esc(ctName(CO.fmt))} · ${planLabel(k.opt)}</p>
       <form data-form="enroll" novalidate>
         ${fld({ name: 'en_name', label: t('f_name'), req: true, auto: 'name' })}
-        ${fld({ name: 'en_phone', label: t('f_phone'), req: true, type: 'tel', ph: '01XXXXXXXXX', auto: 'tel' })}
+        ${phoneFld({ name: 'en_phone', label: t('f_phone'), req: true })}
         ${fld({ name: 'en_ref', label: t('f_ref'), ph: 'CHAATRO-XXXX' })}
         <fieldset class="co-g"><legend>${t('pay_channel')}</legend>${chans.map((x, i) => `<label class="opt ${i === 0 ? 'on' : ''}"><input type="radio" name="chan" value="${x[0]}" ${i === 0 ? 'checked' : ''}><span><b>${x[1]}</b></span></label>`).join('')}</fieldset>
         <dl class="sum"><div class="tot"><dt>${t('sum_total')}</dt><dd>${money(k.total)}</dd></div><div class="now"><dt>${k.one ? t('sum_now') : t('sum_first')}</dt><dd>${money(k.now)}</dd></div></dl>
@@ -729,6 +772,56 @@
       <input id="${o.name}" name="${o.name}" type="${o.type || 'text'}" ${o.req ? 'required aria-required="true"' : ''} placeholder="${esc(o.ph || '')}" autocomplete="${o.auto || 'off'}" aria-describedby="e-${o.name}">
       <small class="err" id="e-${o.name}" role="alert"></small>${o.hint ? `<small class="hint">${o.hint}</small>` : ''}</div>`;
   }
+  /* ---- phone-number field: a country-code selector (default Bangladesh) + the number box ---- */
+  const DIAL_DEFAULT = 'BD';
+  const flagOf = iso => String(iso || '').toUpperCase().replace(/./g, c => String.fromCodePoint(127397 + c.charCodeAt(0)));
+  const dialOf = iso => { const c = (window.COUNTRIES || []).find(x => x[0] === String(iso || '').toUpperCase()); return c ? c[1] : ''; };
+  function ccSelect(name, selIso) {
+    const list = window.COUNTRIES || [['BD', '880', 'Bangladesh']];
+    const sel = String(selIso || DIAL_DEFAULT).toUpperCase();
+    return `<select class="cc-sel" name="${name}_cc" aria-label="${t('f_cc')}">${list.map(c => `<option value="${c[0]}" data-dial="${c[1]}"${c[0] === sel ? ' selected' : ''}>${flagOf(c[0])} ${esc(c[2])} (+${c[1]})</option>`).join('')}</select>`;
+  }
+  function phoneFld(o) {
+    return `<div class="fld ${o.half ? 'half' : ''}"><label for="${o.name}">${o.label}${o.req ? '<b class="rq" aria-hidden="true"> *</b>' : ''}</label>
+      <div class="phone-grp">${ccSelect(o.name, o.cc || DIAL_DEFAULT)}<input id="${o.name}" name="${o.name}" type="tel" ${o.req ? 'required aria-required="true"' : ''} placeholder="${esc(o.ph || '01XXXXXXXXX')}" autocomplete="tel" inputmode="tel" aria-describedby="e-${o.name}"></div>
+      <small class="err" id="e-${o.name}" role="alert"></small>${o.hint ? `<small class="hint">${o.hint}</small>` : ''}</div>`;
+  }
+  /* Bangladesh: accept 01XXXXXXXXX (11, with 0), 1XXXXXXXXX (10, without 0), or +880/880 forms -> canonical 01XXXXXXXXX */
+  function normBD(raw) {
+    let d = String(raw || '').replace(/\D/g, '');
+    if (d.startsWith('880')) d = d.slice(3);
+    if (d.length === 10 && d[0] === '1') d = '0' + d;
+    return /^01[3-9]\d{8}$/.test(d) ? d : null;
+  }
+  /* -> { ok, value }. BD stays 01XXXXXXXXX (matches orders/EPS); any other country -> +<dial><number>. */
+  function normPhone(iso, raw) {
+    const r = String(raw || '').trim();
+    if (!r) return { ok: false, value: '' };
+    if (String(iso || '').toUpperCase() === 'BD') { const b = normBD(r); return b ? { ok: true, value: b } : { ok: false, value: '' }; }
+    const dial = dialOf(iso); let d = r.replace(/\D/g, '');
+    if (dial && d.startsWith(dial)) d = d.slice(dial.length);
+    d = d.replace(/^0+/, '');
+    if (!dial || d.length < 4 || d.length > 14) return { ok: false, value: '' };
+    return { ok: true, value: '+' + dial + d };
+  }
+  /* read a phoneFld on submit: combine the country select + the number box */
+  function readPhone(f, name) {
+    if (!f || !f.elements) return { ok: false, value: '' };
+    const sel = f.elements[name + '_cc'], inp = f.elements[name];
+    return normPhone(sel ? sel.value : DIAL_DEFAULT, inp ? inp.value : '');
+  }
+  /* split a stored phone back into { iso, local } to prefill the field */
+  function splitPhone(stored) {
+    const s = String(stored || '').trim(); if (!s) return null;
+    if (/^01[3-9]\d{8}$/.test(s)) return { iso: 'BD', local: s };
+    if (s[0] === '+') {
+      const d = s.slice(1);
+      const cs = (window.COUNTRIES || []).filter(c => d.startsWith(c[1])).sort((a, b) => b[1].length - a[1].length);
+      if (cs.length) return { iso: cs[0][0], local: d.slice(cs[0][1].length) };
+    }
+    return { iso: 'BD', local: s };
+  }
+
   /* বর্তমান প্রতিষ্ঠান: UGC তালিকার সব বিশ্ববিদ্যালয়ের ড্রপডাউন */
   function instFld() {
     const og = (lb, l) => `<optgroup label="${lb}">${l.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('')}</optgroup>`;
@@ -810,7 +903,7 @@
         <p class="mute sm">${t('bt_note')}</p></div>
       <div class="bt-form" id="bt-form-wrap">${authUser() ? `<form data-form="teacher" novalidate>${HP}
         <h3 class="fs-t">${t('fs_personal')}</h3>
-        <div class="row">${fld({ name: 'fullName', label: t('f_name'), req: true, half: true, auto: 'name' })}${fld({ name: 'phone', label: t('f_phone'), req: true, half: true, type: 'tel', ph: '01XXXXXXXXX', auto: 'tel' })}</div>
+        <div class="row">${fld({ name: 'fullName', label: t('f_name'), req: true, half: true, auto: 'name' })}${phoneFld({ name: 'phone', label: t('f_phone'), req: true, half: true })}</div>
         <div class="row">${fld({ name: 'email', label: t('f_email'), req: true, half: true, type: 'email', auto: 'email' })}${selFld({ name: 'district', label: t('f_district'), req: true, half: true, opts: [['', t('choose')]].concat(DIST.map((d, i) => [d, lang === 'bn' ? d : DIST_EN[i]])) })}</div>
 
         <h3 class="fs-t">${t('fs_edu')}</h3>
@@ -863,7 +956,7 @@
     const v = n => (form.elements[n] ? form.elements[n].value.trim() : '');
     const errs = {};
     if (v('fullName').length < 3) errs.fullName = t('e_req');
-    if (!/^(?:\+?88)?01[3-9]\d{8}$/.test(v('phone').replace(/[\s-]/g, ''))) errs.phone = t('e_phone');
+    if (!readPhone(form, 'phone').ok) errs.phone = t('e_phone');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('email'))) errs.email = t('e_email');
     ['district', 'institution', 'dept', 'status'].forEach(n => { if (!v(n)) errs[n] = t('e_req'); });
     if (!$$('input[name=subjects]:checked', form).length) errs.subjects = t('e_subj');
@@ -879,7 +972,7 @@
     const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
     const vals = n => $$('input[name=' + n + ']:checked', form).map(x => x.value);
     const files = ['cv', 'idDoc', 'certs', 'photo'].reduce((a, k) => a.concat(UP[k].filter(f => f.file).map(f => ({ key: k, file: f.file }))), []);
-    const sent = await sendForm('teacher', { fullName: v('fullName'), phone: v('phone'), email: v('email'), district: v('district'), institution: v('institution'), dept: v('dept'), status: v('status'), year: v('year'), subjects: vals('subjects'), programs: vals('programs'), formats: vals('formats'), experience_years: v('exp'), video: v('video'), bio: v('bio'), referral: v('referral'), website: v('website') }, files);
+    const sent = await sendForm('teacher', { fullName: v('fullName'), phone: readPhone(form, 'phone').value || v('phone'), email: v('email'), district: v('district'), institution: v('institution'), dept: v('dept'), status: v('status'), year: v('year'), subjects: vals('subjects'), programs: vals('programs'), formats: vals('formats'), experience_years: v('exp'), video: v('video'), bio: v('bio'), referral: v('referral'), website: v('website') }, files);
     if (!sent.ok) { btn.disabled = false; const e = $('#e-agree'); if (e) { e.textContent = sent.msg; e.scrollIntoView({ block: 'center' }); } return; }
     const id = sent.ref;
     const subs = $$('input[name=subjects]:checked', form).map(x => L(byId(SUBJECTS, x.value))).join(', ');
@@ -950,7 +1043,7 @@
   window.CHEPS = { headers: epsHeaders, planM: (cid, fmt, plan) => { try { const c = byId(COURSES, cid), o = planOptions(c, fmt).find(x => x.key === plan); return o ? o.m : (plan === 'full' ? 0 : 1); } catch (e) { return plan === 'full' ? 0 : 1; } } };
   async function startEps(f) {
     const c = byId(COURSES, CO.id), k = calc(c, CO), btn = f.querySelector('button[type=submit]'), er = $('#e-pay'), oid = 'CHT-' + String(100000 + Math.floor(Math.random() * 899999));
-    const nm = fv(f, 'en_name'), ph = fv(f, 'en_phone'), em = fv(f, 'en_email');
+    const nm = fv(f, 'en_name'), ph = readPhone(f, 'en_phone').value || fv(f, 'en_phone'), em = fv(f, 'en_email');
     const afterRef = Math.max(0, k.now - refCut(k.now)), wAvail = (WALLET.bal || 0) > 0 ? Math.min(WALLET.bal, Math.max(0, afterRef - 1)) : 0, wApp = CO.wallet > 0 ? wAvail : 0, payNow = Math.max(0, afterRef - wApp);
     er.textContent = ''; btn.disabled = true; const lbl = btn.innerHTML; btn.textContent = lang === 'bn' ? 'EPS-এ নেওয়া হচ্ছে…' : 'Redirecting to EPS…';
     try {
@@ -991,7 +1084,7 @@
   }
   async function startBundleEps(f) {
     const b = byId(BUNDLES, f.dataset.id), k = bdFinal(b), btn = f.querySelector('button[type=submit]'), er = $('#e-pay'), oid = 'CHT-' + String(100000 + Math.floor(Math.random() * 899999));
-    const nm = fv(f, 'en_name'), ph = fv(f, 'en_phone'), em = fv(f, 'en_email');
+    const nm = fv(f, 'en_name'), ph = readPhone(f, 'en_phone').value || fv(f, 'en_phone'), em = fv(f, 'en_email');
     er.textContent = ''; btn.disabled = true; const lbl = btn.innerHTML; btn.textContent = lang === 'bn' ? 'EPS-এ নেওয়া হচ্ছে…' : 'Redirecting to EPS…';
     try {
       const h = await epsHeaders(), member = !!h.Authorization;
@@ -1073,7 +1166,7 @@
       sec('', '', `<div class="ck-wrap" id="ck-wrap">
       ${authUser() ? `<form class="bt-form" data-form="checkout" novalidate>
         <h3 class="fs-t">${t('ck_details')}</h3>
-        <div class="row">${fld({ name: 'en_name', label: t('f_name'), req: true, auto: 'name' })}${fld({ name: 'en_phone', label: t('f_phone'), req: true, type: 'tel', ph: '01XXXXXXXXX', auto: 'tel' })}</div>
+        <div class="row">${fld({ name: 'en_name', label: t('f_name'), req: true, auto: 'name' })}${phoneFld({ name: 'en_phone', label: t('f_phone'), req: true })}</div>
         ${emailFld()}
         <div class="coupon"><label for="refcode">${t('f_ref')}</label>
           <div class="cp-row"><input id="refcode" name="en_ref" type="text" value="${esc(CO.refInput || '')}" placeholder="CHT-XXXXX" autocomplete="off" autocapitalize="characters"><button type="button" class="btn btn-o" data-act="refapply">${t('apply')}</button></div>
@@ -1123,7 +1216,7 @@
     return pagehead(t('nav_contact'), t('ct_d'), `<span>/</span><span>${t('nav_contact')}</span>`) +
       sec('', '', `<div class="two"><div class="bt-form" id="ct-wrap"><form data-form="contact" novalidate>${HP}
         ${fld({ name: 'c_name', label: t('f_name'), req: true, auto: 'name' })}
-        ${fld({ name: 'c_phone', label: t('f_phone'), req: true, type: 'tel', ph: '01XXXXXXXXX', auto: 'tel' })}
+        ${phoneFld({ name: 'c_phone', label: t('f_phone'), req: true })}
         ${selFld({ name: 'c_topic', label: t('ct_topic'), opts: [['s', t('ct_t1')], ['t', t('ct_t2')], ['p', t('ct_t3')], ['o', t('ct_t4')]] })}
         ${areaFld({ name: 'c_msg', label: t('ct_msg'), req: true, rows: 5 })}
         <button class="btn btn-p btn-lg btn-block" type="submit">${t('ct_send')}</button></form></div>
@@ -1164,7 +1257,7 @@
         ${selFld({ name: 'i_type', label: x('ধরন', 'Type'), opts: types, half: true })}${fld({ name: 'i_est', label: x('আনুমানিক স্টুডেন্ট সংখ্যা', 'Approx. number of students'), type: 'number', half: true })}
         ${fld({ name: 'i_address', label: x('ঠিকানা', 'Address'), req: true })}
         ${fld({ name: 'i_contact', label: x('যোগাযোগকারী ব্যক্তির নাম', 'Contact person'), req: true, half: true, auto: 'name' })}${fld({ name: 'i_desig', label: x('পদবি', 'Designation'), half: true })}
-        ${fld({ name: 'i_phone', label: x('ফোন', 'Phone'), req: true, type: 'tel', ph: '01XXXXXXXXX', half: true, auto: 'tel' })}${fld({ name: 'i_email', label: x('ইমেইল', 'Email'), req: true, type: 'email', half: true, auto: 'email' })}
+        ${phoneFld({ name: 'i_phone', label: x('ফোন', 'Phone'), req: true, half: true })}${fld({ name: 'i_email', label: x('ইমেইল', 'Email'), req: true, type: 'email', half: true, auto: 'email' })}
         <div class="fld"><label for="i_logo">${x('ইনস্টিটিউশনের লোগো', 'Institution logo')}</label><input id="i_logo" name="i_logo" type="file" accept="image/*"><small class="hint">PNG / JPG</small></div>
         ${areaFld({ name: 'i_msg', label: x('আপনাদের চাহিদা (ঐচ্ছিক)', 'Your requirements (optional)'), rows: 4 })}
         <button class="btn btn-p btn-lg btn-block" type="submit">${x('আবেদন জমা দিন', 'Submit application')}</button></form></div>
@@ -1175,13 +1268,13 @@
     if (v('i_name').length < 3) errs.i_name = t('e_req');
     if (!v('i_address')) errs.i_address = t('e_req');
     if (!v('i_contact')) errs.i_contact = t('e_req');
-    if (!/^(?:\+?88)?01[3-9]\d{8}$/.test(v('i_phone').replace(/[\s-]/g, ''))) errs.i_phone = t('e_phone');
+    if (!readPhone(form, 'i_phone').ok) errs.i_phone = t('e_phone');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('i_email'))) errs.i_email = t('e_email');
     showErrors(form, errs); if (Object.keys(errs).length) return;
     const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
     const lf = form.elements.i_logo && form.elements.i_logo.files[0];
     if (lf && (!/\.(jpe?g|png)$/i.test(lf.name) || lf.size > 5 * 1048576)) { btn.disabled = false; showErrors(form, {}); alert(bn ? 'লোগো PNG/JPG হতে হবে, সর্বোচ্চ ৫ MB।' : 'Logo must be PNG/JPG, max 5 MB.'); return; }
-    const sent = await sendForm('institution', { name: v('i_name'), type: v('i_type'), est: v('i_est'), address: v('i_address'), contact: v('i_contact'), desig: v('i_desig'), phone: v('i_phone'), email: v('i_email'), msg: v('i_msg'), website: v('website') }, lf ? [{ key: 'logo', file: lf }] : []);
+    const sent = await sendForm('institution', { name: v('i_name'), type: v('i_type'), est: v('i_est'), address: v('i_address'), contact: v('i_contact'), desig: v('i_desig'), phone: readPhone(form, 'i_phone').value || v('i_phone'), email: v('i_email'), msg: v('i_msg'), website: v('website') }, lf ? [{ key: 'logo', file: lf }] : []);
     if (!sent.ok) { btn.disabled = false; alert(sent.msg); return; }
     const rec = { id: sent.ref, name: v('i_name') };
     $('#inst-wrap').innerHTML = `<div class="done"><span class="done-i">${ic('check')}</span><h3>${bn ? 'আবেদন জমা হয়েছে' : 'Application submitted'}</h3><p>${bn ? 'আমাদের টিম যাচাই করে আপনাদের সঙ্গে যোগাযোগ করবে।' : 'Our team will review it and contact you.'}</p>
@@ -1381,9 +1474,10 @@
     const kind = f.dataset.form;
     if (kind === 'teacher') return teacherSubmit(f);
     if (kind === 'institution') return instSubmit(f);
+    if (kind === 'profile') return profileSubmit(f);
     const errs = {};
     $$('[required]', f).forEach(el => { if (!el.value.trim()) errs[el.name] = t('e_req'); });
-    const ph = f.elements.en_phone || f.elements.c_phone; if (ph && ph.value && !/^(?:\+?88)?01[3-9]\d{8}$/.test(ph.value.replace(/[\s-]/g, ''))) errs[ph.name] = t('e_phone');
+    ['en_phone', 'c_phone'].forEach(nm => { const inp = f.elements[nm]; if (inp && inp.value.trim() && !readPhone(f, nm).ok) errs[nm] = t('e_phone'); });
     let dest = null;
     if (kind === 'login' || kind === 'signup') return;
     showErrors(f, errs); if (Object.keys(errs).length) return;
@@ -1407,7 +1501,7 @@
         <div class="btns"><button type="button" class="btn btn-p" data-act="receipt">${ic('download')} ${t('rc_btn')}</button> <button class="btn btn-o" data-act="close">${t('close')}</button></div></div>`;
     } else if (kind === 'contact') {
       const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
-      sendForm('contact', { name: f.elements.c_name.value.trim(), phone: f.elements.c_phone.value.trim(), topic: f.elements.c_topic.value, message: f.elements.c_msg.value.trim(), website: f.elements.website ? f.elements.website.value : '' }, []).then(sent => {
+      sendForm('contact', { name: f.elements.c_name.value.trim(), phone: readPhone(f, 'c_phone').value || f.elements.c_phone.value.trim(), topic: f.elements.c_topic.value, message: f.elements.c_msg.value.trim(), website: f.elements.website ? f.elements.website.value : '' }, []).then(sent => {
         if (!sent.ok) { btn.disabled = false; alert(sent.msg); return; }
         $('#ct-wrap').innerHTML = `<div class="done"><span class="done-i">${ic('check')}</span><h3>${t('ct_done')}</h3><p>${t('ct_done_d')}</p></div>`;
       });
@@ -1444,7 +1538,7 @@
     render(false);
     if (!toPortal) requestAnimationFrame(() => requestAnimationFrame(bootSplashHide));
   });
-  window.addEventListener('chauth', () => { const r = route(); if (r.name === 'login' || r.name === 'signup') { if (authUser() && roleReady()) location.replace(homeHash()); return; } if (r.name === 'portal' || r.name === 'become-teacher' || r.name === 'checkout' || r.name === 'bpay') render(true); else if (r.name !== 'authcb') { $('#hd').innerHTML = header(r); prefillAuth(); } });
+  window.addEventListener('chauth', () => { const r = route(); if (r.name === 'login' || r.name === 'signup') { if (authUser() && roleReady()) location.replace(homeHash()); return; } if (r.name === 'portal' || r.name === 'become-teacher' || r.name === 'checkout' || r.name === 'bpay') render(true); else if (r.name !== 'authcb') { $('#hd').innerHTML = header(r); prefillAuth(); } maybeProfilePrompt(); });
   /* the first page is drawn once the live catalog has arrived (catalog-live.js waits at most 3 seconds) */
   const boot = () => { render(false); };
   const first = () => (window.CHCAT ? CHCAT.ready : Promise.resolve()).then(boot);

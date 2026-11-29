@@ -410,6 +410,14 @@ button, input[type="submit"], input[type="button"], input[type="reset"] { font-w
 .fld input, .fld select, .fld textarea { width: 100%; padding: .65rem .9rem; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; font-size: 1rem; }
 .fld textarea { resize: vertical; min-height: 110px; }
 .fld [aria-invalid="true"] { border-color: var(--bad); }
+/* phone field: country-code selector + number box */
+.phone-grp { display: flex; gap: 8px; align-items: stretch; }
+.phone-grp .cc-sel { flex: 0 0 auto; width: 128px; max-width: 42%; }
+.phone-grp input { flex: 1 1 auto; min-width: 0; }
+.m-box.m-prof { max-width: 460px; }
+.m-box.m-prof .m-head { margin: 4px 0 14px; }
+.m-box.m-prof .m-head h3 { margin: 0 0 4px; }
+.pf-form .fld { margin-bottom: 14px; }
 .cks { border: 0; padding: 0; margin: 0; }
 .ck-g { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .4rem; }
 .ck { display: inline-flex; align-items: center; gap: .5rem; cursor: pointer; }
