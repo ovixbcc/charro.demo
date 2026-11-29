@@ -230,9 +230,11 @@
       out.push(...r.j.rows); if (r.j.next == null) return out; from = r.j.next;
     }
   };
-  /* approved teachers become the panel's teacher list (course form, course tables) */
+  /* approved teachers become the panel's teacher list (course form, course tables, payout rows).
+     Only names are needed here, so always use the lightweight view=names (profiles only). The full
+     applications query lives on the Teacher-applications page, which loads it on its own. */
   const loadTeachers = async () => {
-    const r = await api('/api/admin/teachers?' + (ACADEMIC.includes(A.level) ? 'page=1&size=5' : 'view=names'));
+    const r = await api('/api/admin/teachers?view=names');
     if (!(r.status === 200 && r.j && r.j.ok)) throw r.status;
     return r.j.teachers.rows;
   };
@@ -248,9 +250,10 @@
     try {
       /* the extra rows are a help, not a condition: if they cannot be read the page still opens and says so */
       const extra = c => (COLS[c].src ? COLS[c].src().catch(e => { if (typeof e !== 'number') console.error('admin data', e); return null; }) : null);
-      const [tch, srcs, ...sets] = await Promise.all([need.teachers ? loadTeachers() : null, Promise.all(need.cols.map(extra)), ...need.cols.map(rowsOf)]);
+      /* the teacher name list is a help, not a condition: if it can't be read the page still opens (course/payout rows just miss names) */
+      const [tch, srcs, ...sets] = await Promise.all([need.teachers ? loadTeachers().catch(e => { S.srcErr.add('teachers'); if (typeof e !== 'number') console.error('admin teachers', e); return null; }) : null, Promise.all(need.cols.map(extra)), ...need.cols.map(rowsOf)]);
       if (gen !== S.gen || !onAdmin()) { S.loading = false; redraw(); return; }
-      S.dirty = true; if (tch) S.tch = tch;
+      S.dirty = true; if (need.teachers) S.tch = tch || S.tch || [];   /* [] when the name list failed: the page still opens, it just misses names (never hangs on "loading") */
       need.cols.forEach((c, i) => { COLS[c].put(sets[i], srcs[i]); if (COLS[c].src && !srcs[i]) S.srcErr.add(c); });
       teacherList();
       /* remember how each list looks now; only later differences are sent */
