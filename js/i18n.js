@@ -169,6 +169,8 @@ add('cp_hint', 'কুপন থাকলে এখানে লিখুন', '
 add('sum_price', 'কোর্স ফি', 'Course fee');
 add('sum_cp', 'কুপন ছাড়', 'Coupon discount');
 add('sum_ref', 'রেফারেল ছাড়', 'Referral discount');
+add('sum_wallet', 'ওয়ালেট থেকে', 'From wallet');
+add('wallet_use', 'রেফারেল ওয়ালেট ব্যবহার করুন — ব্যালেন্স', 'Use referral wallet — balance');
 add('ref_hint', 'রেফারেল কোড থাকলে লিখে “প্রয়োগ” চাপুন', 'Enter a referral code and tap “Apply”');
 add('ref_ok', 'রেফারেল কোড প্রয়োগ হয়েছে ✓', 'Referral code applied ✓');
 add('ref_bad', 'কোডটি সঠিক নয় বা আপনার নিজের কোড। আবার দেখুন।', 'That code is invalid or your own. Please check.');

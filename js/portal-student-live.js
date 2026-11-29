@@ -41,15 +41,20 @@
   const orig = PX.sec.s.support;
   PX.sec.s.support = (...a) => isLive() ? supportView() : (orig ? orig(...a) : '');
 
-  /* Refer & Earn: the student's own referral code (same card as the teacher's, via PX.referCard) */
-  const R = { code: null, loading: false };
+  /* Refer & Earn: the student's own referral code (via PX.referCard) + referral wallet balance */
+  const R = { code: null, loading: false, wallet: null };
+  const money = x => (window.CH ? CH.money(x) : '৳' + x);
   const loadRef = async () => {
-    if (R.loading || R.code) return; R.loading = true;
-    const r = await api('/api/me?inbox=refcode'); R.loading = false;
-    if (r.status === 200 && r.j && r.j.ok) R.code = r.j.refcode || '';
+    if (R.loading) return; R.loading = true;
+    if (!R.code) { const r = await api('/api/me?inbox=refcode'); if (r.status === 200 && r.j && r.j.ok) R.code = r.j.refcode || ''; }
+    const w = await api('/api/me?inbox=wallet'); if (w.status === 200 && w.j && w.j.ok) R.wallet = Math.round(+w.j.wallet || 0);
+    R.loading = false;
     if (/^#s-refer/.test(location.hash) && PX.refresh) PX.refresh();
   };
-  const referView = () => { if (!R.code && !R.loading) setTimeout(loadRef, 0); return PX.referCard ? PX.referCard(R.code) : ''; };
+  const walletCard = () => UI.card(T('আমার রেফারেল ওয়ালেট', 'My referral wallet'),
+    `<div class="refbox"><div class="wbal">${money(R.wallet || 0)}</div></div>
+     <p class="soft">${T('কেউ আপনার কোড দিয়ে কোর্স কিনলে আপনি বোনাস পাবেন, যা এখানে জমা হয়। পরের কোর্স কেনার সময় চেকআউটে এই ব্যালেন্স দিয়ে দাম কমাতে পারবেন।', 'When someone buys a course with your code you earn a bonus, collected here. Use this balance at checkout to reduce the price of your next course.')}</p>`);
+  const referView = () => { if (R.wallet === null && !R.loading) setTimeout(loadRef, 0); return (PX.referCard ? PX.referCard(R.code) : '') + walletCard(); };
   const origRefer = PX.sec.s.refer;
   PX.sec.s.refer = (...a) => isLive() ? referView() : (origRefer ? origRefer(...a) : '');
 
@@ -77,5 +82,5 @@
       else if (PX.toast) PX.toast((r.j && r.j.code) === 'CLOSED' ? T('টিকিটটি সমাধান হয়ে গেছে।', 'This ticket is already closed.') : T('পাঠানো যায়নি। আবার চেষ্টা করুন।', 'Could not send. Please try again.'));
     }
   });
-  window.addEventListener('chauth', () => { S.data = null; S.err = ''; R.code = null; });
+  window.addEventListener('chauth', () => { S.data = null; S.err = ''; R.code = null; R.wallet = null; });
 })();

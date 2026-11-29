@@ -126,6 +126,11 @@ const C = {
   support_tickets: { read: HELP, write: HELP, canDelete: false, shape: obj({ id, tid: id, by: opt(one(['t', 's'])), name: str(200), subject: str(200, 1), cat: str(40), status: one(['open', 'progress', 'closed']), date, msgs: arr(obj({ from: one(['u', 'a']), text: str(3000, 1), at: str(30) }), 1, 100) }) },
   /* a user's own referral code (id = the code). Every student and teacher gets one to share. */
   referral_codes: { read: PRICE_R, write: PRICE_R, canDelete: false, shape: obj({ id, uid: id, role: one(['s', 't']), name: str(200) }) },
+  /* referral money ledger (server-written). earn = a referrer earned a bonus; spend = a student used wallet credit on a course;
+     payout = a teacher's referral balance paid out. A user's balance = sum(earn) - sum(spend) - sum(payout). */
+  referral_earnings: { read: MONEY, write: MONEY, canDelete: false, shape: obj({ id, uid: id, role: one(['s', 't']), kind: one(['earn', 'spend', 'payout']), amount: num(0, 1e7), order: str(60), note: opt(str(200)), at: str(30) }) },
+  /* what a pending order carries for referral settlement (id = txn); read at eps/return when the payment succeeds */
+  referral_pending: { read: MONEY, write: MONEY, canDelete: true, shape: obj({ id, buyer: id, ref: opt(str(40)), ownerUid: opt(id), ownerRole: opt(one(['s', 't'])), bonus: num(0, 1e7), wallet: num(0, 1e7), order: str(60), at: str(30) }) },
 };
 
 const MAX_BYTES = 1400000;   /* one record; the database refuses more than 1.5 MB */

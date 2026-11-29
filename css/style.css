@@ -329,6 +329,9 @@ button, input[type="submit"], input[type="button"], input[type="reset"] { font-w
 .opt em { font: 600 1.05rem var(--f-d); font-style: normal; text-align: right; }
 .opt em i { font: 500 .8rem var(--f-b); color: var(--mute); font-style: normal; }
 .coupon { display: grid; gap: .4rem; }
+.wallet-opt { display: flex; align-items: flex-start; gap: .6rem; padding: .7rem .9rem; border: 1.5px solid var(--line); border-radius: 12px; background: var(--pxl); cursor: pointer; font-size: .95rem; }
+.wallet-opt input { margin-top: .2rem; }
+.wallet-opt b { color: var(--pd); }
 .coupon label { font: 600 .92rem var(--f-d); color: var(--mute); }
 .cp-row { display: flex; gap: .5rem; }
 .cp-row input { flex: 1; min-width: 0; padding: .6rem .9rem; border: 1.5px solid var(--line); border-radius: 12px; text-transform: uppercase; }

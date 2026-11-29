@@ -28,6 +28,10 @@ module.exports = async (req, res) => {
       try { const v = await REF.validateForBuyer(String(req.query.ref), w.user.id); return res.status(200).json({ ok: true, valid: v.valid, disc: v.disc }); }
       catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
     }
+    if (req.query && req.query.inbox === 'wallet') {
+      try { const l = await REF.ledgerOf(w.user.id); return res.status(200).json({ ok: true, wallet: l.balance, earned: l.earned, spent: l.spent, paidout: l.paidout }); }
+      catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
+    }
     return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level });
   }
 

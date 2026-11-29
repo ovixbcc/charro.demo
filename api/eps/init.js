@@ -19,8 +19,28 @@ module.exports = async (req, res) => {
   if (m && SB.on()) { user = await SB.verifyUser(m[1].trim()); }
   if (!user) { res.status(401).json({ ok: false, code: 'LOGIN_REQUIRED', error: 'Please log in to buy a course.' }); return; }
   let pr; try { pr = await P.price(b); } catch (e) { res.status(e.status || 400).json({ ok: false, code: e.code, error: e.message }); return; }
-  /* referral discount for a NEW student who used someone's code — never let a referral problem block the purchase */
-  if (b.ref) { try { const d = await REF.discountFor(b.ref, user.id, pr.amount); if (d.amount > 0) pr.amount = Math.max(0, pr.amount - d.amount); } catch (e) { /* ignore: referral is a bonus, not a gate */ } }
+  /* Referral + wallet. A course purchase is never blocked by a referral/wallet problem (it is a bonus, not a gate). */
+  let refInfo = null, walletApplied = 0, bonus = 0;
+  if (b.ref) {
+    try {
+      const vr = await REF.validateForBuyer(b.ref, user.id);
+      if (vr.valid && vr.owner) {
+        const disc = vr.disc.type === 'pct' ? Math.round(pr.amount * vr.disc.v / 100) : Math.min(vr.disc.v, pr.amount);
+        if (disc > 0) pr.amount = Math.max(0, pr.amount - disc);
+        refInfo = { ref: String(b.ref).trim().toUpperCase(), ownerUid: vr.owner.uid, ownerRole: vr.owner.role };
+      }
+    } catch (e) { /* ignore */ }
+  }
+  /* the referrer's bonus is based on the course price after the new-student discount, before any wallet is used */
+  if (refInfo) { try { bonus = REF.calcBonus(await REF.bonusConfig(refInfo.ownerRole), pr.amount); } catch (e) { /* ignore */ } }
+  /* a STUDENT may pay part of a course from their referral wallet; never drive the charged amount below 1 */
+  if (+b.wallet > 0) {
+    try {
+      let role = 's'; const pf = await SB.rest('profiles?id=eq.' + encodeURIComponent(user.id) + '&select=role');
+      if (pf && pf[0] && pf[0].role === 'teacher') role = 't';
+      if (role === 's') { const bal = await REF.balanceOf(user.id); walletApplied = Math.max(0, Math.min(Math.round(+b.wallet), Math.round(bal), Math.max(0, Math.round(pr.amount) - 1))); if (walletApplied > 0) pr.amount = Math.max(0, pr.amount - walletApplied); }
+    } catch (e) { /* ignore */ }
+  }
   const amount = Math.round(pr.amount * 100) / 100;
   if (!(amount > 0) || amount > 500000) { res.status(400).json({ ok: false, error: 'Invalid amount' }); return; }
   const name = String(b.name || (user && user.name) || '').trim().slice(0, 80); if (!name) { res.status(400).json({ ok: false, error: 'Name is required' }); return; }
@@ -40,6 +60,8 @@ module.exports = async (req, res) => {
       res.status(502).json({ ok: false, error: 'EPS could not start the payment: ' + det, detail: d }); return;
     }
     await SB.insertOrder({ order_id: String(b.orderId || '').slice(0, 40) || txn, txn, customer_name: name, customer_phone: phone, user_id: user ? user.id : null, kind: String(b.kind || '').slice(0, 12) || null, cid: pr.course ? pr.course.id : (pr.bundle ? pr.bundle.id : null), fmt: pr.course ? clean(b.fmt) : null, plan: pr.course ? clean(b.plan) : null, customer_email: String((user && user.email) || b.email || '').trim() || null, product: (String(b.product || '').slice(0, 90) + (pr.unverified ? ' [price not verified]' : '')).slice(0, 100), amount, sandbox: c.sandbox, status: 'PENDING' });
+    /* remember what to settle when the payment succeeds (referrer bonus + wallet spend). Never block the redirect on this. */
+    if ((bonus > 0 && refInfo) || walletApplied > 0) { try { await REF.recordPending(txn, { buyer: user.id, ref: refInfo ? refInfo.ref : '', ownerUid: refInfo ? refInfo.ownerUid : '', ownerRole: refInfo ? refInfo.ownerRole : '', bonus: refInfo ? bonus : 0, wallet: walletApplied, order: String(b.orderId || '').slice(0, 40) || txn }); } catch (e) { /* ignore */ } }
     res.status(200).json({ ok: true, txn, redirectUrl: url });
   } catch (e) { res.status(502).json({ ok: false, error: String(e.message || e) }); }
 };

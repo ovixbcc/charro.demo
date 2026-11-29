@@ -14,6 +14,7 @@
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const L = o => esc(CH.L(o));
   const n = x => (window.CH ? CH.num(x) : String(x));
+  const money = x => (window.CH ? CH.money(x) : '৳' + x);
   const fd = s => (PX.fd ? PX.fd(s) : esc(s));
 
   /* one place holds everything /api/teacher returns; cleared after any save so the next view reloads */
@@ -166,10 +167,20 @@
     const share = T('ছাত্র.com-এ আমার রেফারেল কোড দিয়ে কোর্স কিনে ছাড় পাও! কোড: ', 'Use my ছাত্র.com referral code for a discount on your course! Code: ') + (code || '') + ' — ' + link;
     return UI.card(T('রেফার করে আয় করুন (Refer & Earn)', 'Refer & Earn'), !code
       ? `<p class="mute">${T('আপনার কোড তৈরি হচ্ছে… একটু পর আবার দেখুন।', 'Your code is being created… check again shortly.')}</p>`
-      : `<p class="soft">${T('আপনার রেফারেল কোড বন্ধুদের শেয়ার করুন। কেউ এই কোড দিয়ে কোর্স কিনলে সে ছাড় পাবে, আর আপনি বোনাস পাবেন (শীঘ্রই চালু হচ্ছে)।', 'Share your referral code. When someone buys a course with it they get a discount, and you earn a bonus (coming soon).')}</p>
+      : `<p class="soft">${T('আপনার রেফারেল কোড বন্ধুদের শেয়ার করুন। কেউ এই কোড দিয়ে কোর্স কিনলে সে ছাড় পাবে, আর আপনি বোনাস পাবেন।', 'Share your referral code. When someone buys a course with it they get a discount, and you earn a bonus.')}</p>
         <div class="refbox"><input class="refcode" type="text" value="${esc(code)}" readonly data-rselect aria-label="${T('রেফারেল কোড', 'Referral code')}"><button type="button" class="btn btn-p btn-sm" data-rcopy="${esc(code)}">${T('কোড কপি', 'Copy code')}</button></div>
         <div class="refbox"><button type="button" class="btn btn-o btn-sm" data-rcopy="${esc(share)}">${T('শেয়ার মেসেজ কপি', 'Copy share message')}</button><button type="button" class="btn btn-o btn-sm" data-rcopy="${esc(link)}">${T('লিংক কপি', 'Copy link')}</button></div>
         <p class="mute sm refshare">${T('শেয়ার লিংক', 'Share link')}: <span class="reflink">${esc(link)}</span></p>`);
+  };
+  /* referral bonus a teacher has earned, and a cash-out request to their saved payout account */
+  const refEarnCard = d => {
+    const bal = Math.round(+d.refBalance || 0);
+    const body = bal <= 0
+      ? `<div class="refbox"><div class="wbal">${money(0)}</div></div><p class="soft">${T('কেউ আপনার রেফারেল কোড দিয়ে কোর্স কিনলে এখানে বোনাস জমবে, যা ব্যাংকে তুলতে পারবেন।', 'When someone buys a course with your referral code, a bonus collects here that you can withdraw to your bank.')}</p>`
+      : d.payout
+        ? `<div class="refbox"><div class="wbal">${money(bal)}</div></div><form data-tlrp="1" class="fgrid">${UI.fi({ name: 'amount', label: T('কত টাকা তুলবেন ৳', 'Withdraw amount ৳'), type: 'number', half: 1, min: 1, val: bal })}${UI.fi({ name: 'note', label: T('নোট (ঐচ্ছিক)', 'Note (optional)'), half: 1 })}<div class="fld"><small class="err" data-tlrpe role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('ব্যাংকে তুলুন', 'Withdraw to bank')}</button></div></form><p class="soft">${T('অ্যাডমিন অনুমোদন দিলে আপনার সেভ করা অ্যাকাউন্টে টাকা পাঠিয়ে রেফারেন্সসহ রেকর্ড করবে।', 'Once an admin approves, the money is sent to your saved account and recorded with a reference.')}</p>`
+        : `<div class="refbox"><div class="wbal">${money(bal)}</div></div><p class="soft">${T('টাকা তুলতে আগে “আয়/পে-আউট” অংশে গিয়ে আপনার পে-আউট অ্যাকাউন্ট সেভ করুন।', 'To withdraw, first save your payout account in the Earnings/Payout section.')}</p>`;
+    return UI.card(T('রেফারেল বোনাস (ক্যাশ-আউট)', 'Referral bonus (cash-out)'), body);
   };
   const couponsView = () => {
     const r = need(); if (r.html) return r.html; const d = r.d;
@@ -184,7 +195,7 @@
     const list = coupons.length
       ? UI.tbl([T('কোড', 'Code'), T('ছাড়', 'Off'), T('কোর্স', 'Course'), T('ব্যবহার', 'Used'), T('মেয়াদ', 'Expiry'), T('অবস্থা', 'Status')], coupons.map(c => [`<b>${esc(c.code)}</b>`, c.type === 'pct' ? n(c.v) + '%' : '৳' + n(c.v), scopeLabel(c.scope), n(c.uses || 0) + '/' + n(c.limit), fd(c.expiry), stChip(c.status) + (c.status === 'rejected' && c.reason ? `<small class="soft"> ${esc(c.reason)}</small>` : '')]))
       : UI.empty(T('এখনো কোনো কুপন নেই।', 'No coupons yet.'));
-    return PX.referCard(d.refcode) + form + UI.card(T('আমার কুপন', 'My coupons'), list) + `<p class="soft">${T('টিচারের কুপন অ্যাডমিন অনুমোদন দিলে তবেই চেকআউটে কাজ করবে। আপনি শুধু নিজের কোর্সেই কুপন দিতে পারবেন।', 'A teacher coupon works at checkout only after an admin approves it. You can only make a coupon for your own courses.')}</p>`;
+    return PX.referCard(d.refcode) + refEarnCard(d) + form + UI.card(T('আমার কুপন', 'My coupons'), list) + `<p class="soft">${T('টিচারের কুপন অ্যাডমিন অনুমোদন দিলে তবেই চেকআউটে কাজ করবে। আপনি শুধু নিজের কোর্সেই কুপন দিতে পারবেন।', 'A teacher coupon works at checkout only after an admin approves it. You can only make a coupon for your own courses.')}</p>`;
   };
 
   /* Bangladesh scheduled commercial banks (state-owned, private conventional & Islami, specialised and foreign) */
@@ -470,6 +481,21 @@
     if (btn) btn.disabled = false;
     if (r.status === 200 && r.j && r.j.ok) { A.notify(T('পে-আউট রিকোয়েস্ট পাঠানো হয়েছে।', 'Payout request sent.'), false); S.data = null; PX.refresh(); }
     else { const c = r.j && r.j.code; if (er) er.textContent = c === 'NO_ACCOUNT' ? T('আগে পে-আউট অ্যাকাউন্ট সেভ করুন।', 'Save a payout account first.') : c === 'BAD_AMOUNT' ? T('সঠিক পরিমাণ দিন।', 'Enter a valid amount.') : T('পাঠানো যায়নি। আবার চেষ্টা করুন।', 'Could not send. Please try again.'); }
+  });
+
+  /* cash out referral bonus to the saved bank/mobile account (a payout request tagged [REF]) */
+  document.addEventListener('submit', async e => {
+    if (!(A.user && A.role === 'teacher')) return;
+    const f = e.target.closest && e.target.closest('form[data-tlrp]'); if (!f) return;
+    e.preventDefault();
+    const er = f.querySelector('[data-tlrpe]'), btn = f.querySelector('button[type=submit]');
+    const amount = +(f.elements.amount && f.elements.amount.value) || 0;
+    if (!(amount > 0)) { if (er) er.textContent = T('সঠিক পরিমাণ দিন।', 'Enter a valid amount.'); return; }
+    if (btn) btn.disabled = true;
+    const r = await api('/api/teacher', { op: 'refpayout', data: { amount, note: (f.elements.note && f.elements.note.value) || '' } });
+    if (btn) btn.disabled = false;
+    if (r.status === 200 && r.j && r.j.ok) { A.notify(T('ক্যাশ-আউট রিকোয়েস্ট পাঠানো হয়েছে।', 'Cash-out request sent.'), false); S.data = null; PX.refresh(); }
+    else { const c = r.j && r.j.code; if (er) er.textContent = c === 'NO_ACCOUNT' ? T('আগে পে-আউট অ্যাকাউন্ট সেভ করুন।', 'Save a payout account first.') : c === 'OVER_BALANCE' ? T('ব্যালেন্সের বেশি তোলা যাবে না।', 'Cannot withdraw more than your balance.') : T('পাঠানো যায়নি। আবার চেষ্টা করুন।', 'Could not send. Please try again.'); }
   });
 
   /* open a support ticket, or reply to one */
