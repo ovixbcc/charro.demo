@@ -23,6 +23,9 @@ const PROGRAMS = [
   { id: 'buet', code: 'BUET', bn: 'বুয়েট ভর্তি পরীক্ষা', en: 'BUET Admission',
     s: { bn: 'বুয়েট', en: 'BUET' },
     d: { bn: 'বুয়েট ভর্তি পরীক্ষার জন্য ক্র্যাশ কোর্স ও মডেল টেস্ট।', en: 'Crash course and model tests for the BUET admission test.' } },
+  { id: 'other', code: 'OTH', bn: 'অন্যান্য', en: 'Other',
+    s: { bn: 'অন্যান্য', en: 'Other' },
+    d: { bn: 'তালিকার বাইরের অন্যান্য প্রোগ্রাম/কোর্স।', en: 'Other programs/courses outside the listed ones.' } },
 ];
 
 const SUBJECTS = [
@@ -31,6 +34,7 @@ const SUBJECTS = [
   { id: 'gk', code: 'GK', bn: 'সাধারণ জ্ঞান', en: 'General Knowledge' },
   { id: 'math', code: 'Mt', bn: 'গণিত', en: 'Mathematics' },
   { id: 'combined', code: '∑', bn: 'কম্বাইন্ড (সব বিষয়)', en: 'Combined (all subjects)' },
+  { id: 'other', code: 'Ot', bn: 'অন্যান্য', en: 'Other' },
 ];
 
 const DAYS = {

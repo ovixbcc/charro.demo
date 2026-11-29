@@ -151,6 +151,9 @@
   const MEDIUMS = { bangla: ['বাংলা ভার্সন', 'Bangla version'], english: ['ইংলিশ ভার্সন', 'English version'], em: ['ইংলিশ মিডিয়াম', 'English medium'] };
   const mediumLabel = c => { const m = MEDIUMS[c.medium || 'bangla'] || MEDIUMS.bangla; return lang === 'bn' ? m[0] : m[1]; };
   const mediumTag = c => `<span class="tag tag-med">${esc(mediumLabel(c))}</span>`;
+  /* program/subject display name: a teacher's custom "Other" text when they chose Others, else the catalog name */
+  const progName = c => (c.program === 'other' && c.programOther) ? c.programOther : L(byId(PROGRAMS, c.program) || { bn: '', en: '' });
+  const subName = c => (c.subject === 'other' && c.subjectOther) ? c.subjectOther : L(byId(SUBJECTS, c.subject) || { bn: '', en: '' });
   const schedule = c => c.days.map(d => L(DAYS[d])).join(' · ') + ' · ' + L(c.time);
 
   const fmtTag = c => c.formats[0] === 'one' ? `<span class="tag tag-one">${t('fmt_tag_one')}</span>` : `<span class="tag tag-grp">${esc(ctName(c.formats[0]))}</span>`;
@@ -164,12 +167,12 @@
       <a class="cc-top" href="#course-${c.id}" aria-label="${esc(L(c.title))}">
         ${c.thumb ? `<img class="cc-thumb" src="${c.thumb}" alt="">` : courseArt(c.program)}<span class="cc-shade"></span>
         <span class="cc-code">${esc(prog.code)}</span>
-        <span class="cc-prog">${esc(L(prog.s))}</span>
+        <span class="cc-prog">${esc(c.program === 'other' && c.programOther ? c.programOther : L(prog.s))}</span>
         ${c.featured ? `<span class="cc-feat">${t('featured')}</span>` : ''}
         <span class="cc-emb">${subjArt(c.subject)}${c.kind === 'crash' ? '<i class="cc-bolt">⚡</i>' : ''}</span>
       </a>
       <div class="cc-body">
-        <div class="tags">${fmtTag(c)}${kindTag(c)}${mediumTag(c)}<span class="tag">${esc(L(sub))}</span></div>
+        <div class="tags">${fmtTag(c)}${kindTag(c)}${mediumTag(c)}<span class="tag">${esc(subName(c))}</span></div>
         <h3 class="cc-title"><a href="#course-${c.id}">${esc(L(c.title))}</a></h3>
         <a class="cc-teacher" href="#teacher-${tc.id}">${avatar(tc, 30)}<span><b>${esc(L(tc.n))}</b><small>${esc(L(tc.feat || tc.inst))}</small></span></a>
         <ul class="meta">
@@ -571,7 +574,7 @@
     return `
     <div class="phead phead-c" style="--cc:${progColor(c.program)}"><div class="wrap">
       <nav class="crumbs"><a href="#home">${t('nav_home')}</a><span>/</span><a href="#courses">${t('nav_courses')}</a><span>/</span><span>${esc(L(prog.s))}</span></nav>
-      <div class="tags tags-w">${fmtTag(c)}${kindTag(c)}${mediumTag(c)}<span class="tag">${esc(L(prog))}</span><span class="tag">${esc(L(sub))}</span><span class="tag">ID ${c.pid}</span></div>
+      <div class="tags tags-w">${fmtTag(c)}${kindTag(c)}${mediumTag(c)}<span class="tag">${esc(progName(c))}</span><span class="tag">${esc(subName(c))}</span><span class="tag">ID ${c.pid}</span></div>
       <h1>${esc(L(c.title))}</h1><p class="phead-sub">${esc(L(c.short).slice(0, 150))}${L(c.short).length > 150 ? '…' : ''}</p>
       <ul class="meta meta-w"><li>${ic('calendar')}${t('starts')}: ${fdate(c.start)}</li><li>${ic('clock')}${num(c.weeks)} ${t('weeks')} · ${num(c.cpw)} ${t('cls_week')}</li><li>${ic('users')}${num(c.enrolled)} ${t('enrolled')}</li><li>${rate(c.rating)}<span>(${num(c.reviews)})</span></li></ul>
       <div class="cd-hero">
