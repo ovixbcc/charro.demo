@@ -757,6 +757,15 @@
   const DIST_EN = ['Dhaka', 'Chattogram', 'Rajshahi', 'Khulna', 'Barishal', 'Sylhet', 'Rangpur', 'Mymensingh', 'Cumilla', 'Other district'];
 
   function viewBecome() {
+    /* The teacher application must be linked to a real account, so the admin's approval can turn THAT account into a
+       teacher. The server only attaches the account id when the form is submitted while logged in (api/forms.js). So
+       when the visitor is not logged in we show a Google login first, and the form only after they are signed in. */
+    const gate = `<div class="done-w"><div class="done"><span class="done-i">${ic('award')}</span>
+      <h3>${lang === 'bn' ? 'আগে লগইন করুন' : 'Please log in first'}</h3>
+      <p>${lang === 'bn' ? 'টিচার হিসেবে আবেদন করতে হলে আগে আপনার Google অ্যাকাউন্ট দিয়ে লগইন করুন। এতে আবেদনটি আপনার অ্যাকাউন্টের সঙ্গে যুক্ত থাকে, আর অ্যাডমিন অনুমোদন দিলে আপনি সরাসরি টিচার অ্যাক্সেস পান।' : 'To apply as a teacher, please log in with your Google account first. That links the application to your account, so once an admin approves it you get teacher access right away.'}</p>
+      <div class="btns"><button class="btn btn-p btn-lg" type="button" data-google>${lang === 'bn' ? 'Google দিয়ে লগইন করুন' : 'Log in with Google'}</button></div>
+      <p class="mute sm">${lang === 'bn' ? 'লগইনের পর আবার এই পেজে (“টিচার হন”) ফিরে এলে আবেদন ফর্মটি দেখতে পাবেন।' : 'After logging in, come back to this page (“Become a teacher”) and the application form will appear.'}</p>
+    </div></div>`;
     return `
     <div class="phead phead-bt"><div class="wrap bt-hero">
       <div><nav class="crumbs"><a href="#home">${t('nav_home')}</a><span>/</span><span>${t('nav_become')}</span></nav>
@@ -771,7 +780,7 @@
       <div class="bt-side"><h2>${t('bt_form_t')}</h2><p>${t('bt_form_d')}</p>
         <h4>${t('bt_need')}</h4><ul class="outs"><li>${ic('file')}${t('bt_n1')}</li><li>${ic('file')}${t('bt_n2')}</li><li>${ic('file')}${t('bt_n3')}</li><li>${ic('file')}${t('bt_n4')}</li></ul>
         <p class="mute sm">${t('bt_note')}</p></div>
-      <div class="bt-form" id="bt-form-wrap"><form data-form="teacher" novalidate>${HP}
+      <div class="bt-form" id="bt-form-wrap">${authUser() ? `<form data-form="teacher" novalidate>${HP}
         <h3 class="fs-t">${t('fs_personal')}</h3>
         <div class="row">${fld({ name: 'fullName', label: t('f_name'), req: true, half: true, auto: 'name' })}${fld({ name: 'phone', label: t('f_phone'), req: true, half: true, type: 'tel', ph: '01XXXXXXXXX', auto: 'tel' })}</div>
         <div class="row">${fld({ name: 'email', label: t('f_email'), req: true, half: true, type: 'email', auto: 'email' })}${selFld({ name: 'district', label: t('f_district'), req: true, half: true, opts: [['', t('choose')]].concat(DIST.map((d, i) => [d, lang === 'bn' ? d : DIST_EN[i]])) })}</div>
@@ -799,7 +808,7 @@
         <label class="ck agree"><input type="checkbox" name="agree" id="agree"><span>${t('agree')} <a href="#policy-terms">${t('p_terms')}</a></span></label>
         <small class="err" id="e-agree" role="alert"></small>
         <button class="btn btn-p btn-lg btn-block" type="submit">${t('submit_app')}${ic('arrow')}</button>
-      </form></div></div>`)}`;
+      </form>` : gate}</div></div>`)}`;
   }
 
   /* ---------- save public forms (/api/forms) ---------- */
@@ -1334,7 +1343,7 @@
 
   window.CH = { SLIDES: SLIDES_ALL, ytId, player, lang: () => lang, num, money, esc, L, fdate, byId, ic, avatar, rate, PCOLOR, planOptions, planLabel, firstOf, cyc, couponFor, rerender: () => render(true), t };
   window.addEventListener('hashchange', () => { menuOpen = false; closeModal(); if (CH.beforeRoute) CH.beforeRoute(); render(false); });
-  window.addEventListener('chauth', () => { const r = route(); if (r.name === 'login' || r.name === 'signup') { if (authUser() && roleReady()) location.replace(homeHash()); return; } if (r.name === 'portal') render(true); else if (r.name !== 'authcb') { $('#hd').innerHTML = header(r); prefillAuth(); } });
+  window.addEventListener('chauth', () => { const r = route(); if (r.name === 'login' || r.name === 'signup') { if (authUser() && roleReady()) location.replace(homeHash()); return; } if (r.name === 'portal' || r.name === 'become-teacher') render(true); else if (r.name !== 'authcb') { $('#hd').innerHTML = header(r); prefillAuth(); } });
   /* the first page is drawn once the live catalog has arrived (catalog-live.js waits at most 3 seconds) */
   const boot = () => { render(false); };
   const first = () => (window.CHCAT ? CHCAT.ready : Promise.resolve()).then(boot);
