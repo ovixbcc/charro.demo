@@ -522,7 +522,8 @@
   /* দাম: মূল দাম লাল কাটা, আসল (ছাড়ের পর) দাম সি-গ্রিন, সঙ্গে ছাড়ের অঙ্ক */
   const prc = (a, d) => `<span class="pr"><b class="pr-new">${money(d)}</b>${a > d ? ` <s class="pr-old">${money(a)}</s> <em class="pr-off">− ${money(a - d)}</em>` : ''}</span>`;
   const BCO = { id: '', code: '', input: '', err: false };
-  const bcouponFor = (b, code) => { const cp = COUPONS[code]; return cp && cp.active !== false && (cp.scope === 'bundles' || cp.scope === 'b:' + b.id) ? cp : null; };
+  const couponRec = code => COUPONS[code] || (window.CHCAT && CHCAT.coupon ? CHCAT.coupon(code) : null);
+  const bcouponFor = (b, code) => { const cp = couponRec(code); return cp && cp.active !== false && (cp.scope === 'bundles' || cp.scope === 'b:' + b.id) ? cp : null; };
   const bdFinal = b => { const k = bundleCalc(b), cp = BCO.id === b.id ? bcouponFor(b, BCO.code) : null, cut = cp ? (cp.type === 'pct' ? Math.round(k.price * cp.v / 100) : Math.min(cp.v, k.price)) : 0; return Object.assign({}, k, { cp, cut, final: k.price - cut }); };
   const cyc = (c, o) => (o.m === 0 ? 1 : Math.max(1, Math.ceil(c.months / o.m)));
   const planLabel = o => (o.m === 0 ? t('plan_full') : (lang === 'bn' ? 'প্রতি ' + num(o.m) + ' মাস পর পর' : 'Every ' + o.m + (o.m === 1 ? ' month' : ' months')));
@@ -533,7 +534,7 @@
     if (o.first != null && cy > 1) return (lang === 'bn' ? `প্রথমবার ${money(o.first)}, পরে ${money(o.disc)}` : `First ${money(o.first)}, then ${money(o.disc)}`) + ` · ${num(cy)}×`;
     return `<s>${money(o.actual)}</s> · ${num(cy)}×`;
   }
-  const couponFor = (c, code) => { const cp = COUPONS[code]; return cp && cp.active !== false && (!cp.scope || cp.scope === c.id || cp.scope === 't:' + c.teacher || cp.scope === c.id.split('-')[0]) ? cp : null; };
+  const couponFor = (c, code) => { const cp = couponRec(code); return cp && cp.active !== false && (!cp.scope || cp.scope === c.id || cp.scope === 't:' + c.teacher || cp.scope === c.id.split('-')[0]) ? cp : null; };
   function calc(c, st) {
     const opts = planOptions(c, st.fmt), o = opts.find(x => x.key === st.plan) || opts[0];
     const tt = planTotal(c, o), cp = couponFor(c, st.code);

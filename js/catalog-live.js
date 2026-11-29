@@ -47,7 +47,10 @@
       apply();
     } catch (e) { /* the public catalog is still shown */ }
   };
-  window.CHCAT = { ready: Promise.race([ready, new Promise(r => setTimeout(r, 3000))]), hooks, apply, reloadMine: loadMine, loaded: () => !!pub, notices: () => mine.notices || [] };
+  /* the public, server-approved coupon list (never touched by the admin panel's own coupon sync), so the checkout can
+     always validate a code — even for a signed-in admin, where the shared COUPONS map gets cleared by the panel. */
+  const couponOf = code => { const k = String(code || '').trim().toUpperCase(); return ((pub && pub.coupons) || []).find(c => c && c.code === k) || null; };
+  window.CHCAT = { ready: Promise.race([ready, new Promise(r => setTimeout(r, 3000))]), hooks, apply, reloadMine: loadMine, loaded: () => !!pub, notices: () => mine.notices || [], coupon: couponOf };
   window.CHCAT.ready.then(() => { drawn = true; });
   loadPublic();
   window.addEventListener('chauth', loadMine);
