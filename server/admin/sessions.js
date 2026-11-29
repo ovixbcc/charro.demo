@@ -8,6 +8,7 @@
    Writes always go through the service role; the browser can never read/write these tables directly (RLS, no policies). */
 const SB = require('../../api/_sb');
 const { identify } = require('../../api/_auth');
+const ZOOM = require('../_zoom');
 
 const CID = /^[A-Za-z0-9][A-Za-z0-9_-]{1,60}$/;
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -17,6 +18,8 @@ const ADMIN_OK = ['super', 'academic'];
 const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 const enc = encodeURIComponent;
 const toMin = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s == null ? '' : s)); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+/* a class date + HH:MM as a Bangladesh-time ISO string for Zoom (defaults to 09:00 when no time is set) */
+const iso = (date, startStr) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(startStr || '')); return date + 'T' + (m ? String(m[1]).padStart(2, '0') : '09') + ':' + (m ? m[2] : '00') + ':00+06:00'; };
 /* a teacher cannot hold two live classes at the same time: true if [start,start+dur) overlaps an existing non-cancelled class */
 async function clashes(tid, date, startMin, durMin, exceptId) {
   if (!tid || startMin == null) return false;   /* no time given -> cannot compare, so do not block */
@@ -55,6 +58,10 @@ module.exports = async (req, res) => {
   };
 
   if (req.method === 'GET') {
+    if (req.query && req.query.zoom != null) {
+      const tid = isAdmin && req.query.teacher_id ? str(req.query.teacher_id, 40) : w.user.id;
+      return res.status(200).json(Object.assign({ ok: true }, await ZOOM.status(tid)));
+    }
     const cid = str(req.query && req.query.course_id, 61);
     if (cid && !CID.test(cid)) return fail(400, 'BAD_COURSE');
     let flt = '';
@@ -73,7 +80,16 @@ module.exports = async (req, res) => {
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
   const op = b && b.op;
-  if (!['create', 'update', 'cancel', 'delete', 'generate'].includes(op)) return fail(400, 'BAD_BODY');
+  if (!['create', 'update', 'cancel', 'delete', 'generate', 'zoomcfg'].includes(op)) return fail(400, 'BAD_BODY');
+
+  /* save Zoom credentials for a teacher (a teacher sets their own; an admin may set them for a given teacher_id) */
+  if (op === 'zoomcfg') {
+    const tid = isAdmin && b.teacher_id ? str(b.teacher_id, 40) : w.user.id;
+    if (isTeacher && tid !== w.user.id) return fail(403, 'FORBIDDEN');
+    const r = await ZOOM.saveConfig(tid, w.user.id, { account_id: b.account_id, client_id: b.client_id, client_secret: b.client_secret });
+    if (!r.ok) return fail(503, 'DB_ERROR');
+    return res.status(200).json(Object.assign({ ok: true }, await ZOOM.status(tid)));
+  }
 
   /* bulk-create the recurring classes of a course from a list of dates the client computed from its schedule.
      Skips any date that already has a class for this course, and any that would clash with the teacher's other classes. */
@@ -86,8 +102,16 @@ module.exports = async (req, res) => {
     if (!dates.length) return fail(400, 'NO_DATES');
     const startTime = str(b.start_time, 20) || null;
     const dur = Math.min(600, Math.max(1, parseInt(b.duration_min, 10) || 60));
-    const link = str(b.join_url, 500) || null;
     const tid = isTeacher ? w.user.id : (await courseTeacher(cid)) || null;
+    /* one Zoom room reused for every generated class (the "fixed link"), or a manual default link */
+    let source = 'manual', link = str(b.join_url, 500) || null, zid = null;
+    if (b.zoom) {
+      source = 'zoom';
+      const firstDate = dates.slice().sort()[0];
+      const mt = await ZOOM.createMeeting(tid, { topic: cid, startISO: iso(firstDate, startTime), duration: dur });
+      if (!mt.ok) return fail(mt.code === 'ZOOM_NOT_CONFIGURED' ? 400 : 502, mt.code);
+      link = mt.join_url; zid = mt.id;
+    }
     const startMin = toMin(startTime);
     /* dates this course already has (any status) */
     const ex = await SB.rest('class_sessions?course_id=eq.' + enc(cid) + '&select=date');
@@ -104,7 +128,7 @@ module.exports = async (req, res) => {
     const rows = []; let skipped = 0;
     dates.forEach(d => {
       if (have.has(d) || clashOn(d)) { skipped++; return; }
-      rows.push({ course_id: cid, teacher_id: tid, title: null, date: d, start_time: startTime, duration_min: dur, join_source: 'manual', join_url: link, status: 'scheduled', created_by: w.user.id });
+      rows.push({ course_id: cid, teacher_id: tid, title: null, date: d, start_time: startTime, duration_min: dur, join_source: source, join_url: link, zoom_meeting_id: zid, status: 'scheduled', created_by: w.user.id });
     });
     if (!rows.length) return res.status(200).json({ ok: true, added: 0, skipped });
     const r = await SB.write('POST', 'class_sessions', rows);
@@ -122,6 +146,12 @@ module.exports = async (req, res) => {
     const startTime = str(b.start_time, 20) || null;
     const dur = Math.min(600, Math.max(1, parseInt(b.duration_min, 10) || 60));
     if (await clashes(tid, date, toMin(startTime), dur, null)) return fail(409, 'TIME_CONFLICT');
+    let joinUrl = source === 'manual' ? (str(b.join_url, 500) || null) : null, zid = null;
+    if (source === 'zoom') {
+      const mt = await ZOOM.createMeeting(tid, { topic: str(b.title, 160) || cid, startISO: iso(date, startTime), duration: dur });
+      if (!mt.ok) return fail(mt.code === 'ZOOM_NOT_CONFIGURED' ? 400 : 502, mt.code);
+      joinUrl = mt.join_url; zid = mt.id;
+    }
     const row = {
       course_id: cid,
       teacher_id: tid,
@@ -130,7 +160,8 @@ module.exports = async (req, res) => {
       start_time: startTime,
       duration_min: dur,
       join_source: source,
-      join_url: source === 'manual' ? (str(b.join_url, 500) || null) : null,
+      join_url: joinUrl,
+      zoom_meeting_id: zid,
       status: 'scheduled',
       created_by: w.user.id,
     };
