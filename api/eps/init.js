@@ -29,7 +29,7 @@ module.exports = async (req, res) => {
       if (mineCids.length) {
         const rows = await SB.rest('admin_records?collection=eq.courses&deleted_at=is.null&id=in.(' + mineCids.map(encodeURIComponent).join(',') + ')&select=data');
         const DM = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
-        const toMin = s => { s = String(s == null ? '' : s).trim(); let mm = /^(\d{1,2}):(\d{2})\s*([AaPp])[Mm]?$/.exec(s); if (mm) { let h = (+mm[1]) % 12; if (/[Pp]/.test(mm[3])) h += 12; return h * 60 + (+mm[2]); } mm = /^(\d{1,2}):(\d{2})$/.exec(s); if (mm) return (+mm[1]) * 60 + (+mm[2]); return null; };
+        const toMin = s => { if (s && typeof s === 'object') s = s.en || s.bn || ''; s = String(s == null ? '' : s).trim(); let mm = /^(\d{1,2})(?::(\d{2}))?\s*([AaPp])\.?[Mm]?\.?$/.exec(s); if (mm) { let h = (+mm[1]) % 12; if (/[Pp]/.test(mm[3])) h += 12; return h * 60 + (+(mm[2] || 0)); } mm = /^(\d{1,2}):(\d{2})$/.exec(s); if (mm) return (+mm[1]) * 60 + (+mm[2]); return null; };
         const sched = c => ({ days: (c.days || []).map(d => DM[d]).filter(x => x != null), start: toMin(c.time), dur: 60 });
         const a = sched(pr.course);
         const clash = x => { if (a.start == null || x.start == null) return false; if (!a.days.some(d => x.days.includes(d))) return false; return a.start < x.start + x.dur && x.start < a.start + a.dur; };

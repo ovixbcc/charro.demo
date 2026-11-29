@@ -241,6 +241,7 @@
   ['click', 'submit', 'change', 'input'].forEach(type => document.addEventListener(type, e => {
     if (!(A.user && A.role === 'admin' && /^#a(-|$)/.test(location.hash)) || !e.target.closest) return;
     if (PX.adminSync && PX.adminSync.ready((location.hash.match(/^#a-([a-z0-9]+)/) || [])[1] || '')) return;   /* these pages save to the database */
+    if (['analytics', 'classes'].includes((location.hash.match(/^#a-([a-z0-9]+)/) || [])[1] || '')) return;   /* custom live pages with their own server calls */
     const el = e.target.closest(type === 'click' ? '[data-pa]' : type === 'submit' ? 'form[data-pf]' : '[data-pc],[data-pi]');
     if (!el || (type === 'click' && FREE.includes(el.dataset.pa))) return;
     e.preventDefault(); e.stopImmediatePropagation();
