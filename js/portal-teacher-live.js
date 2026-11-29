@@ -118,7 +118,7 @@
     return [esc(c.title), fd(c.date), UI.stChip(c.status) + (c.status === 'rejected' && c.reason ? `<small class="soft"> ${esc(c.reason)}</small>` : ''), acts];
   };
   const requestsView = () => {
-    const r = need(); if (r.html) return r.html; const d = r.d, rows = reqs(d);
+    const r = need(); if (r.html) return r.html; const d = r.d, rows = reqs(d).filter(x => x.status !== 'live');   /* live ones are managed on the Live courses page */
     const body = rows.length
       ? UI.tbl([T('কোর্স', 'Course'), T('তারিখ', 'Date'), T('অবস্থা', 'Status'), ''], rows.map(reqRow))
       : UI.empty(T('এখনো কোনো কোর্স রিকোয়েস্ট নেই। "নতুন কোর্স তৈরি" থেকে শুরু করুন।', 'No course requests yet. Start from "Create course".'));
@@ -128,9 +128,15 @@
   const coursesView = () => {
     const r = need(); if (r.html) return r.html; const d = r.d, cs = d.courses || [];
     if (!cs.length) return UI.card(T('লাইভ কোর্স', 'Live courses'), UI.empty(T('এখনো কোনো অনুমোদিত লাইভ কোর্স নেই।', 'No approved live courses yet.')));
+    /* the backing course request for each live course, so the teacher can edit it (edits go back to admin review) */
+    const reqOf = {}; (d.requests || []).forEach(x => { if (x.data && x.data.liveId) reqOf[x.data.liveId] = { id: x.id, status: x.data.status }; });
     const days = ds => (ds || []).map(x => L(DAYS[x])).join(', ');
-    return UI.card(T('অনুমোদিত লাইভ কোর্স', 'Approved live courses'), `<div class="mc-g">${cs.map(c => `<div class="mc"><b>${L(c.title)}</b><small>${days(c.days)}${c.time ? ' · ' + L(c.time) : ''}</small><small>${n(c.enrolled || 0)} ${T('জন এনরোলড', 'enrolled')}</small>${UI.stChip(c.state === 'off' ? 'off' : 'live')}</div>`).join('')}</div>`, '')
-      + `<p class="soft">${T('লাইভ কোর্সের ক্লাস, স্টুডেন্ট ও আয় ব্যবস্থাপনা ধাপে ধাপে যুক্ত হচ্ছে।', 'Class, student and earnings management for live courses is being connected step by step.')}</p>`;
+    const card = c => {
+      const rq = reqOf[c.id], pending = rq && rq.status === 'review';
+      return `<div class="mc"><b>${L(c.title)}</b><small>${days(c.days)}${c.time ? ' · ' + L(c.time) : ''}</small><small>${n(c.enrolled || 0)} ${T('জন এনরোলড', 'enrolled')}</small><div>${UI.stChip(c.state === 'off' ? 'off' : 'live')}${pending ? ' ' + UI.chip(T('এডিট অনুমোদনের অপেক্ষায়', 'Edit awaiting approval'), 'warn') : ''}</div>${rq ? `<div><a class="btn btn-o btn-sm" href="#t-edit-${esc(rq.id)}">${PX.ic('edit')} ${T('এডিট', 'Edit')}</a></div>` : ''}</div>`;
+    };
+    return UI.card(T('অনুমোদিত লাইভ কোর্স', 'Approved live courses'), `<div class="mc-g">${cs.map(card).join('')}</div>`, '')
+      + `<p class="soft">${T('লাইভ কোর্স এডিট করলে পরিবর্তন অ্যাডমিন অনুমোদনের পর সাইটে আপডেট হবে; ততক্ষণ আগের কোর্সটাই চালু থাকবে।', 'Editing a live course goes to admin approval; the current course stays live until the change is approved.')}</p>`;
   };
 
   const newView = () => UI.card(T('নতুন কোর্স তৈরি', 'Create a course'), `<p class="soft">${T('জমা দেওয়ার পর অ্যাডমিন অনুমোদন দিলে কোর্স সাইটে লাইভ হবে। আপনি চাইলে খসড়া হিসেবেও রাখতে পারেন।', 'Once an admin approves, the course goes live on the site. You can also keep it as a draft.')}</p>` + PX.courseForm(null, false));

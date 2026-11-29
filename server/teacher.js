@@ -5,7 +5,8 @@
    existing admin review page sees it, and approving it already creates the real "courses" record the normal way —
    nothing about the admin side needed to change.
    A teacher may only ever set status to 'draft' or 'review'; only admin (through /api/admin/data) may set
-   'live' or 'rejected', or write liveId. A request already 'live' can no longer be touched here. */
+   'live' or 'rejected', or write liveId. Editing a live course is allowed and re-enters review (its liveId is
+   preserved from the database so the admin's approval republishes onto the same live course). */
 const SB = require('../api/_sb');
 const K = require('./catalog');
 const { check, ID } = require('../api/admin/_collections');
@@ -51,10 +52,11 @@ const updateOne = async (userId, id, version, raw, status) => {
   if (typeof version !== 'number' || version <= 0) throw fail(400, 'BAD_BODY');
   const old = await ownRow(userId, id);
   if (old.version !== version) throw fail(409, 'CONFLICT');
-  if (old.data.status === 'live') throw fail(409, 'COURSE_LIVE');
-  /* "submitted on" moves to today only the moment a draft/rejected request actually enters review */
+  /* A teacher may edit their own live course: the edit re-enters review, and the admin's approval republishes it
+     onto the same live course (its liveId is preserved from the database, never taken from the browser). The live
+     course keeps showing its current content until the admin approves the change. */
   const date = status === 'review' && old.data.status !== 'review' ? K.todayDhaka() : old.data.date;
-  const data = Object.assign({}, raw, { id, tid: userId, status, date, liveId: undefined, reason: undefined });
+  const data = Object.assign({}, raw, { id, tid: userId, status, date, liveId: old.data.liveId, reason: undefined });
   const v = check('course_requests', data);
   if (!v.ok) throw fail(400, 'BAD_DATA');
   const r = await SB.write('PATCH', key(id) + '&version=eq.' + version + '&deleted_at=is.null&select=version', Object.assign({ data: v.data, version: version + 1 }, stamp(userId)));
@@ -81,6 +83,7 @@ const deleteOne = async (userId, id, version) => {
   if (typeof version !== 'number' || version <= 0) throw fail(400, 'BAD_BODY');
   const old = await ownRow(userId, id);
   if (old.version !== version) throw fail(409, 'CONFLICT');
+  if (old.data.liveId) throw fail(409, 'NOT_DELETABLE');   /* backs a live course — edit it instead of deleting */
   if (!['draft', 'rejected'].includes(old.data.status)) throw fail(409, 'NOT_DELETABLE');
   const r = await SB.write('PATCH', key(id) + '&version=eq.' + version + '&deleted_at=is.null&select=version', Object.assign({ deleted_at: new Date().toISOString(), version: version + 1 }, stamp(userId)));
   if (!r.ok) throw fail(503, 'DB_ERROR');
