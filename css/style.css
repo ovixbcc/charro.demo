@@ -192,6 +192,8 @@ button, input[type="submit"], input[type="button"], input[type="reset"] { font-w
 .tags { display: flex; gap: .4rem; flex-wrap: wrap; }
 .tag { display: inline-block; padding: .12rem .65rem; border-radius: 99px; background: var(--pxl); border: 1px solid var(--line); font-size: .82rem; font-weight: 600; color: var(--ink2); }
 .tag-p { background: var(--p); color: #fff; border-color: var(--p); }
+.tag-med { background: #E7F5FF; color: #1565A6; border-color: #B6E0FE; }
+.tags-w .tag-med { background: rgba(255, 255, 255, .16); color: #fff; border-color: transparent; }
 .meta { display: flex; flex-wrap: wrap; gap: .3rem 1rem; font-size: .9rem; color: var(--mute); }
 .meta li, .meta > span { display: inline-flex; align-items: center; gap: .35rem; }
 .meta .ic { color: var(--p); }
