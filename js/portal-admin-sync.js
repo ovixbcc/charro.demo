@@ -253,6 +253,8 @@
       /* the teacher name list is a help, not a condition: if it can't be read the page still opens (course/payout rows just miss names) */
       const [tch, srcs, ...sets] = await Promise.all([need.teachers ? loadTeachers().catch(e => { S.srcErr.add('teachers'); if (typeof e !== 'number') console.error('admin teachers', e); return null; }) : null, Promise.all(need.cols.map(extra)), ...need.cols.map(rowsOf)]);
       if (gen !== S.gen || !onAdmin()) { S.loading = false; redraw(); return; }
+      /* lists that only exist for a real admin may not have been created yet: make sure each one is an array before filling it */
+      ['payouts', 'tickets', 'inst', 'resched', 'tgroups', 'manualPays', 'subOrders', 'payoutReqs', 'holidays', 'stickets'].forEach(k => { if (!Array.isArray(DB[k])) DB[k] = []; });
       S.dirty = true; if (need.teachers) S.tch = tch || S.tch || [];   /* [] when the name list failed: the page still opens, it just misses names (never hangs on "loading") */
       need.cols.forEach((c, i) => { COLS[c].put(sets[i], srcs[i]); if (COLS[c].src && !srcs[i]) S.srcErr.add(c); });
       teacherList();
