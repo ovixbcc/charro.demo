@@ -208,6 +208,10 @@ button, input[type="submit"], input[type="button"], input[type="reset"] { font-w
 .vb.wait { background: #FFF1E6; color: var(--warn); }
 .vb .ic { width: 1em; height: 1em; }
 .tcard .btn { margin-top: auto; }
+/* Teachers page: the teacher photo is a large, slightly-rounded SQUARE that fills the card width (desktop + mobile) */
+.tcard .tc-head { flex-direction: column; align-items: stretch; gap: .7rem; }
+.tcard .tc-head .av { width: 100%; height: auto; aspect-ratio: 1 / 1; border-radius: var(--r); font-size: clamp(1.6rem, 9vw, 3rem); }
+.tcard .tc-head .av-photo img, .tcard .tc-head .av-img svg { border-radius: var(--r); }
 
 /* program / subject / formats / stats / reviews / cta */
 .pcard { text-align: left; border: 0; border-radius: 20px; padding: 1.3rem; background: var(--cc); color: #fff; display: grid; gap: .5rem; align-content: start; min-height: 210px; position: relative; overflow: hidden; transition: transform .2s; }
