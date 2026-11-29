@@ -823,3 +823,10 @@ img, video, iframe, svg, canvas, table { max-width: 100%; }
 /* text under 15px: 400, not the lighter body weight (zero specificity, so button/heading weights still apply) */
 :where(small, sub, sup, .sm, .btn-sm, .chip em, .cc-start, .cc-price s, .meta, .tc-dept, .pc-d, .rv figcaption, .rv figcaption a, .crumbs, .acc .an, .hint, .err, .co-note, .featinst, .steps p, .ft-mini, .ft-bot, .ck-l, .paynote, .ft-row > b, .fchip, .ft-links a, .ft-pol a, .cc-bolt, .demo-c li, .demo-c code, .bd-l, .thf-prev, .lsn em, .lsn p, .auth-msg, .pay-one span) { font-weight: 400; }
 @media (min-width: 1021px) { :where(.ck-wrap .checkout, .ck-wrap .checkout .ck-c small, .ck-wrap .checkout .co-note, .ck-wrap .checkout .ck-l, .ck-wrap .checkout .coupon label, .ck-wrap .checkout .coupon input, .ck-wrap .checkout .btn) { font-weight: 400; } }
+
+/* course notices (shown to enrolled students on the course page) */
+.cd-notices .notices { display: grid; gap: .7rem; }
+.notice-item { border: 1.5px solid var(--line); border-left: 4px solid var(--p); border-radius: 12px; padding: .8rem 1rem; background: var(--pxl); }
+.notice-h { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; margin-bottom: .3rem; }
+.notice-h small { color: var(--mute); white-space: nowrap; }
+.notice-item p { margin: 0; white-space: pre-wrap; }

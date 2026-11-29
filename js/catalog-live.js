@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const hooks = [];
-  let drawn = false, pub = null, mine = { courses: [], teachers: [] }, resolveReady;
+  let drawn = false, pub = null, mine = { courses: [], teachers: [], notices: [] }, resolveReady;
   const ready = new Promise(r => { resolveReady = r; });
   const fill = (arr, items) => { arr.length = 0; items.forEach(x => arr.push(x)); };
   const overlay = (arr, items) => (items || []).forEach(x => { const o = arr.find(y => y.id === x.id); if (o) Object.assign(o, x); else arr.push(x); });
@@ -36,16 +36,16 @@
   /* the student's own paid courses (needs the login token) */
   let mineKey = '';
   const loadMine = async () => {
-    const A = window.CHAUTH; if (A && A.role === 'admin') return; if (!A || !A.user || A.provisional || !A.token) { if (mine.courses.length) { mine = { courses: [], teachers: [] }; apply(); } mineKey = ''; return; }
+    const A = window.CHAUTH; if (A && A.role === 'admin') return; if (!A || !A.user || A.provisional || !A.token) { if (mine.courses.length) { mine = { courses: [], teachers: [], notices: [] }; apply(); } mineKey = ''; return; }
     try {
       const tk = await A.token(); if (!tk) return;
       const j = await get(tk), m = j.mine || { courses: [], teachers: [] }, key = A.user.id + ':' + m.courses.map(c => c.id).join(',');
-      if (key === mineKey) return; mineKey = key; mine = { courses: m.courses || [], teachers: m.teachers || [] };
+      if (key === mineKey) return; mineKey = key; mine = { courses: m.courses || [], teachers: m.teachers || [], notices: m.notices || [] };
       if (!pub) pub = { courses: j.courses || [], teachers: j.teachers || [], bundles: j.bundles || [], programs: j.programs || [], ctypes: j.ctypes || [] };
       apply();
     } catch (e) { /* the public catalog is still shown */ }
   };
-  window.CHCAT = { ready: Promise.race([ready, new Promise(r => setTimeout(r, 3000))]), hooks, apply, reloadMine: loadMine, loaded: () => !!pub };
+  window.CHCAT = { ready: Promise.race([ready, new Promise(r => setTimeout(r, 3000))]), hooks, apply, reloadMine: loadMine, loaded: () => !!pub, notices: () => mine.notices || [] };
   window.CHCAT.ready.then(() => { drawn = true; });
   loadPublic();
   window.addEventListener('chauth', loadMine);

@@ -222,6 +222,20 @@
     return accForm + reqForm + UI.card(T('আমার পে-আউট রিকোয়েস্ট', 'My payout requests'), hist);
   };
 
+  /* Course notices: a teacher publishes a notice for one of their courses; enrolled students see it on the course page */
+  const noticesView = () => {
+    const r = need(); if (r.html) return r.html; const d = r.d;
+    const cs = d.courses || [], notices = d.notices || [];
+    const cname = cid => { const c = cs.find(x => x.id === cid); return c ? L(c.title) : cid; };
+    const form = cs.length
+      ? UI.card(T('নতুন নোটিশ', 'New notice'), `<form data-tln="1" class="fgrid">${UI.fi({ name: 'cid', label: T('কোন কোর্সে', 'Which course'), opts: cs.map(c => [c.id, L(c.title)]) })}${UI.fi({ name: 'title', label: T('শিরোনাম', 'Title') })}${UI.fi({ name: 'body', label: T('বার্তা', 'Message'), rows: 4 })}<div class="fld"><small class="err" data-tlne role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('প্রকাশ করুন', 'Publish')}</button></div></form><p class="soft">${T('শুধু ওই কোর্সে এনরোল করা স্টুডেন্টরা কোর্স পেজে নোটিশটি দেখবে।', 'Only students enrolled in that course will see the notice on the course page.')}</p>`)
+      : UI.card(T('নতুন নোটিশ', 'New notice'), `<p class="mute">${T('নোটিশ দিতে আগে আপনার অন্তত একটি লাইভ কোর্স থাকতে হবে।', 'You need at least one live course before you can post a notice.')}</p>`);
+    const list = notices.length
+      ? UI.tbl([T('তারিখ', 'Date'), T('কোর্স', 'Course'), T('শিরোনাম', 'Title'), T('বার্তা', 'Message'), ''], notices.map(x => [fd(x.date), esc(cname(x.cid)), `<b>${esc(x.title)}</b>`, esc((x.body || '').slice(0, 120)) + ((x.body || '').length > 120 ? '…' : ''), `<button class="btn btn-o btn-sm danger" type="button" data-tl="ndel" data-id="${esc(x.id)}">${T('মুছুন', 'Delete')}</button>`]))
+      : UI.empty(T('এখনো কোনো নোটিশ নেই।', 'No notices yet.'));
+    return form + UI.card(T('আমার নোটিশ', 'My notices'), list);
+  };
+
   const NAV = () => [
     { k: 'home', l: T('ড্যাশবোর্ড', 'Dashboard'), i: 'home' },
     { k: 'courses', l: T('লাইভ কোর্স', 'Live courses'), i: 'book', also: ['edit'] },
@@ -237,7 +251,7 @@
     { k: 'policies', l: T('পলিসি', 'Policies'), i: 'shield' },
     { k: 'profile', l: T('প্রোফাইল ও ভেরিফিকেশন', 'Profile & verification'), i: 'user' },
   ];
-  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings'];
+  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings', 'notices'];
   const comingSoon = title => `<div class="alert warn" style="margin-bottom:1rem"><div><b>${T('এই অংশটি এখনো চালু হয়নি', 'This section is not active yet')}</b><p>${T('টিচার পোর্টালের টুলগুলো ধাপে ধাপে আসল ডেটার সঙ্গে যুক্ত হচ্ছে। যুক্ত হলে এখানে আসল তথ্য দেখা যাবে — ততক্ষণ নকল কিছু দেখানো হচ্ছে না।', 'The teacher tools are being connected to real data step by step. Real information will appear here once connected — no sample data is shown in the meantime.')}</p></div></div>`
     + (title === T('সাপোর্ট', 'Support') ? UI.card(T('সাপোর্ট', 'Support'), `<p>${T('কোনো সমস্যা হলে যোগাযোগ করুন:', 'For any problem, contact us:')} <b>support@chaatro.com</b></p>`) : '');
 
@@ -254,6 +268,7 @@
     else if (sec === 'courses') body = coursesView();
     else if (sec === 'coupons') body = couponsView();
     else if (sec === 'earnings') body = payoutView();
+    else if (sec === 'notices') body = noticesView();
     else if (sec === 'profile') body = profileView();
     else if (cur) body = comingSoon(String(cur.l));
     else body = msg(T('পেজ পাওয়া যায়নি', 'Page not found'), '');
@@ -347,6 +362,27 @@
     else if (a === 'do-withdraw') doAct('withdraw', b.dataset.id, b.dataset.ver);
     else if (a === 'do-delete') doAct('delete', b.dataset.id, b.dataset.ver);
     else if (a === 'draft-discard') { const f = (b.closest && b.closest('form[data-pf="newcourse"]')) || curForm(); if (f) clearDraft(f); PX.refresh(); }
+    else if (a === 'ndel') { if (b.dataset.id) delNotice(b.dataset.id); }
+  });
+  async function delNotice(id) {
+    const r = await api('/api/teacher', { op: 'noticedel', id });
+    if (r.status === 200 && r.j && r.j.ok) { A.notify(T('নোটিশ মুছে ফেলা হয়েছে।', 'Notice deleted.'), false); S.data = null; PX.refresh(); }
+    else A.notify(T('মুছে ফেলা যায়নি। আবার চেষ্টা করুন।', 'Could not delete. Please try again.'), true);
+  }
+
+  /* publish a course notice (teacher's own course) */
+  document.addEventListener('submit', async e => {
+    if (!(A.user && A.role === 'teacher' && /^#t-notices/.test(location.hash))) return;
+    const f = e.target.closest && e.target.closest('form[data-tln]'); if (!f) return;
+    e.preventDefault();
+    const er = f.querySelector('[data-tlne]'), btn = f.querySelector('button[type=submit]');
+    const data = { cid: f.elements.cid && f.elements.cid.value, title: (f.elements.title && f.elements.title.value || '').trim(), body: (f.elements.body && f.elements.body.value || '').trim() };
+    if (!data.title || !data.body) { if (er) er.textContent = T('শিরোনাম ও বার্তা দিন।', 'Enter a title and a message.'); return; }
+    if (btn) btn.disabled = true;
+    const r = await api('/api/teacher', { op: 'notice', data });
+    if (btn) btn.disabled = false;
+    if (r.status === 200 && r.j && r.j.ok) { A.notify(T('নোটিশ প্রকাশিত হয়েছে।', 'Notice published.'), false); S.data = null; PX.refresh(); }
+    else { const c = r.j && r.j.code; if (er) er.textContent = c === 'BAD_SCOPE' ? T('শুধু নিজের কোর্সে নোটিশ দিতে পারবেন।', 'You can only post to your own course.') : c === 'BAD_DATA' ? T('তথ্য ঠিকভাবে পূরণ করুন।', 'Please check the fields.') : T('প্রকাশ করা যায়নি। আবার চেষ্টা করুন।', 'Could not publish. Please try again.'); }
   });
 
   /* save the teacher's intro video + bio (their public profile) */

@@ -195,4 +195,36 @@ const createPayoutReq = async (tid, tname, raw) => {
   return { id, status: 'pending' };
 };
 
-module.exports = { myRequests, myCourses, myProfile, updateProfile, myCoupons, createCoupon, createOne, updateOne, withdrawOne, deleteOne, myPayout, savePayout, myPayoutReqs, createPayoutReq, fail };
+/* ---------- course notices (a teacher publishes a notice for one of their courses) ----------
+   Stored in admin_records collection "course_notices". Enrolled students receive them through the catalog's
+   "mine" payload (server/catalog.js ownView), so only a student who paid for the course sees its notices. */
+const myNotices = async tid => {
+  const r = await SB.rest('admin_records?collection=eq.course_notices&deleted_at=is.null&data->>tid=eq.' + tid + '&select=id,data,version&order=created_at.desc');
+  if (r === null) throw fail(503, 'DB_ERROR');
+  return r.map(x => Object.assign({ version: x.version }, x.data));
+};
+const createNotice = async (tid, raw) => {
+  const cid = String((raw && raw.cid) || '').trim();
+  if (!ID.test(cid)) throw fail(400, 'BAD_BODY');
+  const mine = await myCourses(tid); if (!mine.some(c => c.id === cid)) throw fail(403, 'BAD_SCOPE');   /* only their own course */
+  const title = String((raw && raw.title) || '').trim().slice(0, 200);
+  const body = String((raw && raw.body) || '').trim().slice(0, 5000);
+  if (!title || !body) throw fail(400, 'BAD_DATA');
+  const id = 'nt' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
+  const data = { id, cid, tid, title, body, date: K.todayDhaka() };
+  const v = check('course_notices', data); if (!v.ok) throw fail(400, 'BAD_DATA');
+  const r = await SB.write('POST', 'admin_records?select=version', Object.assign({ collection: 'course_notices', id, data: v.data }, stamp(tid)));
+  if (!r.ok || !r.rows.length) throw fail(r.status === 409 ? 409 : 503, r.status === 409 ? 'CONFLICT' : 'DB_ERROR');
+  return { id };
+};
+const deleteNotice = async (tid, id) => {
+  if (typeof id !== 'string' || !ID.test(id)) throw fail(400, 'BAD_BODY');
+  const r = await SB.rest('admin_records?collection=eq.course_notices&id=eq.' + id + '&deleted_at=is.null&select=id,data,version');
+  if (r === null) throw fail(503, 'DB_ERROR'); if (!r.length) throw fail(404, 'NOT_FOUND');
+  if (r[0].data.tid !== tid) throw fail(403, 'FORBIDDEN');
+  const w = await SB.write('PATCH', 'admin_records?collection=eq.course_notices&id=eq.' + id + '&version=eq.' + r[0].version + '&deleted_at=is.null&select=version', Object.assign({ deleted_at: new Date().toISOString(), version: r[0].version + 1 }, stamp(tid)));
+  if (!w.ok) throw fail(503, 'DB_ERROR'); if (!w.rows.length) throw fail(409, 'CONFLICT');
+  return { id };
+};
+
+module.exports = { myRequests, myCourses, myProfile, updateProfile, myCoupons, createCoupon, createOne, updateOne, withdrawOne, deleteOne, myPayout, savePayout, myPayoutReqs, createPayoutReq, myNotices, createNotice, deleteNotice, fail };

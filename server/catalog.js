@@ -105,7 +105,14 @@ const ownView = async (userId, sandboxOk, liveCourses) => {
   const have = new Set(liveCourses.map(c => c.id));
   const mine = all.filter(c => wantC.has(c.id) && !have.has(c.id)).map(c => Object.assign({}, c, { off: true }));
   const t = await publicTeachers(mine.map(c => c.teacher), mine);
-  return { courses: mine, teachers: Object.values(t) };
+  /* notices for every course this student owns (live or off) — only their own courses' notices are ever sent */
+  const owned = [...wantC].filter(x => /^[A-Za-z0-9_-]{1,80}$/.test(x || ''));
+  let notices = [];
+  if (owned.length) {
+    const nr = await SB.rest('admin_records?collection=eq.course_notices&deleted_at=is.null&data->>cid=in.(' + owned.join(',') + ')&select=data&order=created_at.desc');
+    if (nr) notices = nr.map(x => x.data).filter(x => x && x.title);
+  }
+  return { courses: mine, teachers: Object.values(t), notices };
 };
 
 module.exports = { load, publicView, ownView, todayDhaka, fail };

@@ -118,6 +118,8 @@ const C = {
   teacher_payouts: { read: MONEY, write: MONEY, canDelete: false, shape: obj({ id, tid: id, method: one(['bank', 'mobile']), accName: str(120), accNo: str(60), bankName: str(120), branch: str(120), routing: str(20), walletType: one(['bkash', 'nagad', 'rocket', 'upay', 'gpay', '']), walletNo: str(40) }) },
   /* a payout request a teacher submits; an admin approves (records a payout + marks it paid, with a reference) or rejects it */
   payout_requests: { read: MONEY, write: MONEY, canDelete: true, shape: obj({ id, tid: id, name: str(200), amount: int(1, 1e7), note: str(500), status: one(['pending', 'approved', 'rejected', 'paid']), ref: str(120), date, decidedAt: str(40) }) },
+  /* a course notice a teacher publishes for one of their courses; enrolled students see it on that course */
+  course_notices: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, cid: id, tid: id, title: str(200, 1), body: str(5000, 1), date }) },
 };
 
 const MAX_BYTES = 1400000;   /* one record; the database refuses more than 1.5 MB */
