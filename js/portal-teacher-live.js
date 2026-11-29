@@ -167,7 +167,8 @@
     return UI.card(T('রেফার করে আয় করুন (Refer & Earn)', 'Refer & Earn'), !code
       ? `<p class="mute">${T('আপনার কোড তৈরি হচ্ছে… একটু পর আবার দেখুন।', 'Your code is being created… check again shortly.')}</p>`
       : `<p class="soft">${T('আপনার রেফারেল কোড বন্ধুদের শেয়ার করুন। কেউ এই কোড দিয়ে কোর্স কিনলে সে ছাড় পাবে, আর আপনি বোনাস পাবেন (শীঘ্রই চালু হচ্ছে)।', 'Share your referral code. When someone buys a course with it they get a discount, and you earn a bonus (coming soon).')}</p>
-        <div class="refbox"><div class="refcode">${esc(code)}</div><button type="button" class="btn btn-o btn-sm" data-rcopy="${esc(code)}">${T('কোড কপি', 'Copy code')}</button><button type="button" class="btn btn-p btn-sm" data-rcopy="${esc(share)}">${T('শেয়ার মেসেজ কপি', 'Copy share message')}</button></div>
+        <div class="refbox"><input class="refcode" type="text" value="${esc(code)}" readonly data-rselect aria-label="${T('রেফারেল কোড', 'Referral code')}"><button type="button" class="btn btn-p btn-sm" data-rcopy="${esc(code)}">${T('কোড কপি', 'Copy code')}</button></div>
+        <div class="refbox"><button type="button" class="btn btn-o btn-sm" data-rcopy="${esc(share)}">${T('শেয়ার মেসেজ কপি', 'Copy share message')}</button><button type="button" class="btn btn-o btn-sm" data-rcopy="${esc(link)}">${T('লিংক কপি', 'Copy link')}</button></div>
         <p class="mute sm refshare">${T('শেয়ার লিংক', 'Share link')}: <span class="reflink">${esc(link)}</span></p>`);
   };
   const couponsView = () => {

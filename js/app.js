@@ -1281,12 +1281,17 @@
   document.addEventListener('click', e => {
     const rc = e.target.closest && e.target.closest('[data-rcopy]');
     if (rc) {
-      const txt = rc.getAttribute('data-rcopy') || '', old = rc.textContent;
-      const done = () => { rc.textContent = lang === 'bn' ? 'কপি হয়েছে ✓' : 'Copied ✓'; setTimeout(() => { rc.textContent = old; }, 1500); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => {});
-      else { try { const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); } catch (x) {} }
+      const txt = rc.getAttribute('data-rcopy') || '';
+      if (!rc.dataset.rlabel) rc.dataset.rlabel = rc.textContent;
+      const flash = ok => { rc.textContent = ok ? (lang === 'bn' ? 'কপি হয়েছে ✓' : 'Copied ✓') : (lang === 'bn' ? 'চেপে ধরে কপি করুন' : 'Press & hold to copy'); clearTimeout(rc._rt); rc._rt = setTimeout(() => { rc.textContent = rc.dataset.rlabel || rc.textContent; }, 1800); };
+      /* execCommand fallback: works in in-app browsers / webviews where navigator.clipboard is blocked or rejects */
+      const fallback = () => { try { const ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(ta); ta.focus(); ta.select(); try { ta.setSelectionRange(0, txt.length); } catch (y) {} const ok = document.execCommand('copy'); ta.remove(); flash(ok); } catch (x) { flash(false); } };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => flash(true), fallback);
+      else fallback();
       return;
     }
+    const rsel = e.target.closest && e.target.closest('[data-rselect]');
+    if (rsel && rsel.select) { try { rsel.focus(); rsel.select(); rsel.setSelectionRange(0, (rsel.value || '').length); } catch (x) {} }
     const gf = e.target.closest('[data-go-filter]');
     if (gf) {
       const k = gf.dataset.goFilter, pg = gf.dataset.prog;
