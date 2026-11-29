@@ -60,7 +60,7 @@ const orRemoved = shape => { const full = obj(shape), gone = obj({ id, removed: 
 const rule = (shape, test) => (v, p) => { const out = obj(shape)(v, p), bad = test(out); return bad ? fail(p + '.' + bad) : out; };
 const CODE = (v, p) => (typeof v === 'string' && /^[A-Z0-9_-]{2,30}$/.test(v) ? v : fail(p));
 const scope = (v, p) => (typeof v === 'string' && (v === '' || /^([tb]:)?[A-Za-z0-9_-]{1,80}$/.test(v)) ? v : fail(p));
-const coupon = rule({ id: CODE, code: CODE, type: one(['pct', 'flat']), v: num(1, 1e7), scope, by: id, active: bool, uses: int(0, 1e7), limit: int(1, 1e7), expiry: date },
+const coupon = rule({ id: CODE, code: CODE, type: one(['pct', 'flat']), v: num(1, 1e7), scope, by: id, active: bool, uses: int(0, 1e7), limit: int(1, 1e7), expiry: date, status: opt(one(['pending', 'approved', 'rejected'])), reason: opt(str(500)) },
   x => (x.code !== x.id ? 'code' : x.type === 'pct' && x.v > 100 ? 'v' : ''));
 const referral = rule({ id: one(['s', 't']), type: one(['pct', 'fixed']), v: num(0, 1e7) }, x => (x.type === 'pct' && x.v > 100 ? 'v' : ''));
 const LEVEL = one(['super', 'accounts', 'academic', 'dev']);

@@ -111,4 +111,33 @@ const updateProfile = async (userId, d) => {
   return { video, bio };
 };
 
-module.exports = { myRequests, myCourses, myProfile, updateProfile, createOne, updateOne, withdrawOne, deleteOne, fail };
+/* a teacher's own coupons (they created). Each starts 'pending' and inactive until an admin approves it. */
+const CODE = /^[A-Z0-9_-]{2,30}$/;
+const myCoupons = async tid => {
+  const r = await SB.rest('admin_records?collection=eq.coupons&deleted_at=is.null&data->>by=eq.' + tid + '&select=id,data&order=created_at.desc');
+  if (r === null) throw fail(503, 'DB_ERROR');
+  return r.map(x => x.data);
+};
+/* a teacher may create a coupon only for their OWN course (a specific course id they own, or all of their courses
+   via "t:<their id>"). It is saved inactive and pending; the price engine ignores it until an admin approves it. */
+const createCoupon = async (userId, raw) => {
+  const code = String((raw && raw.code) || '').trim().toUpperCase();
+  if (!CODE.test(code)) throw fail(400, 'BAD_CODE');
+  const type = raw.type === 'flat' ? 'flat' : 'pct';
+  const v = Math.round(Number(raw.v) || 0);
+  if (!(v > 0) || (type === 'pct' && v > 100)) throw fail(400, 'BAD_VALUE');
+  const limit = Math.max(1, Math.min(1e7, Math.round(Number(raw.limit) || 50)));
+  const expiry = String(raw.expiry || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(expiry) || expiry < K.todayDhaka()) throw fail(400, 'BAD_EXPIRY');
+  const scope = String((raw && raw.scope) || '').trim();
+  const mine = await myCourses(userId), ids = new Set(mine.map(c => c.id));
+  if (!(scope === 't:' + userId || ids.has(scope))) throw fail(403, 'BAD_SCOPE');   /* only their own course(s) */
+  const data = { id: code, code, type, v, scope, by: userId, active: false, uses: 0, limit, expiry, status: 'pending' };
+  const chk = check('coupons', data);
+  if (!chk.ok) throw fail(400, 'BAD_DATA');
+  const r = await SB.write('POST', 'admin_records?select=version', Object.assign({ collection: 'coupons', id: code, data: chk.data }, stamp(userId)));
+  if (!r.ok || !r.rows.length) throw fail(r.status === 409 ? 409 : 503, r.status === 409 ? 'CODE_EXISTS' : 'DB_ERROR');
+  return { id: code, status: 'pending' };
+};
+
+module.exports = { myRequests, myCourses, myProfile, updateProfile, myCoupons, createCoupon, createOne, updateOne, withdrawOne, deleteOne, fail };

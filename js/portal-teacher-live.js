@@ -158,6 +158,22 @@
         `<form data-tlp="1">${prev}${UI.fi({ name: 'video', label: T('ইউটিউব ভিডিও লিংক', 'YouTube video link'), val: p.video, ph: 'https://youtu.be/…' })}${UI.fi({ name: 'bio', label: T('পরিচিতি (বায়ো)', 'About you (bio)'), rows: 4, val: p.bio })}<div class="fld"><small class="err" data-tlpe role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('সংরক্ষণ', 'Save')}</button></div></form>`);
   };
 
+  const couponsView = () => {
+    const r = need(); if (r.html) return r.html; const d = r.d;
+    const cs = d.courses || [], coupons = d.coupons || [];
+    const scopeOpts = [['t:' + A.user.id, T('আমার সব কোর্স', 'All my courses')]].concat(cs.map(c => [c.id, L(c.title)]));
+    const scopeLabel = sc => sc === 't:' + A.user.id ? T('আমার সব কোর্স', 'All my courses') : (cs.find(c => c.id === sc) ? L(cs.find(c => c.id === sc).title) : esc(sc));
+    const stChip = s => s === 'approved' ? UI.chip(T('অনুমোদিত', 'Approved'), 'ok') : s === 'rejected' ? UI.chip(T('বাতিল', 'Rejected'), 'bad') : UI.chip(T('অনুমোদনের অপেক্ষায়', 'Pending'), 'warn');
+    const form = cs.length
+      ? UI.card(T('নতুন কুপন (অ্যাডমিন অনুমোদন সাপেক্ষে)', 'New coupon (needs admin approval)'),
+        `<form data-tlc="1" class="fgrid">${UI.fi({ name: 'code', label: T('কোড', 'Code'), half: 1, ph: 'MYTEACH20' })}${UI.fi({ name: 'type', label: T('ধরন', 'Type'), half: 1, opts: [['pct', T('শতকরা %', 'Percent')], ['flat', T('ফিক্সড ৳', 'Fixed ৳')]] })}${UI.fi({ name: 'v', label: T('পরিমাণ', 'Value'), type: 'number', half: 1, min: 1 })}${UI.fi({ name: 'scope', label: T('কোন কোর্সে', 'Applies to'), half: 1, opts: scopeOpts })}${UI.fi({ name: 'limit', label: T('সর্বোচ্চ ব্যবহার', 'Max uses'), type: 'number', half: 1, val: 50, min: 1 })}${UI.fi({ name: 'expiry', label: T('মেয়াদ', 'Expiry'), type: 'date', half: 1 })}<div class="fld"><small class="err" data-tlce role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('কুপন তৈরি', 'Create coupon')}</button></div></form>`)
+      : UI.card(T('নতুন কুপন', 'New coupon'), `<p class="mute">${T('কুপন বানাতে আগে আপনার অন্তত একটি অনুমোদিত লাইভ কোর্স থাকতে হবে।', 'You need at least one approved live course before you can make a coupon.')}</p>`);
+    const list = coupons.length
+      ? UI.tbl([T('কোড', 'Code'), T('ছাড়', 'Off'), T('কোর্স', 'Course'), T('ব্যবহার', 'Used'), T('মেয়াদ', 'Expiry'), T('অবস্থা', 'Status')], coupons.map(c => [`<b>${esc(c.code)}</b>`, c.type === 'pct' ? n(c.v) + '%' : '৳' + n(c.v), scopeLabel(c.scope), n(c.uses || 0) + '/' + n(c.limit), fd(c.expiry), stChip(c.status) + (c.status === 'rejected' && c.reason ? `<small class="soft"> ${esc(c.reason)}</small>` : '')]))
+      : UI.empty(T('এখনো কোনো কুপন নেই।', 'No coupons yet.'));
+    return form + UI.card(T('আমার কুপন', 'My coupons'), list) + `<p class="soft">${T('টিচারের কুপন অ্যাডমিন অনুমোদন দিলে তবেই চেকআউটে কাজ করবে। আপনি শুধু নিজের কোর্সেই কুপন দিতে পারবেন।', 'A teacher coupon works at checkout only after an admin approves it. You can only make a coupon for your own courses.')}</p>`;
+  };
+
   const NAV = () => [
     { k: 'home', l: T('ড্যাশবোর্ড', 'Dashboard'), i: 'home' },
     { k: 'courses', l: T('লাইভ কোর্স', 'Live courses'), i: 'book', also: ['edit'] },
@@ -173,7 +189,7 @@
     { k: 'policies', l: T('পলিসি', 'Policies'), i: 'shield' },
     { k: 'profile', l: T('প্রোফাইল ও ভেরিফিকেশন', 'Profile & verification'), i: 'user' },
   ];
-  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'profile'];
+  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile'];
   const comingSoon = title => `<div class="alert warn" style="margin-bottom:1rem"><div><b>${T('এই অংশটি এখনো চালু হয়নি', 'This section is not active yet')}</b><p>${T('টিচার পোর্টালের টুলগুলো ধাপে ধাপে আসল ডেটার সঙ্গে যুক্ত হচ্ছে। যুক্ত হলে এখানে আসল তথ্য দেখা যাবে — ততক্ষণ নকল কিছু দেখানো হচ্ছে না।', 'The teacher tools are being connected to real data step by step. Real information will appear here once connected — no sample data is shown in the meantime.')}</p></div></div>`
     + (title === T('সাপোর্ট', 'Support') ? UI.card(T('সাপোর্ট', 'Support'), `<p>${T('কোনো সমস্যা হলে যোগাযোগ করুন:', 'For any problem, contact us:')} <b>support@chaatro.com</b></p>`) : '');
 
@@ -188,6 +204,7 @@
     else if (sec === 'new') body = newView();
     else if (sec === 'edit') body = editView(arg);
     else if (sec === 'courses') body = coursesView();
+    else if (sec === 'coupons') body = couponsView();
     else if (sec === 'profile') body = profileView();
     else if (cur) body = comingSoon(String(cur.l));
     else body = msg(T('পেজ পাওয়া যায়নি', 'Page not found'), '');
@@ -296,6 +313,20 @@
     if (btn) btn.disabled = false;
     if (r.status === 200 && r.j && r.j.ok) { A.notify(T('প্রোফাইল হালনাগাদ হয়েছে। পাবলিক পেজে এক মিনিটের মধ্যে দেখাবে।', 'Profile updated. It shows on your public page within a minute.'), false); S.data = null; PX.refresh(); }
     else if (er) er.textContent = r.status === 404 ? T('আপনার অনুমোদিত টিচার আবেদন পাওয়া যায়নি।', 'No approved teacher application was found.') : r.status === 400 ? T('তথ্য ঠিকভাবে পূরণ করুন।', 'Please check the fields.') : r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.');
+  });
+
+  /* create a coupon for the teacher's own course (saved pending until an admin approves it) */
+  document.addEventListener('submit', async e => {
+    if (!(A.user && A.role === 'teacher' && /^#t-coupons/.test(location.hash))) return;
+    const f = e.target.closest && e.target.closest('form[data-tlc]'); if (!f) return;
+    e.preventDefault();
+    const er = f.querySelector('[data-tlce]'), btn = f.querySelector('button[type=submit]');
+    const data = { code: f.elements.code.value, type: f.elements.type.value, v: +f.elements.v.value, scope: f.elements.scope.value, limit: +f.elements.limit.value, expiry: f.elements.expiry.value };
+    if (btn) btn.disabled = true;
+    const r = await api('/api/teacher', { op: 'coupon', data });
+    if (btn) btn.disabled = false;
+    if (r.status === 200 && r.j && r.j.ok) { A.notify(T('কুপন তৈরি হয়েছে — অ্যাডমিন অনুমোদনের অপেক্ষায়।', 'Coupon created — awaiting admin approval.'), false); S.data = null; PX.refresh(); }
+    else { const c = r.j && r.j.code; if (er) er.textContent = c === 'CODE_EXISTS' ? T('এই কোড আগে থেকেই আছে।', 'This code already exists.') : c === 'BAD_SCOPE' ? T('শুধু নিজের কোর্সে কুপন দিতে পারবেন।', 'You can only make a coupon for your own course.') : c === 'BAD_CODE' ? T('কোডে শুধু ইংরেজি অক্ষর/সংখ্যা দিন (২–৩০)।', 'Code: English letters/numbers only (2–30).') : c === 'BAD_VALUE' ? T('ছাড়ের পরিমাণ ঠিক নয় (শতকরা হলে ১–১০০)।', 'Invalid value (1–100 for percent).') : c === 'BAD_EXPIRY' ? T('মেয়াদ আজকের পরের তারিখ দিন।', 'Expiry must be a future date.') : T('তৈরি করা যায়নি। আবার চেষ্টা করুন।', 'Could not create. Please try again.'); }
   });
 
   /* a fresh sign-in or sign-out should drop any cached data from the previous account */
