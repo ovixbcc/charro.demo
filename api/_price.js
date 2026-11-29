@@ -30,7 +30,7 @@ const price = async b => {
     const opts = planOptions(C, c, fmt), o = opts.find(x => x.key === b.plan) || opts[0];
     const tt = C.planTotal(c, o), cp = C.COUPONS[String(b.code || '')], ok = cp && cp.active !== false && (!cp.scope || cp.scope === c.id || cp.scope === 't:' + c.teacher || cp.scope === c.id.split('-')[0]);
     const cu = ok ? cut(cp, tt.d) : 0, f = firstOf(o);
-    return { amount: Math.max(0, f - Math.round(cu * f / Math.max(1, tt.d))), course: c };
+    return { amount: Math.max(0, f - Math.round(cu * f / Math.max(1, tt.d))), course: c, coupon: ok && cu > 0 ? String(b.code) : '' };
   }
   if (kind === 'sub') {
     const c = C.COURSES.find(x => x.id === String(b.cid || '')); if (!c) throw bad('Unknown course');
@@ -40,7 +40,7 @@ const price = async b => {
   if (kind === 'bundle') {
     const bd = C.BUNDLES.find(x => x.id === String(b.bid || '')); if (!bd || !bd.active) throw bad('Unknown bundle');
     const k = C.bundleCalc(bd), cp = C.COUPONS[String(b.code || '')], ok = cp && cp.active !== false && (cp.scope === 'bundles' || cp.scope === 'b:' + bd.id);
-    return { amount: k.price - (ok ? cut(cp, k.price) : 0), bundle: bd };
+    return { amount: k.price - (ok ? cut(cp, k.price) : 0), bundle: bd, coupon: ok ? String(b.code) : '' };
   }
   throw bad('Unknown order type');
 };

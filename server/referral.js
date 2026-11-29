@@ -101,6 +101,7 @@ const recordPending = async (txn, d) => {
   if (d.ref) row.ref = String(d.ref).slice(0, 40);
   if (d.ownerUid) row.ownerUid = d.ownerUid;
   if (d.ownerRole) row.ownerRole = d.ownerRole === 't' ? 't' : 's';
+  if (d.coupon) row.coupon = String(d.coupon).slice(0, 40);
   const v = check('referral_pending', row); if (!v.ok) return false;
   const r = await SB.write('POST', 'admin_records?select=version', Object.assign({ collection: 'referral_pending', id: row.id, data: v.data }, stamp(d.buyer)));
   return !!(r.ok || r.status === 409);
@@ -114,6 +115,16 @@ const settle = async txn => {
   const p = r[0].data || {};
   if (p.bonus > 0 && p.ownerUid) await addLedger('earn_' + key, p.ownerUid, p.ownerRole || 's', 'earn', p.bonus, p.order, 'referral', p.buyer);
   if (p.wallet > 0 && p.buyer) { const bal = await balanceOf(p.buyer); const spend = Math.min(Math.round(p.wallet), Math.round(bal)); if (spend > 0) await addLedger('spend_' + key, p.buyer, 's', 'spend', spend, p.order, 'wallet used', p.buyer); }
+  /* count one use of the coupon this paid order used (once per order), so the coupon's max-uses limit works */
+  if (p.coupon && !p.couponCounted) {
+    const pk = 'admin_records?collection=eq.referral_pending&id=eq.' + encodeURIComponent(key);
+    /* mark first (only one caller wins the flip), then add the use */
+    const mark = await SB.write('PATCH', pk + '&data->>couponCounted=is.null&select=id', { data: Object.assign({}, p, { couponCounted: true }) });
+    if (mark.ok && mark.rows.length) {
+      const c = await SB.rest('admin_records?collection=eq.coupons&deleted_at=is.null&data->>code=eq.' + encodeURIComponent(p.coupon) + '&select=id,data,version&limit=1');
+      if (c && c.length) { const d = Object.assign({}, c[0].data, { uses: (+c[0].data.uses || 0) + 1 }); await SB.write('PATCH', 'admin_records?collection=eq.coupons&id=eq.' + encodeURIComponent(c[0].id) + '&select=id', { data: d, version: (c[0].version || 1) + 1 }); }
+    }
+  }
 };
 
 /* a teacher's withdrawable referral balance = earned − already-requested cash-outs that are not rejected.

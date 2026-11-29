@@ -19,6 +19,12 @@ module.exports = async (req, res) => {
   if (m && SB.on()) { user = await SB.verifyUser(m[1].trim()); }
   if (!user) { res.status(401).json({ ok: false, code: 'LOGIN_REQUIRED', error: 'Please log in to buy a course.' }); return; }
   let pr; try { pr = await P.price(b); } catch (e) { res.status(e.status || 400).json({ ok: false, code: e.code, error: e.message }); return; }
+  /* the same course cannot be bought twice: one paid enrolment per course per account (monthly instalments use kind 'sub') */
+  if (String(b.kind || '') === 'course' && pr.course && pr.course.id) {
+    const live0 = String(process.env.VERCEL_ENV || '') === 'production';
+    const had = await SB.rest('orders?user_id=eq.' + encodeURIComponent(user.id) + '&status=eq.SUCCESS&cid=eq.' + encodeURIComponent(pr.course.id) + (live0 ? '&sandbox=eq.false' : '') + '&select=txn&limit=1');
+    if (Array.isArray(had) && had.length) { res.status(409).json({ ok: false, code: 'ALREADY_ENROLLED', error: 'You are already enrolled in this course.' }); return; }
+  }
   /* a student cannot enrol in two courses whose classes fall at the same time (shared weekday + overlapping time).
      Fail-open: any lookup problem never blocks a purchase. */
   if (pr.course && pr.course.id) {
@@ -80,7 +86,7 @@ module.exports = async (req, res) => {
     }
     await SB.insertOrder({ order_id: String(b.orderId || '').slice(0, 40) || txn, txn, customer_name: name, customer_phone: phone, user_id: user ? user.id : null, kind: String(b.kind || '').slice(0, 12) || null, cid: pr.course ? pr.course.id : (pr.bundle ? pr.bundle.id : null), fmt: pr.course ? clean(b.fmt) : null, plan: pr.course ? clean(b.plan) : null, customer_email: String((user && user.email) || b.email || '').trim() || null, product: (String(b.product || '').slice(0, 90) + (pr.unverified ? ' [price not verified]' : '')).slice(0, 100), amount, sandbox: c.sandbox, status: 'PENDING' });
     /* remember what to settle when the payment succeeds (referrer bonus + wallet spend). Never block the redirect on this. */
-    if ((bonus > 0 && refInfo) || walletApplied > 0) { try { await REF.recordPending(txn, { buyer: user.id, ref: refInfo ? refInfo.ref : '', ownerUid: refInfo ? refInfo.ownerUid : '', ownerRole: refInfo ? refInfo.ownerRole : '', bonus: refInfo ? bonus : 0, wallet: walletApplied, order: String(b.orderId || '').slice(0, 40) || txn }); } catch (e) { /* ignore */ } }
+    if ((bonus > 0 && refInfo) || walletApplied > 0 || pr.coupon) { try { await REF.recordPending(txn, { coupon: pr.coupon || '', buyer: user.id, ref: refInfo ? refInfo.ref : '', ownerUid: refInfo ? refInfo.ownerUid : '', ownerRole: refInfo ? refInfo.ownerRole : '', bonus: refInfo ? bonus : 0, wallet: walletApplied, order: String(b.orderId || '').slice(0, 40) || txn }); } catch (e) { /* ignore */ } }
     res.status(200).json({ ok: true, txn, redirectUrl: url });
   } catch (e) { res.status(502).json({ ok: false, error: String(e.message || e) }); }
 };

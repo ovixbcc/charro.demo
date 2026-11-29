@@ -137,7 +137,7 @@ const C = {
      payout = a teacher's referral balance paid out. A user's balance = sum(earn) - sum(spend) - sum(payout). */
   referral_earnings: { read: MONEY, write: MONEY, canDelete: false, shape: obj({ id, uid: id, role: one(['s', 't']), kind: one(['earn', 'spend', 'payout']), amount: num(0, 1e7), order: str(60), note: opt(str(200)), at: str(30) }) },
   /* what a pending order carries for referral settlement (id = txn); read at eps/return when the payment succeeds */
-  referral_pending: { read: MONEY, write: MONEY, canDelete: true, shape: obj({ id, buyer: id, ref: opt(str(40)), ownerUid: opt(id), ownerRole: opt(one(['s', 't'])), bonus: num(0, 1e7), wallet: num(0, 1e7), order: str(60), at: str(30) }) },
+  referral_pending: { read: MONEY, write: MONEY, canDelete: true, shape: obj({ id, buyer: id, ref: opt(str(40)), ownerUid: opt(id), ownerRole: opt(one(['s', 't'])), bonus: num(0, 1e7), wallet: num(0, 1e7), order: str(60), at: str(30), coupon: opt(str(40)), couponCounted: opt(bool) }) },
 };
 
 const MAX_BYTES = 1400000;   /* one record; the database refuses more than 1.5 MB */
