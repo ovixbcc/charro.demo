@@ -140,6 +140,7 @@
       ${UI.fi({ name: 'weeks', label: T('মোট সপ্তাহ', 'Total weeks'), type: 'number', min: 1, half: 1, req: 1, val: c.weeks })}
       ${UI.fi({ name: 'cpw', label: T('সপ্তাহে ক্লাস', 'Classes / week'), type: 'number', min: 1, half: 1, req: 1, val: c.cpw })}
       ${UI.fi({ name: 'time', label: T('ক্লাসের সময়', 'Class time'), req: 1, half: 1, val: c.time, ph: 'রাত ৯:০০' })}
+      ${UI.fi({ name: 'start', label: T('শুরুর তারিখ', 'Start date'), type: 'date', half: 1, val: c.start || '' })}
       ${UI.checks('days', Object.keys(DAYS).map(d => [d, L(DAYS[d])]), c.days, T('ক্লাসের দিন', 'Class days'))}
 
       ${UI.fi({ name: 'desc', label: T('কোর্সের সংক্ষিপ্ত বিবরণ', 'Short description'), rows: 2, val: c.desc, hint: T('এক-দুই লাইনে কোর্সটি কী শেখায়। লম্বা করে লিখবেন না; বিস্তারিত নিচে টপিকে দিন।', 'One or two lines on what the course teaches. Keep it short; put the detail in the topics below.') })}
@@ -173,14 +174,25 @@
     return { t: t.slice(0, 200), subs };
   }).filter(Boolean).slice(0, 60);
   PX.publishCourse = nc => {
-    const months = Math.max(1, Math.ceil(nc.weeks / 4)), made = [];
-    nc.formats.forEach(f => {
-      const id = 'c' + PX.newId() + (f === 'group' ? '' : '-' + (f === 'one' ? '1on1' : f)), g = (nc.plans[f] || nc.plans.group || nc.plans.one || Object.values(nc.plans)[0])[0];
-      const ct = ctype(f), sx = [' · ' + ct.bn, ' · ' + ct.en];
-      const live = { id, pid: Math.max(nextCoursePid(), ...(DB.offList || []).map(c => (c.pid || 0) + 1)), program: nc.program, subject: nc.subject, kind: nc.kind, teacher: nc.tid, base: g.actual, months, cpw: nc.cpw, weeks: nc.weeks, start: '2026-12-05', seats: ctSeats(f), formats: [f], rating: 0, reviews: 0, enrolled: 0, featured: false, video: nc.video || '', thumb: nc.thumb || '', days: nc.days, time: { bn: nc.time, en: nc.time }, title: { bn: nc.title + sx[0], en: nc.title + sx[1] }, short: { bn: nc.desc || nc.title, en: nc.desc || nc.title }, plans: { [f]: nc.plans[f] }, topics: Array.isArray(nc.topics) ? nc.topics : [] };
-      COURSES.push(live); made.push(live);
-    });
-    nc.liveId = made[0].id; nc.status = 'live'; return made[0];
+    const months = Math.max(1, Math.ceil(nc.weeks / 4)), f = nc.formats[0];
+    const g = (nc.plans[f] || nc.plans.group || nc.plans.one || Object.values(nc.plans)[0])[0];
+    const ct = ctype(f), sx = [' · ' + ct.bn, ' · ' + ct.en];
+    /* the fields an edit may change; id / pid / rating / reviews / enrolled stay as they are */
+    const fields = { program: nc.program, subject: nc.subject, kind: nc.kind, teacher: nc.tid, base: g.actual, months, cpw: nc.cpw, weeks: nc.weeks, seats: ctSeats(f), formats: [f], video: nc.video || '', thumb: nc.thumb || '', days: nc.days, time: { bn: nc.time, en: nc.time }, title: { bn: nc.title + sx[0], en: nc.title + sx[1] }, short: { bn: nc.desc || nc.title, en: nc.desc || nc.title }, plans: { [f]: nc.plans[f] }, topics: Array.isArray(nc.topics) ? nc.topics : [] };
+    if ((nc.start || '').trim()) fields.start = nc.start.trim();
+    /* editing an already-live course: update it in place instead of creating a duplicate */
+    const ex = nc.liveId ? (COURSES.find(c => c.id === nc.liveId) || (DB.offList || []).find(c => c.id === nc.liveId)) : null;
+    if (ex) { Object.assign(ex, fields); nc.status = 'live'; return ex; }
+    const id = 'c' + PX.newId() + (f === 'group' ? '' : '-' + (f === 'one' ? '1on1' : f));
+    const live = Object.assign({ id, pid: Math.max(nextCoursePid(), ...(DB.offList || []).map(c => (c.pid || 0) + 1)), start: '2026-12-05', rating: 0, reviews: 0, enrolled: 0, featured: false }, fields);
+    COURSES.push(live); nc.liveId = id; nc.status = 'live'; return live;
+  };
+  /* a live course -> the shape PX.courseForm edits (used when admin edits a course that has no backing request) */
+  PX.liveToForm = c => {
+    const f = (c.formats && c.formats[0]) || 'group', ct = ctype(f);
+    let title = (c.title && (c.title.bn || c.title.en)) || '';
+    [' · ' + ct.bn, ' · ' + ct.en].forEach(s => { if (title.endsWith(s)) title = title.slice(0, -s.length); });
+    return { tid: c.teacher, title, program: c.program, subject: c.subject, kind: c.kind, weeks: c.weeks, cpw: c.cpw, days: c.days || [], time: (c.time && (c.time.bn || c.time.en)) || '', formats: [f], plans: c.plans || {}, desc: (c.short && (c.short.bn || c.short.en)) || '', video: c.video || '', thumb: c.thumb || '', topics: c.topics || [], start: c.start || '', liveId: c.id };
   };
   PX.FORMS.newcourse = (f, d) => {
     d.formats = [].concat(d.formats || []).slice(0, 1);
@@ -189,8 +201,8 @@
     if (!(d.formats || []).every(x => plans[x])) { PX.toast(T('বেছে নেওয়া ধরনের জন্য অন্তত একটি মেয়াদের দাম দিন', 'Add at least one priced tenure for the chosen class type')); return; }
     const ye = PX.ytCheck(d.video); if (ye) { const e = f.querySelector('[data-yte]'); if (e) e.textContent = ye; PX.toast(ye); return; }
     const admin = !!f.dataset.admin, tid = admin ? d.tid : TID;
-    const rec = { id: f.dataset.id || 'n' + PX.newId(), tid, title: d.title, program: d.program, subject: d.subject, kind: d.kind, weeks: +d.weeks, cpw: +d.cpw, days: d.days, time: d.time, formats: d.formats, desc: d.desc, video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.buildTopics(d.topics_raw), date: PX.realDate(), status: d.status, reason: '' };
-    const ex = DB.newCourses.findIndex(x => x.id === rec.id); if (ex >= 0) DB.newCourses[ex] = rec; else DB.newCourses.push(rec);
+    const rec = { id: f.dataset.id || 'n' + PX.newId(), tid, title: d.title, program: d.program, subject: d.subject, kind: d.kind, weeks: +d.weeks, cpw: +d.cpw, days: d.days, time: d.time, formats: d.formats, desc: d.desc, video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.buildTopics(d.topics_raw), start: (d.start || '').trim(), date: PX.realDate(), status: d.status, reason: '' };
+    const ex = DB.newCourses.findIndex(x => x.id === rec.id); if (ex >= 0) { rec.liveId = DB.newCourses[ex].liveId; DB.newCourses[ex] = rec; } else DB.newCourses.push(rec);
     if (admin && d.status === 'live') PX.publishCourse(rec);
     PX.toast(admin ? (d.status === 'live' ? T('কোর্স লাইভ হয়েছে', 'Course is live') : T('খসড়া সংরক্ষিত', 'Saved')) : (d.status === 'review' ? T('অ্যাডমিন রিভিউয়ে জমা হয়েছে', 'Submitted for review') : T('খসড়া সংরক্ষিত', 'Draft saved')));
     location.hash = admin ? '#a-courses' : '#t-courses';

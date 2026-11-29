@@ -160,7 +160,7 @@
   /* page -> who may open it and what it needs ("featured" must come after "courses") */
   const COURSE_PAGE = { who: ACADEMIC, cols: ['programs', 'course_types', 'courses', 'course_requests', 'bundles'], teachers: true };
   const PAGES = {
-    courses: COURSE_PAGE, newcourse: COURSE_PAGE, programs: COURSE_PAGE, bundles: COURSE_PAGE,
+    courses: COURSE_PAGE, newcourse: COURSE_PAGE, coursedit: COURSE_PAGE, programs: COURSE_PAGE, bundles: COURSE_PAGE,
     content: { who: CONTENT_R, cols: ['courses', 'announcements', 'featured'] },
     reviews: { who: ACADEMIC, cols: ['courses', 'reviews'], teachers: true },
     blog: { who: CONTENT_R, cols: ['blog_posts'] },

@@ -196,7 +196,7 @@
     const id = (f.dataset.id || '').trim();
     const version = id && editVer.id === id ? editVer.version : undefined;
     const op = d.status === 'review' ? 'submit' : 'save';
-    const data = { title: d.title, program: d.program, subject: d.subject, kind: d.kind, weeks: +d.weeks, cpw: +d.cpw, days: d.days, time: d.time, formats: d.formats, desc: d.desc || '', video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.buildTopics(d.topics_raw) };
+    const data = { title: d.title, program: d.program, subject: d.subject, kind: d.kind, weeks: +d.weeks, cpw: +d.cpw, days: d.days, time: d.time, formats: d.formats, desc: d.desc || '', video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.buildTopics(d.topics_raw), start: (d.start || '').trim() };
     if (id) data.id = id;
 
     const btn = f.querySelector('button[type=submit],button:not([type])');

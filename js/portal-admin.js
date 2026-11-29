@@ -30,7 +30,7 @@
     ['settings', 'সেটিংস', 'Settings', 'menu', 'settings'],
     ['website', 'ওয়েবসাইট সেটিংস', 'Website settings', 'globe', 'settings'],
   ];
-  const ALSO = { courses: ['newcourse'] };
+  const ALSO = { courses: ['newcourse', 'coursedit'] };
   const badge = {
     applications: () => DB.apps.filter(a => a.status === 'pending').length,
     courses: () => DB.newCourses.filter(c => c.status === 'review').length,
@@ -85,11 +85,19 @@
     const rv = DB.newCourses.filter(c => c.status === 'review'), dr = DB.newCourses.filter(c => c.status === 'draft');
     const drafts = dr.length ? UI.card(T('খসড়া কোর্স', 'Draft courses'), UI.tbl([T('কোর্স', 'Course'), T('টিচার', 'Teacher'), T('মূল্য', 'Price'), ''], dr.map(c => [esc(c.title), esc(L((TEACH(c.tid) || { n: { bn: '—', en: '—' } }).n)), priceTxt(c), `<button class="btn btn-o btn-sm" data-pa="cview" data-id="${c.id}">${T('রিভিউ', 'Review')}</button>`]))) : '';
     return UI.card(T('অনুমোদনের অপেক্ষায়', 'Awaiting approval'), UI.tbl([T('কোর্স', 'Course'), T('টিচার', 'Teacher'), T('মূল্য (গ্রুপ)', 'Price (group)'), T('জমা', 'Submitted'), ''], rv.map(c => [esc(c.title), esc(TEACH(c.tid).n.bn), priceTxt(c), fd(c.date), `<button class="btn btn-o btn-sm" data-pa="cview" data-id="${c.id}">${T('রিভিউ', 'Review')}</button>`])), `<a class="btn btn-p btn-sm" href="#a-newcourse">${ic('plus')} ${T('যে কোনো টিচারের জন্য কোর্স তৈরি', 'Create course for any teacher')}</a>`) + drafts +
-      UI.card(T('সব লাইভ কোর্স', 'All live courses'), PX.exportTop('a', 'courses') + UI.tbl([T('কোর্স', 'Course'), T('টিচার', 'Teacher'), T('স্টুডেন্ট', 'Students'), T('অবস্থা', 'Status'), ''], COURSES.map(c => [bn(c.title), esc(TEACH(c.teacher).n.bn), n(PX.roster(c.id).length), UI.stChip('live'), `<button class="btn btn-o btn-sm" data-pa="exhist" data-kind="cstu" data-id="${c.id}" data-fmt="xlsx" title="${T('স্টুডেন্ট ও পেমেন্ট — Excel', 'Students & payments — Excel')}">${ic('download')} Excel</button> <button class="btn btn-o btn-sm" data-pa="exhist" data-kind="cstu" data-id="${c.id}" data-fmt="pdf">${ic('download')} PDF</button> <button class="btn btn-o btn-sm" data-pa="coff" data-id="${c.id}">${T('সাইট থেকে বন্ধ', 'Take off site')}</button>`])) +
+      UI.card(T('সব লাইভ কোর্স', 'All live courses'), PX.exportTop('a', 'courses') + UI.tbl([T('কোর্স', 'Course'), T('টিচার', 'Teacher'), T('স্টুডেন্ট', 'Students'), T('অবস্থা', 'Status'), ''], COURSES.map(c => [bn(c.title), esc(TEACH(c.teacher).n.bn), n(PX.roster(c.id).length), UI.stChip('live'), `<button class="btn btn-o btn-sm" data-pa="exhist" data-kind="cstu" data-id="${c.id}" data-fmt="xlsx" title="${T('স্টুডেন্ট ও পেমেন্ট — Excel', 'Students & payments — Excel')}">${ic('download')} Excel</button> <button class="btn btn-o btn-sm" data-pa="exhist" data-kind="cstu" data-id="${c.id}" data-fmt="pdf">${ic('download')} PDF</button> <a class="btn btn-o btn-sm" href="#a-coursedit-${c.id}">${ic('edit')} ${T('এডিট', 'Edit')}</a> <button class="btn btn-o btn-sm" data-pa="coff" data-id="${c.id}">${T('সাইট থেকে বন্ধ', 'Take off site')}</button>`])) +
         (DB.offList && DB.offList.length ? `<h4 class="sub">${T('বন্ধ কোর্স', 'Switched off')}</h4>` + UI.tbl([T('কোর্স', 'Course'), ''], DB.offList.map(c => [bn(c.title), `<button class="btn btn-o btn-sm" data-pa="con" data-id="${c.id}">${T('আবার চালু', 'Switch on')}</button>`])) : ''));
   }];
   const priceTxt = c => { const p = (c.plans.group || c.plans.one || [])[0]; return p ? mny(p.disc) + (p.m ? ' / ' + T(`${n(p.m)} মাস`, `${p.m} mo`) : '') : '—'; };
   def.newcourse = ['courses', () => UI.card(T('অ্যাডমিন: কোর্স তৈরি', 'Admin: create course'), `<p class="soft">${T('অ্যাডমিন যে কোর্স তৈরি করে সেটি সরাসরি লাইভ হতে পারে।', 'Courses created by admin can go live directly.')}</p>` + PX.courseForm(null, true))];
+  /* admin edits a live course: seed the form from its backing request (clean, form-shaped), or from the live course itself */
+  def.coursedit = ['courses', arg => {
+    const course = COURSES.find(c => c.id === arg) || (DB.offList || []).find(c => c.id === arg);
+    if (!course) return `<p><a class="btn btn-o btn-sm" href="#a-courses">← ${T('সব কোর্স', 'All courses')}</a></p>` + UI.card('', UI.empty(T('কোর্স পাওয়া যায়নি', 'Course not found')));
+    let req = DB.newCourses.find(r => r.liveId === arg);
+    if (!req) { req = Object.assign(PX.liveToForm(course), { id: 'n' + PX.newId(), date: PX.realDate(), status: 'live' }); DB.newCourses.push(req); }
+    return `<p><a class="btn btn-o btn-sm" href="#a-courses">← ${T('সব কোর্স', 'All courses')}</a></p>` + UI.card(T('কোর্স এডিট', 'Edit course'), `<p class="soft">${T('পরিবর্তন সেভ করলে কোর্সটি সাইটে সঙ্গে সঙ্গে আপডেট হবে।', 'Saving updates the course on the site right away.')}</p>` + PX.courseForm(req, true));
+  }];
   A.cview = a => {
     const c = DB.newCourses.find(x => x.id === a.dataset.id), row = (f, l) => (c.plans[f] || []).map(p => `<tr><td>${l}</td><td>${p.m ? T(`প্রতি ${n(p.m)} মাস`, `every ${p.m} mo`) : T('একবারে', 'One-time')}</td><td>${mny(p.actual)}</td><td>${mny(p.disc)}</td><td>${p.first != null ? mny(p.first) : '—'}</td></tr>`).join('');
     PX.modal(esc(c.title), `<p class="soft">${esc(TEACH(c.tid).n.bn)} · ${n(c.weeks)} ${T('সপ্তাহ', 'weeks')} · ${n(c.cpw)} ${T('ক্লাস/সপ্তাহ', 'classes/wk')} · ${c.days.map(d => esc(L(DAYS[d]))).join(', ')} · ${esc(c.time)}</p><p>${esc(c.desc || '')}</p><div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('ধরন', 'Type')}</th><th>${T('মেয়াদ', 'Tenure')}</th><th>${T('আসল', 'Actual')}</th><th>${T('ছাড়ের', 'Disc.')}</th><th>${T('প্রথম পেমেন্ট', 'First')}</th></tr></thead><tbody>${row('group', T('গ্রুপ', 'Group'))}${row('one', '১-টু-১')}</tbody></table></div>
