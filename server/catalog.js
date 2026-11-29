@@ -47,10 +47,12 @@ const publicTeachers = async (ids, courses) => {
   const list = want.join(',');
   const [pr, ap] = await Promise.all([
     SB.rest('profiles?id=in.(' + list + ')&select=id,full_name'),
-    SB.rest('teacher_applications?user_id=in.(' + list + ')&review_status=eq.approved&select=user_id,institution,dept,year,subjects,experience_years,bio,created_at&order=created_at.desc'),
+    SB.rest('teacher_applications?user_id=in.(' + list + ')&review_status=eq.approved&select=user_id,institution,dept,year,subjects,experience_years,bio,video_url,created_at&order=created_at.desc'),
   ]);
   if (pr === null || ap === null) throw fail(503, 'DB_ERROR', 'The catalog could not be read');
   const two = s => { const v = String(s == null ? '' : s).slice(0, 2000); return { bn: v, en: v }; };
+  /* the teacher's public intro video: only a real YouTube link is passed through (the site shows its thumbnail and plays it) */
+  const ytOk = u => (typeof u === 'string' && /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(u.trim()) ? u.trim().slice(0, 300) : '');
   pr.forEach(p => {
     const a = ap.find(x => x.user_id === p.id) || {}, mine = courses.filter(c => c.teacher === p.id);
     const stu = mine.reduce((s, c) => s + (+c.enrolled || 0), 0), rev = mine.reduce((s, c) => s + (+c.reviews || 0), 0);
@@ -58,7 +60,7 @@ const publicTeachers = async (ids, courses) => {
       id: p.id, n: two(p.full_name || 'Teacher'), inst: two(a.institution), dept: two(a.dept), yr: two(a.year),
       subs: Array.isArray(a.subjects) ? a.subjects.slice(0, 10) : [], exp: +a.experience_years || 0, bio: two(a.bio),
       rating: rev ? Math.round(mine.reduce((s, c) => s + (+c.rating || 0) * (+c.reviews || 0), 0) / rev * 10) / 10 : 0, stu,
-      hsc: two(''), ssc: two(''), certs: [], co: [], badges: {}, color: '#8C52FF', video: '',
+      hsc: two(''), ssc: two(''), certs: [], co: [], badges: {}, color: '#8C52FF', video: ytOk(a.video_url),
     };
   });
   return out;
