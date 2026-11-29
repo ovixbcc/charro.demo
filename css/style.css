@@ -308,7 +308,7 @@ button, input[type="submit"], input[type="button"], input[type="reset"] { font-w
 .pol-g { display: flex; flex-wrap: wrap; gap: .6rem; }
 .pol-g a { display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .9rem; border: 1.5px solid var(--line); border-radius: 99px; color: var(--ink); font-weight: 500; }
 .pol-g a:hover { border-color: var(--p); text-decoration: none; background: var(--pxl); }
-.cd-side, .tp-side { position: sticky; top: 90px; }
+.cd-side, .tp-side { position: sticky; top: 96px; align-self: start; }
 .checkout { background: #fff; border: 1.5px solid var(--line); border-radius: 22px; box-shadow: var(--sh); padding: 1.3rem; display: grid; gap: 1rem; }
 .co-g { border: 0; padding: 0; margin: 0; display: grid; gap: .5rem; min-width: 0; }
 .co-g legend { font: 600 .92rem var(--f-d); color: var(--mute); margin-bottom: .4rem; padding: 0; }
@@ -653,8 +653,10 @@ button, input[type="submit"], input[type="button"], input[type="reset"] { font-w
 /* Mobile fit: stop the horizontal overflow / right-side gap on every page (iOS Safari & Chrome).
    html clips the x-axis so decorative bleeding circles and any stray wide element can't make the
    page scroll sideways; long unbreakable text (e.g. a pasted link with no spaces) wraps instead of
-   widening the layout. The sticky header lives in <body>, so clipping on <html> leaves it working. */
-html { overflow-x: hidden; }
+   widening the layout. We use overflow-x: clip (not hidden) on purpose: clip does NOT turn <html>
+   into a scroll container, so position: sticky descendants (e.g. the desktop .cd-side enrol card)
+   keep working, while hidden would have broken them. */
+html { overflow-x: clip; }
 body { max-width: 100%; }
 h1, h2, h3, h4, h5, p, li, a, span, summary, blockquote, dd, .tag, .chip, .chip-s, .phead-sub { overflow-wrap: break-word; }
 .phead-sub, .blk p, .acc p, .acc summary, .outs li, .cd-main p, .thl b, .thl small, .adm-bio, .prose p { overflow-wrap: anywhere; }
