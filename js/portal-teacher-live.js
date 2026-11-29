@@ -1,0 +1,209 @@
+/* Teacher portal for a REAL approved teacher (server-verified role, see CHAUTH.role === 'teacher').
+   It talks ONLY to /api/teacher, which lets a teacher read and write their OWN course requests and see their
+   OWN live courses — never anyone else's, and never admin-only actions (approve / reject / go live). Those stay
+   with the admin panel, which already reviews the same course_requests collection. The demo teacher portal
+   (js/portal-teacher.js, TID='t01') is left untouched for the public preview; this file wraps only the one
+   shared piece it reuses, PX.FORMS.newcourse, so a real teacher's course form saves to the database instead of
+   the demo's in-memory list. Everything else here is the real teacher's own shell and views. */
+(function () {
+  'use strict';
+  const A = window.CHAUTH; if (!A || !window.PX) return;
+  const PX = window.PX, UI = PX.ui;
+  const T = (b, e) => (window.CH && CH.lang() === 'bn' ? b : e);
+  const bn = () => (window.CH && CH.lang() === 'bn');
+  const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const L = o => esc(CH.L(o));
+  const n = x => (window.CH ? CH.num(x) : String(x));
+  const fd = s => (PX.fd ? PX.fd(s) : esc(s));
+
+  /* one place holds everything /api/teacher returns; cleared after any save so the next view reloads */
+  const S = { data: null, loading: false, err: '', saving: false };
+  let editVer = { id: '', version: 0 };   /* version of the request currently being edited (the form cannot carry it) */
+
+  const api = async (path, body) => {
+    const tk = await A.token(); if (!tk) return { status: 401, j: null };
+    const h = { Authorization: 'Bearer ' + tk }; if (body) h['Content-Type'] = 'application/json';
+    try { const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: h, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }); let j = null; try { j = await r.json(); } catch (e) {} return { status: r.status, j }; }
+    catch (e) { return { status: 0, j: null }; }
+  };
+  const load = async () => {
+    if (S.loading) return; S.loading = true; S.err = '';
+    const r = await api('/api/teacher');
+    S.loading = false;
+    if (r.status === 200 && r.j && r.j.ok) S.data = r.j; else { S.data = null; S.err = r.status === 403 ? 'forbidden' : r.status === 401 ? 'login' : 'load'; }
+    if (/^#t-/.test(location.hash) && PX.refresh) PX.refresh();
+  };
+  const errMsg = code => code === 'forbidden' ? T('আপনার অ্যাকাউন্ট টিচার পোর্টালের জন্য অনুমোদিত নয়।', 'Your account is not allowed to use the teacher portal.')
+    : code === 'login' ? T('সেশন শেষ। অনুগ্রহ করে আবার লগইন করুন।', 'Session expired. Please log in again.')
+    : T('ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'Please check your connection and try again.');
+
+  const msg = (title, text, retry) => `<div class="card adm-msg"><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}${retry ? `<p><button class="btn btn-o" type="button" data-tl="retry">${T('আবার চেষ্টা করুন', 'Try again')}</button></p>` : ''}</div>`;
+  const LOADING = () => `<div class="card adm-msg">${T('লোড হচ্ছে…', 'Loading…')}</div>`;
+  /* start loading when needed; returns { d } with the data, or { html } to show meanwhile */
+  const need = () => { if (!S.data && !S.err && !S.loading) setTimeout(load, 0); return S.err ? { html: msg(S.err === 'load' ? T('লোড করা যায়নি', 'Could not load') : T('প্রবেশাধিকার সমস্যা', 'Access problem'), errMsg(S.err), S.err === 'load') } : S.data ? { d: S.data } : { html: LOADING() }; };
+
+  const reqs = d => (d.requests || []).map(r => Object.assign({ _id: r.id, _v: r.version }, r.data));
+  const byStatus = (rows, st) => rows.filter(r => r.status === st);
+
+  /* ---------- views ---------- */
+  const homeView = () => {
+    const r = need(); if (r.html) return r.html; const d = r.d, rows = reqs(d);
+    const live = (d.courses || []).filter(c => c.state !== 'off').length, off = (d.courses || []).length - live;
+    const review = byStatus(rows, 'review').length, draft = byStatus(rows, 'draft').length, rej = byStatus(rows, 'rejected').length;
+    const kpis = `<div class="kpis">${UI.kpi(T('লাইভ কোর্স', 'Live courses'), n(live))}${UI.kpi(T('রিভিউয়ে', 'In review'), n(review), '', review ? 'warn' : '')}${UI.kpi(T('খসড়া', 'Drafts'), n(draft))}${UI.kpi(T('বাতিল', 'Rejected'), n(rej), '', rej ? 'bad' : '')}</div>`;
+    const alerts = (review ? `<div class="alert warn">${PX.ic('clock')}<div><b>${T('অ্যাডমিন রিভিউয়ের অপেক্ষায়', 'Awaiting admin review')}</b><p>${T(n(review) + 'টি কোর্স অনুমোদনের অপেক্ষায় আছে।', n(review) + ' course request(s) pending approval.')}</p></div><a class="btn btn-o btn-sm" href="#t-requests">${T('দেখুন', 'View')}</a></div>` : '')
+      + (rej ? `<div class="alert bad">${PX.ic('close')}<div><b>${T('বাতিল হওয়া কোর্স', 'Rejected course requests')}</b><p>${T(n(rej) + 'টি কোর্স বাতিল হয়েছে — কারণ দেখে সম্পাদনা করে আবার জমা দিন।', n(rej) + ' request(s) were rejected — see the reason, edit and resubmit.')}</p></div><a class="btn btn-o btn-sm" href="#t-requests">${T('দেখুন', 'View')}</a></div>` : '');
+    const quick = UI.card(T('দ্রুত কাজ', 'Quick actions'), `<div class="qa"><a class="btn btn-p" href="#t-new">${PX.ic('plus')} ${T('নতুন কোর্স তৈরি', 'Create course')}</a><a class="btn btn-o" href="#t-requests">${T('আমার কোর্স রিকোয়েস্ট', 'My course requests')}</a><a class="btn btn-o" href="#t-courses">${T('লাইভ কোর্স', 'Live courses')}</a></div><p class="soft">${T('কোর্স জমা দেওয়ার পর অ্যাডমিন অনুমোদন দিলে তবেই সাইটে লাইভ হবে।', 'A course goes live on the site only after an admin approves it.')}</p>`);
+    return kpis + alerts + quick;
+  };
+
+  const reqRow = c => {
+    const canEdit = c.status === 'draft' || c.status === 'rejected';
+    const acts = canEdit
+      ? `<a class="btn btn-o btn-sm" href="#t-edit-${esc(c._id)}">${T('সম্পাদনা', 'Edit')}</a> <button class="btn btn-o btn-sm danger" type="button" data-tl="del" data-id="${esc(c._id)}" data-ver="${c._v}">${T('মুছে ফেলুন', 'Delete')}</button>`
+      : c.status === 'review'
+        ? `<button class="btn btn-o btn-sm danger" type="button" data-tl="wd" data-id="${esc(c._id)}" data-ver="${c._v}">${T('রিকোয়েস্ট প্রত্যাহার', 'Withdraw')}</button>`
+        : '';
+    return [esc(c.title), fd(c.date), UI.stChip(c.status) + (c.status === 'rejected' && c.reason ? `<small class="soft"> ${esc(c.reason)}</small>` : ''), acts];
+  };
+  const requestsView = () => {
+    const r = need(); if (r.html) return r.html; const d = r.d, rows = reqs(d);
+    const body = rows.length
+      ? UI.tbl([T('কোর্স', 'Course'), T('তারিখ', 'Date'), T('অবস্থা', 'Status'), ''], rows.map(reqRow))
+      : UI.empty(T('এখনো কোনো কোর্স রিকোয়েস্ট নেই। "নতুন কোর্স তৈরি" থেকে শুরু করুন।', 'No course requests yet. Start from "Create course".'));
+    return UI.card(T('অনুমোদনের অপেক্ষায় / খসড়া / বাতিল', 'In review / drafts / rejected'), body, `<a class="btn btn-p btn-sm" href="#t-new">${PX.ic('plus')} ${T('নতুন কোর্স', 'New course')}</a>`);
+  };
+
+  const coursesView = () => {
+    const r = need(); if (r.html) return r.html; const d = r.d, cs = d.courses || [];
+    if (!cs.length) return UI.card(T('লাইভ কোর্স', 'Live courses'), UI.empty(T('এখনো কোনো অনুমোদিত লাইভ কোর্স নেই।', 'No approved live courses yet.')));
+    const days = ds => (ds || []).map(x => L(DAYS[x])).join(', ');
+    return UI.card(T('অনুমোদিত লাইভ কোর্স', 'Approved live courses'), `<div class="mc-g">${cs.map(c => `<div class="mc"><b>${L(c.title)}</b><small>${days(c.days)}${c.time ? ' · ' + L(c.time) : ''}</small><small>${n(c.enrolled || 0)} ${T('জন এনরোলড', 'enrolled')}</small>${UI.stChip(c.state === 'off' ? 'off' : 'live')}</div>`).join('')}</div>`, '')
+      + `<p class="soft">${T('লাইভ কোর্সের ক্লাস, স্টুডেন্ট ও আয় ব্যবস্থাপনা ধাপে ধাপে যুক্ত হচ্ছে।', 'Class, student and earnings management for live courses is being connected step by step.')}</p>`;
+  };
+
+  const newView = () => UI.card(T('নতুন কোর্স তৈরি', 'Create a course'), `<p class="soft">${T('জমা দেওয়ার পর অ্যাডমিন অনুমোদন দিলে কোর্স সাইটে লাইভ হবে। আপনি চাইলে খসড়া হিসেবেও রাখতে পারেন।', 'Once an admin approves, the course goes live on the site. You can also keep it as a draft.')}</p>` + PX.courseForm(null, false));
+  const editView = arg => {
+    const r = need(); if (r.html) return r.html;
+    const c = (r.d.requests || []).find(x => x.id === arg);
+    if (!c) return msg(T('কোর্স পাওয়া যায়নি', 'Request not found'), T('এটি হয়তো অনুমোদিত হয়ে গেছে বা মুছে ফেলা হয়েছে।', 'It may have been approved or removed.'));
+    if (c.data.status === 'review') return msg(T('এখন সম্পাদনা করা যাবে না', 'Cannot edit now'), T('এটি রিভিউয়ে আছে। আগে রিকোয়েস্ট প্রত্যাহার করুন, তারপর সম্পাদনা করুন।', 'It is in review. Withdraw the request first, then edit.'));
+    editVer = { id: c.id, version: c.version };
+    return UI.card(T('কোর্স সম্পাদনা', 'Edit course'), PX.courseForm(c.data, false));
+  };
+
+  const profileView = () => UI.card(T('আমার প্রোফাইল', 'My profile'), `<dl class="adm-kv"><div><dt>${T('নাম', 'Name')}</dt><dd>${esc(A.user.name || '—')}</dd></div><div><dt>${T('ইমেইল', 'Email')}</dt><dd>${esc(A.user.email || '—')}</dd></div><div><dt>${T('ভূমিকা', 'Role')}</dt><dd>${T('টিচার (অ্যাডমিন অনুমোদিত)', 'Teacher (admin approved)')}</dd></div></dl><p class="mute">${T('নাম ও ইমেইল আপনার Google অ্যাকাউন্ট থেকে আসে।', 'Name and e-mail come from your Google account.')}</p>`);
+
+  const NAV = () => [
+    { k: 'home', l: T('ড্যাশবোর্ড', 'Dashboard'), i: 'home' },
+    { k: 'requests', l: T('আমার কোর্স রিকোয়েস্ট', 'My course requests'), i: 'file', also: ['edit'] },
+    { k: 'new', l: T('নতুন কোর্স তৈরি', 'Create course'), i: 'plus' },
+    { k: 'courses', l: T('লাইভ কোর্স', 'Live courses'), i: 'book' },
+    { k: 'profile', l: T('প্রোফাইল', 'Profile'), i: 'user' },
+  ];
+
+  /* ---------- shell (same look as the admin / student portals) ---------- */
+  PX.teacherLive = (sec, arg) => {
+    PX.S.role = 't';
+    sec = sec || 'home';
+    const nav = NAV(), has = x => x.k === sec || (x.also || []).includes(sec), cur = nav.find(has);
+    let body;
+    if (sec === 'home') body = homeView();
+    else if (sec === 'requests') body = requestsView();
+    else if (sec === 'new') body = newView();
+    else if (sec === 'edit') body = editView(arg);
+    else if (sec === 'courses') body = coursesView();
+    else if (sec === 'profile') body = profileView();
+    else body = msg(T('পেজ পাওয়া যায়নি', 'Page not found'), '');
+    const title = cur ? String(cur.l) : sec === 'edit' ? T('কোর্স সম্পাদনা', 'Edit course') : T('টিচার পোর্টাল', 'Teacher portal');
+    PX.S.sec = sec; PX.S.title = title;
+    return `<div class="pt pt-t ${PX.S.collapsed ? 'pt-collapsed' : ''}"><aside class="pt-side ${PX.S.side ? 'open' : ''}" id="pt-side">
+      <a class="pt-logo" href="#home"><img src="img/logo.png" alt="Chaatro.com" width="400" height="120"></a>
+      <div class="pt-role">${T('টিচার পোর্টাল', 'Teacher portal')}</div>
+      <nav aria-label="teacher">${nav.map(x => `<a href="#t-${x.k}" ${x === cur ? 'aria-current="page"' : ''}>${CH.ic(x.i)}<span>${x.l}</span></a>`).join('')}</nav>
+      <div class="pt-foot"><a href="#home">${T('সাইটে ফিরুন', 'Back to site')}</a><a href="#home" data-act="logout">${T('লগআউট', 'Log out')}</a></div></aside>
+      <div class="pt-main"><header class="pt-top"><button class="burger pt-burger" data-pa="side" aria-label="menu">${CH.ic('menu')}</button><h1>${title}</h1><div class="pt-tools"><button class="lang" data-act="lang">${CH.ic('globe')}<span>${bn() ? 'EN' : 'বাংলা'}</span></button><span class="pt-user"><span class="av" style="--s:32px;--c:#8C52FF">${esc(String(A.user.name || 'T').charAt(0).toUpperCase())}</span><b title="${esc(A.user.email || '')}">${esc(A.user.name || A.user.email || '')}</b></span></div></header>
+      <div class="pt-body">${body}</div></div>${PX.S.side ? '<div class="pt-scrim" data-pa="side"></div>' : ''}</div>`;
+  };
+
+  /* ---------- the course form: for a real teacher it saves to the server, not the demo's in-memory list ----------
+     The demo's PX.FORMS.newcourse (js/portal-teacher.js) still runs unchanged for the public preview and for a real
+     admin (data-admin on the form). Only a signed-in teacher's own form is redirected here. */
+  const origNewcourse = PX.FORMS.newcourse;
+  PX.FORMS.newcourse = function (f, d) {
+    const live = !!(A.user && A.role === 'teacher' && !f.dataset.admin);
+    if (!live) return origNewcourse.call(this, f, d);
+
+    /* same client-side checks the demo form does, so the teacher sees friendly messages before the server replies */
+    d.formats = [].concat(d.formats || []).slice(0, 1);
+    const plans = PX.buildPlans(d);
+    if (!(d.days || []).length || !(d.formats || []).length) { PX.toast(T('ক্লাসের দিন ও ধরন বেছে নিন', 'Pick class days and a class type')); return; }
+    if (!(d.formats || []).every(x => plans[x])) { PX.toast(T('বেছে নেওয়া ধরনের জন্য অন্তত একটি মেয়াদের দাম দিন', 'Add at least one priced tenure for the chosen class type')); return; }
+    const ye = PX.ytCheck(d.video); if (ye) { const e = f.querySelector('[data-yte]'); if (e) e.textContent = ye; PX.toast(ye); return; }
+
+    const id = (f.dataset.id || '').trim();
+    const version = id && editVer.id === id ? editVer.version : undefined;
+    const op = d.status === 'review' ? 'submit' : 'save';
+    const data = { title: d.title, program: d.program, subject: d.subject, kind: d.kind, weeks: +d.weeks, cpw: +d.cpw, days: d.days, time: d.time, formats: d.formats, desc: d.desc || '', video: (d.video || '').trim(), thumb: d.thumb || '', plans };
+    if (id) data.id = id;
+
+    const btn = f.querySelector('button[type=submit],button:not([type])');
+    if (btn) btn.disabled = true;
+    api('/api/teacher', version != null ? { op, data, version } : { op, data }).then(r => {
+      if (btn) btn.disabled = false;
+      if (r.status === 200 && r.j && r.j.ok) {
+        PX.toast(op === 'submit' ? T('অ্যাডমিন রিভিউয়ে জমা হয়েছে', 'Submitted for admin review') : T('খসড়া সংরক্ষিত হয়েছে', 'Draft saved'));
+        S.data = null; editVer = { id: '', version: 0 }; location.hash = '#t-requests';
+      } else {
+        const c = r.j && r.j.code;
+        PX.toast(
+          r.status === 409 && c === 'COURSE_LIVE' ? T('কোর্সটি ইতিমধ্যে লাইভ — আর পরিবর্তন করা যাবে না।', 'This course is already live and can no longer be changed.')
+          : r.status === 409 ? T('এটি এর মধ্যে বদলে গেছে। পেজটি রিফ্রেশ করে আবার চেষ্টা করুন।', 'This changed in the meantime. Refresh the page and try again.')
+          : r.status === 403 ? T('এই কাজের অনুমতি নেই।', 'You are not allowed to do this.')
+          : r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.')
+          : r.status === 400 ? T('তথ্য ঠিকভাবে পূরণ করুন।', 'Please fill the form correctly.')
+          : T('সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'), true);
+        if (r.status === 409) { S.data = null; }
+      }
+    });
+  };
+
+  /* ---------- withdraw / delete, each behind a short confirm ---------- */
+  const confirmAct = (op, id, version) => {
+    const isDel = op === 'delete';
+    PX.modal(isDel ? T('কোর্স রিকোয়েস্ট মুছবেন?', 'Delete this course request?') : T('রিকোয়েস্ট প্রত্যাহার করবেন?', 'Withdraw this request?'),
+      `<p>${isDel ? T('খসড়া / বাতিল হওয়া রিকোয়েস্টটি মুছে যাবে। এটি ফেরানো যাবে না।', 'The draft / rejected request will be removed. This cannot be undone.') : T('রিকোয়েস্টটি রিভিউ থেকে সরে খসড়ায় ফিরে যাবে। পরে আবার জমা দিতে পারবেন।', 'The request leaves review and goes back to draft. You can submit it again later.')}</p><div class="btns adm-confirm"><button class="btn btn-o" type="button" data-pa="close">${T('ফিরে যান', 'Go back')}</button><button class="btn btn-p" type="button" data-tl="do-${op}" data-id="${esc(id)}" data-ver="${version}">${isDel ? T('হ্যাঁ, মুছুন', 'Yes, delete') : T('হ্যাঁ, প্রত্যাহার করুন', 'Yes, withdraw')}</button></div>`);
+  };
+  const doAct = async (op, id, version) => {
+    if (S.saving) return; S.saving = true; PX.closeModal();
+    const r = await api('/api/teacher', { op, id, version: +version });
+    S.saving = false;
+    if (r.status === 200 && r.j && r.j.ok) {
+      A.notify(op === 'delete' ? T('রিকোয়েস্ট মুছে ফেলা হয়েছে।', 'Request deleted.') : T('রিকোয়েস্ট খসড়ায় ফিরেছে।', 'Request moved back to draft.'), false);
+    } else {
+      const c = r.j && r.j.code;
+      A.notify(
+        r.status === 409 && (c === 'NOT_IN_REVIEW' || c === 'NOT_DELETABLE') ? T('এর মধ্যে অবস্থা বদলে গেছে। পেজটি রিফ্রেশ হলো।', 'The status changed in the meantime. The page has been refreshed.')
+        : r.status === 409 ? T('এটি এর মধ্যে বদলে গেছে। পেজটি রিফ্রেশ হলো।', 'This changed in the meantime. The page has been refreshed.')
+        : r.status === 403 ? T('এই কাজের অনুমতি নেই।', 'You are not allowed to do this.')
+        : r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.')
+        : T('কাজটি সম্পন্ন হয়নি। আবার চেষ্টা করুন।', 'Could not complete. Please try again.'), true);
+    }
+    S.data = null; PX.refresh();   /* always show what the database says now */
+  };
+
+  document.addEventListener('click', e => {
+    if (!(A.user && A.role === 'teacher' && /^#t(-|$)/.test(location.hash))) return;
+    if (e.target.closest('.pt-t .pt-side nav a')) PX.S.side = false;
+    const b = e.target.closest('[data-tl]'); if (!b) return;
+    const a = b.dataset.tl;
+    if (a === 'retry') { S.data = null; S.err = ''; PX.refresh(); }
+    else if (a === 'wd') confirmAct('withdraw', b.dataset.id, b.dataset.ver);
+    else if (a === 'del') confirmAct('delete', b.dataset.id, b.dataset.ver);
+    else if (a === 'do-withdraw') doAct('withdraw', b.dataset.id, b.dataset.ver);
+    else if (a === 'do-delete') doAct('delete', b.dataset.id, b.dataset.ver);
+  });
+
+  /* a fresh sign-in or sign-out should drop any cached data from the previous account */
+  window.addEventListener('chauth', () => { S.data = null; S.err = ''; });
+})();

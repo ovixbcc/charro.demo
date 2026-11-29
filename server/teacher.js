@@ -1,0 +1,91 @@
+/* The approved-teacher side of course creation.
+   A teacher owns only the rows in admin_records collection "course_requests" whose data.tid is their own profile id.
+   That is the SAME table and collection the admin panel already reads and writes (js/portal-admin.js: the "Awaiting
+   approval" / "Draft courses" tables, F.cdec -> PX.publishCourse). So once a teacher submits a request here, the
+   existing admin review page sees it, and approving it already creates the real "courses" record the normal way —
+   nothing about the admin side needed to change.
+   A teacher may only ever set status to 'draft' or 'review'; only admin (through /api/admin/data) may set
+   'live' or 'rejected', or write liveId. A request already 'live' can no longer be touched here. */
+const SB = require('../api/_sb');
+const K = require('./catalog');
+const { check, ID } = require('../api/admin/_collections');
+
+const fail = (status, code) => Object.assign(new Error(code), { status, code });
+const key = id => 'admin_records?collection=eq.course_requests&id=eq.' + id;
+const stamp = userId => ({ updated_by: userId, updated_at: new Date().toISOString() });
+const OWN_STATUS = ['draft', 'review'];
+
+const myRequests = async tid => {
+  const r = await SB.rest('admin_records?collection=eq.course_requests&deleted_at=is.null&data->>tid=eq.' + tid + '&select=id,data,version&order=created_at.desc');
+  if (r === null) throw fail(503, 'DB_ERROR');
+  return r;
+};
+const myCourses = async tid => {
+  const r = await SB.rest('admin_records?collection=eq.courses&deleted_at=is.null&data->>teacher=eq.' + tid + '&select=id,data&order=created_at.desc');
+  if (r === null) throw fail(503, 'DB_ERROR');
+  return r;
+};
+
+/* a course_requests row the caller owns, fresh from the database (never trust a client-sent copy) */
+const ownRow = async (userId, id) => {
+  if (typeof id !== 'string' || !ID.test(id)) throw fail(400, 'BAD_BODY');
+  const r = await SB.rest(key(id) + '&deleted_at=is.null&select=id,data,version');
+  if (r === null) throw fail(503, 'DB_ERROR');
+  if (!r.length) throw fail(404, 'NOT_FOUND');
+  if (r[0].data.tid !== userId) throw fail(403, 'FORBIDDEN');
+  return r[0];
+};
+
+const createOne = async (userId, raw, status) => {
+  if (!OWN_STATUS.includes(status)) throw fail(400, 'BAD_STATUS');
+  const data = Object.assign({}, raw, { tid: userId, status, date: K.todayDhaka(), liveId: undefined, reason: undefined });
+  const v = check('course_requests', data);
+  if (!v.ok) throw fail(400, 'BAD_DATA');
+  const r = await SB.write('POST', 'admin_records?select=version', Object.assign({ collection: 'course_requests', id: v.data.id, data: v.data }, stamp(userId)));
+  if (!r.ok || !r.rows.length) throw fail(r.status === 409 ? 409 : 503, r.status === 409 ? 'CONFLICT' : 'DB_ERROR');
+  return { id: v.data.id, version: r.rows[0].version, status };
+};
+
+const updateOne = async (userId, id, version, raw, status) => {
+  if (!OWN_STATUS.includes(status)) throw fail(400, 'BAD_STATUS');
+  if (typeof version !== 'number' || version <= 0) throw fail(400, 'BAD_BODY');
+  const old = await ownRow(userId, id);
+  if (old.version !== version) throw fail(409, 'CONFLICT');
+  if (old.data.status === 'live') throw fail(409, 'COURSE_LIVE');
+  /* "submitted on" moves to today only the moment a draft/rejected request actually enters review */
+  const date = status === 'review' && old.data.status !== 'review' ? K.todayDhaka() : old.data.date;
+  const data = Object.assign({}, raw, { id, tid: userId, status, date, liveId: undefined, reason: undefined });
+  const v = check('course_requests', data);
+  if (!v.ok) throw fail(400, 'BAD_DATA');
+  const r = await SB.write('PATCH', key(id) + '&version=eq.' + version + '&deleted_at=is.null&select=version', Object.assign({ data: v.data, version: version + 1 }, stamp(userId)));
+  if (!r.ok) throw fail(503, 'DB_ERROR');
+  if (!r.rows.length) throw fail(409, 'CONFLICT');
+  return { id, version: r.rows[0].version, status };
+};
+
+const withdrawOne = async (userId, id, version) => {
+  if (typeof version !== 'number' || version <= 0) throw fail(400, 'BAD_BODY');
+  const old = await ownRow(userId, id);
+  if (old.version !== version) throw fail(409, 'CONFLICT');
+  if (old.data.status !== 'review') throw fail(409, 'NOT_IN_REVIEW');
+  const data = Object.assign({}, old.data, { status: 'draft' });
+  const v = check('course_requests', data);
+  if (!v.ok) throw fail(400, 'BAD_DATA');
+  const r = await SB.write('PATCH', key(id) + '&version=eq.' + version + '&deleted_at=is.null&select=version', Object.assign({ data: v.data, version: version + 1 }, stamp(userId)));
+  if (!r.ok) throw fail(503, 'DB_ERROR');
+  if (!r.rows.length) throw fail(409, 'CONFLICT');
+  return { id, version: r.rows[0].version, status: 'draft' };
+};
+
+const deleteOne = async (userId, id, version) => {
+  if (typeof version !== 'number' || version <= 0) throw fail(400, 'BAD_BODY');
+  const old = await ownRow(userId, id);
+  if (old.version !== version) throw fail(409, 'CONFLICT');
+  if (!['draft', 'rejected'].includes(old.data.status)) throw fail(409, 'NOT_DELETABLE');
+  const r = await SB.write('PATCH', key(id) + '&version=eq.' + version + '&deleted_at=is.null&select=version', Object.assign({ deleted_at: new Date().toISOString(), version: version + 1 }, stamp(userId)));
+  if (!r.ok) throw fail(503, 'DB_ERROR');
+  if (!r.rows.length) throw fail(409, 'CONFLICT');
+  return { id, version: r.rows[0].version };
+};
+
+module.exports = { myRequests, myCourses, createOne, updateOne, withdrawOne, deleteOne, fail };

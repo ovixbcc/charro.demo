@@ -1,0 +1,43 @@
+/* The approved-teacher portal API. Teacher role only (server-verified, see api/_auth.js); a teacher only ever
+   reads or writes their OWN course requests and courses (enforced in server/teacher.js, never trusted from the browser).
+   GET  /api/teacher  -> { ok, teacher:{id,name}, requests:[{id,data,version}], courses:[...] }
+   POST /api/teacher  { op:'save'|'submit', data }                 -> create or update a draft / submit for review
+        { op:'withdraw'|'delete', id, version }                    -> move a submitted request back to draft / remove a draft or rejected one
+   Only admin (api/admin/data.js) may approve, reject or publish a request to the live site.
+   The course form's program/subject/type lists come from the browser's own js/data.js, so this endpoint
+   does not load the catalog — keeping it free of the js/data.js file dependency. */
+const { requireRole } = require('./_auth');
+const SRV = require('../server/teacher');
+const { ID } = require('./admin/_collections');
+
+module.exports = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ ok: false, code: 'METHOD' });
+  const who = await requireRole(req, res, ['teacher']); if (!who) return;
+  const fail = (st, code) => res.status(st).json({ ok: false, code });
+
+  if (req.method === 'GET') {
+    try {
+      const [requests, courses] = await Promise.all([SRV.myRequests(who.user.id), SRV.myCourses(who.user.id)]);
+      return res.status(200).json({ ok: true, teacher: { id: who.user.id, name: who.user.name || who.user.email || '' }, requests, courses: courses.map(c => c.data) });
+    } catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
+  }
+
+  let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
+  const op = b && b.op;
+  if (!['save', 'submit', 'withdraw', 'delete'].includes(op)) return fail(400, 'BAD_BODY');
+
+  try {
+    if (op === 'withdraw' || op === 'delete') {
+      const r = op === 'withdraw' ? await SRV.withdrawOne(who.user.id, b.id, b.version) : await SRV.deleteOne(who.user.id, b.id, b.version);
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    }
+    const d = b.data; if (!d || typeof d !== 'object') return fail(400, 'BAD_BODY');
+    const status = op === 'submit' ? 'review' : 'draft';
+    const id = typeof d.id === 'string' && ID.test(d.id) ? d.id : '';
+    const r = id
+      ? await SRV.updateOne(who.user.id, id, b.version, d, status)
+      : await SRV.createOne(who.user.id, Object.assign({}, d, { id: 'cr' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36) }), status);
+    return res.status(200).json(Object.assign({ ok: true }, r));
+  } catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
+};
