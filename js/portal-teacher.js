@@ -128,6 +128,7 @@
     c = c || { program: 'cadet', subject: 'math', kind: 'regular', weeks: 12, cpw: 2, days: [], time: '', formats: ['group'], plans: {}, tid: TID, title: '', desc: '', video: '' };
     const pl = (f, m) => (c.plans[f] || []).find(x => x.m === m) || null;
     const cur = (c.formats && c.formats[0]) || 'group';
+    const topicsText = (c.topics || []).map(x => x.t + (x.subs && x.subs.length ? ' : ' + x.subs.join(', ') : '')).join('\n');
     const fmt = f => `<div class="pf" data-f="${f}"${f === cur ? '' : ' hidden'}><h4 class="sub">${esc(L(ctype(f)))} — ${T('মূল্য', 'pricing')}</h4><p class="soft">${T('যে মেয়াদ চালু রাখতে চান তাতে টিক দিন। স্টুডেন্ট এনরোলের সময় এগুলো থেকে বেছে নেবে। “প্রথম পেমেন্ট” ঘরে প্রথম মাসের আলাদা দাম দিতে পারেন।', 'Tick the tenures to offer. Students choose at enrollment. Use “first payment” for a different first-period price.')}</p>${UI.tbl([T('চালু', 'On'), T('মেয়াদ', 'Tenure'), T('আসল দাম ৳', 'Actual ৳'), T('ছাড়ের দাম ৳', 'Discounted ৳'), T('প্রথম পেমেন্ট ৳ (ঐচ্ছিক)', 'First payment ৳ (optional)')], TEN.map(([m, lb]) => { const p = pl(f, m), k = `p_${f}_${m}`; return [`<input type="checkbox" name="${k}_on" ${p ? 'checked' : ''}>`, lb(), `<input type="number" min="0" name="${k}_a" value="${p ? p.actual : ''}">`, `<input type="number" min="0" name="${k}_d" value="${p ? p.disc : ''}">`, m ? `<input type="number" min="0" name="${k}_f" value="${p && p.first != null ? p.first : ''}">` : '—']; }))}</div>`;
     return `<form data-pf="newcourse" data-id="${c.id || ''}" data-admin="${admin ? 1 : ''}" class="fgrid">
       ${admin ? UI.fi({ name: 'tid', label: T('টিচার', 'Teacher'), half: 1, req: 1, opts: TEACHERS.map(t => [t.id, t.n.bn]), val: c.tid }) : ''}
@@ -141,7 +142,8 @@
       ${UI.fi({ name: 'time', label: T('ক্লাসের সময়', 'Class time'), req: 1, half: 1, val: c.time, ph: 'রাত ৯:০০' })}
       ${UI.checks('days', Object.keys(DAYS).map(d => [d, L(DAYS[d])]), c.days, T('ক্লাসের দিন', 'Class days'))}
 
-      ${UI.fi({ name: 'desc', label: T('কোর্সের বিবরণ', 'Description'), rows: 3, val: c.desc })}
+      ${UI.fi({ name: 'desc', label: T('কোর্সের সংক্ষিপ্ত বিবরণ', 'Short description'), rows: 2, val: c.desc, hint: T('এক-দুই লাইনে কোর্সটি কী শেখায়। লম্বা করে লিখবেন না; বিস্তারিত নিচে টপিকে দিন।', 'One or two lines on what the course teaches. Keep it short; put the detail in the topics below.') })}
+      ${UI.fi({ name: 'topics_raw', label: T('কোর্সের টপিক ও সাব-টপিক (কোর্স ম্যাটেরিয়াল)', 'Course topics & sub-topics (course material)'), rows: 6, val: topicsText, hint: T('প্রতি লাইনে একটি টপিক। টপিকের পরে কোলন ( : ) দিয়ে কমা দিয়ে আলাদা করে সাব-টপিক। যেমন —  বীজগণিত : সমীকরণ, অসমতা, ফাংশন', 'One topic per line. After the topic, a colon ( : ) then comma-separated sub-topics. Example —  Algebra : equations, inequalities, functions') })}
       ${PX.thumbField(c.thumb, T('কোর্সের থাম্বনেল', 'Course thumbnail'))}
       ${PX.ytField(c.video, T('পরিচিতি ভিডিও (ইউটিউব লিংক)', 'Intro video (YouTube link)'))}
       <div class="fld full" id="pf-blocks">${CTYPES.filter(x => x.on || x.id === cur).map(x => fmt(x.id)).join('')}</div>
@@ -163,12 +165,19 @@
     return out;
   };
   PX.newId = () => Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
+  /* parse the topics textarea: one topic per line, "Topic : sub, sub" -> [{ t, subs: [] }] */
+  PX.buildTopics = raw => String(raw || '').split(/\r?\n/).map(line => {
+    const s = line.trim(); if (!s) return null;
+    const i = s.indexOf(':'), t = (i >= 0 ? s.slice(0, i) : s).trim(); if (!t) return null;
+    const subs = (i >= 0 ? s.slice(i + 1) : '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 30).map(x => x.slice(0, 200));
+    return { t: t.slice(0, 200), subs };
+  }).filter(Boolean).slice(0, 60);
   PX.publishCourse = nc => {
     const months = Math.max(1, Math.ceil(nc.weeks / 4)), made = [];
     nc.formats.forEach(f => {
       const id = 'c' + PX.newId() + (f === 'group' ? '' : '-' + (f === 'one' ? '1on1' : f)), g = (nc.plans[f] || nc.plans.group || nc.plans.one || Object.values(nc.plans)[0])[0];
       const ct = ctype(f), sx = [' · ' + ct.bn, ' · ' + ct.en];
-      const live = { id, pid: Math.max(nextCoursePid(), ...(DB.offList || []).map(c => (c.pid || 0) + 1)), program: nc.program, subject: nc.subject, kind: nc.kind, teacher: nc.tid, base: g.actual, months, cpw: nc.cpw, weeks: nc.weeks, start: '2026-12-05', seats: ctSeats(f), formats: [f], rating: 0, reviews: 0, enrolled: 0, featured: false, video: nc.video || '', thumb: nc.thumb || '', days: nc.days, time: { bn: nc.time, en: nc.time }, title: { bn: nc.title + sx[0], en: nc.title + sx[1] }, short: { bn: nc.desc || nc.title, en: nc.desc || nc.title }, plans: { [f]: nc.plans[f] } };
+      const live = { id, pid: Math.max(nextCoursePid(), ...(DB.offList || []).map(c => (c.pid || 0) + 1)), program: nc.program, subject: nc.subject, kind: nc.kind, teacher: nc.tid, base: g.actual, months, cpw: nc.cpw, weeks: nc.weeks, start: '2026-12-05', seats: ctSeats(f), formats: [f], rating: 0, reviews: 0, enrolled: 0, featured: false, video: nc.video || '', thumb: nc.thumb || '', days: nc.days, time: { bn: nc.time, en: nc.time }, title: { bn: nc.title + sx[0], en: nc.title + sx[1] }, short: { bn: nc.desc || nc.title, en: nc.desc || nc.title }, plans: { [f]: nc.plans[f] }, topics: Array.isArray(nc.topics) ? nc.topics : [] };
       COURSES.push(live); made.push(live);
     });
     nc.liveId = made[0].id; nc.status = 'live'; return made[0];
@@ -180,7 +189,7 @@
     if (!(d.formats || []).every(x => plans[x])) { PX.toast(T('বেছে নেওয়া ধরনের জন্য অন্তত একটি মেয়াদের দাম দিন', 'Add at least one priced tenure for the chosen class type')); return; }
     const ye = PX.ytCheck(d.video); if (ye) { const e = f.querySelector('[data-yte]'); if (e) e.textContent = ye; PX.toast(ye); return; }
     const admin = !!f.dataset.admin, tid = admin ? d.tid : TID;
-    const rec = { id: f.dataset.id || 'n' + PX.newId(), tid, title: d.title, program: d.program, subject: d.subject, kind: d.kind, weeks: +d.weeks, cpw: +d.cpw, days: d.days, time: d.time, formats: d.formats, desc: d.desc, video: (d.video || '').trim(), thumb: d.thumb || '', plans, date: PX.realDate(), status: d.status, reason: '' };
+    const rec = { id: f.dataset.id || 'n' + PX.newId(), tid, title: d.title, program: d.program, subject: d.subject, kind: d.kind, weeks: +d.weeks, cpw: +d.cpw, days: d.days, time: d.time, formats: d.formats, desc: d.desc, video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.buildTopics(d.topics_raw), date: PX.realDate(), status: d.status, reason: '' };
     const ex = DB.newCourses.findIndex(x => x.id === rec.id); if (ex >= 0) DB.newCourses[ex] = rec; else DB.newCourses.push(rec);
     if (admin && d.status === 'live') PX.publishCourse(rec);
     PX.toast(admin ? (d.status === 'live' ? T('কোর্স লাইভ হয়েছে', 'Course is live') : T('খসড়া সংরক্ষিত', 'Saved')) : (d.status === 'review' ? T('অ্যাডমিন রিভিউয়ে জমা হয়েছে', 'Submitted for review') : T('খসড়া সংরক্ষিত', 'Draft saved')));
