@@ -306,6 +306,13 @@
         <div class="fld"><small class="err" data-tlsche role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('ক্লাস যোগ করুন', 'Add class')}</button></div>
       </form>
       <p class="soft">${T('লিংকটি নিজে বসাচ্ছেন। Zoom দিয়ে অটো-লিংক পরের ধাপে যুক্ত হবে। শুধু এই কোর্সে এনরোল করা স্টুডেন্টরা লিংক দেখবে ও ক্লাসের সময়ে জয়েন করতে পারবে।', 'You are adding the link yourself. Auto-links via Zoom come next. Only students enrolled in this course see the link and can join at class time.')}</p>`);
+    const genForm = UI.card(T('কোর্সের শিডিউল থেকে ক্লাস তৈরি', 'Generate classes from the course schedule'),
+      `<form data-tlgen="1" class="fgrid">
+        ${UI.fi({ name: 'course_id', label: T('কোন কোর্স', 'Which course'), opts: cs.map(c => [c.id, L(c.title)]) })}
+        ${UI.fi({ name: 'join_url', label: T('সব ক্লাসের ডিফল্ট লিংক (ঐচ্ছিক)', 'Default link for all classes (optional)'), ph: 'https://…' })}
+        <div class="fld"><small class="err" data-tlgene role="alert"></small><button class="btn btn-o btn-sm" type="submit">${T('শিডিউল থেকে ক্লাস তৈরি করুন', 'Generate classes')}</button></div>
+      </form>
+      <p class="soft">${T('কোর্সে দেওয়া দিন ও সময় অনুযায়ী ক্লাসগুলো একসাথে তৈরি হবে। যেসব তারিখে আগে থেকেই ক্লাস আছে বা সময়-সংঘর্ষ হয়, সেগুলো বাদ যাবে।', 'Classes are created from the course days and time. Dates that already have a class, or clash with another class, are skipped.')}</p>`);
     let listCard;
     if (SCH.err) listCard = msg(T('ক্লাস তালিকা লোড হয়নি', 'Could not load classes'), errMsg(SCH.err), SCH.err === 'load');
     else if (!SCH.loaded) listCard = LOADING();
@@ -325,7 +332,19 @@
         : UI.empty(T('এখনো কোনো ক্লাস যোগ করা হয়নি।', 'No classes added yet.'));
       listCard = UI.card(T('আমার ক্লাস', 'My classes'), body);
     }
-    return form + listCard;
+    return form + genForm + listCard;
+  };
+  /* class dates for a course from its weekly pattern (start date + weeks + days) */
+  const DMAP = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+  const genDates = course => {
+    const days = (course.days || []).map(d => DMAP[d]).filter(x => x != null);
+    if (!days.length) return [];
+    const start = course.start && /^\d{4}-\d{2}-\d{2}$/.test(course.start) ? new Date(course.start + 'T00:00:00Z') : new Date();
+    const weeks = Math.min(52, Math.max(1, +course.weeks || 12));
+    const end = new Date(start.getTime()); end.setUTCDate(end.getUTCDate() + weeks * 7);
+    const out = [];
+    for (let d = new Date(start.getTime()); d < end; d.setUTCDate(d.getUTCDate() + 1)) { if (days.includes(d.getUTCDay())) out.push(d.toISOString().slice(0, 10)); }
+    return out;
   };
 
   const NAV = () => [
@@ -504,6 +523,29 @@
     if (btn) btn.disabled = false;
     if (r.status === 200 && r.j && r.j.ok) { A.notify(T('ক্লাস যোগ হয়েছে।', 'Class added.'), false); SCH.loaded = false; try { f.reset(); } catch (x) {} loadSessions(); }
     else { const c = r.j && r.j.code; if (er) er.textContent = c === 'TIME_CONFLICT' ? T('এই সময়ে আপনার আরেকটি ক্লাস আছে — অন্য সময় বেছে নিন।', 'You already have another class at this time — pick a different time.') : c === 'FORBIDDEN' ? T('শুধু নিজের কোর্সে ক্লাস যোগ করতে পারবেন।', 'You can only add classes to your own course.') : c === 'BAD_DATE' ? T('তারিখ ঠিক নয়।', 'Invalid date.') : c === 'BAD_COURSE' ? T('কোর্স ঠিক নয়।', 'Invalid course.') : r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('যোগ করা যায়নি। আবার চেষ্টা করুন।', 'Could not add. Please try again.'); }
+  });
+
+  /* generate a course's recurring classes from its schedule (days + time + start + weeks) */
+  document.addEventListener('submit', async e => {
+    if (!(A.user && A.role === 'teacher' && /^#t-schedule/.test(location.hash))) return;
+    const f = e.target.closest && e.target.closest('form[data-tlgen]'); if (!f) return;
+    e.preventDefault();
+    const er = f.querySelector('[data-tlgene]'), btn = f.querySelector('button[type=submit]');
+    const cid = (f.elements.course_id && f.elements.course_id.value) || '';
+    const url = (f.elements.join_url && f.elements.join_url.value || '').trim();
+    const course = (S.data && S.data.courses || []).find(c => c.id === cid);
+    if (!course) { if (er) er.textContent = T('কোর্স বেছে নিন।', 'Pick a course.'); return; }
+    if (url && !/^https?:\/\//i.test(url)) { if (er) er.textContent = T('সঠিক লিংক দিন (https:// দিয়ে শুরু)।', 'Enter a valid link (starting https://).'); return; }
+    const dates = genDates(course);
+    if (!dates.length) { if (er) er.textContent = T('এই কোর্সে ক্লাসের দিন/শুরুর তারিখ সেট করা নেই। আগে কোর্সটি এডিট করে দিন ও সময় দিন।', 'This course has no class days / start date set. Edit the course to add days and time first.'); return; }
+    const start_time = PX.t12to24(course.time) || '';
+    if (btn) btn.disabled = true;
+    const r = await api('/api/admin/sessions', { op: 'generate', course_id: cid, dates, start_time, duration_min: 60, join_url: url });
+    if (btn) btn.disabled = false;
+    if (r.status === 200 && r.j && r.j.ok) {
+      A.notify(T(n(r.j.added) + 'টি ক্লাস তৈরি হয়েছে' + (r.j.skipped ? ', ' + n(r.j.skipped) + 'টি বাদ (আগে থেকেই ছিল/সংঘর্ষ)' : '') + '।', r.j.added + ' class(es) created' + (r.j.skipped ? ', ' + r.j.skipped + ' skipped (already there / clash)' : '') + '.'), false);
+      SCH.loaded = false; loadSessions();
+    } else { const c = r.j && r.j.code; if (er) er.textContent = c === 'FORBIDDEN' ? T('শুধু নিজের কোর্সে ক্লাস তৈরি করতে পারবেন।', 'You can only generate for your own course.') : c === 'NO_DATES' ? T('তারিখ বের করা যায়নি।', 'Could not work out the dates.') : r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('তৈরি করা যায়নি। আবার চেষ্টা করুন।', 'Could not generate. Please try again.'); }
   });
 
   /* save the teacher's intro video + bio (their public profile) */

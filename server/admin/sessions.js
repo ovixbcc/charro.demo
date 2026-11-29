@@ -73,7 +73,44 @@ module.exports = async (req, res) => {
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
   const op = b && b.op;
-  if (!['create', 'update', 'cancel', 'delete'].includes(op)) return fail(400, 'BAD_BODY');
+  if (!['create', 'update', 'cancel', 'delete', 'generate'].includes(op)) return fail(400, 'BAD_BODY');
+
+  /* bulk-create the recurring classes of a course from a list of dates the client computed from its schedule.
+     Skips any date that already has a class for this course, and any that would clash with the teacher's other classes. */
+  if (op === 'generate') {
+    const cid = str(b.course_id, 61);
+    if (!CID.test(cid)) return fail(400, 'BAD_COURSE');
+    if (!(await mayTouch(cid))) return fail(403, 'FORBIDDEN');
+    let dates = Array.isArray(b.dates) ? b.dates.map(d => String(d)).filter(d => DATE.test(d)) : [];
+    dates = [...new Set(dates)].slice(0, 400);
+    if (!dates.length) return fail(400, 'NO_DATES');
+    const startTime = str(b.start_time, 20) || null;
+    const dur = Math.min(600, Math.max(1, parseInt(b.duration_min, 10) || 60));
+    const link = str(b.join_url, 500) || null;
+    const tid = isTeacher ? w.user.id : (await courseTeacher(cid)) || null;
+    const startMin = toMin(startTime);
+    /* dates this course already has (any status) */
+    const ex = await SB.rest('class_sessions?course_id=eq.' + enc(cid) + '&select=date');
+    if (ex === null) return fail(503, 'DB_ERROR');
+    const have = new Set(ex.map(r => r.date));
+    /* the teacher's other live classes on these dates, fetched once, for the clash check */
+    const byDate = {};
+    if (tid && startMin != null) {
+      const others = await SB.rest('class_sessions?teacher_id=eq.' + enc(tid) + '&status=neq.cancelled&date=in.(' + dates.map(enc).join(',') + ')&select=date,start_time,duration_min');
+      if (others === null) return fail(503, 'DB_ERROR');
+      others.forEach(o => { (byDate[o.date] = byDate[o.date] || []).push(o); });
+    }
+    const clashOn = d => (byDate[d] || []).some(o => { const bs = toMin(o.start_time); if (bs == null || startMin == null) return false; return startMin < bs + (o.duration_min || 60) && bs < startMin + dur; });
+    const rows = []; let skipped = 0;
+    dates.forEach(d => {
+      if (have.has(d) || clashOn(d)) { skipped++; return; }
+      rows.push({ course_id: cid, teacher_id: tid, title: null, date: d, start_time: startTime, duration_min: dur, join_source: 'manual', join_url: link, status: 'scheduled', created_by: w.user.id });
+    });
+    if (!rows.length) return res.status(200).json({ ok: true, added: 0, skipped });
+    const r = await SB.write('POST', 'class_sessions', rows);
+    if (!r.ok) return fail(503, 'DB_ERROR');
+    return res.status(200).json({ ok: true, added: rows.length, skipped });
+  }
 
   if (op === 'create') {
     const cid = str(b.course_id, 61);
