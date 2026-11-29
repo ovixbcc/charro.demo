@@ -26,10 +26,35 @@ const getOrCreateCode = async (uid, role, name) => {
 };
 
 const codeOwner = async code => {
-  if (typeof code !== 'string' || !/^CHT-[A-Z0-9]{5}$/.test(code)) return null;
-  const r = await SB.rest('admin_records?collection=eq.referral_codes&id=eq.' + encodeURIComponent(code) + '&deleted_at=is.null&select=data&limit=1');
+  if (typeof code !== 'string' || !/^CHT-[A-Z0-9]{5}$/.test(String(code || '').trim().toUpperCase())) return null;
+  const r = await SB.rest('admin_records?collection=eq.referral_codes&id=eq.' + encodeURIComponent(String(code).trim().toUpperCase()) + '&deleted_at=is.null&select=data&limit=1');
   if (r === null) throw fail(503, 'DB_ERROR');
   return r.length ? r[0].data : null;
 };
 
-module.exports = { getOrCreateCode, codeOwner, fail };
+/* the admin-set discount a NEW student gets for using a referral code (referral record id='disc'). Default: none. */
+const discountConfig = async () => {
+  const r = await SB.rest('admin_records?collection=eq.referral&id=eq.disc&deleted_at=is.null&select=data&limit=1');
+  if (r === null) throw fail(503, 'DB_ERROR');
+  const d = r.length ? r[0].data : null;
+  return { type: d && d.type === 'fixed' ? 'fixed' : 'pct', v: d && +d.v > 0 ? +d.v : 0 };
+};
+
+/* validate a code for a buyer: it must exist and NOT be the buyer's own (no self-referral). Returns the discount config too. */
+const validateForBuyer = async (code, buyerUid) => {
+  const owner = await codeOwner(code);
+  const disc = await discountConfig();
+  const valid = !!(owner && owner.uid && owner.uid !== buyerUid && disc.v > 0);
+  return { valid, owner: valid ? owner : null, disc };
+};
+
+/* the taka discount to subtract from `base` for a valid referral on this purchase (0 if invalid or no config). */
+const discountFor = async (code, buyerUid, base) => {
+  if (!(base > 0)) return { amount: 0, owner: null };
+  const { valid, owner, disc } = await validateForBuyer(code, buyerUid);
+  if (!valid) return { amount: 0, owner: null };
+  const amt = disc.type === 'pct' ? Math.round(base * disc.v / 100) : Math.min(disc.v, base);
+  return { amount: Math.max(0, Math.min(base, amt)), owner };
+};
+
+module.exports = { getOrCreateCode, codeOwner, discountConfig, validateForBuyer, discountFor, fail };

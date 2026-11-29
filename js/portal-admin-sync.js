@@ -12,7 +12,7 @@
   const fill = (arr, items) => { arr.length = 0; items.forEach(x => arr.push(x)); };
   const BUILTIN = { programs: clone(PROGRAMS), course_types: clone(CTYPES), courses: clone(COURSES), bundles: clone(BUNDLES), reviews: clone(REVIEWS), posts: clone(BLOG) };
   const BUILTIN_SITE = SITE.data;   /* the panel never changes this object: it is given a fresh one */
-  const DEF = { policies: clone(DB.policies), badges: clone(DB.badges), refS: clone(DB.settings.refS), refT: clone(DB.settings.refT), share: DB.settings.share, channels: clone(DB.settings.channels) };
+  const DEF = { policies: clone(DB.policies), badges: clone(DB.badges), refS: clone(DB.settings.refS), refT: clone(DB.settings.refT), refDisc: clone(DB.settings.refDisc), share: DB.settings.share, channels: clone(DB.settings.channels) };
   /* batch 4 lists (the built-in sample entries are removed for a real admin, so these start empty) */
   const emptyLists = () => {
     ['payouts', 'tickets', 'inst', 'resched', 'tgroups', 'manualPays', 'subOrders', 'payoutReqs', 'holidays', 'stickets'].forEach(k => { if (DB[k]) DB[k].length = 0; else DB[k] = []; });
@@ -60,7 +60,7 @@
   /* built-in policies and badges: a deleted one stays in the list as a "removed" mark, so it does not come back */
   const withRemoved = (list, base) => list.concat(base.filter(x => !list.some(y => y.id === x.id)).map(x => ({ id: x.id, removed: true })));
   const kept = (base, rows) => overlay(base, rows).filter(x => !x.removed);
-  const refPart = id => (id === 's' ? 'refS' : 'refT');
+  const refPart = id => (id === 's' ? 'refS' : id === 'disc' ? 'refDisc' : 'refT');
   /* payment switches start with every old cash/card channel off: only what was saved is shown as on */
   const CHANNELS_OFF = { cash: false, bkash: false, ssl: false };
 
@@ -99,8 +99,8 @@
     badges: { list: () => withRemoved(DB.badges, DEF.badges), put: rows => { DB.badges = kept(DEF.badges, rows); }, canDelete: true },
     coupons: { list: () => DB.coupons, put: rows => { DB.coupons = copies(rows).reverse(); } },
     referral: {
-      list: () => ['s', 't'].map(id => ({ id, type: DB.settings[refPart(id)].type, v: DB.settings[refPart(id)].v })),
-      put: rows => ['s', 't'].forEach(id => { const r = rows.find(x => x.id === id); DB.settings[refPart(id)] = r ? { type: r.data.type, v: r.data.v } : clone(DEF[refPart(id)]); }),
+      list: () => ['s', 't', 'disc'].map(id => ({ id, type: DB.settings[refPart(id)].type, v: DB.settings[refPart(id)].v })),
+      put: rows => ['s', 't', 'disc'].forEach(id => { const r = rows.find(x => x.id === id); DB.settings[refPart(id)] = r ? { type: r.data.type, v: r.data.v } : clone(DEF[refPart(id)]); }),
     },
     settings: {
       list: () => [{ id: 'general', share: DB.settings.share, channels: { cash: !!DB.settings.channels.cash, bkash: !!DB.settings.channels.bkash, ssl: !!DB.settings.channels.ssl } }],
@@ -217,7 +217,7 @@
     SITE.noStore = false; SITE.use(BUILTIN_SITE);
     emptyLists();
     DB.policies = clone(DEF.policies); DB.badges = []; DB.coupons = []; DB.employees = []; DB.history = [];
-    Object.assign(DB.settings, { share: DEF.share, channels: clone(DEF.channels), refS: clone(DEF.refS), refT: clone(DEF.refT) });
+    Object.assign(DB.settings, { share: DEF.share, channels: clone(DEF.channels), refS: clone(DEF.refS), refT: clone(DEF.refT), refDisc: clone(DEF.refDisc) });
     PGW.hold(null); if (PX.syncCoupons) PX.syncCoupons();   /* checkout must not see coupons that only the panel knows */
     if (!onAdmin() && !S.routing && CH.rerender) CH.rerender();   /* the public page must show the built-in lists */
   };

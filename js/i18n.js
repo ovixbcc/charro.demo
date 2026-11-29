@@ -168,6 +168,11 @@ add('cp_bad', 'কুপনটি সঠিক নয়। কোড আবা�
 add('cp_hint', 'কুপন থাকলে এখানে লিখুন', 'Enter a coupon if you have one');
 add('sum_price', 'কোর্স ফি', 'Course fee');
 add('sum_cp', 'কুপন ছাড়', 'Coupon discount');
+add('sum_ref', 'রেফারেল ছাড়', 'Referral discount');
+add('ref_hint', 'রেফারেল কোড থাকলে লিখে “প্রয়োগ” চাপুন', 'Enter a referral code and tap “Apply”');
+add('ref_ok', 'রেফারেল কোড প্রয়োগ হয়েছে ✓', 'Referral code applied ✓');
+add('ref_bad', 'কোডটি সঠিক নয় বা আপনার নিজের কোড। আবার দেখুন।', 'That code is invalid or your own. Please check.');
+add('ref_login', 'রেফারেল ছাড় পেতে আগে লগইন করুন।', 'Log in first to use a referral code.');
 add('sum_total', 'মোট', 'Total');
 add('sum_now', 'এখন দিতে হবে', 'Pay now');
 add('sum_first', 'প্রথম কিস্তি', 'First instalment');

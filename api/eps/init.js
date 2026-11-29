@@ -1,6 +1,7 @@
 const E = require('../_eps');
 const SB = require('../_sb');
 const P = require('../_price');
+const REF = require('../../server/referral');
 const clean = v => String(v || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20) || null;
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -18,6 +19,8 @@ module.exports = async (req, res) => {
   if (m && SB.on()) { user = await SB.verifyUser(m[1].trim()); }
   if (!user) { res.status(401).json({ ok: false, code: 'LOGIN_REQUIRED', error: 'Please log in to buy a course.' }); return; }
   let pr; try { pr = await P.price(b); } catch (e) { res.status(e.status || 400).json({ ok: false, code: e.code, error: e.message }); return; }
+  /* referral discount for a NEW student who used someone's code — never let a referral problem block the purchase */
+  if (b.ref) { try { const d = await REF.discountFor(b.ref, user.id, pr.amount); if (d.amount > 0) pr.amount = Math.max(0, pr.amount - d.amount); } catch (e) { /* ignore: referral is a bonus, not a gate */ } }
   const amount = Math.round(pr.amount * 100) / 100;
   if (!(amount > 0) || amount > 500000) { res.status(400).json({ ok: false, error: 'Invalid amount' }); return; }
   const name = String(b.name || (user && user.name) || '').trim().slice(0, 80); if (!name) { res.status(400).json({ ok: false, error: 'Name is required' }); return; }

@@ -528,6 +528,9 @@
     const f = firstOf(o);
     return { opt: o, cy: cyc(c, o), actual: tt.a, disc: tt.d, cut, total: tt.d - cut, one: o.m === 0, now: Math.max(0, f - Math.round(cut * f / Math.max(1, tt.d))) };
   }
+  /* referral discount PREVIEW on the amount charged now (CO.refCfg = {type,v} set after the server validates the code).
+     The server (api/eps/init.js) applies the real, authoritative discount; this is only for display. */
+  const refCut = base => { const r = CO && CO.refCfg; if (!r || !(r.v > 0) || !(base > 0)) return 0; const a = r.type === 'pct' ? Math.round(base * r.v / 100) : Math.min(r.v, base); return Math.max(0, Math.min(base, a)); };
 
   function checkoutCard(c) {
     const st = CO, pr = pricingFor(c), k = calc(c, st);
@@ -565,7 +568,7 @@
   function viewCourse(id) {
     const c = byId(COURSES, id); if (!c || c.off || !progOn(c.program)) return view404();
     const tc = byId(TEACHERS, c.teacher), prog = byId(PROGRAMS, c.program), sub = byId(SUBJECTS, c.subject);
-    if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false };
+    if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false, ref: '', refInput: '', refCfg: null, refErr: false };
     const topics = TOPICS[c.kind === 'crash' ? 'crash' : c.subject] || TOPICS.combined;
     const revs = REVIEWS.filter(r => r.course === c.id);
     const k = calc(c, CO);
@@ -937,12 +940,29 @@
     try {
       const h = await epsHeaders();
       if (!h.Authorization) throw new Error(lang === 'bn' ? 'কোর্স কিনতে আগে লগইন করুন।' : 'Please log in to buy this course.');
-      const r = await fetch('/api/eps/init', { method: 'POST', headers: h, body: JSON.stringify({ kind: 'course', cid: c.id, fmt: CO.fmt, plan: k.opt.key, code: couponFor(c, CO.code) ? CO.code : '', orderId: oid, name: nm, phone: ph, email: em, product: L(c.title) }) });
+      const r = await fetch('/api/eps/init', { method: 'POST', headers: h, body: JSON.stringify({ kind: 'course', cid: c.id, fmt: CO.fmt, plan: k.opt.key, code: couponFor(c, CO.code) ? CO.code : '', ref: CO.ref || '', orderId: oid, name: nm, phone: ph, email: em, product: L(c.title) }) });
       const d = await r.json().catch(() => ({}));
       if (!d.ok) throw new Error(d.code === 'NOT_CONFIGURED' ? (lang === 'bn' ? 'অনলাইন পেমেন্ট এখনও সম্পূর্ণ চালু হয়নি। অনুগ্রহ করে একটু পরে আবার চেষ্টা করুন।' : 'Online payment is not fully set up yet. Please try again later.') : (d.error || 'Payment could not start'));
-      try { localStorage.setItem(PEND, JSON.stringify({ txn: d.txn, cid: c.id, fmt: CO.fmt, pref: CO.pref || '', amount: k.now, oid, name: nm, phone: ph, email: em, at: Date.now() })); } catch (e) {}
+      try { localStorage.setItem(PEND, JSON.stringify({ txn: d.txn, cid: c.id, fmt: CO.fmt, pref: CO.pref || '', amount: Math.max(0, k.now - refCut(k.now)), ref: CO.ref || '', oid, name: nm, phone: ph, email: em, at: Date.now() })); } catch (e) {}
       location.href = d.redirectUrl;
     } catch (e) { er.textContent = e.message; btn.disabled = false; btn.innerHTML = lbl; }
+  }
+  /* validate a referral code for the signed-in buyer and store the discount for preview.
+     The server (api/eps/init.js) re-checks and applies the real discount; this only shows it. */
+  async function applyRef(btn) {
+    const inp = $('#refcode'); if (!inp) return;
+    const code = (inp.value || '').trim().toUpperCase(); CO.refInput = code;
+    if (!code) { CO.ref = ''; CO.refCfg = null; CO.refErr = false; render(true); return; }
+    btn.disabled = true;
+    try {
+      const tk = window.CHAUTH ? await CHAUTH.token() : null;
+      if (!tk) { CO.ref = ''; CO.refCfg = null; CO.refErr = 'login'; render(true); return; }
+      const r = await fetch('/api/me?ref=' + encodeURIComponent(code), { headers: { Authorization: 'Bearer ' + tk } });
+      const d = await r.json().catch(() => ({}));
+      if (d && d.ok && d.valid && d.disc && +d.disc.v > 0) { CO.ref = code; CO.refCfg = { type: d.disc.type === 'fixed' ? 'fixed' : 'pct', v: +d.disc.v }; CO.refErr = false; }
+      else { CO.ref = ''; CO.refCfg = null; CO.refErr = true; }
+    } catch (e) { CO.ref = ''; CO.refCfg = null; CO.refErr = true; }
+    render(true);
   }
   /* payment methods and the EPS image: information only, nothing to select */
   const payBox = () => `<div class="pay-one"><b>${lang === 'bn' ? 'অনলাইন পেমেন্ট (EPS)' : 'Online payment (EPS)'}</b><span>${lang === 'bn' ? 'যেসব মাধ্যমে পেমেন্ট করতে পারবেন:' : 'You can pay with:'}</span>
@@ -1027,15 +1047,18 @@
 
   function viewCheckout(id) {
     const c = byId(COURSES, id); if (!c || c.off || !progOn(c.program)) return view404();
-    if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false };
+    if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false, ref: '', refInput: '', refCfg: null, refErr: false };
     CO.pay = 'online'; /* online payment only; there is no cash option */
-    const k = calc(c, CO), tc = byId(TEACHERS, c.teacher);
+    const k = calc(c, CO), tc = byId(TEACHERS, c.teacher), rc = refCut(k.now);
     return pagehead(t('ck_t'), t('ck_d'), `<span>/</span><a href="#course-${c.id}">${esc(L(c.title))}</a><span>/</span><span>${t('ck_t')}</span>`) +
       sec('', '', `<div class="ck-wrap" id="ck-wrap">
       ${authUser() ? `<form class="bt-form" data-form="checkout" novalidate>
         <h3 class="fs-t">${t('ck_details')}</h3>
         <div class="row">${fld({ name: 'en_name', label: t('f_name'), req: true, auto: 'name' })}${fld({ name: 'en_phone', label: t('f_phone'), req: true, type: 'tel', ph: '01XXXXXXXXX', auto: 'tel' })}</div>
-        <div class="row">${emailFld()}${fld({ name: 'en_ref', label: t('f_ref'), ph: 'CHAATRO-XXXX' })}</div>
+        ${emailFld()}
+        <div class="coupon"><label for="refcode">${t('f_ref')}</label>
+          <div class="cp-row"><input id="refcode" name="en_ref" type="text" value="${esc(CO.refInput || '')}" placeholder="CHT-XXXXX" autocomplete="off" autocapitalize="characters"><button type="button" class="btn btn-o" data-act="refapply">${t('apply')}</button></div>
+          <small class="${CO.refCfg ? 'okm' : CO.refErr ? 'err' : 'hint'}" role="status">${CO.refCfg ? t('ref_ok') : CO.refErr === 'login' ? t('ref_login') : CO.refErr ? t('ref_bad') : t('ref_hint')}</small></div>
         <h3 class="fs-t">${t('ck_pay')}</h3>
         ${payBox()}
         <small class="err" id="e-pay" role="alert"></small>
@@ -1046,7 +1069,7 @@
         <div class="cc-top ck-thumb" style="--cc:${progColor(c.program)}">${ckImg(c)}<span class="cc-shade"></span><span class="cc-code">${esc(byId(PROGRAMS, c.program).code)}</span><span class="cc-emb">${subjArt(c.subject)}</span></div>
         <div class="ck-c" style="--cc:${progColor(c.program)}"><span><b>${esc(L(c.title))}</b><small>${avatar(tc, 20)} ${esc(L(tc.n))}</small></span></div>
         <ul class="ck-l"><li><span>${t('co_fmt')}</span><b>${esc(ctName(CO.fmt))}</b></li><li><span>${t('co_plan')}</span><b>${planLabel(k.opt)}</b></li><li><span>${t('starts')}</span><b>${fdate(c.start)}</b></li>${CO.fmt === 'one' ? `<li><span>${t('pref_time')}</span><b>${esc(CO.pref || t('pref_none'))}</b></li>` : `<li><span>${t('batch_l')}</span><b>${t('batch_v')}</b></li>`}</ul>
-        <dl class="sum"><div><dt>${t('sum_price')}</dt><dd>${money(k.disc)}</dd></div>${k.cut ? `<div class="ok"><dt>${t('sum_cp')}</dt><dd>− ${money(k.cut)}</dd></div>` : ''}<div class="tot"><dt>${t('sum_total')}</dt><dd>${money(k.total)}</dd></div><div class="now"><dt>${k.one ? t('sum_now') : t('sum_first')}</dt><dd>${money(k.now)}</dd></div></dl>
+        <dl class="sum"><div><dt>${t('sum_price')}</dt><dd>${money(k.disc)}</dd></div>${k.cut ? `<div class="ok"><dt>${t('sum_cp')}</dt><dd>− ${money(k.cut)}</dd></div>` : ''}<div class="tot"><dt>${t('sum_total')}</dt><dd>${money(k.total)}</dd></div>${rc ? `<div class="ok"><dt>${t('sum_ref')}</dt><dd>− ${money(rc)}</dd></div>` : ''}<div class="now"><dt>${k.one ? t('sum_now') : t('sum_first')}</dt><dd>${money(Math.max(0, k.now - rc))}</dd></div></dl>
         <a class="btn btn-o btn-block" href="#course-${c.id}">${t('ck_change')}</a>
         <p class="co-note">${ic('video')}${t('co_note')}</p></aside></div>`);
   }
@@ -1298,6 +1321,7 @@
       if (couponFor(byId(COURSES, CO.id), code)) { CO.code = code; CO.err = false; } else { CO.code = ''; CO.err = !!code; }
       refreshCheckout();
     }
+    else if (act === 'refapply') { applyRef(a); }
     else if (act === 'ytplay') { const id = a.dataset.yt; if (id) { a.outerHTML = `<div class="vp vp-on"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`; } }
     else if (act === 'receipt') { if (LASTRC && window.XL) XL.receipt(LASTRC); }
     else if (act === 'enroll') { location.hash = '#checkout-' + CO.id; }

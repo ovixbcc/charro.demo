@@ -24,6 +24,10 @@ module.exports = async (req, res) => {
       try { const c = await REF.getOrCreateCode(w.user.id, w.role === 'teacher' ? 't' : 's', w.user.name || w.user.email || ''); return res.status(200).json({ ok: true, refcode: (c && c.id) || '' }); }
       catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
     }
+    if (req.query && req.query.ref) {
+      try { const v = await REF.validateForBuyer(String(req.query.ref), w.user.id); return res.status(200).json({ ok: true, valid: v.valid, disc: v.disc }); }
+      catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
+    }
     return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level });
   }
 
