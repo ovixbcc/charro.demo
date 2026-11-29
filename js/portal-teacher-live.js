@@ -42,6 +42,57 @@
   /* start loading when needed; returns { d } with the data, or { html } to show meanwhile */
   const need = () => { if (!S.data && !S.err && !S.loading) setTimeout(load, 0); return S.err ? { html: msg(S.err === 'load' ? T('লোড করা যায়নি', 'Could not load') : T('প্রবেশাধিকার সমস্যা', 'Access problem'), errMsg(S.err), S.err === 'load') } : S.data ? { d: S.data } : { html: LOADING() }; };
 
+  /* ---------- draft auto-save for the course form ----------
+     The course form takes a while to fill in, so we keep a per-teacher, per-target draft in this browser's
+     localStorage, written on every keystroke. A page refresh, a tab switch or navigating away no longer loses the
+     work. The draft is cleared when the course is saved/submitted, or when the teacher chooses to discard it. */
+  const draftKey = form => 'chaatro_tdraft_' + (A.user ? A.user.id : '') + '_' + ((form.dataset.id || '').trim() || 'new');
+  const serializeForm = form => {
+    const d = { fields: {}, checks: {}, radios: {} };
+    Array.prototype.forEach.call(form.elements, el => {
+      const name = el.name; if (!name) return;
+      if (el.type === 'checkbox') d.checks[name + '|' + el.value] = el.checked;
+      else if (el.type === 'radio') { if (el.checked) d.radios[name] = el.value; }
+      else if (el.type !== 'file' && el.type !== 'submit' && el.type !== 'button') d.fields[name] = el.value;
+    });
+    return d;
+  };
+  /* did the teacher actually enter something worth keeping (not just the default program/weeks/etc.)? */
+  const draftMeaningful = d => {
+    if (!d) return false;
+    const f = d.fields || {};
+    if ((f.title || '').trim() || (f.desc || '').trim() || (f.time || '').trim() || (f.video || '').trim() || (f.thumb || '').trim()) return true;
+    if (Object.keys(f).some(k => /_[adf]$/.test(k) && String(f[k] || '').trim())) return true;
+    if (Object.keys(d.checks || {}).some(k => d.checks[k] && (k.indexOf('days|') === 0 || /_on\|/.test(k)))) return true;
+    return false;
+  };
+  const curForm = () => document.querySelector('form[data-pf="newcourse"]');
+  const saveDraft = form => { try { const d = serializeForm(form), k = draftKey(form); if (draftMeaningful(d)) localStorage.setItem(k, JSON.stringify(d)); else localStorage.removeItem(k); } catch (e) { /* quota / private mode: ignore */ } };
+  const clearDraft = form => { try { localStorage.removeItem(draftKey(form)); } catch (e) {} };
+  const restoreDraft = () => {
+    const form = curForm(); if (!form || form.__draftDone) return; form.__draftDone = true;
+    let d; try { d = JSON.parse(localStorage.getItem(draftKey(form)) || 'null'); } catch (e) { d = null; }
+    if (!draftMeaningful(d)) return;
+    Array.prototype.forEach.call(form.elements, el => {
+      const name = el.name; if (!name) return;
+      if (el.type === 'checkbox') { const v = d.checks[name + '|' + el.value]; if (v !== undefined) el.checked = !!v; }
+      else if (el.type === 'radio') { if (d.radios[name] !== undefined) el.checked = (el.value === d.radios[name]); }
+      else if (el.type !== 'file' && el.type !== 'submit' && el.type !== 'button' && d.fields[name] !== undefined) el.value = d.fields[name];
+    });
+    /* redraw the parts the form builds itself: which pricing block shows, the thumbnail and the video preview */
+    const fr = form.querySelector('input[name=formats]:checked'); if (fr && PX.CHG && PX.CHG.ctsel) { try { PX.CHG.ctsel(fr); } catch (e) {} }
+    const th = form.querySelector('input[name=thumb]'), tp = form.querySelector('[data-thp]'); if (th && th.value && tp) tp.innerHTML = '<img src="' + th.value + '" alt="">';
+    const vd = form.querySelector('input[name=video]'); if (vd && vd.value && window.CH && CH.ytId) { const fl = vd.closest('.fld'), box = fl && fl.querySelector('[data-ytp]'); if (box) box.innerHTML = CH.ytId(vd.value) ? CH.player(vd.value, '', '') : ''; }
+    if (!form.querySelector('.tdraft-note')) {
+      const note = document.createElement('div'); note.className = 'alert info tdraft-note';
+      note.innerHTML = '<div><b>' + T('সংরক্ষিত খসড়া ফিরিয়ে আনা হয়েছে', 'Restored your saved draft') + '</b><p>' + T('আগে যা লিখেছিলেন তা এখানে আছে। নতুন করে শুরু করতে চাইলে পাশের বোতামে চাপুন।', 'What you had typed is back. Use the button to start fresh.') + '</p></div><button class="btn btn-o btn-sm" type="button" data-tl="draft-discard">' + T('খসড়া মুছুন', 'Discard draft') + '</button>';
+      form.insertBefore(note, form.firstChild);
+    }
+  };
+  const onFormEdit = e => { if (!(A.user && A.role === 'teacher') || !/^#t-(new|edit)/.test(location.hash)) return; const f = e.target.closest && e.target.closest('form[data-pf="newcourse"]'); if (f) saveDraft(f); };
+  document.addEventListener('input', onFormEdit, true);
+  document.addEventListener('change', onFormEdit, true);
+
   const reqs = d => (d.requests || []).map(r => Object.assign({ _id: r.id, _v: r.version }, r.data));
   const byStatus = (rows, st) => rows.filter(r => r.status === st);
 
@@ -117,6 +168,7 @@
     else body = msg(T('পেজ পাওয়া যায়নি', 'Page not found'), '');
     const title = cur ? String(cur.l) : sec === 'edit' ? T('কোর্স সম্পাদনা', 'Edit course') : T('টিচার পোর্টাল', 'Teacher portal');
     PX.S.sec = sec; PX.S.title = title;
+    if (sec === 'new' || sec === 'edit') setTimeout(restoreDraft, 0);   /* bring back any saved draft once the form is in the page */
     return `<div class="pt pt-t ${PX.S.collapsed ? 'pt-collapsed' : ''}"><aside class="pt-side ${PX.S.side ? 'open' : ''}" id="pt-side">
       <a class="pt-logo" href="#home"><img src="img/logo.png" alt="Chaatro.com" width="400" height="120"></a>
       <div class="pt-role">${T('টিচার পোর্টাল', 'Teacher portal')}</div>
@@ -153,6 +205,7 @@
       if (btn) btn.disabled = false;
       if (r.status === 200 && r.j && r.j.ok) {
         PX.toast(op === 'submit' ? T('অ্যাডমিন রিভিউয়ে জমা হয়েছে', 'Submitted for admin review') : T('খসড়া সংরক্ষিত হয়েছে', 'Draft saved'));
+        clearDraft(f);   /* the work is saved on the server now; drop the local draft */
         S.data = null; editVer = { id: '', version: 0 }; location.hash = '#t-requests';
       } else {
         const c = r.j && r.j.code;
@@ -202,6 +255,7 @@
     else if (a === 'del') confirmAct('delete', b.dataset.id, b.dataset.ver);
     else if (a === 'do-withdraw') doAct('withdraw', b.dataset.id, b.dataset.ver);
     else if (a === 'do-delete') doAct('delete', b.dataset.id, b.dataset.ver);
+    else if (a === 'draft-discard') { const f = (b.closest && b.closest('form[data-pf="newcourse"]')) || curForm(); if (f) clearDraft(f); PX.refresh(); }
   });
 
   /* a fresh sign-in or sign-out should drop any cached data from the previous account */
