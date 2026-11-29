@@ -60,7 +60,7 @@ const publicTeachers = async (ids, courses) => {
       id: p.id, n: two(p.full_name || 'Teacher'), inst: two(a.institution), dept: two(a.dept), yr: two(a.year),
       subs: Array.isArray(a.subjects) ? a.subjects.slice(0, 10) : [], exp: +a.experience_years || 0, bio: two(a.bio),
       rating: rev ? Math.round(mine.reduce((s, c) => s + (+c.rating || 0) * (+c.reviews || 0), 0) / rev * 10) / 10 : 0, stu,
-      hsc: two(''), ssc: two(''), certs: [], co: [], badges: {}, color: '#8C52FF', video: ytOk(a.video_url),
+      hsc: two(''), ssc: two(''), certs: [], co: [], badges: { id: true, pay: true, doc: true }, color: '#8C52FF', video: ytOk(a.video_url),
     };
   });
   return out;

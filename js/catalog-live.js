@@ -50,4 +50,9 @@
   loadPublic();
   window.addEventListener('chauth', loadMine);
   if (window.CHAUTH && CHAUTH.ready) CHAUTH.ready.then(loadMine);
+  /* An admin viewing a PUBLIC page should also see the SAVED catalog (program thumbnails, live courses, etc.), not the
+     built-in sample. The overlay is normally skipped for admins so the admin panel can use these lists for its own
+     editing; here we re-apply it (without a redraw — the page is about to render anyway) only when they are NOT inside
+     the admin panel (#a-...). */
+  window.addEventListener('hashchange', () => { if (pub && window.CHAUTH && CHAUTH.role === 'admin' && !/^#a(-|$)/.test(location.hash)) apply(true); });
 })();

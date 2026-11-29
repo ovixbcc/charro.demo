@@ -655,6 +655,43 @@ body { max-width: 100%; }
 h1, h2, h3, h4, h5, p, li, a, span, summary, blockquote, dd, .tag, .chip, .chip-s, .phead-sub { overflow-wrap: break-word; }
 .phead-sub, .blk p, .acc p, .acc summary, .outs li, .cd-main p, .thl b, .thl small, .adm-bio, .prose p { overflow-wrap: anywhere; }
 img, video, iframe, svg, canvas, table { max-width: 100%; }
+
+/* ===================== MOBILE-ONLY tweaks (course detail + courses page); desktop is untouched ===================== */
+@media (max-width: 720px) {
+  /* A4: compact course header */
+  .phead-c { padding: .9rem 0 1rem; }
+  .phead-c .wrap h1 { font-size: 1.35rem; line-height: 1.22; margin: .25rem 0; }
+  .phead-sub { font-size: .85rem; }
+  .phead-c .tags-w { gap: .3rem; }
+  .phead-c .tags-w .tag { font-size: .68rem; padding: .12rem .5rem; }
+  .phead-c .meta-w { gap: .45rem .9rem; font-size: .78rem; }
+  /* A1: the hero (intro video + teacher) fits the screen and stacks neatly */
+  .cd-hero { margin-top: .9rem; padding: .7rem; gap: .8rem; max-width: 100%; }
+  .cd-hero-t { gap: .55rem; }
+  /* A2: verification = three icons in a row, each with a small GREEN tick on the top corner (no text) */
+  .cd-hero .vbadges .vg small { display: none; }
+  .cd-hero .vbadges { gap: .9rem; }
+  .cd-hero .vbadges .vg { min-width: 0; }
+  .cd-hero .vbadges .vg-c i { background: #16A34A; top: -4px; right: -4px; bottom: auto; }
+  /* B: courses page keeps only Program chips + Sort + Max price (hide Subject / Type / Batch / Teacher) */
+  .fb:not(.fb-s) .fb-row .sel:has(#f-subject),
+  .fb:not(.fb-s) .fb-row .sel:has(#f-kind),
+  .fb:not(.fb-s) .fb-row .sel:has(#f-format),
+  .fb:not(.fb-s) .fb-row .sel:has(#f-teacher) { display: none; }
+}
+/* A3: on single-column (mobile/tablet) move the enrol/pay box to right after "Batch & schedule" */
+@media (max-width: 1020px) {
+  .cd { display: flex; flex-direction: column; gap: 2rem; }
+  .cd-main, .cd-side { display: contents; }
+  .cd-main > .blk { order: 9; }
+  .cd-main > .blk:nth-of-type(1) { order: 1; }   /* About this course */
+  .cd-main > .blk:nth-of-type(2) { order: 2; }   /* Course content */
+  .cd-main > .blk:nth-of-type(3) { order: 3; }   /* Batch & schedule */
+  .cd-side > .checkout { order: 4; }             /* Enrol / pay — moved up here */
+  .cd-main > .blk:nth-of-type(4) { order: 5; }   /* Reviews */
+  .cd-main > .blk:nth-of-type(5) { order: 6; }   /* Policies */
+  .cd-main > .blk:nth-of-type(6) { order: 7; }   /* Related */
+}
 .fb-s .fb-row { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items: end; margin-top: .8rem; }
 .tag-one{background:#8C52FF;color:#fff}.tag-grp{background:#111;color:#fff}
 .co-fmt{display:flex;flex-direction:column;gap:.3rem;margin:.2rem 0 1rem}.co-fmt small{color:#555}
