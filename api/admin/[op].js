@@ -8,6 +8,7 @@ const H = {
   orders: require('../../server/admin/orders'),
   file: require('../../server/admin/file'),
   analytics: require('../../server/admin/analytics'),
+  sessions: require('../../server/admin/sessions'),
 };
 module.exports = (req, res) => {
   const op = String((req.query && req.query.op) || '');

@@ -1,13 +1,27 @@
 /* GET  /api/me  (Authorization: Bearer <access token>)  ->  { ok, id, email, role, level, name, phone }
    GET  /api/me?inbox=tickets                            ->  { ok, tickets:[...] }   (the signed-in user's support tickets)
+   GET  /api/me?sessions                                 ->  { ok, sessions:[...] }  the student's class schedule (review-gate applied)
    POST /api/me  { op:'profile', name, phone }           ->  save the user's own display name + phone (after Google sign-in)
+   POST /api/me  { op:'review', session_id, rating, text}->  the student's review of a class (unlocks the next class)
    POST /api/me  { op:'ticket', data:{subject,cat,msg} } ->  open a support ticket
    POST /api/me  { op:'ticketreply', id, text }          ->  reply to the user's own ticket
    The browser uses the role only to decide which portal to open; every protected API re-checks the role itself (api/_auth.js).
    Support tickets are scoped to the signed-in user: a user only ever reads or writes their own (server/support.js). */
 const { identify } = require('./_auth');
+const SB = require('./_sb');
 const SUP = require('../server/support');
 const REF = require('../server/referral');
+
+const enc = encodeURIComponent;
+/* "today" in Bangladesh (UTC+6), as YYYY-MM-DD, for the class review-gate */
+const todayBD = () => new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10);
+/* the course ids the user has actually paid for (live site never counts a sandbox order) */
+async function enrolledCids(userId) {
+  const live = String(process.env.VERCEL_ENV || '').trim() === 'production';
+  const rows = await SB.rest('orders?user_id=eq.' + enc(userId) + '&status=eq.SUCCESS' + (live ? '&sandbox=eq.false' : '') + '&select=cid');
+  if (!Array.isArray(rows)) return [];
+  return [...new Set(rows.map(r => r && r.cid).filter(Boolean))];
+}
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -33,6 +47,38 @@ module.exports = async (req, res) => {
       try { const l = await REF.ledgerOf(w.user.id); return res.status(200).json({ ok: true, wallet: l.balance, earned: l.earned, spent: l.spent, paidout: l.paidout }); }
       catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
     }
+    if (req.query && req.query.sessions != null) {
+      /* the student's class schedule for every course they paid for, with the review-gate applied:
+         once a past class is unreviewed, every LATER class in that course is locked until the review is given. */
+      const cids = await enrolledCids(w.user.id);
+      if (!cids.length) return res.status(200).json({ ok: true, sessions: [] });
+      const rows = await SB.rest('class_sessions?course_id=in.(' + cids.map(enc).join(',') + ')&select=id,course_id,title,date,start_time,duration_min,join_url,join_source,status&order=date.asc');
+      if (rows === null) return fail(503, 'DB_ERROR');
+      const rv = await SB.rest('session_reviews?student_id=eq.' + enc(w.user.id) + '&select=session_id');
+      if (rv === null) return fail(503, 'DB_ERROR');
+      const reviewed = new Set(rv.map(r => r.session_id));
+      const today = todayBD();
+      /* per course: the earliest past, non-cancelled, unreviewed class blocks everything dated after it */
+      const blockFrom = {};
+      rows.forEach(s => {
+        if (s.status !== 'cancelled' && s.date < today && !reviewed.has(s.id)) {
+          if (!blockFrom[s.course_id] || s.date < blockFrom[s.course_id]) blockFrom[s.course_id] = s.date;
+        }
+      });
+      const out = rows.map(s => {
+        const locked = !!blockFrom[s.course_id] && s.date > blockFrom[s.course_id] && s.status !== 'cancelled';
+        const canJoin = !locked && s.status === 'scheduled' && s.date === today && !!s.join_url;
+        const needsReview = s.status !== 'cancelled' && s.date < today && !reviewed.has(s.id);
+        return {
+          id: s.id, course_id: s.course_id, title: s.title || '', date: s.date,
+          start_time: s.start_time || '', duration_min: s.duration_min || null,
+          status: s.status, join_source: s.join_source,
+          reviewed: reviewed.has(s.id), needsReview, locked, canJoin,
+          join_url: canJoin ? s.join_url : null,   /* link is only ever sent for a class you may join right now */
+        };
+      });
+      return res.status(200).json({ ok: true, sessions: out });
+    }
     return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level, name: w.name || '', phone: w.phone || '' });
   }
 
@@ -42,7 +88,6 @@ module.exports = async (req, res) => {
   /* Save the signed-in user's own display name + phone (collected after Google sign-in).
      Service role writes the row, so it works for students and teachers alike; a user can only ever change their own row here. */
   if (op === 'profile') {
-    const SB = require('./_sb');
     const name = String((b && b.name) || '').trim().replace(/\s+/g, ' ');
     const phoneRaw = String((b && b.phone) || '').trim();
     if (name.length < 2 || name.length > 120) return fail(400, 'BAD_NAME');
@@ -58,6 +103,30 @@ module.exports = async (req, res) => {
     }
     if (ok !== true) return fail(503, 'DB_ERROR');
     return res.status(200).json({ ok: true, name, phone: phoneRaw, phoneSaved });
+  }
+
+  /* A student's review of one class they attended. Required by the review-gate: until a past class is reviewed,
+     the next class stays locked. One review per student per session (updated if submitted again). */
+  if (op === 'review') {
+    const sid = String((b && b.session_id) || '').trim();
+    if (!/^[0-9a-f-]{36}$/i.test(sid)) return fail(400, 'BAD_ID');
+    const rating = parseInt(b && b.rating, 10);
+    if (!(rating >= 1 && rating <= 5)) return fail(400, 'BAD_RATING');
+    const text = String((b && b.text) || '').trim().slice(0, 2000);
+    const s = await SB.rest('class_sessions?id=eq.' + enc(sid) + '&select=course_id,date,status&limit=1');
+    if (s === null) return fail(503, 'DB_ERROR');
+    if (!s.length) return fail(404, 'NOT_FOUND');
+    if (s[0].status === 'cancelled') return fail(400, 'CANCELLED');
+    const cids = await enrolledCids(w.user.id);
+    if (!cids.includes(s[0].course_id)) return fail(403, 'NOT_ENROLLED');   /* only an enrolled student reviews */
+    if (s[0].date > todayBD()) return fail(400, 'NOT_YET');                  /* a class that has not happened cannot be reviewed */
+    const exists = await SB.rest('session_reviews?session_id=eq.' + enc(sid) + '&student_id=eq.' + enc(w.user.id) + '&select=id&limit=1');
+    if (exists === null) return fail(503, 'DB_ERROR');
+    let okw;
+    if (exists.length) okw = (await SB.patchRows('session_reviews?session_id=eq.' + enc(sid) + '&student_id=eq.' + enc(w.user.id), { rating, text })) === true;
+    else okw = (await SB.write('POST', 'session_reviews', { session_id: sid, student_id: w.user.id, rating, text })).ok === true;
+    if (!okw) return fail(503, 'DB_ERROR');
+    return res.status(200).json({ ok: true });
   }
 
   if (!['ticket', 'ticketreply'].includes(op)) return fail(400, 'BAD_BODY');
