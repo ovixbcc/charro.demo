@@ -495,3 +495,6 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .rt-wc { margin-left: auto; font-weight: 600; } .rt-wc.ok { color: #1a8a4a; } .rt-wc.bad { color: #c0392b; }
 .myc-acts { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-top: .3rem; }
 .cal-e.hol-n { background: none; color: #9A2A2A; font-weight: 500; padding-top: 0; }
+.rm-up input[name=title] { flex: 1 1 240px; min-width: 0; }
+.rm-up input[type=file] { flex: 1 1 200px; min-width: 0; }
+.rm-up .soft { flex-basis: 100%; }

@@ -13,6 +13,7 @@
   const EXT = /\.(pdf|docx?|pptx?|xlsx?|jpe?g|png|webp|txt|zip)$/i;
   const ACCEPT = '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.webp,.txt,.zip';
   const size = b => { b = +b || 0; return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; };
+  const kindOf = p => { const m = /\.([a-z0-9]{2,5})$/i.exec(String(p || '')); return m ? m[1].toUpperCase() : ''; };   /* the real file type, from the stored path */
   const calls = {};                       /* portal letter -> (body) => Promise<{status, j}> */
   const letter = () => (A.letter ? A.letter() : (A.role === 'teacher' ? 't' : 's'));
   const call = body => (calls[letter()] ? calls[letter()](body) : Promise.resolve({ status: 0, j: null }));
@@ -52,9 +53,14 @@
   const filesCard = (cid, manage) => {
     const title = T('কোর্সের ফাইল', 'Course files'), w = wait(title, cid); if (w) return w;
     const fs = room(cid).d.files;
-    const list = fs.length ? fs.map(f => `<div class="srow"><div class="srow-m"><b>${esc(f.name)}</b><small>${size(f.size)} · ${fd(String(f.created_at || '').slice(0, 10))}</small></div><div class="srow-a"><button class="btn btn-p btn-sm" type="button" data-rm="dl" data-cid="${esc(cid)}" data-path="${esc(f.path)}">${T('ডাউনলোড', 'Download')}</button>${manage ? `<button class="btn btn-o btn-sm danger" type="button" data-rm="fdel" data-cid="${esc(cid)}" data-id="${esc(f.id)}">${T('মুছুন', 'Delete')}</button>` : ''}</div></div>`).join('')
+    const list = fs.length ? fs.map(f => `<div class="srow"><div class="srow-m"><b>${esc(f.name)}</b><small>${[kindOf(f.path), size(f.size), fd(String(f.created_at || '').slice(0, 10))].filter(Boolean).join(' · ')}</small></div><div class="srow-a"><button class="btn btn-p btn-sm" type="button" data-rm="dl" data-cid="${esc(cid)}" data-path="${esc(f.path)}">${T('ডাউনলোড', 'Download')}</button>${manage ? `<button class="btn btn-o btn-sm danger" type="button" data-rm="fdel" data-cid="${esc(cid)}" data-id="${esc(f.id)}">${T('মুছুন', 'Delete')}</button>` : ''}</div></div>`).join('')
       : UI.empty(manage ? T('এখনো কোনো ফাইল দেননি।', 'You have not shared any file yet.') : T('টিচার এখনো কোনো ফাইল দেননি।', 'The teacher has not shared any file yet.'));
-    const form = manage ? `<form data-rmf="${esc(cid)}" class="rm-up"><input type="file" name="file" accept="${ACCEPT}" required aria-label="${T('ফাইল', 'File')}"><button class="btn btn-p btn-sm" type="submit">${T('ফাইল আপলোড করুন', 'Upload file')}</button><small class="soft">${T('সর্বোচ্চ ৫ MB · PDF, Word, PowerPoint, Excel, ছবি, ZIP', 'Up to 5 MB · PDF, Word, PowerPoint, Excel, image, ZIP')}</small><small class="err" data-rme role="alert"></small></form>` : '';
+    const form = manage ? `<form data-rmf="${esc(cid)}" class="rm-up">
+      <input type="text" name="title" maxlength="120" autocomplete="off" placeholder="${T('ফাইলের নাম / হেডার — যেমন: অধ্যায় ৩ ওয়ার্কশিট', 'File heading — e.g. Chapter 3 worksheet')}" aria-label="${T('ফাইলের নাম', 'File heading')}">
+      <input type="file" name="file" accept="${ACCEPT}" required aria-label="${T('ফাইল', 'File')}">
+      <button class="btn btn-p btn-sm" type="submit">${T('ফাইল যোগ করুন', 'Add file')}</button>
+      <small class="soft">${T('নাম না দিলে ফাইলের নিজের নামই দেখানো হবে। সর্বোচ্চ ৫ MB · PDF, Word, PowerPoint, Excel, ছবি, ZIP', 'Without a heading the file\'s own name is shown. Up to 5 MB · PDF, Word, PowerPoint, Excel, image, ZIP')}</small>
+      <small class="err" data-rme role="alert"></small></form>` : '';
     return UI.card(title, form + list);
   };
   /* the group messages of one course */
@@ -106,8 +112,8 @@
     if (ff) {   /* a course file (teacher) */
       busy(f, true); const u = await upload(cid, file, 'file');
       if (!u.ok) { busy(f, false); if (er) er.textContent = u.msg; return; }
-      const r = await call({ act: 'addfile', cid, file: u.file }); busy(f, false);
-      if (ok(r)) { room(cid).d = null; if (window.CHOK) CHOK(T('ফাইলটি আপলোড হয়েছে। এই কোর্সের স্টুডেন্টরা এখন এটি দেখতে পাবে।', 'The file is uploaded. Students of this course can see it now.'), { title: T('ফাইল আপলোড হয়েছে', 'File uploaded') }); if (PX.refresh) PX.refresh(); }
+      const r = await call({ act: 'addfile', cid, file: u.file, title: (f.elements.title && f.elements.title.value || '').trim() }); busy(f, false);
+      if (ok(r)) { room(cid).d = null; f.reset(); if (window.CHOK) CHOK(T('ফাইলটি যোগ হয়েছে। এই কোর্সের স্টুডেন্টরা এখন এটি দেখতে পাবে।', 'The file has been added. Students of this course can see it now.'), { title: T('ফাইল যোগ হয়েছে', 'File added') }); if (PX.refresh) PX.refresh(); }
       else if (er) er.textContent = T('ফাইলটি সেভ করা যায়নি। আবার চেষ্টা করুন।', 'The file could not be saved. Please try again.');
       return;
     }

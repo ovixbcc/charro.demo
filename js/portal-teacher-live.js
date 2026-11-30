@@ -189,11 +189,11 @@
     const card = c => {
       const rq = reqOf[c.id], pending = rq && rq.status === 'review';
       const when = [days(c.days), c.time ? (typeof c.time === 'object' ? L(c.time) : esc(c.time)) : ''].filter(Boolean).join(' · ');
-      return `<div class="myc">${c.state === 'off' ? `<span class="myc-top">${art(c)}<em class="myc-off">${T('নতুন ভর্তি বন্ধ', 'Closed to new students')}</em></span>` : `<a class="myc-top" href="#course-${esc(c.id)}" title="${T('সাইটে কোর্সটি দেখুন', 'See the course on the site')}">${art(c)}</a>`}
-        <div class="myc-body"><div class="tags">${tags(c)}</div><b class="myc-t">${L(c.title)}</b>
+      return `<div class="myc"><a class="myc-top" href="#t-course-${esc(c.id)}" title="${T('কোর্সটি খুলুন', 'Open this course')}">${art(c)}${c.state === 'off' ? `<em class="myc-off">${T('নতুন ভর্তি বন্ধ', 'Closed to new students')}</em>` : ''}</a>
+        <div class="myc-body"><div class="tags">${tags(c)}</div><b class="myc-t"><a href="#t-course-${esc(c.id)}">${L(c.title)}</a></b>
           ${when ? `<small class="myc-w">${CH.ic('calendar')}${when}</small>` : ''}
           <small class="myc-w">${CH.ic('users')}${n(c.enrolled || 0)} ${T('জন এনরোলড', 'enrolled')}${c.weeks ? ' · ' + n(c.weeks) + ' ' + T('সপ্তাহ', 'weeks') : ''}</small>
-          <div class="myc-acts">${UI.stChip(c.state === 'off' ? 'off' : 'live')}${pending ? ' ' + UI.chip(T('এডিট অনুমোদনের অপেক্ষায়', 'Edit awaiting approval'), 'warn') : ''}${rq ? ` <a class="btn btn-o btn-sm" href="#t-edit-${esc(rq.id)}">${PX.ic('edit')} ${T('এডিট', 'Edit')}</a>` : ''}</div></div></div>`;
+          <div class="myc-acts">${UI.stChip(c.state === 'off' ? 'off' : 'live')}${pending ? ' ' + UI.chip(T('এডিট অনুমোদনের অপেক্ষায়', 'Edit awaiting approval'), 'warn') : ''}${rq ? ` <a class="btn btn-o btn-sm" href="#t-edit-${esc(rq.id)}">${PX.ic('edit')} ${T('এডিট', 'Edit')}</a>` : ''} <a class="btn btn-p btn-sm" href="#t-course-${esc(c.id)}">${T('ফাইল ও ক্লাস', 'Files & classes')}</a></div></div></div>`;
     };
     return UI.card(T('অনুমোদিত লাইভ কোর্স', 'Approved live courses'), `<div class="mc-g">${cs.map(card).join('')}</div>`, createBtn) + reqCard
       + `<p class="soft">${T('লাইভ কোর্স এডিট করলে পরিবর্তন অ্যাডমিন অনুমোদনের পর সাইটে আপডেট হবে; ততক্ষণ আগের কোর্সটাই চালু থাকবে।', 'Editing a live course goes to admin approval; the current course stays live until the change is approved.')}</p>`;
@@ -395,6 +395,54 @@
       ? UI.tbl([T('তারিখ', 'Date'), T('কোর্স', 'Course'), T('শিরোনাম', 'Title'), T('বার্তা', 'Message'), ''], notices.map(x => [fd(x.date), esc(cname(x.cid)), `<b>${esc(x.title)}</b>` + (x.file && x.file.path && PX.room ? '<br>' + PX.room.fileLink(x.cid, x.file) : ''), esc((x.body || '').slice(0, 120)) + ((x.body || '').length > 120 ? '…' : ''), `<button class="btn btn-o btn-sm danger" type="button" data-tl="ndel" data-id="${esc(x.id)}">${T('মুছুন', 'Delete')}</button>`]))
       : UI.empty(T('এখনো কোনো নোটিশ নেই।', 'No notices yet.'));
     return form + UI.card(T('আমার নোটিশ', 'My notices'), list);
+  };
+
+  /* One of the teacher's own courses, opened from the Courses page: the course at the top, then its files (add a
+     file with its own heading), its classes, its notices and its message group — everything for that one course
+     in one place. The course's own details are still changed with Edit, which goes to admin approval. */
+  const courseView = cid => {
+    const r = need(); if (r.html) return r.html; const d = r.d;
+    const back = `<a class="lnk back" href="#t-courses">${T('← আমার কোর্স', '← My courses')}</a>`;
+    const c = (d.courses || []).find(x => x.id === cid);
+    if (!c) return back + msg(T('কোর্স পাওয়া যায়নি', 'Course not found'), T('এটি আপনার কোনো লাইভ কোর্স নয়। হয়তো এখনো অনুমোদনের অপেক্ষায় আছে।', 'This is not one of your live courses. It may still be waiting for approval.'));
+    const bnL = CH.lang() === 'bn', nameIn = (arr, id) => { const x = (arr || []).find(y => y.id === id); return x ? (bnL ? x.bn : x.en) : ''; };
+    const MED = { bangla: ['বাংলা ভার্সন', 'Bangla version'], english: ['ইংলিশ ভার্সন', 'English version'], em: ['ইংলিশ মিডিয়াম', 'English medium'] };
+    const subj = (c.subject === 'other' && c.subjectOther) ? c.subjectOther : (typeof SUBJECTS !== 'undefined' ? nameIn(SUBJECTS, c.subject) : '');
+    const prog = (c.program === 'other' && c.programOther) ? c.programOther : (typeof PROGRAMS !== 'undefined' ? nameIn(PROGRAMS, c.program) : '');
+    const tags = [typeof CTYPES !== 'undefined' && nameIn(CTYPES, (c.formats || [])[0]), c.kind === 'crash' && T('ক্র্যাশ কোর্স', 'Crash course'), c.medium && MED[c.medium] && T(MED[c.medium][0], MED[c.medium][1]), prog, subj].filter(Boolean).map(x => `<span class="tag">${esc(x)}</span>`).join('');
+    const art = (typeof c.thumb === 'string' && /^(data:image\/|https:\/\/)/.test(c.thumb)) ? `<img src="${esc(c.thumb)}" alt="" loading="lazy">` : `<span class="myc-ph">${esc((subj || CH.L(c.title) || 'C').trim().charAt(0).toUpperCase())}</span>`;
+    const when = [(c.days || []).map(x => L(DAYS[x])).join(', '), c.time ? (typeof c.time === 'object' ? L(c.time) : esc(c.time)) : ''].filter(Boolean).join(' · ');
+    const rq0 = {}; (d.requests || []).forEach(x => { if (x.data && x.data.liveId) rq0[x.data.liveId] = x.id; });
+    const head = `<div class="card myc-head"><div class="myc-hart">${art}</div><div class="myc-hb"><div class="tags">${tags}</div><h2>${L(c.title)}</h2>
+      ${when ? `<p class="myc-w">${CH.ic('calendar')}<span>${T('ক্লাসের সময়', 'Class time')}: <b>${when}</b></span></p>` : ''}
+      <p class="myc-w">${CH.ic('users')}<span>${n(c.enrolled || 0)} ${T('জন এনরোলড', 'enrolled')}${c.weeks ? ' · ' + n(c.weeks) + ' ' + T('সপ্তাহ', 'weeks') : ''}</span></p>
+      <p class="myc-acts">${UI.stChip(c.state === 'off' ? 'off' : 'live')}${rq0[c.id] ? ` <a class="btn btn-o btn-sm" href="#t-edit-${esc(rq0[c.id])}">${PX.ic('edit')} ${T('কোর্স এডিট', 'Edit course')}</a>` : ''} <a class="btn btn-o btn-sm" href="#course-${esc(c.id)}">${T('সাইটে দেখুন', 'See on the site')}</a></p></div></div>`;
+    const tk = 'tc' + cid, tab = (PX.S.tab && PX.S.tab[tk]) || 'files';
+    const tabs = UI.tabs(tk, [['files', T('ফাইল', 'Files')], ['classes', T('ক্লাস', 'Classes')], ['notices', T('নোটিশ', 'Notices')], ['chat', T('মেসেজ', 'Messages')]], tab);
+    let body;
+    if (tab === 'files') body = PX.room ? PX.room.filesCard(cid, true) : UI.card(T('কোর্সের ফাইল', 'Course files'), UI.empty(T('এখনো কোনো ডেটা নেই।', 'There is no data yet.')));
+    else if (tab === 'chat') body = PX.room ? PX.room.chatCard(cid) : UI.card(T('মেসেজ', 'Messages'), UI.empty(T('এখনো কোনো ডেটা নেই।', 'There is no data yet.')));
+    else if (tab === 'notices') {
+      const list = (d.notices || []).filter(x => x.cid === cid);
+      body = UI.card(T('এই কোর্সের নোটিশ', "This course's notices"), list.length
+        ? list.map(x => `<article class="post"><header><b>${esc(x.title)}</b></header><p style="white-space:pre-wrap">${esc(x.body)}</p>${x.file && x.file.path && PX.room ? PX.room.fileLink(cid, x.file) : ''}<small class="soft">${fd(x.date)}</small></article>`).join('')
+        : UI.empty(T('এই কোর্সে এখনো কোনো নোটিশ নেই।', 'No notices for this course yet.')), `<a class="btn btn-o btn-sm" href="#t-notices">${T('নোটিশ দিন', 'Post a notice')}</a>`);
+    } else {
+      if (!SCH.loaded && !SCH.err && !SCH.loading) setTimeout(loadSessions, 0);
+      const today = new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10);
+      if (SCH.err) body = msg(T('ক্লাস তালিকা লোড হয়নি', 'Could not load classes'), errMsg(SCH.err));
+      else if (!SCH.loaded) body = LOADING();
+      else {
+        const rows = (SCH.rows || []).filter(x => x.course_id === cid).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+        body = UI.card(T('এই কোর্সের ক্লাস', "This course's classes"), rows.length
+          ? UI.tbl([T('তারিখ', 'Date'), T('সময়', 'Time'), T('অবস্থা', 'Status'), T('যোগ দিয়েছে', 'Joined')], rows.map(x => [fd(x.date), esc(PX.t24to12(x.start_time) || x.start_time || '—'),
+              x.status === 'cancelled' ? UI.chip(T('বাতিল', 'Cancelled'), 'bad') : x.date < today ? UI.chip(T('হয়ে গেছে', 'Done'), 'ok') : x.date === today ? UI.chip(T('আজ', 'Today'), 'warn') : UI.chip(T('আসন্ন', 'Upcoming'), 'info'),
+              x.date <= today && x.status !== 'cancelled' ? n(((SCH.joined || {})[x.id] || []).length) : '—']))
+          : UI.empty(T('এখনো কোনো ক্লাস নেই। কোর্সে শুরুর তারিখ, ক্লাসের দিন ও সময় দেওয়া থাকলে ক্লাসগুলো নিজে থেকেই তৈরি হয়।', 'No classes yet. Classes are created on their own once the course has a start date, class days and a time.')),
+          `<a class="btn btn-o btn-sm" href="#t-schedule">${T('ক্লাস লিংক ও শিডিউল', 'Class link & schedule')}</a>`);
+      }
+    }
+    return back + head + tabs + body;
   };
 
   /* Course files: the teacher uploads files for one of their courses; its enrolled students see them in the course's Files tab */
@@ -614,7 +662,7 @@
 
   const NAV = () => [
     { k: 'home', l: T('ড্যাশবোর্ড', 'Dashboard'), i: 'home' },
-    { k: 'courses', l: T('কোর্স', 'Courses'), i: 'book', also: ['edit', 'new', 'requests'] },
+    { k: 'courses', l: T('কোর্স', 'Courses'), i: 'book', also: ['edit', 'new', 'requests', 'course'] },
     { k: 'students', l: T('স্টুডেন্ট', 'Students'), i: 'users' },
     { k: 'schedule', l: T('শিডিউল', 'Schedule'), i: 'calendar' },
     { k: 'notices', l: T('নোটিশ ও রেজাল্ট', 'Notices & results'), i: 'file' },
@@ -628,7 +676,7 @@
     { k: 'policies', l: T('পলিসি', 'Policies'), i: 'shield' },
     { k: 'profile', l: T('প্রোফাইল ও ভেরিফিকেশন', 'Profile & verification'), i: 'user' },
   ];
-  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings', 'notices', 'support', 'schedule', 'students', 'reviews', 'policies', 'files', 'messages', 'blog'];
+  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings', 'notices', 'support', 'schedule', 'students', 'reviews', 'policies', 'files', 'messages', 'blog', 'course'];
   const comingSoon = title => `<div class="alert warn" style="margin-bottom:1rem"><div><b>${T('এই অংশটি এখনো চালু হয়নি', 'This section is not active yet')}</b><p>${T('টিচার পোর্টালের টুলগুলো ধাপে ধাপে আসল ডেটার সঙ্গে যুক্ত হচ্ছে। যুক্ত হলে এখানে আসল তথ্য দেখা যাবে — ততক্ষণ নকল কিছু দেখানো হচ্ছে না।', 'The teacher tools are being connected to real data step by step. Real information will appear here once connected — no sample data is shown in the meantime.')}</p></div></div>`
     + (title === T('সাপোর্ট', 'Support') ? UI.card(T('সাপোর্ট', 'Support'), `<p>${T('কোনো সমস্যা হলে যোগাযোগ করুন:', 'For any problem, contact us:')} <b>support@chaatro.com</b></p>`) : '');
 
@@ -648,11 +696,12 @@
     const pending = isPending();
     let body;
     if (pending && A.teacherStatus === 'rejected') body = pendingView() + (PX.switchBlock ? PX.switchBlock() : '');
-    else if (pending && (sec === 'new' || sec === 'edit')) body = UI.card(T('নতুন কোর্স তৈরি', 'Create a course'), `<p class="soft">${T('আপনার টিচার আবেদন অনুমোদিত হলে এখান থেকে কোর্স তৈরি করতে পারবেন।', 'Once your teacher application is approved you can create a course here.')}</p>`);
+    else if (pending && (sec === 'new' || sec === 'edit' || sec === 'course')) body = UI.card(T('নতুন কোর্স তৈরি', 'Create a course'), `<p class="soft">${T('আপনার টিচার আবেদন অনুমোদিত হলে এখান থেকে কোর্স তৈরি করতে পারবেন।', 'Once your teacher application is approved you can create a course here.')}</p>`);
     else if (sec === 'home') body = homeView();
     else if (sec === 'requests') body = requestsView();
     else if (sec === 'new') body = newView();
     else if (sec === 'edit') body = editView(arg);
+    else if (sec === 'course') body = courseView(arg);
     else if (sec === 'courses') body = coursesView();
     else if (sec === 'coupons') body = couponsView();
     else if (sec === 'earnings') body = payoutView();
@@ -668,7 +717,7 @@
     else if (sec === 'profile') body = profileView();
     else if (cur) body = comingSoon(String(cur.l));
     else body = msg(T('পেজ পাওয়া যায়নি', 'Page not found'), '');
-    const title = sec === 'edit' ? T('কোর্স সম্পাদনা', 'Edit course') : sec === 'new' ? T('নতুন কোর্স তৈরি', 'Create course') : cur ? String(cur.l) : T('টিচার পোর্টাল', 'Teacher portal');
+    const title = sec === 'course' ? T('কোর্স', 'Course') : sec === 'edit' ? T('কোর্স সম্পাদনা', 'Edit course') : sec === 'new' ? T('নতুন কোর্স তৈরি', 'Create course') : cur ? String(cur.l) : T('টিচার পোর্টাল', 'Teacher portal');
     PX.S.sec = sec; PX.S.title = title;
     if (pending && A.teacherStatus !== 'rejected') body = `<div class="alert warn pend-bar"><div><b>${T('অনুমোদনের অপেক্ষায় (Under approval)', 'Under approval')}</b><p>${T('আপনার টিচার আবেদন যাচাই করা হচ্ছে। ততক্ষণ আপনি পোর্টালের সব পেজ ঘুরে দেখতে পারবেন, কিন্তু অনুমোদন না পাওয়া পর্যন্ত কোর্স তৈরি বা কোনো কিছু পরিবর্তন করতে পারবেন না।', 'Your teacher application is being reviewed. You can look around every page of the portal, but you cannot create a course or change anything until it is approved.')} <a href="#t-support">${T('প্রশ্ন থাকলে সাপোর্টে লিখুন।', 'Questions? Write to Support.')}</a></p></div></div>` + body;
     if (!pending && (sec === 'new' || sec === 'edit')) setTimeout(restoreDraft, 0);   /* bring back any saved draft once the form is in the page */

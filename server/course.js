@@ -46,10 +46,13 @@ const listFiles = async (who, cid) => {
   const r = await SB.rest('course_files?course_id=eq.' + enc(cid) + '&select=id,name,size,path,created_at&order=created_at.desc&limit=300');
   return r || [];   /* empty until the table exists */
 };
-const addFile = async (who, cid, raw) => {
+/* The teacher may give the file its own heading ("Chapter 3 worksheet") instead of whatever the file happened to be
+   called on their computer. That heading is what both sides see; the real file type still comes from the stored path. */
+const addFile = async (who, cid, raw, title) => {
   await need(who, cid, 't');
   const f = fileOf(cid, raw); if (!f) throw fail(400, 'BAD_FILE');
-  const w = await SB.write('POST', 'course_files', { course_id: cid, name: f.name, size: f.size, path: f.path, uploaded_by: who.user.id });
+  const head = clean(title, 120);
+  const w = await SB.write('POST', 'course_files', { course_id: cid, name: head || f.name, size: f.size, path: f.path, uploaded_by: who.user.id });
   if (!w.ok) throw fail(503, 'DB_ERROR');
   return { id: w.rows[0] && w.rows[0].id };
 };
@@ -123,7 +126,7 @@ const handle = async (who, b, side, myCids) => {
   if (act === 'list') { const role = await need(who, cid); const [files, messages] = await Promise.all([listFiles(who, cid), listMessages(who, cid)]); return { role, files, messages }; }
   if (act === 'upload') return uploadLink(who, cid, b && b.file, b && b.kind === 'chat' ? 'chat' : 'file');
   if (act === 'download') return downloadLink(who, cid, b && b.path);
-  if (act === 'addfile') return addFile(who, cid, b && b.file);
+  if (act === 'addfile') return addFile(who, cid, b && b.file, b && b.title);
   if (act === 'delfile') return removeFile(who, cid, b && b.id);
   if (act === 'send') return sendMessage(who, cid, b);
   throw fail(400, 'BAD_BODY');
