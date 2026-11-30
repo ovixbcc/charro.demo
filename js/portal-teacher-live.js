@@ -164,7 +164,7 @@
     const acts = canEdit
       ? `<a class="btn btn-o btn-sm" href="#t-edit-${esc(c._id)}">${T('সম্পাদনা', 'Edit')}</a> <button class="btn btn-o btn-sm danger" type="button" data-tl="del" data-id="${esc(c._id)}" data-ver="${c._v}">${T('মুছে ফেলুন', 'Delete')}</button>`
       : c.status === 'review'
-        ? `<button class="btn btn-o btn-sm danger" type="button" data-tl="wd" data-id="${esc(c._id)}" data-ver="${c._v}">${T('রিকোয়েস্ট প্রত্যাহার', 'Withdraw')}</button>`
+        ? `<a class="btn btn-o btn-sm" href="#t-edit-${esc(c._id)}">${T('সম্পাদনা', 'Edit')}</a> <button class="btn btn-o btn-sm danger" type="button" data-tl="wd" data-id="${esc(c._id)}" data-ver="${c._v}">${T('রিকোয়েস্ট প্রত্যাহার', 'Withdraw')}</button>`
         : '';
     return [esc(c.title), fd(c.date), UI.stChip(c.status) + (c.status === 'rejected' && c.reason ? `<small class="soft"> ${esc(c.reason)}</small>` : ''), acts];
   };
@@ -192,9 +192,10 @@
     const r = need(); if (r.html) return r.html;
     const c = (r.d.requests || []).find(x => x.id === arg);
     if (!c) return msg(T('কোর্স পাওয়া যায়নি', 'Request not found'), T('এটি হয়তো অনুমোদিত হয়ে গেছে বা মুছে ফেলা হয়েছে।', 'It may have been approved or removed.'));
-    if (c.data.status === 'review') return msg(T('এখন সম্পাদনা করা যাবে না', 'Cannot edit now'), T('এটি রিভিউয়ে আছে। আগে রিকোয়েস্ট প্রত্যাহার করুন, তারপর সম্পাদনা করুন।', 'It is in review. Withdraw the request first, then edit.'));
     editVer = { id: c.id, version: c.version };
-    return UI.card(T('কোর্স সম্পাদনা', 'Edit course'), PX.courseForm(c.data, false));
+    /* a course can be changed any time before the admin approves it, also while it is waiting in review */
+    const note = c.data.status === 'review' ? `<p class="soft">${T('কোর্সটি এখন অ্যাডমিন রিভিউয়ে আছে। অনুমোদনের আগ পর্যন্ত আপনি পরিবর্তন করে আবার সেভ করতে পারবেন।', 'This course is in admin review. You can change it and save again until it is approved.')}</p>` : '';
+    return UI.card(T('কোর্স সম্পাদনা', 'Edit course'), note + PX.courseForm(c.data, false));
   };
 
   /* the teacher's profile page. Everything on file is shown. Name, phone, bio and intro video are editable;
@@ -641,6 +642,7 @@
     if (!(d.formats || []).every(x => plans[x])) { PX.toast(T('বেছে নেওয়া ধরনের জন্য অন্তত একটি মেয়াদের দাম দিন', 'Add at least one priced tenure for the chosen class type')); return; }
     const ye = PX.ytCheck(d.video); if (ye) { const e = f.querySelector('[data-yte]'); if (e) e.textContent = ye; PX.toast(ye); return; }
 
+    if (d.status === 'review' && PX.words) { const wn = PX.words(d.desc); if (wn < PX.DESC_MIN || wn > PX.DESC_MAX) { PX.toast(wn < PX.DESC_MIN ? T('কোর্সের বিবরণ কমপক্ষে ৫০ শব্দের হতে হবে (এখন ' + n(wn) + ')।', 'The course description needs at least 50 words (now ' + wn + ').') : T('কোর্সের বিবরণ সর্বোচ্চ ২৫০ শব্দের হতে পারে (এখন ' + n(wn) + ')।', 'The course description can have at most 250 words (now ' + wn + ').'), true); const ta = f.querySelector('#pf-desc'); if (ta) ta.focus(); return; } }
     const id = (f.dataset.id || '').trim();
     const version = id && editVer.id === id ? editVer.version : undefined;
     const op = d.status === 'review' ? 'submit' : 'save';
@@ -663,6 +665,7 @@
           : r.status === 409 ? T('এটি এর মধ্যে বদলে গেছে। পেজটি রিফ্রেশ করে আবার চেষ্টা করুন।', 'This changed in the meantime. Refresh the page and try again.')
           : r.status === 403 ? T('এই কাজের অনুমতি নেই।', 'You are not allowed to do this.')
           : r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.')
+          : c === 'BAD_DESC' ? T('কোর্সের বিবরণ ৫০ থেকে ২৫০ শব্দের মধ্যে হতে হবে।', 'The course description must be 50 to 250 words.')
           : r.status === 400 ? T('তথ্য ঠিকভাবে পূরণ করুন।', 'Please fill the form correctly.')
           : T('সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'), true);
         if (r.status === 409) { S.data = null; }

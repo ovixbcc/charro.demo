@@ -15,6 +15,14 @@
   const num = x => { const s = String(x); return lang === 'bn' ? s.replace(/\d/g, d => BNUM[d]) : s; };
   const money = x => '৳' + num(Math.round(x).toLocaleString('en-US'));
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  /* a course description may carry simple marks: **bold**, *italic* and lines starting with "- " (a bullet list).
+     The text is escaped FIRST, so nothing a teacher types can ever become HTML; only these three marks are turned into tags. */
+  const richInline = x => esc(x).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\*([^*\n]+)\*/g, '<i>$1</i>');
+  const rich = txt => { const out = []; let list = [], para = [];
+    const flush = () => { if (list.length) { out.push('<ul>' + list.map(i => '<li>' + i + '</li>').join('') + '</ul>'); list = []; } if (para.length) { out.push('<p>' + para.join('<br>') + '</p>'); para = []; } };
+    String(txt == null ? '' : txt).split(/\r?\n/).forEach(l => { const m = /^\s*[-•]\s+(.*)$/.exec(l); if (m) { if (para.length) flush(); list.push(richInline(m[1])); } else if (!l.trim()) flush(); else { if (list.length) flush(); para.push(richInline(l.trim())); } });
+    flush(); return out.join(''); };
+  const plain = txt => String(txt == null ? '' : txt).replace(/\*\*?/g, '').replace(/^\s*[-•]\s+/gm, '').replace(/\s+/g, ' ').trim();
   const MON = {
     bn: ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'],
     en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
@@ -682,7 +690,7 @@
     <div class="phead phead-c" style="--cc:${progColor(c.program)}"><div class="wrap">
       <nav class="crumbs"><a href="#home">${t('nav_home')}</a><span>/</span><a href="#courses">${t('nav_courses')}</a><span>/</span><span>${esc(L(prog.s))}</span></nav>
       <div class="tags tags-w">${fmtTag(c)}${kindTag(c)}${mediumTag(c)}<span class="tag">${esc(progName(c))}</span><span class="tag">${esc(subName(c))}</span><span class="tag">ID ${c.pid}</span></div>
-      <h1>${esc(L(c.title))}</h1><p class="phead-sub">${esc(L(c.short).slice(0, 150))}${L(c.short).length > 150 ? '…' : ''}</p>
+      <h1>${esc(L(c.title))}</h1><p class="phead-sub">${esc(plain(L(c.short)).slice(0, 150))}${plain(L(c.short)).length > 150 ? '…' : ''}</p>
       <ul class="meta meta-w"><li>${ic('calendar')}${t('starts')}: ${fdate(c.start)}</li><li>${ic('clock')}${num(c.weeks)} ${t('weeks')} · ${num(c.cpw)} ${t('cls_week')}</li><li>${ic('users')}${num(c.enrolled)} ${t('enrolled')}</li><li>${rate(c.rating)}<span>(${num(c.reviews)})</span></li></ul>
       <div class="cd-hero">
         <div class="cd-hero-v">${(c.video && ytId(c.video)) || c.thumb ? player(c.video, c.thumb, L(c.title)) : `<div class="video"><span class="vplay">${ic('play')}</span><div><b>${t('intro_video')}</b><small>${t('video_note')}</small></div></div>`}</div>
@@ -695,7 +703,7 @@
       <div class="cd-main">
         ${myNotices.length ? `<section class="blk cd-notices"><h2>${lang === 'bn' ? 'কোর্স নোটিশ' : 'Course notices'}</h2><div class="notices">${myNotices.map(no => `<div class="notice-item"><div class="notice-h"><b>${esc(no.title)}</b><small>${fdate(no.date)}</small></div><p>${esc(no.body)}</p></div>`).join('')}</div></section>` : ''}
         <section class="blk"><h2>${t('about_course')}</h2>
-          <p>${esc(L(c.short))} ${t(c.kind === 'crash' ? 'crash_about' : 'reg_about')}</p>
+          <div class="rich">${rich(L(c.short))}</div><p>${t(c.kind === 'crash' ? 'crash_about' : 'reg_about')}</p>
           <ul class="outs">${outcomes.map(o => `<li>${ic('check')}${t(o)}</li>`).join('')}</ul></section>
 
         <section class="blk"><h2>${t('content')}</h2>${(c.topics && c.topics.length)
@@ -1639,7 +1647,7 @@
     if (ev === 'drop' && e.dataTransfer) addFiles(z.dataset.dz, e.dataTransfer.files);
   }));
 
-  window.CH = { SLIDES: SLIDES_ALL, ytId, player, lang: () => lang, num, money, esc, L, fdate, byId, ic, avatar, rate, PCOLOR, planOptions, planLabel, firstOf, cyc, couponFor, rerender: () => render(true), t };
+  window.CH = { rich, plain, SLIDES: SLIDES_ALL, ytId, player, lang: () => lang, num, money, esc, L, fdate, byId, ic, avatar, rate, PCOLOR, planOptions, planLabel, firstOf, cyc, couponFor, rerender: () => render(true), t };
   /* the ছাত্র logo loading animation, shown while a new website page is drawn (same look as the first-load splash).
      It covers the moment the new page is being rendered, then fades out once the page has painted. Website pages only. */
   function bootSplashShow() {

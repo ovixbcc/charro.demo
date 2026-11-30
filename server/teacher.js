@@ -37,8 +37,12 @@ const ownRow = async (userId, id) => {
   return r[0];
 };
 
+/* a course sent for review needs a description of 50 to 250 words (formatting marks are not counted) */
+const descWords = t => String(t == null ? '' : t).replace(/\*\*?/g, '').replace(/^\s*[-•]\s+/gm, '').trim().split(/\s+/).filter(Boolean).length;
+const descOk = (raw, status) => { if (status !== 'review') return; const w = descWords(raw && raw.desc); if (w < 50 || w > 250) throw fail(400, 'BAD_DESC'); };
 const createOne = async (userId, raw, status) => {
   if (!OWN_STATUS.includes(status)) throw fail(400, 'BAD_STATUS');
+  descOk(raw, status);
   const data = Object.assign({}, raw, { tid: userId, status, date: K.todayDhaka(), liveId: undefined, reason: undefined });
   const v = check('course_requests', data);
   if (!v.ok) throw fail(400, 'BAD_DATA');
@@ -49,6 +53,7 @@ const createOne = async (userId, raw, status) => {
 
 const updateOne = async (userId, id, version, raw, status) => {
   if (!OWN_STATUS.includes(status)) throw fail(400, 'BAD_STATUS');
+  descOk(raw, status);
   if (typeof version !== 'number' || version <= 0) throw fail(400, 'BAD_BODY');
   const old = await ownRow(userId, id);
   if (old.version !== version) throw fail(409, 'CONFLICT');

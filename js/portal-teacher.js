@@ -130,12 +130,13 @@
     const cur = (c.formats && c.formats[0]) || 'group';
     const topicsText = (c.topics || []).map(x => x.t + (x.subs && x.subs.length ? ' : ' + x.subs.join(', ') : '')).join('\n');
     const fmt = f => `<div class="pf" data-f="${f}"${f === cur ? '' : ' hidden'}><h4 class="sub">${esc(L(ctype(f)))} — ${T('মূল্য', 'pricing')}</h4><p class="soft">${T('যে মেয়াদ চালু রাখতে চান তাতে টিক দিন। স্টুডেন্ট এনরোলের সময় এগুলো থেকে বেছে নেবে। “প্রথম পেমেন্ট” ঘরে প্রথম মাসের আলাদা দাম দিতে পারেন।', 'Tick the tenures to offer. Students choose at enrollment. Use “first payment” for a different first-period price.')}</p>${UI.tbl([T('চালু', 'On'), T('মেয়াদ', 'Tenure'), T('আসল দাম ৳', 'Actual ৳'), T('ছাড়ের দাম ৳', 'Discounted ৳'), T('প্রথম পেমেন্ট ৳ (ঐচ্ছিক)', 'First payment ৳ (optional)')], TEN.map(([m, lb]) => { const p = pl(f, m), k = `p_${f}_${m}`; return [`<input type="checkbox" name="${k}_on" ${p ? 'checked' : ''}>`, lb(), `<input type="number" min="0" name="${k}_a" value="${p ? p.actual : ''}">`, `<input type="number" min="0" name="${k}_d" value="${p ? p.disc : ''}">`, m ? `<input type="number" min="0" name="${k}_f" value="${p && p.first != null ? p.first : ''}">` : '—']; }))}</div>`;
-    /* a program/subject select with an extra "Other — type your own" entry; choosing it reveals a free-text box */
+    /* a program/subject select. There is no free-text "Other" box any more: the teacher picks from the list the admin
+       manages. A course saved earlier with its own typed name keeps it (shown as its own entry, carried in a hidden field). */
     const selOther = (name, label, opts, val, otherVal) => {
-      const list = opts.filter(x => x[0] !== 'other'), isOther = val === 'other';
+      const list = opts.filter(x => x[0] !== 'other'), keep = val === 'other';
       return `<div class="fld half"><label for="pf-${name}">${label}</label>
-        <select id="pf-${name}" name="${name}" data-pc="othersel" data-other="${name}_other">${list.map(x => `<option value="${x[0]}"${String(x[0]) === String(val) ? ' selected' : ''}>${esc(x[1])}</option>`).join('')}<option value="other"${isOther ? ' selected' : ''}>${T('অন্যান্য — নিজে লিখুন', 'Other — type your own')}</option></select></div>
-        <div class="fld half" id="pf-${name}_other-wrap"${isOther ? '' : ' hidden'}><label for="pf-${name}_other">${T('অন্যান্য — নাম লিখুন', 'Other — type the name')}</label><input id="pf-${name}_other" name="${name}_other" type="text" value="${esc(otherVal || '')}" maxlength="80" autocomplete="off"></div>`;
+        <select id="pf-${name}" name="${name}">${list.map(x => `<option value="${x[0]}"${String(x[0]) === String(val) ? ' selected' : ''}>${esc(x[1])}</option>`).join('')}${keep ? `<option value="other" selected>${esc(otherVal || T('অন্যান্য', 'Other'))}</option>` : ''}</select>
+        ${keep ? `<input type="hidden" name="${name}_other" value="${esc(otherVal || T('অন্যান্য', 'Other'))}">` : ''}</div>`;
     };
     return `<form data-pf="newcourse" data-id="${c.id || ''}" data-admin="${admin ? 1 : ''}" class="fgrid">
       ${admin ? UI.fi({ name: 'tid', label: T('টিচার', 'Teacher'), half: 1, req: 1, opts: TEACHERS.map(t => [t.id, t.n.bn]), val: c.tid }) : ''}
@@ -143,7 +144,7 @@
       ${UI.fi({ name: 'title', label: T('কোর্সের নাম', 'Course title'), req: 1, val: c.title, half: !admin })}
       ${selOther('program', T('প্রোগ্রাম', 'Program'), PROGRAMS.filter(p => !p.hidden || p.id === c.program).map(p => [p.id, L(p)]), c.program, c.programOther)}
       ${selOther('subject', T('বিষয়', 'Subject'), SUBJECTS.filter(s => !s.hidden || s.id === c.subject).map(s => [s.id, L(s)]), c.subject, c.subjectOther)}
-      ${UI.fi({ name: 'kind', label: T('ধরন', 'Kind'), half: 1, opts: [['regular', T('রেগুলার', 'Regular')], ['crash', T('ক্র্যাশ কোর্স', 'Crash course')]], val: c.kind })}
+      ${UI.fi({ name: 'kind', label: T('কোর্স ফোকাস', 'Course focus'), half: 1, opts: [['regular', T('রেগুলার', 'Regular')], ['crash', T('ক্র্যাশ কোর্স', 'Crash course')]], val: c.kind })}
       ${UI.fi({ name: 'medium', label: T('ভার্সন / মাধ্যম', 'Version / medium'), half: 1, opts: [['bangla', T('বাংলা ভার্সন', 'Bangla version')], ['english', T('ইংলিশ ভার্সন', 'English version')], ['em', T('ইংলিশ মিডিয়াম', 'English medium')]], val: c.medium || 'bangla' })}
       ${UI.fi({ name: 'weeks', label: T('মোট সপ্তাহ', 'Total weeks'), type: 'number', min: 1, half: 1, req: 1, val: c.weeks })}
       ${UI.fi({ name: 'cpw', label: T('সপ্তাহে ক্লাস', 'Classes / week'), type: 'number', min: 1, half: 1, req: 1, val: c.cpw })}
@@ -151,7 +152,10 @@
       ${UI.fi({ name: 'start', label: T('শুরুর তারিখ', 'Start date'), type: 'date', half: 1, val: c.start || '' })}
       ${UI.checks('days', Object.keys(DAYS).map(d => [d, L(DAYS[d])]), c.days, T('ক্লাসের দিন', 'Class days'))}
 
-      ${UI.fi({ name: 'desc', label: T('কোর্সের সংক্ষিপ্ত বিবরণ', 'Short description'), rows: 2, val: c.desc, hint: T('এক-দুই লাইনে কোর্সটি কী শেখায়। লম্বা করে লিখবেন না; বিস্তারিত নিচে টপিকে দিন।', 'One or two lines on what the course teaches. Keep it short; put the detail in the topics below.') })}
+      <div class="fld full"><label for="pf-desc">${T('কোর্সের বিবরণ', 'Course description')}<b class="rq"> *</b></label>
+        <div class="rt-bar"><button type="button" class="btn btn-o btn-sm" data-rt="b" title="${T('বোল্ড', 'Bold')}"><b>B</b></button><button type="button" class="btn btn-o btn-sm" data-rt="i" title="${T('ইটালিক', 'Italic')}"><i>I</i></button><button type="button" class="btn btn-o btn-sm" data-rt="ul" title="${T('বুলেট লিস্ট', 'Bullet list')}">• ${T('লিস্ট', 'List')}</button><small class="rt-wc" data-wc></small></div>
+        <textarea id="pf-desc" name="desc" rows="8" data-rtdesc placeholder="${T('কোর্সে কী শেখানো হবে, কাদের জন্য, কীভাবে ক্লাস হবে — ৫০ থেকে ২৫০ শব্দে লিখুন।', 'What the course teaches, who it is for, how classes run — in 50 to 250 words.')}">${esc(c.desc || '')}</textarea>
+        <small class="hint">${T('৫০ থেকে ২৫০ শব্দ। লেখা সিলেক্ট করে B (বোল্ড) বা I (ইটালিক) চাপুন; লিস্টের জন্য “• লিস্ট” চাপুন। বিস্তারিত সিলেবাস নিচে টপিকে দিন।', '50 to 250 words. Select text and press B (bold) or I (italic); press “• List” for a bullet list. Put the detailed syllabus in the topics below.')}</small></div>
       ${PX.ccBuilder(c.topics)}
       ${PX.thumbField(c.thumb, T('কোর্সের থাম্বনেল', 'Course thumbnail'))}
       ${PX.ytField(c.video, T('পরিচিতি ভিডিও (ইউটিউব লিংক)', 'Intro video (YouTube link)'))}
@@ -165,6 +169,20 @@
   PX.CHG.ctsel = el => { const f = el.form, v = el.value; f.querySelectorAll('#pf-blocks .pf').forEach(b => { b.hidden = b.dataset.f !== v; }); };
   /* "Other — type your own": show/hide the free-text box next to a program/subject select */
   PX.CHG.othersel = el => { const w = el.form.querySelector('#pf-' + el.dataset.other + '-wrap'); if (!w) return; const other = el.value === 'other'; w.hidden = !other; const inp = w.querySelector('input'); if (inp && !other) inp.value = ''; };
+  /* the description box: word counter + the three formatting buttons (they only add **, * or "- " marks to the text) */
+  PX.words = t => (window.CH && CH.plain ? CH.plain(t) : String(t || '').trim()).split(/\s+/).filter(Boolean).length;
+  PX.DESC_MIN = 50; PX.DESC_MAX = 250;
+  const wcPaint = ta => { const el = ta && ta.form && ta.form.querySelector('[data-wc]'); if (!el) return; const w = PX.words(ta.value), okw = w >= PX.DESC_MIN && w <= PX.DESC_MAX; el.textContent = n(w) + ' / ' + n(PX.DESC_MIN) + '–' + n(PX.DESC_MAX) + ' ' + T('শব্দ', 'words'); el.className = 'rt-wc ' + (okw ? 'ok' : 'bad'); };
+  document.addEventListener('input', e => { if (e.target && e.target.matches && e.target.matches('textarea[data-rtdesc]')) wcPaint(e.target); });
+  new MutationObserver(() => { const ta = document.querySelector('textarea[data-rtdesc]'); if (ta && !ta.dataset.wcOn) { ta.dataset.wcOn = '1'; wcPaint(ta); } }).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-rt]'); if (!b) return; e.preventDefault();
+    const ta = b.closest('.fld').querySelector('textarea'); if (!ta) return;
+    const v = ta.value, a0 = ta.selectionStart || 0, z = ta.selectionEnd || 0, sel = v.slice(a0, z), k = b.dataset.rt; let ins;
+    if (k === 'ul') ins = (a0 > 0 && v[a0 - 1] !== '\n' ? '\n' : '') + (sel || T('লিস্টের লাইন', 'List item')).split('\n').map(l => '- ' + l.replace(/^\s*[-•]\s+/, '')).join('\n') + '\n';
+    else { const m = k === 'b' ? '**' : '*'; ins = m + (sel || (k === 'b' ? T('বোল্ড লেখা', 'bold text') : T('ইটালিক লেখা', 'italic text'))) + m; }
+    ta.value = v.slice(0, a0) + ins + v.slice(z); ta.focus(); try { ta.setSelectionRange(a0 + ins.length, a0 + ins.length); } catch (x) {} wcPaint(ta);
+  });
   PX.buildPlans = d => {
     const out = {};
     CTYPES.map(x => x.id).forEach(f => {
