@@ -64,3 +64,18 @@ update storage.buckets
 --    breaks. (The site's own private bucket is "form-files" and is unaffected.)
 drop policy if exists "media own upload" on storage.objects;
 drop policy if exists "media own delete" on storage.objects;
+
+-- 6) A student's class review now waits for an admin to approve it before it is shown anywhere public
+--    (the teacher's profile, the course page and the home-page carousel). Everything already written counts
+--    as "pending", so nothing appears on the site until an admin says so.
+alter table public.session_reviews
+  add column if not exists review_status text not null default 'pending';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'session_reviews_review_status_check') then
+    alter table public.session_reviews
+      add constraint session_reviews_review_status_check
+      check (review_status in ('pending', 'approved', 'rejected'));
+  end if;
+end $$;
+create index if not exists session_reviews_status_idx on public.session_reviews (review_status, created_at desc);

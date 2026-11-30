@@ -76,6 +76,29 @@ module.exports = async (req, res) => {
       if (rows === null) return fail(503, 'DB_ERROR');
       return res.status(200).json({ ok: true, policies: rows.map(r => r.data).filter(p => p && !p.removed && Array.isArray(p.aud) && p.aud.includes('teacher')).map(p => ({ title: p.title || '', body: p.body || '', date: p.date || '' })) });
     }
+    /* An ADMIN moderating class reviews: every review, newest first, filtered by its approval state.
+       A teacher asking for view=reviews keeps the old behaviour below (their own courses only, no names). */
+    if (view === 'reviews' && isAdmin && !(req.query && req.query.course_id)) {
+      const want = ['pending', 'approved', 'rejected'].includes(str(req.query && req.query.status, 10)) ? str(req.query.status, 10) : 'pending';
+      let rv = await SB.rest('session_reviews?review_status=eq.' + want + '&select=id,session_id,student_id,rating,text,created_at,review_status&order=created_at.desc&limit=200');
+      if (rv === null) return res.status(200).json({ ok: true, rows: [], needsSql: true });   /* the column is not there yet */
+      if (!rv.length) return res.status(200).json({ ok: true, rows: [] });
+      const sids = [...new Set(rv.map(r => r.session_id))].slice(0, 200);
+      const ss = await SB.rest('class_sessions?id=in.(' + sids.map(enc).join(',') + ')&select=id,course_id,date');
+      const byS = {}; (Array.isArray(ss) ? ss : []).forEach(x => { byS[x.id] = x; });
+      const cr = await SB.rest('admin_records?collection=eq.courses&deleted_at=is.null&select=id,data');
+      const byC = {}; (Array.isArray(cr) ? cr : []).forEach(x => { byC[x.id] = x.data || {}; });
+      const uids = [...new Set(rv.map(r => r.student_id))].slice(0, 200);
+      const names = {}, tnames = {};
+      if (uids.length) { const pr = await SB.rest('profiles?id=in.(' + uids.map(enc).join(',') + ')&select=id,full_name'); (Array.isArray(pr) ? pr : []).forEach(x => { names[x.id] = x.full_name || ''; }); }
+      const tids = [...new Set(Object.values(byC).map(c => c.teacher).filter(Boolean))].slice(0, 200);
+      if (tids.length) { const tp = await SB.rest('profiles?id=in.(' + tids.map(enc).join(',') + ')&select=id,full_name'); (Array.isArray(tp) ? tp : []).forEach(x => { tnames[x.id] = x.full_name || ''; }); }
+      const ttl = t => (t && typeof t === 'object') ? (t.en || t.bn || '') : String(t || '');
+      return res.status(200).json({ ok: true, rows: rv.map(r => { const sx = byS[r.session_id] || {}, c = byC[sx.course_id] || {};
+        return { id: r.id, rating: r.rating, text: r.text || '', at: r.created_at, status: r.review_status,
+          student: names[r.student_id] || '', course_id: sx.course_id || '', course: ttl(c.title) || sx.course_id || '',
+          teacher: tnames[c.teacher] || '', date: sx.date || '' }; }) });
+    }
     if (view === 'students' || view === 'reviews') {
       const one = str(req.query && req.query.course_id, 61);
       if (one && (!CID.test(one) || !(await mayTouch(one)))) return fail(403, 'FORBIDDEN');
@@ -119,10 +142,20 @@ module.exports = async (req, res) => {
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
   const op = b && b.op;
-  if (!['create', 'update', 'cancel', 'delete', 'generate', 'zoomcfg', 'setlink'].includes(op)) return fail(400, 'BAD_BODY');
+  if (!['create', 'update', 'cancel', 'delete', 'generate', 'zoomcfg', 'setlink', 'reviewdecide'].includes(op)) return fail(400, 'BAD_BODY');
 
   /* One class link per course: the teacher (or an admin) gives the link once and every class from today onward uses it.
      Saving again replaces it. The classes themselves come from the course's start date, weekdays and time. */
+  /* an admin approves or rejects one class review; only an approved one is ever shown in public */
+  if (op === 'reviewdecide') {
+    if (!isAdmin) return fail(403, 'FORBIDDEN');
+    const id = str(b && b.id, 40), decision = b && b.decision;
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return fail(400, 'BAD_ID');
+    if (!['approved', 'rejected', 'pending'].includes(decision)) return fail(400, 'BAD_BODY');
+    const okw = await SB.patchRows('session_reviews?id=eq.' + enc(id), { review_status: decision });
+    if (okw !== true) return fail(503, 'DB_ERROR');
+    return res.status(200).json({ ok: true, id, status: decision });
+  }
   if (op === 'setlink') {
     const cid = str(b.course_id, 61);
     if (!CID.test(cid)) return fail(400, 'BAD_COURSE');

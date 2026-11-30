@@ -314,6 +314,18 @@
   }
   /* The mobile number is mandatory, so this prompt comes back on every page until it is filled in — it is the gate
      that keeps the portal, checkout and the teacher application closed for an account without a phone number. */
+  /* Someone who pressed "Log in with Google" on the teacher page came to apply. Once they are back and signed in,
+     scroll them to the application form instead of leaving them at the top. The flag is set in js/supabase-auth.js
+     and used once; while the mandatory phone pop-up is still open the flag is kept, so the scroll happens after. */
+  function goToApplyForm() {
+    try {
+      if (localStorage.getItem('chaatro_goform') !== '1') return;
+      if (route().name !== 'become-teacher' || !authUser()) return;
+      const m = $('#modal'); if (m && m.classList.contains('m-lock')) return;   /* phone gate still open: wait */
+      localStorage.removeItem('chaatro_goform');
+      setTimeout(() => { const c = $('#apply'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120);
+    } catch (e) {}
+  }
   function maybeProfilePrompt() {
     if (!window.CHAUTH) return;
     if (!CHAUTH.user) { profileShown = false; closeModal(true); return; }
@@ -558,7 +570,7 @@
 
     ${none ? '' : sec('sec-soft', sechead(t('brt_t'), t('brt_d'), `<a class="btn btn-o" href="#teachers">${t('all_teachers')}${ic('arrow')}</a>`), scroller(pubTeachers().map(x => `<div class="scr-i scr-t1">${teacherCard(x)}</div>`).join(''), 'teachers'))}
 
-    ${!REVIEWS.length ? '' : sec('', sechead(t('rev_t'), t('rev_d')), scroller(REVIEWS.map(r => `<div class="scr-i scr-r">${reviewCard(r)}</div>`).join(''), 'reviews'))}
+    ${!REVIEWS.length ? '' : sec('', sechead(t('rev_t'), t('rev_d')), scroller(REVIEWS.slice(0, 10).map(r => `<div class="scr-i scr-r">${reviewCard(r)}</div>`).join(''), 'reviews'))}
 
 
     ${BUNDLES.some(b => b.active && bundleCourses(b).length > 1) ? sec('sec-soft', sechead(t('bd_t'), t('bd_d'), `<a class="btn btn-o" href="#bundles">${t('bd_all')}${ic('arrow')}</a>`), `<div class="grid grid-c">${BUNDLES.filter(b => b.active && bundleCourses(b).length > 1).map(bundleCard).join('')}</div>`) : ''}
@@ -1505,6 +1517,7 @@
     mpSync();
     if (!keep) window.scrollTo(0, 0);
     maybeProfilePrompt();   /* the mandatory name + mobile-number gate, on every page */
+    goToApplyForm();        /* just signed in to apply as a teacher: land on the form, not the top of the page */
   }
 
   /* carousel */

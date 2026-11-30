@@ -35,8 +35,10 @@ const blogs = async () => (await records('blog_posts')).filter(p => p && p.statu
    written comment and 4 or 5 stars are shown, newest first. Nothing identifying is sent: the student appears by
    first name only, never their full name, e-mail, phone or account id. */
 const publicReviews = async (limit) => {
-  const take = Math.min(20, Math.max(1, limit || 10));
-  const rv = await SB.rest('session_reviews?rating=gte.4&text=not.is.null&select=session_id,student_id,rating,text,created_at&order=created_at.desc&limit=120');
+  const take = Math.min(80, Math.max(1, limit || 60));
+  /* only what an admin has approved is ever shown in public. If the review_status column is not there yet
+     (the SQL has not been run), nothing is shown — an unapproved review must never slip out. */
+  const rv = await SB.rest('session_reviews?review_status=eq.approved&text=not.is.null&select=session_id,student_id,rating,text,created_at&order=created_at.desc&limit=200');
   if (!Array.isArray(rv) || !rv.length) return [];
   const withText = rv.filter(r => String(r.text || '').trim().length > 2);
   if (!withText.length) return [];
