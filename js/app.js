@@ -264,10 +264,10 @@
   /* checkout: prefill name/email for logged-in users (never overwrites what the user already typed) */
   function prefillAuth() {
     const u = authUser(); if (!u) return;
-    [['en_name', u.name], ['en_email', u.email], ['c_name', u.name]].forEach(([n, v]) => { $$(`#app [name="${n}"], #modal [name="${n}"]`).forEach(el => { if (v && !el.value) el.value = v; }); });
+    [['en_name', u.name], ['en_email', u.email], ['c_name', u.name], ['fullName', u.name]].forEach(([n, v]) => { $$(`#app [name="${n}"], #modal [name="${n}"]`).forEach(el => { if (v && !el.value) el.value = v; }); });
     if (u.phone) {
       const sp = splitPhone(u.phone);
-      ['en_phone', 'c_phone'].forEach(n => { $$(`#app [name="${n}"], #modal [name="${n}"]`).forEach(inp => {
+      ['en_phone', 'c_phone', 'phone'].forEach(n => { $$(`#app [name="${n}"], #modal [name="${n}"]`).forEach(inp => {
         if (inp.value) return;
         inp.value = sp ? sp.local : u.phone;
         const sel = inp.form && inp.form.elements[n + '_cc']; if (sel && sp) sel.value = sp.iso;
@@ -878,6 +878,23 @@
     return `<div class="fld ${o.half ? 'half' : ''}"><label for="${o.name}">${o.label}${o.req ? '<b class="rq" aria-hidden="true"> *</b>' : ''}</label>
       <select id="${o.name}" name="${o.name}" ${o.req ? 'required' : ''} aria-describedby="e-${o.name}">${o.opts.map(x => `<option value="${x[0]}">${esc(x[1])}</option>`).join('')}</select><small class="err" id="e-${o.name}" role="alert"></small></div>`;
   }
+  /* A dropdown the applicant opens to tick several options (levels, subjects): a long list stays compact, and the
+     summary line shows what is chosen. The values are ordinary checkboxes, so reading the form does not change. */
+  function pickFld(name, items, label, req, hint) {
+    return `<div class="fld mpick" data-mp="${name}"><span class="lbl">${label}${req ? '<b class="rq" aria-hidden="true"> *</b>' : ''}</span>
+      <details class="mp"><summary class="mp-sum"><span data-mp-txt>${t('mp_none')}</span>${ic('arrow')}</summary>
+        <div class="mp-pop">${items.map(x => `<label class="ck"><input type="checkbox" name="${name}" value="${esc(x[0])}"><span>${esc(x[1])}</span></label>`).join('')}</div>
+      </details>${hint ? `<small class="hint">${hint}</small>` : ''}<small class="err" id="e-${name}" role="alert"></small></div>`;
+  }
+  /* keep every dropdown's summary line in step with its ticked boxes */
+  function mpSync(root) {
+    $$('.mpick', root || document).forEach(w => {
+      const picked = $$('input[type=checkbox]:checked', w).map(i => i.nextElementSibling ? i.nextElementSibling.textContent : '');
+      const out = w.querySelector('[data-mp-txt]'); if (!out) return;
+      out.textContent = !picked.length ? t('mp_none') : picked.length <= 2 ? picked.join(', ') : picked.slice(0, 2).join(', ') + ' +' + num(picked.length - 2);
+      w.classList.toggle('mp-on', !!picked.length);
+    });
+  }
   function checks(name, items, label, req) {
     return `<fieldset class="fld cks" id="${name}"><legend>${label}${req ? '<b class="rq" aria-hidden="true"> *</b>' : ''}</legend><div class="ck-g">${items.map(x => `<label class="ck"><input type="checkbox" name="${name}" value="${x[0]}"><span>${esc(x[1])}</span></label>`).join('')}</div><small class="err" id="e-${name}" role="alert"></small></fieldset>`;
   }
@@ -915,6 +932,8 @@
   const subjOn = () => SUBJECTS.filter(s => !s.hidden);   /* a subject the admin hid is not offered anywhere */
   const SUBJ_OPTS = () => subjOn().map(s => [s.id, L(s)]);
   const PROG_OPTS = () => PROGRAMS.filter(p => !p.hidden).map(p => [p.id, L(p.s)]);
+  const VERSIONS = [['bangla', 'বাংলা ভার্সন', 'Bangla Version'], ['english', 'ইংলিশ ভার্সন', 'English Version'], ['medium', 'ইংলিশ মিডিয়াম', 'English Medium']];
+  const VERSION_OPTS = () => VERSIONS.map(v => [v[0], lang === 'bn' ? v[1] : v[2]]);
   const DIST = ['ঢাকা', 'চট্টগ্রাম', 'রাজশাহী', 'খুলনা', 'বরিশাল', 'সিলেট', 'রংপুর', 'ময়মনসিংহ', 'কুমিল্লা', 'অন্য জেলা'];
   const DIST_EN = ['Dhaka', 'Chattogram', 'Rajshahi', 'Khulna', 'Barishal', 'Sylhet', 'Rangpur', 'Mymensingh', 'Cumilla', 'Other district'];
 
@@ -945,15 +964,17 @@
       <div class="bt-form" id="bt-form-wrap">${authUser() ? `<form data-form="teacher" novalidate>${HP}
         <h3 class="fs-t">${t('fs_personal')}</h3>
         <div class="row">${fld({ name: 'fullName', label: t('f_name'), req: true, half: true, auto: 'name' })}${phoneFld({ name: 'phone', label: t('f_phone'), req: true, half: true })}</div>
-        <div class="row">${fld({ name: 'email', label: t('f_email'), req: true, half: true, type: 'email', auto: 'email' })}${selFld({ name: 'district', label: t('f_district'), req: true, half: true, opts: [['', t('choose')]].concat(DIST.map((d, i) => [d, lang === 'bn' ? d : DIST_EN[i]])) })}</div>
+        <div class="row"><div class="fld half"><span class="lbl">${t('f_email')}</span><p class="lockv">${esc((authUser() || {}).email || '')} <small>${lang === 'bn' ? '(আপনার অ্যাকাউন্টের ইমেইল — বদলানো যায় না)' : '(your account e-mail — cannot be changed)'}</small></p><input type="hidden" name="email" value="${esc((authUser() || {}).email || '')}"></div>${selFld({ name: 'district', label: t('f_district'), req: true, half: true, opts: [['', t('choose')]].concat(DIST.map((d, i) => [d, lang === 'bn' ? d : DIST_EN[i]])) })}</div>
 
         <h3 class="fs-t">${t('fs_edu')}</h3>
         <div class="row">${instFld()}${fld({ name: 'dept', label: t('f_dept'), req: true, half: true })}</div>
         <div class="row">${selFld({ name: 'status', label: t('f_status'), req: true, half: true, opts: [['', t('choose')], ['student', t('st_student')], ['faculty', t('st_faculty')], ['grad', t('st_grad')]] })}${fld({ name: 'year', label: t('f_year'), half: true, ph: t('f_year_ph') })}</div>
 
         <h3 class="fs-t">${t('fs_teach')}</h3>
-        ${checks('subjects', SUBJ_OPTS(), t('f_subjects'), true)}
-        ${checks('programs', PROG_OPTS(), t('f_programs'), false)}
+        ${checks('versions', VERSION_OPTS(), t('f_versions'), true)}
+        ${pickFld('programs', PROG_OPTS(), t('f_programs'), true, t('f_programs_h'))}
+        ${pickFld('subjects', SUBJ_OPTS(), t('f_subjects'), true, t('f_subjects_h'))}
+        <div id="subjOther-wrap" hidden>${fld({ name: 'subjectsOther', label: t('f_subj_other'), ph: t('f_subj_other_ph') })}</div>
         ${checks('formats', CTYPES.filter(x => x.on).map(x => [x.id, L(x)]), t('f_formats'), false)}
         <div class="row">${fld({ name: 'exp', label: t('f_exp') + (lang === 'bn' ? ' (কত বছর)' : ' (years)'), half: true, type: 'number', ph: lang === 'bn' ? 'যেমন ২ (নতুন হলে ০)' : 'e.g. 2 (0 if new)', hint: lang === 'bn' ? 'সংখ্যায় লিখুন' : 'Type the number of years' })}${fld({ name: 'video', label: t('f_video'), half: true, type: 'url', ph: 'https://youtube.com/…', hint: t('f_video_h') })}</div>
         ${areaFld({ name: 'bio', label: t('f_bio'), req: true, ph: t('f_bio_ph'), rows: 4 })}
@@ -998,9 +1019,12 @@
     const errs = {};
     if (v('fullName').length < 3) errs.fullName = t('e_req');
     if (!readPhone(form, 'phone').ok) errs.phone = t('e_phone');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('email'))) errs.email = t('e_email');
     ['district', 'institution', 'dept', 'status'].forEach(n => { if (!v(n)) errs[n] = t('e_req'); });
+    if (!$$('input[name=versions]:checked', form).length) errs.versions = t('e_versions');
+    if (!$$('input[name=programs]:checked', form).length) errs.programs = t('e_programs');
     if (!$$('input[name=subjects]:checked', form).length) errs.subjects = t('e_subj');
+    /* "Other" is only a real answer once it is written out */
+    if ($$('input[name=subjects]:checked', form).some(x => x.value === 'other') && !v('subjectsOther')) errs.subjectsOther = t('e_req');
     if (v('bio').length < 30) errs.bio = t('e_bio');
     if (v('video') && !/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(v('video'))) errs.video = t('e_video');
     if (!UP.cv.length) errs.cv = t('e_file');
@@ -1013,7 +1037,7 @@
     const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
     const vals = n => $$('input[name=' + n + ']:checked', form).map(x => x.value);
     const files = ['cv', 'idDoc', 'certs', 'photo'].reduce((a, k) => a.concat(UP[k].filter(f => f.file).map(f => ({ key: k, file: f.file }))), []);
-    const sent = await sendForm('teacher', { fullName: v('fullName'), phone: readPhone(form, 'phone').value || v('phone'), email: v('email'), district: v('district'), institution: v('institution'), dept: v('dept'), status: v('status'), year: v('year'), subjects: vals('subjects'), programs: vals('programs'), formats: vals('formats'), experience_years: v('exp'), video: v('video'), bio: v('bio'), referral: v('referral'), website: v('website') }, files);
+    const sent = await sendForm('teacher', { fullName: v('fullName'), phone: readPhone(form, 'phone').value || v('phone'), email: v('email'), district: v('district'), institution: v('institution'), dept: v('dept'), status: v('status'), year: v('year'), subjects: vals('subjects'), programs: vals('programs'), formats: vals('formats'), versions: vals('versions'), subjectsOther: v('subjectsOther'), experience_years: v('exp'), video: v('video'), bio: v('bio'), referral: v('referral'), website: v('website') }, files);
     if (!sent.ok) { btn.disabled = false; const e = $('#e-agree'); if (e) { e.textContent = sent.msg; e.scrollIntoView({ block: 'center' }); } return; }
     const id = sent.ref;
     const subs = $$('input[name=subjects]:checked', form).map(x => L(byId(SUBJECTS, x.value))).join(', ');
@@ -1415,6 +1439,7 @@
     if (r.name === 'home') startSlides();
     if (snap) restore(snap);
     prefillAuth();
+    mpSync();
     if (!keep) window.scrollTo(0, 0);
     maybeProfilePrompt();   /* the mandatory name + mobile-number gate, on every page */
   }
@@ -1519,6 +1544,12 @@
       const pn = $('#pay-note'); if (pn) pn.innerHTML = payNote(); const ep = $('#e-pay'); if (ep) ep.textContent = ''; return;
     }
     if (e.target.type === 'radio' && e.target.closest('.m-box')) { $$('.m-box .opt').forEach(o => o.classList.toggle('on', o.contains(e.target) && e.target.checked)); }
+    /* the pick-dropdowns: keep the summary line current, and ask for the subject name when "Other" is ticked */
+    if (e.target.type === 'checkbox' && e.target.closest('.mpick')) mpSync(e.target.closest('form') || document);
+    if (e.target.type === 'checkbox' && e.target.name === 'subjects') {
+      const w = document.getElementById('subjOther-wrap');
+      if (w) w.hidden = !$$('input[name=subjects]:checked', e.target.form || document).some(x => x.value === 'other');
+    }
   };
   document.addEventListener('input', onFilter);
   document.addEventListener('change', onFilter);

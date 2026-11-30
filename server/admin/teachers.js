@@ -67,7 +67,7 @@ module.exports = async (req, res) => {
   const accOf = a => { const p = acc.find(x => x.id === a.user_id); return p ? { email: p.email || '', role: p.role } : null; };
   res.status(200).json({
     ok: true, page, size,
-    applications: { total: apps.total, rows: apps.rows.map(a => ({ account: accOf(a), id: a.id, ref: a.ref, name: a.full_name, phone: a.phone, email: a.email, district: a.district, institution: a.institution, dept: a.dept, status: a.status, year: a.year, subjects: a.subjects || [], programs: a.programs || [], formats: a.formats || [], experience: a.experience_years, video: a.video_url, bio: a.bio, referral: a.referral, review: a.review_status, at: a.created_at, files: (a.files || []).map(f => ({ key: f.key, name: f.name, size: f.size, path: f.path })) })) },
+    applications: { total: apps.total, rows: apps.rows.map(a => ({ account: accOf(a), id: a.id, ref: a.ref, name: a.full_name, phone: a.phone, email: a.email, district: a.district, institution: a.institution, dept: a.dept, status: a.status, year: a.year, subjects: a.subjects || [], programs: a.programs || [], formats: a.formats || [], versions: a.versions || [], subjectsOther: a.subjects_other || '', experience: a.experience_years, video: a.video_url, bio: a.bio, referral: a.referral, review: a.review_status, at: a.created_at, files: (a.files || []).map(f => ({ key: f.key, name: f.name, size: f.size, path: f.path })) })) },
     teachers: { total: tch.total, rows: tch.rows.map(t => ({ id: t.id, name: t.full_name || '', email: t.email || '', joined: t.created_at })) },
   });
 };

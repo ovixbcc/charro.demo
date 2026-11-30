@@ -175,7 +175,11 @@
     const u = A.user || {};
     const prev = p.video && window.CH && CH.ytId(p.video) ? `<div class="ytp" style="margin:.4rem 0">${CH.player(p.video, '', '')}</div>` : '';
     const joined = u.joined ? fd(String(u.joined).slice(0, 10)) : '';
-    const lst = a => (Array.isArray(a) && a.length ? esc(a.join(', ')) : '');
+    /* show readable names, not the stored ids */
+    const nameIn = (arr, id) => { try { const x = (arr || []).find(y => y.id === id); return x ? (bn() ? x.bn : x.en) : id; } catch (e) { return id; } };
+    const VRS = { bangla: ['বাংলা ভার্সন', 'Bangla Version'], english: ['ইংলিশ ভার্সন', 'English Version'], medium: ['ইংলিশ মিডিয়াম', 'English Medium'] };
+    const lst = (a, src) => (Array.isArray(a) && a.length ? esc(a.map(x => (src ? nameIn(src, x) : x)).join(', ')) : '');
+    const vlist = a => (Array.isArray(a) && a.length ? esc(a.map(k => (VRS[k] ? T(VRS[k][0], VRS[k][1]) : k)).join(', ')) : '');
 
     const account = UI.card(T('আমার প্রোফাইল', 'My profile'),
       `<dl class="adm-kv">${kv(T('নাম', 'Name'), esc(u.name || ''))}`
@@ -190,8 +194,9 @@
       + kv(T('বিভাগ', 'Department'), esc(p.dept || ''))
       + kv(T('বর্ষ / অবস্থা', 'Year / status'), esc([p.year, p.status].filter(Boolean).join(' · ')))
       + kv(T('জেলা', 'District'), esc(p.district || ''))
-      + kv(T('বিষয়', 'Subjects'), lst(p.subjects))
-      + kv(T('প্রোগ্রাম', 'Programs'), lst(p.programs))
+      + kv(T('ভার্সন', 'Version'), vlist(p.versions))
+      + kv(T('বিষয়', 'Subjects'), lst(p.subjects, typeof SUBJECTS !== 'undefined' ? SUBJECTS : null) + (p.subjectsOther ? ' · ' + esc(p.subjectsOther) : ''))
+      + kv(T('শ্রেণি / প্রোগ্রাম', 'Classes / programs'), lst(p.programs, typeof PROGRAMS !== 'undefined' ? PROGRAMS : null))
       + kv(T('অভিজ্ঞতা', 'Experience'), p.experience == null ? '' : n(p.experience) + ' ' + T('বছর', 'years'))
       + (p.ref ? kv(T('আবেদন নম্বর', 'Application ref'), esc(p.ref)) : '')
       + `</dl><p class="mute">${T('এই তথ্যগুলো দেখে অ্যাডমিন আপনার আবেদন অনুমোদন করেছে, তাই এখান থেকে বদলানো যায় না। পরিবর্তন দরকার হলে সাপোর্টে জানান।', 'The admin approved your application on these details, so they cannot be changed here. Contact Support if something needs to change.')}</p>`);
