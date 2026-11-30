@@ -94,10 +94,15 @@ const deleteOne = async (userId, id, version) => {
 /* the teacher's own public profile bits (intro video + bio), kept on their approved teacher_applications row */
 const YT = /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i;
 const myProfile = async userId => {
-  const r = await SB.rest('teacher_applications?user_id=eq.' + userId + '&review_status=eq.approved&select=video_url,bio,created_at&order=created_at.desc&limit=1');
+  const r = await SB.rest('teacher_applications?user_id=eq.' + userId + '&review_status=eq.approved&select=video_url,bio,created_at,institution,dept,year,district,status,subjects,programs,formats,experience_years,ref&order=created_at.desc&limit=1');
   if (r === null) throw fail(503, 'DB_ERROR');
   const a = r[0] || {};
-  return { video: a.video_url || '', bio: a.bio || '' };
+  /* the facts below come from the approved application: shown on the profile page, read-only (changing them would
+     undo what the admin actually approved — a teacher asks Support instead). */
+  return { video: a.video_url || '', bio: a.bio || '',
+    institution: a.institution || '', dept: a.dept || '', year: a.year || '', district: a.district || '', status: a.status || '',
+    subjects: Array.isArray(a.subjects) ? a.subjects : [], programs: Array.isArray(a.programs) ? a.programs : [], formats: Array.isArray(a.formats) ? a.formats : [],
+    experience: a.experience_years == null ? null : Number(a.experience_years), ref: a.ref || '', appliedAt: a.created_at || '' };
 };
 const updateProfile = async (userId, d) => {
   const video = typeof d.video === 'string' ? d.video.trim().slice(0, 300) : '';

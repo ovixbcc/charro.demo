@@ -164,13 +164,52 @@
     return UI.card(T('কোর্স সম্পাদনা', 'Edit course'), PX.courseForm(c.data, false));
   };
 
+  /* the teacher's profile page. Everything on file is shown. Name, phone, bio and intro video are editable;
+     the e-mail (Google account) and the facts the admin approved the application on — institution, department,
+     year, district, subjects, experience — are read-only here. */
+  let profEdit = false;
+  const kv = (label, val, note) => `<div><dt>${label}</dt><dd>${val || '—'}${note ? ` <small class="mute">${note}</small>` : ''}</dd></div>`;
   const profileView = () => {
     const r = need(); if (r.html) return r.html;
     const p = r.d.profile || { video: '', bio: '' };
+    const u = A.user || {};
     const prev = p.video && window.CH && CH.ytId(p.video) ? `<div class="ytp" style="margin:.4rem 0">${CH.player(p.video, '', '')}</div>` : '';
-    return UI.card(T('আমার প্রোফাইল', 'My profile'), `<dl class="adm-kv"><div><dt>${T('নাম', 'Name')}</dt><dd>${esc(A.user.name || '—')}</dd></div><div><dt>${T('ইমেইল', 'Email')}</dt><dd>${esc(A.user.email || '—')}</dd></div><div><dt>${T('ভূমিকা', 'Role')}</dt><dd>${T('টিচার (অ্যাডমিন অনুমোদিত)', 'Teacher (admin approved)')}</dd></div></dl><p class="mute">${T('নাম ও ইমেইল আপনার Google অ্যাকাউন্ট থেকে আসে।', 'Name and e-mail come from your Google account.')}</p>`)
-      + UI.card(T('পরিচিতি ভিডিও ও বায়ো (পাবলিক প্রোফাইলে দেখায়)', 'Intro video & bio (shown on your public profile)'),
-        `<form data-tlp="1">${prev}${UI.fi({ name: 'video', label: T('ইউটিউব ভিডিও লিংক', 'YouTube video link'), val: p.video, ph: 'https://youtu.be/…' })}${UI.fi({ name: 'bio', label: T('পরিচিতি (বায়ো)', 'About you (bio)'), rows: 4, val: p.bio })}<div class="fld"><small class="err" data-tlpe role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('সংরক্ষণ', 'Save')}</button></div></form>`);
+    const joined = u.joined ? fd(String(u.joined).slice(0, 10)) : '';
+    const lst = a => (Array.isArray(a) && a.length ? esc(a.join(', ')) : '');
+
+    const account = UI.card(T('আমার প্রোফাইল', 'My profile'),
+      `<dl class="adm-kv">${kv(T('নাম', 'Name'), esc(u.name || ''))}`
+      + kv(T('ইমেইল', 'Email'), esc(u.email || ''), T('(পরিবর্তন করা যায় না)', '(cannot be changed)'))
+      + kv(T('মোবাইল নম্বর', 'Mobile number'), u.phone ? esc(u.phone) : `<b class="err">${T('দেওয়া হয়নি', 'Not provided')}</b>`)
+      + kv(T('ভূমিকা', 'Role'), T('টিচার (অ্যাডমিন অনুমোদিত)', 'Teacher (admin approved)'))
+      + (joined ? kv(T('যোগদান', 'Joined'), joined) : '')
+      + `</dl>${profEdit ? '' : `<div class="fld"><button class="btn btn-p btn-sm" type="button" data-tlped="1">${T('এডিট করুন', 'Edit')}</button></div>`}`);
+
+    const verified = UI.card(T('যাচাই করা তথ্য (অনুমোদিত আবেদন থেকে)', 'Verified details (from your approved application)'),
+      `<dl class="adm-kv">${kv(T('প্রতিষ্ঠান', 'Institution'), esc(p.institution || ''))}`
+      + kv(T('বিভাগ', 'Department'), esc(p.dept || ''))
+      + kv(T('বর্ষ / অবস্থা', 'Year / status'), esc([p.year, p.status].filter(Boolean).join(' · ')))
+      + kv(T('জেলা', 'District'), esc(p.district || ''))
+      + kv(T('বিষয়', 'Subjects'), lst(p.subjects))
+      + kv(T('প্রোগ্রাম', 'Programs'), lst(p.programs))
+      + kv(T('অভিজ্ঞতা', 'Experience'), p.experience == null ? '' : n(p.experience) + ' ' + T('বছর', 'years'))
+      + (p.ref ? kv(T('আবেদন নম্বর', 'Application ref'), esc(p.ref)) : '')
+      + `</dl><p class="mute">${T('এই তথ্যগুলো দেখে অ্যাডমিন আপনার আবেদন অনুমোদন করেছে, তাই এখান থেকে বদলানো যায় না। পরিবর্তন দরকার হলে সাপোর্টে জানান।', 'The admin approved your application on these details, so they cannot be changed here. Contact Support if something needs to change.')}</p>`);
+
+    if (!profEdit) {
+      return account + verified
+        + UI.card(T('পরিচিতি ভিডিও ও বায়ো (পাবলিক প্রোফাইলে দেখায়)', 'Intro video & bio (shown on your public profile)'),
+          prev + `<dl class="adm-kv">${kv(T('ইউটিউব ভিডিও লিংক', 'YouTube video link'), esc(p.video || ''))}${kv(T('পরিচিতি (বায়ো)', 'About you (bio)'), p.bio ? `<span style="white-space:pre-wrap">${esc(p.bio)}</span>` : '')}</dl>`);
+    }
+    return account
+      + UI.card(T('প্রোফাইল এডিট', 'Edit profile'),
+        `<form data-tlp="1" class="fgrid">${prev}`
+        + UI.fi({ name: 'name', label: T('নাম', 'Name'), half: 1, val: u.name || '' })
+        + UI.fi({ name: 'phone', label: T('মোবাইল নম্বর', 'Mobile number'), half: 1, val: u.phone || '', ph: '01XXXXXXXXX' })
+        + UI.fi({ name: 'video', label: T('ইউটিউব ভিডিও লিংক', 'YouTube video link'), val: p.video, ph: 'https://youtu.be/…' })
+        + UI.fi({ name: 'bio', label: T('পরিচিতি (বায়ো)', 'About you (bio)'), rows: 4, val: p.bio })
+        + `<div class="fld full"><small class="err" data-tlpe role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('সংরক্ষণ', 'Save')}</button> <button class="btn btn-o btn-sm" type="button" data-tlped="0">${T('বাতিল', 'Cancel')}</button></div></form>`)
+      + verified;
   };
 
   /* Refer & Earn card (shared by the teacher coupons tab and the student referral tab via PX.referCard) */
@@ -458,7 +497,7 @@
       <div class="pt-role">${T('টিচার পোর্টাল', 'Teacher portal')}</div>
       <nav aria-label="teacher">${nav.map(x => `<a href="#t-${x.k}" ${x === cur ? 'aria-current="page"' : ''}>${CH.ic(x.i)}<span>${x.l}</span>${LIVE.includes(x.k) ? '' : `<small class="adm-soon">${T('শিগগির', 'Soon')}</small>`}</a>`).join('')}</nav>
       <div class="pt-foot"><a href="#home">${T('সাইটে ফিরুন', 'Back to site')}</a><a href="#home" data-act="logout">${T('লগআউট', 'Log out')}</a></div></aside>
-      <div class="pt-main"><header class="pt-top"><button class="burger pt-burger" data-pa="side" aria-label="menu">${CH.ic('menu')}</button><h1>${title}</h1><div class="pt-tools"><button class="lang" data-act="lang">${CH.ic('globe')}<span>${bn() ? 'EN' : 'বাংলা'}</span></button><span class="pt-user"><span class="av" style="--s:32px;--c:#8C52FF">${esc(String(A.user.name || 'T').charAt(0).toUpperCase())}</span><b title="${esc(A.user.email || '')}">${esc(A.user.name || A.user.email || '')}</b></span></div></header>
+      <div class="pt-main"><header class="pt-top"><button class="burger pt-burger" data-pa="side" aria-label="menu">${CH.ic('menu')}</button><h1>${title}</h1><div class="pt-tools"><button class="lang" data-act="lang">${CH.ic('globe')}<span>${bn() ? 'EN' : 'বাংলা'}</span></button>${window.CHUM ? CHUM.html(A.user.name, A.user.email, 32) : `<span class="pt-user"><span class="av" style="--s:32px;--c:#8C52FF">${esc(String(A.user.name || 'T').charAt(0).toUpperCase())}</span><b title="${esc(A.user.email || '')}">${esc(A.user.name || A.user.email || '')}</b></span>`}</div></header>
       <div class="pt-body">${body}</div></div>${PX.S.side ? '<div class="pt-scrim" data-pa="side"></div>' : ''}</div>`;
   };
 
@@ -532,6 +571,8 @@
   document.addEventListener('click', e => {
     if (!(A.user && A.role === 'teacher' && /^#t(-|$)/.test(location.hash))) return;
     if (e.target.closest('.pt-t .pt-side nav a')) PX.S.side = false;
+    const ed = e.target.closest('[data-tlped]');
+    if (ed) { profEdit = ed.getAttribute('data-tlped') === '1'; if (PX.refresh) PX.refresh(); return; }
     const b = e.target.closest('[data-tl]'); if (!b) return;
     const a = b.dataset.tl;
     if (a === 'retry') { S.data = null; S.err = ''; PX.refresh(); }
@@ -639,10 +680,21 @@
     e.preventDefault();
     const er = f.querySelector('[data-tlpe]'), btn = f.querySelector('button[type=submit]');
     const video = (f.elements.video.value || '').trim(), bio = (f.elements.bio.value || '').trim();
+    const name = (f.elements.name && f.elements.name.value || '').trim(), phone = (f.elements.phone && f.elements.phone.value || '').trim();
     if (video && !/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(video)) { if (er) er.textContent = T('সঠিক ইউটিউব লিংক দিন (youtube.com বা youtu.be)', 'Enter a valid YouTube link (youtube.com or youtu.be)'); return; }
+    if (f.elements.name) {
+      if (name.length < 2) { if (er) er.textContent = T('নাম দিন।', 'Enter your name.'); return; }
+      if (!phone) { if (er) er.textContent = T('মোবাইল নম্বর দিন — এটি বাধ্যতামূলক।', 'Enter your mobile number — it is required.'); return; }
+    }
     if (btn) btn.disabled = true;
+    /* the account's own name + phone first (they live on the profile row, not on the application) */
+    if (f.elements.name && A.saveProfile) {
+      const pr = await A.saveProfile(name, phone);
+      if (!pr.ok) { if (btn) btn.disabled = false; if (er) er.textContent = pr.code === 'BAD_PHONE' ? T('মোবাইল নম্বরটি ঠিক নয় (যেমন 01XXXXXXXXX)।', 'Invalid mobile number (e.g. 01XXXXXXXXX).') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'); return; }
+    }
     const r = await api('/api/teacher', { op: 'profile', data: { video, bio } });
     if (btn) btn.disabled = false;
+    if (r.status === 200 && r.j && r.j.ok) profEdit = false;
     if (r.status === 200 && r.j && r.j.ok) { A.notify(T('প্রোফাইল হালনাগাদ হয়েছে। পাবলিক পেজে এক মিনিটের মধ্যে দেখাবে।', 'Profile updated. It shows on your public page within a minute.'), false); S.data = null; PX.refresh(); }
     else if (er) er.textContent = r.status === 404 ? T('আপনার অনুমোদিত টিচার আবেদন পাওয়া যায়নি।', 'No approved teacher application was found.') : r.status === 400 ? T('তথ্য ঠিকভাবে পূরণ করুন।', 'Please check the fields.') : r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.');
   });
