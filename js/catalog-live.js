@@ -14,7 +14,7 @@
   const apply = quiet => {
     if (!pub) return;
     if (!quiet && window.CHAUTH && CHAUTH.role === 'admin') return;   /* the admin panel is using these lists for its own data */
-    overlay(PROGRAMS, pub.programs); overlay(CTYPES, pub.ctypes);
+    overlay(PROGRAMS, pub.programs); overlay(CTYPES, pub.ctypes); if (typeof SUBJECTS !== 'undefined') overlay(SUBJECTS, pub.subjects);
     const have = new Set(pub.courses.map(c => c.id)), extraC = mine.courses.filter(c => !have.has(c.id));
     const seen = new Set(pub.teachers.map(t => t.id)), extraT = mine.teachers.filter(t => !seen.has(t.id)).map(t => Object.assign({}, t, { off: true }));
     fill(TEACHERS, pub.teachers.concat(extraT)); fill(COURSES, pub.courses.concat(extraC)); fill(BUNDLES, pub.bundles);
@@ -31,7 +31,7 @@
     return j;
   };
   const loadPublic = async () => {
-    try { const j = await get(); pub = { courses: j.courses || [], teachers: j.teachers || [], bundles: j.bundles || [], programs: j.programs || [], ctypes: j.ctypes || [], coupons: j.coupons || [] }; apply(); }
+    try { const j = await get(); pub = { courses: j.courses || [], teachers: j.teachers || [], bundles: j.bundles || [], programs: j.programs || [], ctypes: j.ctypes || [], subjects: j.subjects || [], coupons: j.coupons || [] }; apply(); }
     catch (e) { /* stay empty */ }
     resolveReady();
   };
@@ -43,7 +43,7 @@
       const tk = await A.token(); if (!tk) return;
       const j = await get(tk), m = j.mine || { courses: [], teachers: [] }, key = A.user.id + ':' + m.courses.map(c => c.id).join(',');
       if (key === mineKey) return; mineKey = key; mine = { courses: m.courses || [], teachers: m.teachers || [], notices: m.notices || [] };
-      if (!pub) pub = { courses: j.courses || [], teachers: j.teachers || [], bundles: j.bundles || [], programs: j.programs || [], ctypes: j.ctypes || [], coupons: j.coupons || [] };
+      if (!pub) pub = { courses: j.courses || [], teachers: j.teachers || [], bundles: j.bundles || [], programs: j.programs || [], ctypes: j.ctypes || [], subjects: j.subjects || [], coupons: j.coupons || [] };
       apply();
     } catch (e) { /* the public catalog is still shown */ }
   };

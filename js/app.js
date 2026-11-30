@@ -353,7 +353,7 @@
     if (simple) { Object.assign(F, { q: '', kind: 'all', teacher: 'all', sort: 'rec' }); return `<div class="fb fb-s" id="filter" role="search">
       <div class="chips" id="chips" role="group" aria-label="${t('f_program')}">${chips()}</div>
       <div class="fb-row">
-        ${sel('subject', t('f_subject'), [['all', t('all')]].concat(SUBJECTS.map(s => [s.id, L(s)])), F.subject)}
+        ${sel('subject', t('f_subject'), [['all', t('all')]].concat(subjOn().map(s => [s.id, L(s)])), F.subject)}
         ${sel('format', t('f_format'), [['all', t('all')]].concat(CTYPES.filter(x => x.on).map(x => [x.id, L(x)])), F.format)}
         <label class="rng" for="f-max"><span>${t('f_price')} <b id="maxv">${money(F.max)}</b></span><input id="f-max" data-f="max" type="range" min="1500" max="${MAXP}" step="50" value="${F.max}"></label>
       </div>
@@ -366,7 +366,7 @@
       </div>
       <div class="chips" id="chips" role="group" aria-label="${t('f_program')}">${chips()}</div>
       <div class="fb-row">
-        ${sel('subject', t('f_subject'), [['all', t('all')]].concat(SUBJECTS.map(s => [s.id, L(s)])), F.subject)}
+        ${sel('subject', t('f_subject'), [['all', t('all')]].concat(subjOn().map(s => [s.id, L(s)])), F.subject)}
         ${sel('kind', t('f_kind'), [['all', t('all')], ['regular', t('regular')], ['crash', t('crash')]], F.kind)}
         ${sel('format', t('f_format'), [['all', t('all')]].concat(CTYPES.filter(x => x.on).map(x => [x.id, L(x)])), F.format)}
         ${sel('teacher', t('f_teacher'), [['all', t('all')]].concat(pubTeachers().map(x => [x.id, L(x.n)])), F.teacher)}
@@ -543,9 +543,10 @@
 
     ${none ? '' : sec('sec-soft', sechead(t('brt_t'), t('brt_d'), `<a class="btn btn-o" href="#teachers">${t('all_teachers')}${ic('arrow')}</a>`), scroller(pubTeachers().map(x => `<div class="scr-i scr-t1">${teacherCard(x)}</div>`).join(''), 'teachers'))}
 
-    ${none ? '' : sec('', sechead(t('subj_t'), t('subj_d')), scroller(SUBJECTS.map(s => {
+    ${none ? '' : sec('', sechead(t('subj_t'), t('subj_d')), scroller(subjOn().map(s => {
       const n = COURSES.filter(c => c.subject === s.id).length;
-      return `<button class="scr-i scard sc-img" data-pick="subject" data-val="${s.id}" data-go="1">${subjArt(s.id)}<span class="sc-body"><b>${esc(L(s))}</b><small>${num(n)} ${t('courses_n')}</small></span></button>`;
+      const art = s.thumb ? `<img class="sc-art" src="${esc(s.thumb)}" alt="" loading="lazy">` : subjArt(s.id);
+      return `<button class="scr-i scard sc-img" data-pick="subject" data-val="${s.id}" data-go="1">${art}<span class="sc-body"><b>${esc(L(s))}</b><small>${num(n)} ${t('courses_n')}</small></span></button>`;
     }).join(''), 'subjects'))}
 
     ${BUNDLES.some(b => b.active && bundleCourses(b).length > 1) ? sec('sec-soft', sechead(t('bd_t'), t('bd_d'), `<a class="btn btn-o" href="#bundles">${t('bd_all')}${ic('arrow')}</a>`), `<div class="grid grid-c">${BUNDLES.filter(b => b.active && bundleCourses(b).length > 1).map(bundleCard).join('')}</div>`) : ''}
@@ -766,7 +767,7 @@
       (!pubTeachers().length ? soonSec() : sec('sec-filter', '', `<div class="fb"><div class="fb-top"><label class="srch" for="t-q">${ic('search')}<input id="t-q" data-tf="q" type="search" value="${esc(TF.q)}" placeholder="${t('t_ph')}" autocomplete="off"></label></div>
       <div class="fb-row">
         ${sel('t-inst', t('t_inst'), [['all', t('all')]].concat(INSTITUTIONS.map(i => [i.id, L(i)])), TF.inst).replace('data-f="t-inst"', 'data-tf="inst"')}
-        ${sel('t-subj', t('f_subject'), [['all', t('all')]].concat(SUBJECTS.map(s => [s.id, L(s)])), TF.subject).replace('data-f="t-subj"', 'data-tf="subject"')}
+        ${sel('t-subj', t('f_subject'), [['all', t('all')]].concat(subjOn().map(s => [s.id, L(s)])), TF.subject).replace('data-f="t-subj"', 'data-tf="subject"')}
       </div></div><div class="rhead" aria-live="polite"><b id="tcount"></b></div><div class="grid grid-t" id="tresults"></div>`));
   }
 
@@ -911,7 +912,8 @@
     const ul = $('#fl-' + k); if (ul) ul.innerHTML = fileList(k);
   }
 
-  const SUBJ_OPTS = () => SUBJECTS.map(s => [s.id, L(s)]);
+  const subjOn = () => SUBJECTS.filter(s => !s.hidden);   /* a subject the admin hid is not offered anywhere */
+  const SUBJ_OPTS = () => subjOn().map(s => [s.id, L(s)]);
   const PROG_OPTS = () => PROGRAMS.filter(p => !p.hidden).map(p => [p.id, L(p.s)]);
   const DIST = ['ঢাকা', 'চট্টগ্রাম', 'রাজশাহী', 'খুলনা', 'বরিশাল', 'সিলেট', 'রংপুর', 'ময়মনসিংহ', 'কুমিল্লা', 'অন্য জেলা'];
   const DIST_EN = ['Dhaka', 'Chattogram', 'Rajshahi', 'Khulna', 'Barishal', 'Sylhet', 'Rangpur', 'Mymensingh', 'Cumilla', 'Other district'];

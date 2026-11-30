@@ -15,7 +15,7 @@
     ['applications', 'টিচার আবেদন', 'Teacher applications', 'file', 'applications'],
     ['teachers', 'টিচার CRM', 'Teachers CRM', 'users', 'teachers'],
     ['courses', 'কোর্স অনুমোদন', 'Courses', 'book', 'courses'],
-    ['programs', 'প্রোগ্রাম ও কোর্স টাইপ', 'Programs & course types', 'book', 'courses'],
+    ['programs', 'প্রোগ্রাম, বিষয় ও কোর্স টাইপ', 'Programs, subjects & course types', 'book', 'courses'],
     ['students', 'স্টুডেন্ট CRM', 'Students CRM', 'user', 'students'],
     ['payments', 'পেমেন্ট', 'Payments', 'award', 'payments'],
     ['payouts', 'পেআউট ও আয়', 'Payouts & earnings', 'award', 'payouts'],
@@ -438,7 +438,7 @@
   /* ---------- প্রোগ্রাম ও কোর্স টাইপ ম্যানেজার ---------- */
   const PCOLS = ['#8C52FF', '#6B34E0', '#4A2BA8', '#241545', '#7A3FF0', '#17102B'];
   const bnDig = x => String(x).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
-  const nCourses = (key, id) => COURSES.filter(c => key === 'p' ? c.program === id : c.formats[0] === id).length;
+  const nCourses = (key, id) => COURSES.filter(c => key === 'p' ? c.program === id : key === 's' ? c.subject === id : c.formats[0] === id).length;
   def.programs = ['courses', () => {
     const progs = UI.card(T('প্রোগ্রাম', 'Programs'), `<div class="pm-bar"><button class="btn btn-p btn-sm" data-pa="progform">${ic('plus')} ${T('নতুন প্রোগ্রাম', 'New program')}</button></div>` +
       UI.tbl([T('কোড', 'Code'), T('নাম', 'Name'), T('সংক্ষিপ্ত', 'Short'), T('কোর্স', 'Courses'), T('সাইটে', 'On site'), ''], PROGRAMS.map(p => [`<b>${esc(p.code)}</b>`, esc(L(p)), esc(L(p.s)), n(nCourses('p', p.id)), p.hidden ? UI.chip(T('লুকানো', 'Hidden'), 'warn') : UI.chip(T('দেখাচ্ছে', 'Visible'), 'ok'), `<button class="btn btn-o btn-sm" data-pa="progform" data-id="${p.id}">${T('এডিট', 'Edit')}</button> <button class="btn btn-o btn-sm" data-pa="progtoggle" data-id="${p.id}">${p.hidden ? T('দেখান', 'Show') : T('লুকান', 'Hide')}</button>`])) +
@@ -446,7 +446,14 @@
     const cts = UI.card(T('কোর্স টাইপ (ক্লাসের ধরন)', 'Course types'), `<div class="pm-bar"><button class="btn btn-p btn-sm" data-pa="ctform">${ic('plus')} ${T('নতুন কোর্স টাইপ', 'New course type')}</button></div>` +
       UI.tbl([T('নাম', 'Name'), T('সর্বোচ্চ স্টুডেন্ট', 'Max students'), T('কোর্স', 'Courses'), T('অবস্থা', 'Status'), ''], CTYPES.map(x => [`<b>${esc(L(x))}</b><small>${esc(T(x.en, x.bn))}</small>`, n(x.seats), n(nCourses('c', x.id)), x.on ? UI.chip(T('চালু', 'Active'), 'ok') : UI.chip(T('বন্ধ', 'Off'), 'warn'), `<button class="btn btn-o btn-sm" data-pa="ctform" data-id="${x.id}">${T('এডিট', 'Edit')}</button> <button class="btn btn-o btn-sm" data-pa="cttoggle" data-id="${x.id}">${x.on ? T('বন্ধ করুন', 'Turn off') : T('চালু করুন', 'Turn on')}</button>`])) +
       `<p class="soft">${T('“সর্বোচ্চ স্টুডেন্ট” হলো ওই টাইপের একটি ব্যাচে সর্বোচ্চ কতজন এনরোল হতে পারবে (যেমন গ্রুপ অফ ৭ = ৭ জন)। বন্ধ করা টাইপ টিচারের নতুন কোর্স ফর্মে ও সাইটের ফিল্টারে আসে না; আগের কোর্স আগের মতোই চলে।', '“Max students” is how many can enrol in one batch of that type (e.g. Group of 7 = 7). A turned-off type is not offered in the teacher course form or site filter; existing courses keep running.')}</p>`);
-    return progs + cts;
+    const subs = UI.card(T('বিষয় / টপিক', 'Subjects / topics'), `<div class="pm-bar"><button class="btn btn-p btn-sm" data-pa="subform">${ic('plus')} ${T('নতুন বিষয়', 'New subject')}</button></div>` +
+      UI.tbl([T('থাম্বনেল', 'Thumbnail'), T('কোড', 'Code'), T('নাম', 'Name'), T('কোর্স', 'Courses'), T('সাইটে', 'On site'), ''], SUBJECTS.map(x => [
+        x.thumb ? `<img src="${esc(x.thumb)}" alt="" class="sub-th">` : `<span class="sub-th sub-th-x">${esc(x.code || '')}</span>`,
+        `<b>${esc(x.code || '')}</b>`, `${esc(L(x))}<small>${esc(T(x.en, x.bn))}</small>`, n(nCourses('s', x.id)),
+        x.hidden ? UI.chip(T('লুকানো', 'Hidden'), 'warn') : UI.chip(T('দেখাচ্ছে', 'Visible'), 'ok'),
+        `<button class="btn btn-o btn-sm" data-pa="subform" data-id="${x.id}">${T('এডিট', 'Edit')}</button> <button class="btn btn-o btn-sm" data-pa="subtoggle" data-id="${x.id}">${x.hidden ? T('দেখান', 'Show') : T('লুকান', 'Hide')}</button>`])) +
+      `<p class="soft">${T('টিচার কোর্স তৈরির সময় এই তালিকা থেকেই বিষয় বেছে নেয়। লুকানো বিষয় নতুন কোর্স ফর্ম ও সাইটের ফিল্টারে আসে না; আগের কোর্স আগের মতোই চলে।', 'A teacher picks the subject of a course from this list. A hidden subject is not offered on the course form or in the site filters; existing courses carry on unchanged.')}</p>`);
+    return progs + subs + cts;
   }];
   A.progform = a => {
     const p = a.dataset.id ? PROGRAMS.find(x => x.id === a.dataset.id) : null, g = (o, k) => (o && o[k]) || '';
@@ -474,6 +481,26 @@
     PX.closeModal(); PX.toast(T('প্রোগ্রাম সংরক্ষিত', 'Program saved')); PX.refresh();
   };
   A.progtoggle = a => { const p = PROGRAMS.find(x => x.id === a.dataset.id); if (!p) return; p.hidden = !p.hidden; PX.toast(p.hidden ? T('প্রোগ্রাম লুকানো হয়েছে', 'Program hidden') : T('প্রোগ্রাম দেখানো হচ্ছে', 'Program visible')); PX.refresh(); };
+  A.subform = a => {
+    const x = a.dataset.id ? SUBJECTS.find(y => y.id === a.dataset.id) : null;
+    PX.modal(x ? T('বিষয় এডিট', 'Edit subject') : T('নতুন বিষয়', 'New subject'), `<form data-pf="subj" data-id="${x ? x.id : ''}" class="fgrid">
+      ${UI.fi({ name: 'code', label: T('কোড (ছোট)', 'Code (short)'), val: x ? x.code || '' : '', half: 1, req: 1, ph: 'Ph' })}
+      ${UI.fi({ name: 'bn', label: T('নাম (বাংলা)', 'Name (Bangla)'), val: x ? x.bn : '', half: 1, req: 1 })}
+      ${UI.fi({ name: 'en', label: T('নাম (English)', 'Name (English)'), val: x ? x.en : '', req: 1 })}
+      ${PX.thumbField(x && x.thumb, T('বিষয়ের থাম্বনেল', 'Subject thumbnail'))}
+      <div class="fld"><small class="err" id="sb-err" role="alert"></small><button class="btn btn-p">${T('সংরক্ষণ', 'Save')}</button></div></form>`, 1);
+  };
+  F.subj = (f, d) => {
+    const v = k => (d[k] || '').trim(), er = f.querySelector('#sb-err');
+    if (!v('code') || !v('bn') || !v('en')) { er.textContent = T('কোড ও দুই ভাষায় নাম দিন', 'Fill in the code and both names'); return; }
+    const ex = f.dataset.id ? SUBJECTS.find(x => x.id === f.dataset.id) : null;
+    if (SUBJECTS.some(x => x !== ex && String(x.code || '').toLowerCase() === v('code').toLowerCase())) { er.textContent = T('এই কোড আগে থেকেই আছে', 'This code already exists'); return; }
+    if (SUBJECTS.some(x => x !== ex && (x.en.toLowerCase() === v('en').toLowerCase() || x.bn === v('bn')))) { er.textContent = T('এই নামে আরেকটি বিষয় আছে', 'Another subject has this name'); return; }
+    if (ex) Object.assign(ex, { code: v('code'), bn: v('bn'), en: v('en'), thumb: d.thumb || '' });
+    else { const id = 'sb' + (Math.max(0, ...SUBJECTS.map(x => +(String(x.id).match(/^sb(\d+)$/) || [0, 0])[1])) + 1); SUBJECTS.push({ id, code: v('code'), bn: v('bn'), en: v('en'), thumb: d.thumb || '', hidden: false }); }
+    PX.closeModal(); PX.toast(T('বিষয় সংরক্ষিত', 'Subject saved')); PX.refresh();
+  };
+  A.subtoggle = a => { const x = SUBJECTS.find(y => y.id === a.dataset.id); if (!x) return; if (!x.hidden && SUBJECTS.filter(y => !y.hidden).length < 2) { PX.toast(T('অন্তত একটি বিষয় দেখাতে হবে', 'At least one subject must stay visible')); return; } x.hidden = !x.hidden; PX.toast(x.hidden ? T('বিষয় লুকানো হয়েছে', 'Subject hidden') : T('বিষয় দেখানো হচ্ছে', 'Subject is visible')); PX.refresh(); };
   A.ctform = a => {
     const x = a.dataset.id ? CTYPES.find(y => y.id === a.dataset.id) : null, one = x && x.id === 'one';
     PX.modal(x ? T('কোর্স টাইপ এডিট', 'Edit course type') : T('নতুন কোর্স টাইপ', 'New course type'), `<form data-pf="ctype" data-id="${x ? x.id : ''}" class="fgrid">

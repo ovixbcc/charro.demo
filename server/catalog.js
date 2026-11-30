@@ -72,18 +72,18 @@ const todayDhaka = () => new Date(Date.now() + 6 * 3600000).toISOString().slice(
 /* -> { B: built-in sandbox, programs, ctypes, courses (for sale), bundles (active, every course for sale), coupons } */
 const load = async () => {
   const B = base();
-  const [programs, ctypes, courses, bundles, coupons, featured] = await Promise.all(['programs', 'course_types', 'courses', 'bundles', 'coupons', 'featured'].map(records));
+  const [programs, ctypes, subjects, courses, bundles, coupons, featured] = await Promise.all(['programs', 'course_types', 'subjects', 'courses', 'bundles', 'coupons', 'featured'].map(records));
   const star = new Set([].concat(...featured.map(f => (Array.isArray(f.courses) ? f.courses : []))));
   /* a saved item replaces the built-in one with the same id; new ones are added */
   const merge = (built, saved) => { const m = new Map(); built.forEach(x => m.set(x.id, x)); saved.forEach(x => m.set(x.id, Object.assign({}, m.get(x.id) || {}, x))); return [...m.values()]; };
-  const progAll = merge(B.PROGRAMS, programs), typeAll = merge(B.CTYPES, ctypes);
-  const progOk = new Map(progAll.map(p => [p.id, p])), subOk = new Set(B.SUBJECTS.map(s => s.id));
+  const progAll = merge(B.PROGRAMS, programs), typeAll = merge(B.CTYPES, ctypes), subAll = merge(B.SUBJECTS, subjects);
+  const progOk = new Map(progAll.map(p => [p.id, p])), subOk = new Set(subAll.map(s => s.id));
   const okTeachers = await teacherIds(courses.filter(c => c.state === 'live').map(c => c.teacher));
   const sale = courses.map(c => Object.assign({}, c, { featured: star.has(c.id) })).filter(c => c.state === 'live' && okTeachers.has(c.teacher) && progOk.has(c.program) && !progOk.get(c.program).hidden && subOk.has(c.subject) && Array.isArray(c.formats) && c.formats.length >= 1);
   const ids = new Set(sale.map(c => c.id));
   const bundleOk = bundles.filter(b => b.active && Array.isArray(b.courses) && b.courses.length > 1 && b.courses.every(id => ids.has(id)));
   const cp = {}; coupons.forEach(c => { cp[c.code] = c; });
-  return { B, programs: progAll, ctypes: typeAll, courses: sale, bundles: bundleOk, coupons: cp, saved: courses };
+  return { B, programs: progAll, ctypes: typeAll, subjects: subAll, courses: sale, bundles: bundleOk, coupons: cp, saved: courses };
 };
 
 /* what the website may show to anyone */
@@ -94,7 +94,7 @@ const publicView = async () => {
   const coupons = Object.values(k.coupons)
     .filter(c => c && c.active !== false && (!c.expiry || c.expiry >= today) && !(c.limit > 0 && c.uses >= c.limit) && (!c.status || c.status === 'approved'))
     .map(c => ({ id: c.id, code: c.code, type: c.type, v: c.v, scope: c.scope || '', active: true, expiry: c.expiry || '' }));
-  return { courses: k.courses.filter(c => t[c.teacher]), teachers: Object.values(t), bundles: k.bundles, programs: k.programs, ctypes: k.ctypes, coupons };
+  return { courses: k.courses.filter(c => t[c.teacher]), teachers: Object.values(t), bundles: k.bundles, programs: k.programs, ctypes: k.ctypes, subjects: k.subjects, coupons };
 };
 
 /* courses a student has PAID for, even when the course is switched off later, so "My courses" keeps working. { courses, teachers } */
