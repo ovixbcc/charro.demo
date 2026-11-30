@@ -445,3 +445,24 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .sub-th { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: #f3f1fb; color: #8C52FF; font-weight: 700; font-size: .78rem; }
 .sub-th-x { border: 1px dashed #d8d2f2; }
 .swacct { display: inline-flex; align-items: center; gap: .45rem; }
+
+/* ---------- student "My courses": website-style course cards + course header ---------- */
+.mc-g { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.myc { display: flex; flex-direction: column; border: 1px solid var(--line, #e7e5f0); border-radius: 14px; overflow: hidden; background: #fff; color: inherit; text-decoration: none; transition: box-shadow .15s, transform .15s; }
+.myc:hover { box-shadow: 0 10px 24px rgba(16, 16, 40, .10); transform: translateY(-2px); }
+.myc-top { position: relative; display: block; aspect-ratio: 16 / 9; background: linear-gradient(135deg, #8C52FF, #5CE1E6); }
+.myc-top img, .myc-hart img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.myc-ph { display: grid; place-items: center; width: 100%; height: 100%; color: #fff; font-weight: 700; font-size: 2.6rem; }
+.myc-off { position: absolute; left: .5rem; top: .5rem; padding: .15rem .5rem; border-radius: 999px; background: rgba(0, 0, 0, .6); color: #fff; font-size: .72rem; font-style: normal; }
+.myc-body { display: flex; flex-direction: column; gap: .35rem; padding: .75rem .85rem .9rem; }
+.myc .tags, .myc-head .tags { display: flex; flex-wrap: wrap; gap: .3rem; }
+.myc .tag, .myc-head .tag { padding: .12rem .5rem; border-radius: 999px; background: #f3f1fb; color: #5b3fc4; font-size: .72rem; font-weight: 600; }
+.myc-t { font-size: 1rem; line-height: 1.35; }
+.myc-tr, .myc-w { display: flex; align-items: center; gap: .35rem; margin: 0; color: var(--mu, #6b6b7b); font-size: .84rem; }
+.myc-tr .ic, .myc-w .ic { width: .95rem; height: .95rem; flex: none; }
+.myc-head { display: grid; grid-template-columns: minmax(200px, 300px) 1fr; gap: 1.1rem; align-items: center; padding: 1rem; }
+.myc-hart { aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: linear-gradient(135deg, #8C52FF, #5CE1E6); }
+.myc-hb { display: grid; gap: .45rem; }
+.myc-hb h2 { margin: .1rem 0; font-size: 1.3rem; line-height: 1.3; }
+.myc-hb b { color: var(--tx, #1d1b2e); }
+@media (max-width: 640px) { .myc-head { grid-template-columns: 1fr; } }

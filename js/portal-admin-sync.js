@@ -136,7 +136,7 @@
         const saved = byKey(rows);
         fill(DB.tickets, (src || []).map(m => {
           const id = 'cm_' + m.id, x = saved[id] || {}, tp = TOPIC[m.topic];
-          return { id, by: 'c', name: plain(m.name, 120), phone: m.phone, subject: tp ? T(tp[0], tp[1]) : plain(m.topic, 40) || '—', cat: tp ? T(tp[0], tp[1]) : '—', status: x.status || 'open', date: day(m.at), at: m.at, text: m.message, notes: clone(x.notes || []), msgs: [{ from: 'u', text: m.message, at: day(m.at), files: [] }] };
+          return { id, by: 'c', name: plain(m.name, 120), phone: m.phone + (m.email ? ' · ' + plain(m.email, 160) : ''), subject: tp ? T(tp[0], tp[1]) : plain(m.topic, 40) || '—', cat: tp ? T(tp[0], tp[1]) : '—', status: x.status || 'open', date: day(m.at), at: m.at, text: m.message, notes: clone(x.notes || []), msgs: [{ from: 'u', text: m.message, at: day(m.at), files: [] }] };
         }));
       },
     },
@@ -392,7 +392,18 @@
       return `<div class="card adm-msg">${T('লোড হচ্ছে…', 'Loading…')}</div>`;
     }
     const liveNote = sec === 'holidays' ? `<div class="alert adm-db"><div><b>${T('এখানকার পরিবর্তন ডেটাবেজে সেভ হয়', 'Changes here are saved to the database')}</b><p>${T('ছুটির দিনগুলো ওয়েবসাইটে এবং স্টুডেন্ট ও টিচারের ক্যালেন্ডারে দেখায়, আর এই দিনগুলোতে নতুন ক্লাস তৈরি করা যায় না।', 'Holidays show on the website and on the student and teacher calendars, and no new class can be created on these days.')}</p></div></div>` : '';
-    const note = liveNote || `<div class="alert adm-db"><div><b>${T('এখানকার পরিবর্তন ডেটাবেজে সেভ হয়', 'Changes here are saved to the database')}</b><p>${T('তবে ওয়েবসাইটের পাবলিক পেজ এবং স্টুডেন্ট ও টিচার প্যানেলে এখনো দেখাবে না। সেটা যুক্ত করা পরের ধাপ।', 'They do not show on the public website or the student and teacher panels yet. Connecting that is a later step.')}</p></div></div>`;
+    /* what really happens to a change made on each page (kept in step with what the site reads from the database) */
+    const SAVED = T('এখানকার পরিবর্তন ডেটাবেজে সেভ হয়', 'Changes here are saved to the database');
+    const WHERE = {
+      courses: 1, newcourse: 1, coursedit: 1, programs: 1, bundles: 1, website: 1,
+      pricing: T('চালু ও অনুমোদিত কুপন চেকআউটে সাথে সাথে কাজ করে।', 'Active, approved coupons work at checkout right away.'),
+      referral: T('রেফারেল ছাড় ও বোনাসের হার চেকআউটে সাথে সাথে কার্যকর হয়।', 'The referral discount and bonus rates take effect at checkout right away.'),
+      policies: T('এই পলিসিগুলো স্টুডেন্ট ও টিচার প্যানেলের “পলিসি” পেজে দেখায়। ওয়েবসাইটের পাবলিক পলিসি পেজগুলো আলাদা।', 'These policies show on the “Policies” page of the student and teacher panels. The public policy pages of the website are separate.'),
+      content: T('“ফিচার্ড কোর্স” ওয়েবসাইটে দেখায়। ঘোষণাগুলো এখনো ওয়েবসাইট বা প্যানেলে দেখায় না।', '“Featured courses” show on the website. Announcements do not show on the website or the panels yet.'),
+    };
+    const where = WHERE[sec] === 1 ? T('এগুলো ওয়েবসাইটে এবং স্টুডেন্ট ও টিচার প্যানেলে দেখায় — সাধারণত এক-দুই মিনিটের মধ্যে।', 'They show on the website and in the student and teacher panels, usually within a minute or two.') : WHERE[sec];
+    const siteNote = where ? `<div class="alert adm-db"><div><b>${SAVED}</b><p>${where}</p></div></div>` : '';
+    const note = liveNote || siteNote || `<div class="alert adm-db"><div><b>${T('এখানকার পরিবর্তন ডেটাবেজে সেভ হয়', 'Changes here are saved to the database')}</b><p>${T('তবে ওয়েবসাইটের পাবলিক পেজ এবং স্টুডেন্ট ও টিচার প্যানেলে এখনো দেখাবে না। সেটা যুক্ত করা পরের ধাপ।', 'They do not show on the public website or the student and teacher panels yet. Connecting that is a later step.')}</p></div></div>`;
     const need = sec === 'reviews' ? T('রিভিউ যোগ করতে আগে একজন টিচার লাগবে।', 'A review needs a teacher first.') : T('কোর্স তৈরি করতে আগে একজন টিচার লাগবে।', 'A course needs a teacher first.');
     const noTeacher = ['courses', 'newcourse', 'reviews'].includes(sec) && !TEACHERS.some(t => t.pid) ? `<div class="alert warn"><div><b>${T('কোনো অনুমোদিত টিচার নেই', 'No approved teacher yet')}</b><p>${need} <a href="#a-applications">${T('টিচার আবেদন খুলুন', 'Open teacher applications')}</a></p></div></div>` : '';
     const warn = NOTES[sec] ? `<div class="alert warn"><div><p><b>${T(NOTES[sec][0], NOTES[sec][1])}</b></p></div></div>` : '';

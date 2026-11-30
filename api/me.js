@@ -81,6 +81,20 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true, sessions: out });
     }
     const view = req.query && req.query.view;
+    /* the signed-in user's own latest teacher application, read-only (whatever its status), so an applicant can see
+       exactly what they sent. Only their own row, matched by the verified account id; never the storage paths. */
+    if (view === 'application') {
+      const COLS = 'ref,full_name,phone,email,district,institution,dept,status,year,subjects,programs,formats,experience_years,video_url,bio,files,review_status,created_at';
+      let r = await SB.rest('teacher_applications?user_id=eq.' + enc(w.user.id) + '&select=' + COLS + ',versions,subjects_other&order=created_at.desc&limit=1');
+      if (r === null) r = await SB.rest('teacher_applications?user_id=eq.' + enc(w.user.id) + '&select=' + COLS + '&order=created_at.desc&limit=1');
+      if (r === null) return fail(503, 'DB_ERROR');
+      const a = r[0]; if (!a) return res.status(200).json({ ok: true, application: null });
+      return res.status(200).json({ ok: true, application: {
+        ref: a.ref || '', name: a.full_name || '', phone: a.phone || '', email: a.email || '', district: a.district || '', institution: a.institution || '', dept: a.dept || '', status: a.status || '', year: a.year || '',
+        subjects: a.subjects || [], subjectsOther: a.subjects_other || '', programs: a.programs || [], formats: a.formats || [], versions: a.versions || [],
+        experience: a.experience_years == null ? null : Number(a.experience_years), video: a.video_url || '', bio: a.bio || '', review: a.review_status || 'pending', at: a.created_at,
+        files: (Array.isArray(a.files) ? a.files : []).map(f => ({ key: String((f && f.key) || ''), name: String((f && f.name) || ''), size: Number(f && f.size) || 0 })) } });
+    }
     if (view === 'courses' || view === 'payments' || view === 'policies' || view === 'notices') {
       const id = enc(w.user.id);
       if (view === 'payments') {
@@ -111,7 +125,10 @@ module.exports = async (req, res) => {
       const tids = [...new Set(Object.values(cmap).map(c => c.teacher).filter(Boolean))];
       const tmap = {};
       if (tids.length) { const pr = await SB.rest('profiles?id=in.(' + tids.map(enc).join(',') + ')&select=id,full_name'); (Array.isArray(pr) ? pr : []).forEach(p => { tmap[p.id] = p.full_name || ''; }); }
-      const courses = cids.map(cid => { const c = cmap[cid] || {}, o = meta[cid] || {}; return { cid, title: titleOf(c.title) || o.product || cid, teacher: tmap[c.teacher] || '', fmt: o.fmt || '', plan: o.plan || '', kind: o.kind || '', days: c.days || [], time: c.time || '', at: o.created_at }; });
+      const courses = cids.map(cid => { const c = cmap[cid] || {}, o = meta[cid] || {}; const tt = c.title && typeof c.title === 'object' ? c.title : null;
+        return { cid, title: titleOf(c.title) || o.product || cid, titleBn: (tt && tt.bn) || '', titleEn: (tt && tt.en) || '', teacher: tmap[c.teacher] || '', fmt: o.fmt || '', plan: o.plan || '', kind: o.kind || '', days: c.days || [], time: c.time || '', at: o.created_at,
+          /* what the public course card shows, so "My courses" can look the same */
+          thumb: typeof c.thumb === 'string' ? c.thumb : '', medium: c.medium || '', subject: c.subject || '', subjectOther: c.subjectOther || '', program: c.program || '', programOther: c.programOther || '', courseKind: c.kind || '', weeks: c.weeks || null, cpw: c.cpw || null, off: c.state === 'off' }; });
       return res.status(200).json({ ok: true, courses });
     }
     /* a signed-in user who has applied to teach but is not yet an approved teacher: show them the teacher portal in a pending state */

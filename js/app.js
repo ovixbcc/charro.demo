@@ -267,7 +267,7 @@
   /* checkout: prefill name/email for logged-in users (never overwrites what the user already typed) */
   function prefillAuth() {
     const u = authUser(); if (!u) return;
-    [['en_name', u.name], ['en_email', u.email], ['c_name', u.name], ['fullName', u.name]].forEach(([n, v]) => { $$(`#app [name="${n}"], #modal [name="${n}"]`).forEach(el => { if (v && !el.value) el.value = v; }); });
+    [['en_name', u.name], ['en_email', u.email], ['c_name', u.name], ['c_email', u.email], ['fullName', u.name]].forEach(([n, v]) => { $$(`#app [name="${n}"], #modal [name="${n}"]`).forEach(el => { if (v && !el.value) el.value = v; }); });
     if (u.phone) {
       const sp = splitPhone(u.phone);
       ['en_phone', 'c_phone', 'phone'].forEach(n => { $$(`#app [name="${n}"], #modal [name="${n}"]`).forEach(inp => {
@@ -1312,6 +1312,7 @@
       sec('', '', `<div class="two"><div class="bt-form" id="ct-wrap"><form data-form="contact" novalidate>${HP}
         ${fld({ name: 'c_name', label: t('f_name'), req: true, auto: 'name' })}
         ${phoneFld({ name: 'c_phone', label: t('f_phone'), req: true })}
+        ${fld({ name: 'c_email', label: t('f_email') + (lang === 'bn' ? ' (ঐচ্ছিক)' : ' (optional)'), type: 'email', auto: 'email' })}
         ${selFld({ name: 'c_topic', label: t('ct_topic'), opts: [['s', t('ct_t1')], ['t', t('ct_t2')], ['p', t('ct_t3')], ['o', t('ct_t4')]] })}
         ${areaFld({ name: 'c_msg', label: t('ct_msg'), req: true, rows: 5 })}
         <button class="btn btn-p btn-lg btn-block" type="submit">${t('ct_send')}</button></form></div>
@@ -1615,8 +1616,10 @@
         <dl class="sum"><div><dt>${t('order_id')}</dt><dd>${oid}</dd></div><div><dt>${t('nav_courses')}</dt><dd>${esc(L(c.title))}</dd></div><div class="now"><dt>${t('sum_now')}</dt><dd>${money(k.now)}</dd></div></dl>
         <div class="btns"><button type="button" class="btn btn-p" data-act="receipt">${ic('download')} ${t('rc_btn')}</button> <button class="btn btn-o" data-act="close">${t('close')}</button></div></div>`;
     } else if (kind === 'contact') {
+      const cem = f.elements.c_email ? f.elements.c_email.value.trim() : '';
+      if (cem && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cem)) { const ee = $('#e-c_email'); if (ee) ee.textContent = t('e_email'); return; }
       const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
-      sendForm('contact', { name: f.elements.c_name.value.trim(), phone: readPhone(f, 'c_phone').value || f.elements.c_phone.value.trim(), topic: f.elements.c_topic.value, message: f.elements.c_msg.value.trim(), website: f.elements.website ? f.elements.website.value : '' }, []).then(sent => {
+      sendForm('contact', { name: f.elements.c_name.value.trim(), phone: readPhone(f, 'c_phone').value || f.elements.c_phone.value.trim(), email: cem, topic: f.elements.c_topic.value, message: f.elements.c_msg.value.trim(), website: f.elements.website ? f.elements.website.value : '' }, []).then(sent => {
         if (!sent.ok) { btn.disabled = false; alert(sent.msg); return; }
         $('#ct-wrap').innerHTML = `<div class="done"><span class="done-i">${ic('check')}</span><h3>${t('ct_done')}</h3><p>${t('ct_done_d')}</p></div>`; CHOK(t('ct_done_d'), { title: t('ct_done') });
       });

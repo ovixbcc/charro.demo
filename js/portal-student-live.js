@@ -64,7 +64,13 @@
 
   /* ---------- live class schedule (real classes of the student's paid courses) + the review-gate ---------- */
   const L = o => esc(window.CH ? CH.L(o) : o);
-  const cname = cid => { const c = (typeof COURSES !== 'undefined' && CH.byId) ? CH.byId(COURSES, cid) : null; return c ? L(c.title) : esc(cid); };
+  const cname = cid => {
+    const mine = SV.courses.d ? SV.courses.d.find(x => x.cid === cid) : null;
+    if (mine) return esc(myTitle(mine));
+    if (!SV.courses.d && !SV.courses.l && !SV.courses.e) setTimeout(() => svLoad('courses'), 0);   /* fetch the names once */
+    const c = (typeof COURSES !== 'undefined' && CH.byId) ? CH.byId(COURSES, cid) : null;
+    return c ? L(c.title) : T('কোর্স', 'Course');
+  };
   const SC = { loaded: false, loading: false, rows: [], err: '' };
   const loadSched = async () => {
     if (SC.loading) return; SC.loading = true; SC.err = '';
@@ -122,7 +128,7 @@
   const svLoad = async k => { const x = SV[k]; if (x.l) return; x.l = true; x.e = ''; const r = await api('/api/me?view=' + k); x.l = false; if (r.status === 200 && r.j && r.j.ok) x.d = r.j[k] || []; else x.e = r.status === 401 ? 'login' : 'load'; if (PX.refresh) PX.refresh(); };
   const errCard = (title, er, rk) => UI.card(title, `<div class="alert bad"><div><p>${er === 'login' ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('লোড করা যায়নি।', 'Could not load.')} <button class="btn btn-o btn-sm" type="button" data-sl="${rk}">${T('আবার চেষ্টা', 'Retry')}</button></p></div></div>`);
   const svNeed = (k, title) => { const x = SV[k]; if (!x.d && !x.e && !x.l) setTimeout(() => svLoad(k), 0); if (x.e) return errCard(title, x.e, 'sv-' + k); if (!x.d) return UI.card(title, `<p class="soft">${T('লোড হচ্ছে…', 'Loading…')}</p>`); return null; };
-  const courseTitle = cid => { const l = (SV.courses.d || []).find(c => c.cid === cid); return l ? esc(l.title) : cname(cid); };
+  const courseTitle = cid => cname(cid);
   const sessionRow = s2 => {
     const today = todayBD(), when = fd(s2.date) + (s2.start_time ? ' · ' + (PX.t24to12(s2.start_time) || s2.start_time) : '');
     let right;
@@ -136,7 +142,21 @@
     return `<div class="srow ${s2.needsReview ? 'srow-rev' : ''}"><div class="srow-m"><b>${courseTitle(s2.course_id)}</b>${s2.title ? ` — ${esc(s2.title)}` : ''}<small>${when}</small></div><div class="srow-a">${right}</div></div>`;
   };
   const noticeRow = x => `<article class="post"><header><b>${esc(x.title)}</b></header><p style="white-space:pre-wrap">${esc(x.body)}</p><small class="soft">${courseTitle(x.cid)} · ${fd(x.date)}</small></article>`;
-  const courseCardMini = c => `<a class="mc" href="#s-course-${esc(c.cid)}"><b>${esc(c.title)}</b><small>${c.teacher ? esc(c.teacher) + ' · ' : ''}${c.fmt === 'one' ? T('১-টু-১', '1-to-1') : esc(c.fmt || '')}</small></a>`;
+  /* ---- "My courses": the same look as a course on the website (thumbnail, name, teacher, tags) ---- */
+  const bnL = () => !!(window.CH && CH.lang() === 'bn');
+  const myTitle = c => (bnL() ? (c.titleBn || c.titleEn) : (c.titleEn || c.titleBn)) || c.title || T('কোর্স', 'Course');
+  const MED = { bangla: ['বাংলা ভার্সন', 'Bangla version'], english: ['ইংলিশ ভার্সন', 'English version'], em: ['ইংলিশ মিডিয়াম', 'English medium'] };
+  const DAYN = { sat: ['শনি', 'Sat'], sun: ['রবি', 'Sun'], mon: ['সোম', 'Mon'], tue: ['মঙ্গল', 'Tue'], wed: ['বুধ', 'Wed'], thu: ['বৃহঃ', 'Thu'], fri: ['শুক্র', 'Fri'] };
+  const nameIn = (arr, id) => { try { const x = (arr || []).find(y => y.id === id); return x ? (bnL() ? x.bn : x.en) : ''; } catch (e) { return ''; } };
+  const fmtName = f => (typeof CTYPES !== 'undefined' && nameIn(CTYPES, f)) || (f === 'one' ? T('১-টু-১', '1-to-1') : f || '');
+  const subjName = c => (c.subject === 'other' && c.subjectOther) ? c.subjectOther : (typeof SUBJECTS !== 'undefined' ? nameIn(SUBJECTS, c.subject) : '');
+  const progName = c => (c.program === 'other' && c.programOther) ? c.programOther : (typeof PROGRAMS !== 'undefined' ? nameIn(PROGRAMS, c.program) : '');
+  const timeTxt = c => { const tm = c.time && typeof c.time === 'object' ? (bnL() ? c.time.bn : c.time.en) || c.time.en || c.time.bn : c.time; return tm || ''; };
+  const whenTxt = c => [(c.days || []).map(d => (DAYN[d] ? T(DAYN[d][0], DAYN[d][1]) : d)).join(', '), timeTxt(c)].filter(Boolean).join(' · ');
+  const myTags = c => [c.fmt && fmtName(c.fmt), c.courseKind === 'crash' && T('ক্র্যাশ কোর্স', 'Crash course'), c.medium && MED[c.medium] && T(MED[c.medium][0], MED[c.medium][1]), progName(c), subjName(c)].filter(Boolean).map(x => `<span class="tag">${esc(x)}</span>`).join('');
+  const myArt = c => (c.thumb && /^(data:image\/|https:\/\/)/.test(c.thumb)) ? `<img src="${esc(c.thumb)}" alt="" loading="lazy">` : `<span class="myc-ph">${esc((subjName(c) || myTitle(c)).trim().charAt(0).toUpperCase())}</span>`;
+  const courseCardMini = c => `<a class="myc" href="#s-course-${esc(c.cid)}"><span class="myc-top">${myArt(c)}${c.off ? `<em class="myc-off">${T('নতুন ভর্তি বন্ধ', 'Closed to new students')}</em>` : ''}</span>
+    <span class="myc-body"><span class="tags">${myTags(c)}</span><b class="myc-t">${esc(myTitle(c))}</b>${c.teacher ? `<small class="myc-tr">${CH.ic('user')}${esc(c.teacher)}</small>` : ''}${whenTxt(c) ? `<small class="myc-w">${CH.ic('calendar')}${esc(whenTxt(c))}</small>` : ''}</span></a>`;
   const soonCard = (title, msg) => UI.card(title, UI.empty(msg));
 
   const liveHome = () => {
@@ -151,7 +171,12 @@
     if (!SC.loaded && !SC.err && !SC.loading) setTimeout(loadSched, 0);
     const c = (SV.courses.d || []).find(x => x.cid === cid);
     const back = `<a class="lnk back" href="#s-courses">${T('← আমার কোর্স', '← My courses')}</a>`;
-    const head = UI.card(courseTitle(cid), c ? `<p class="soft">${c.teacher ? esc(c.teacher) : ''}${c.fmt ? ' · ' + (c.fmt === 'one' ? T('১-টু-১', '1-to-1') : esc(c.fmt)) : ''}</p>` : '');
+    const head = c
+      ? `<div class="card myc-head"><div class="myc-hart">${myArt(c)}</div><div class="myc-hb"><div class="tags">${myTags(c)}</div><h2>${esc(myTitle(c))}</h2>
+          ${c.teacher ? `<p class="myc-tr">${CH.ic('user')}<span>${T('টিচার', 'Teacher')}: <b>${esc(c.teacher)}</b></span></p>` : ''}
+          ${whenTxt(c) ? `<p class="myc-w">${CH.ic('calendar')}<span>${T('ক্লাসের সময়', 'Class time')}: <b>${esc(whenTxt(c))}</b></span></p>` : ''}
+          ${c.weeks ? `<p class="myc-w">${CH.ic('clock')}<span>${n(c.weeks)} ${T('সপ্তাহ', 'weeks')}${c.cpw ? ' · ' + T('সপ্তাহে ', '') + n(c.cpw) + T('টি ক্লাস', ' classes a week') : ''}</span></p>` : ''}</div></div>`
+      : UI.card(courseTitle(cid), '');
     let cls;
     if (SC.err) cls = errCard(T('ক্লাস', 'Classes'), SC.err, 'schretry');
     else if (!SC.loaded) cls = UI.card(T('ক্লাস', 'Classes'), `<p class="soft">${T('লোড হচ্ছে…', 'Loading…')}</p>`);
