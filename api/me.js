@@ -16,6 +16,7 @@ const enc = encodeURIComponent;
 /* "today" in Bangladesh (UTC+6), as YYYY-MM-DD, for the class review-gate */
 const todayBD = () => new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10);
 /* the course ids the user has actually paid for (live site never counts a sandbox order) */
+const titleOf = t => (t && typeof t === 'object') ? (t.en || t.bn || '') : String(t || '');
 async function enrolledCids(userId) {
   const live = String(process.env.VERCEL_ENV || '').trim() === 'production';
   const rows = await SB.rest('orders?user_id=eq.' + enc(userId) + '&status=eq.SUCCESS' + (live ? '&sandbox=eq.false' : '') + '&select=cid');
@@ -78,6 +79,40 @@ module.exports = async (req, res) => {
         };
       });
       return res.status(200).json({ ok: true, sessions: out });
+    }
+    const view = req.query && req.query.view;
+    if (view === 'courses' || view === 'payments' || view === 'policies' || view === 'notices') {
+      const id = enc(w.user.id);
+      if (view === 'payments') {
+        const r = await SB.rest('orders?user_id=eq.' + id + '&select=order_id,product,amount,currency,status,gateway,created_at,cid,kind&order=created_at.desc&limit=200');
+        if (r === null) return fail(503, 'DB_ERROR');
+        return res.status(200).json({ ok: true, payments: r.map(o => ({ ref: o.order_id || '', product: o.product || o.cid || '', amount: Number(o.amount) || 0, currency: o.currency || 'BDT', status: o.status, gateway: o.gateway || '', at: o.created_at, kind: o.kind || '' })) });
+      }
+      if (view === 'policies') {
+        const rows = await SB.rest('admin_records?collection=eq.policies&deleted_at=is.null&select=data&order=updated_at.desc');
+        if (rows === null) return fail(503, 'DB_ERROR');
+        return res.status(200).json({ ok: true, policies: rows.map(r => r.data).filter(p => p && !p.removed && Array.isArray(p.aud) && p.aud.includes('student')).map(p => ({ title: p.title || '', body: p.body || '', date: p.date || '' })) });
+      }
+      const cids = await enrolledCids(w.user.id);
+      if (!cids.length) return res.status(200).json({ ok: true, courses: [], notices: [] });
+      const inC = 'in.(' + cids.map(enc).join(',') + ')';
+      if (view === 'notices') {
+        const r = await SB.rest('admin_records?collection=eq.course_notices&deleted_at=is.null&data->>cid=' + inC + '&select=data&order=created_at.desc&limit=200');
+        if (r === null) return fail(503, 'DB_ERROR');
+        return res.status(200).json({ ok: true, notices: r.map(x => x.data).filter(Boolean).map(d => ({ cid: d.cid, title: d.title || '', body: d.body || '', date: d.date || '' })) });
+      }
+      /* view === 'courses' */
+      const live = String(process.env.VERCEL_ENV || '').trim() === 'production';
+      const ords = await SB.rest('orders?user_id=eq.' + id + '&status=eq.SUCCESS' + (live ? '&sandbox=eq.false' : '') + '&cid=' + inC + '&select=cid,fmt,plan,kind,product,created_at&order=created_at.desc');
+      if (ords === null) return fail(503, 'DB_ERROR');
+      const meta = {}; ords.forEach(o => { if (!meta[o.cid]) meta[o.cid] = o; });
+      const cr = await SB.rest('admin_records?collection=eq.courses&deleted_at=is.null&id=' + inC + '&select=id,data');
+      const cmap = {}; (Array.isArray(cr) ? cr : []).forEach(r => { cmap[r.id] = r.data || {}; });
+      const tids = [...new Set(Object.values(cmap).map(c => c.teacher).filter(Boolean))];
+      const tmap = {};
+      if (tids.length) { const pr = await SB.rest('profiles?id=in.(' + tids.map(enc).join(',') + ')&select=id,full_name'); (Array.isArray(pr) ? pr : []).forEach(p => { tmap[p.id] = p.full_name || ''; }); }
+      const courses = cids.map(cid => { const c = cmap[cid] || {}, o = meta[cid] || {}; return { cid, title: titleOf(c.title) || o.product || cid, teacher: tmap[c.teacher] || '', fmt: o.fmt || '', plan: o.plan || '', kind: o.kind || '', days: c.days || [], time: c.time || '', at: o.created_at }; });
+      return res.status(200).json({ ok: true, courses });
     }
     return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level, name: w.name || '', phone: w.phone || '' });
   }

@@ -111,17 +111,93 @@
     }).join('');
     return UI.card(T('আসন্ন ক্লাস', 'Upcoming classes'), items + `<p class="soft"><a href="#s-schedule">${T('সব ক্লাস দেখুন', 'See all classes')} →</a></p>`);
   };
-  const origHome = PX.sec.s.home;
-  PX.sec.s.home = (...a) => isLive() ? (upcomingCard() + (origHome ? origHome(...a) : '')) : (origHome ? origHome(...a) : '');
+  /* ---------- the rest of the student portal, live ---------- */
+  const mny = v => '৳' + n(Math.round(+v || 0));
+  const todayBD = () => new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10);
+  const SV = { courses: { d: null, l: false, e: '' }, payments: { d: null, l: false, e: '' }, policies: { d: null, l: false, e: '' }, notices: { d: null, l: false, e: '' } };
+  const svLoad = async k => { const x = SV[k]; if (x.l) return; x.l = true; x.e = ''; const r = await api('/api/me?view=' + k); x.l = false; if (r.status === 200 && r.j && r.j.ok) x.d = r.j[k] || []; else x.e = r.status === 401 ? 'login' : 'load'; if (PX.refresh) PX.refresh(); };
+  const errCard = (title, er, rk) => UI.card(title, `<div class="alert bad"><div><p>${er === 'login' ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('লোড করা যায়নি।', 'Could not load.')} <button class="btn btn-o btn-sm" type="button" data-sl="${rk}">${T('আবার চেষ্টা', 'Retry')}</button></p></div></div>`);
+  const svNeed = (k, title) => { const x = SV[k]; if (!x.d && !x.e && !x.l) setTimeout(() => svLoad(k), 0); if (x.e) return errCard(title, x.e, 'sv-' + k); if (!x.d) return UI.card(title, `<p class="soft">${T('লোড হচ্ছে…', 'Loading…')}</p>`); return null; };
+  const courseTitle = cid => { const l = (SV.courses.d || []).find(c => c.cid === cid); return l ? esc(l.title) : cname(cid); };
+  const sessionRow = s2 => {
+    const today = todayBD(), when = fd(s2.date) + (s2.start_time ? ' · ' + (PX.t24to12(s2.start_time) || s2.start_time) : '');
+    let right;
+    if (s2.status === 'cancelled') right = UI.chip(T('বাতিল', 'Cancelled'), 'bad');
+    else if (s2.locked) right = UI.chip('🔒 ' + T('আগের ক্লাসের রিভিউ দিন', 'Review the previous class'), 'warn');
+    else if (s2.needsReview) right = `<form data-slrev="1" data-id="${esc(s2.id)}" class="srev"><select name="rating" aria-label="${T('রেটিং', 'Rating')}">${[5, 4, 3, 2, 1].map(i => `<option value="${i}">${i} ★</option>`).join('')}</select><input name="text" placeholder="${T('মন্তব্য (ঐচ্ছিক)', 'Comment (optional)')}" autocomplete="off"><button class="btn btn-p btn-sm" type="submit">${T('রিভিউ দিন', 'Review')}</button></form>`;
+    else if (s2.canJoin) right = `<a class="btn btn-p btn-sm" href="${esc(s2.join_url)}" target="_blank" rel="noopener">${T('ক্লাসে যোগ দিন', 'Join class')}</a>`;
+    else if (s2.reviewed) right = UI.chip(T('রিভিউ হয়েছে', 'Reviewed'), 'ok');
+    else if (s2.date < today) right = UI.chip(T('হয়ে গেছে', 'Done'), 'ok');
+    else right = UI.chip(T('আসন্ন', 'Upcoming'), 'info') + ` <small class="soft">${T('লিংক ক্লাসের সময়', 'Link at class time')}</small>`;
+    return `<div class="srow ${s2.needsReview ? 'srow-rev' : ''}"><div class="srow-m"><b>${courseTitle(s2.course_id)}</b>${s2.title ? ` — ${esc(s2.title)}` : ''}<small>${when}</small></div><div class="srow-a">${right}</div></div>`;
+  };
+  const noticeRow = x => `<article class="post"><header><b>${esc(x.title)}</b></header><p style="white-space:pre-wrap">${esc(x.body)}</p><small class="soft">${courseTitle(x.cid)} · ${fd(x.date)}</small></article>`;
+  const courseCardMini = c => `<a class="mc" href="#s-course-${esc(c.cid)}"><b>${esc(c.title)}</b><small>${c.teacher ? esc(c.teacher) + ' · ' : ''}${c.fmt === 'one' ? T('১-টু-১', '1-to-1') : esc(c.fmt || '')}</small></a>`;
+  const soonCard = (title, msg) => UI.card(title, UI.empty(msg));
+
+  const liveHome = () => {
+    const parts = [upcomingCard()];
+    const w = svNeed('courses', T('আমার কোর্স', 'My courses'));
+    if (w) parts.push(w);
+    else { const cs = SV.courses.d || []; parts.push(UI.card(T('আমার কোর্স', 'My courses') + (cs.length ? ' (' + n(cs.length) + ')' : ''), cs.length ? `<div class="mc-g">${cs.map(courseCardMini).join('')}</div>` : UI.empty(T('আপনি এখনো কোনো কোর্সে এনরোল করেননি।', 'You have not enrolled in any course yet.')), cs.length ? `<a class="lnk" href="#s-courses">${T('সব দেখুন', 'View all')}</a>` : '')); }
+    return parts.join('');
+  };
+  const coursesView = () => { const w = svNeed('courses', T('আমার কোর্স', 'My courses')); if (w) return w; const cs = SV.courses.d || []; return UI.card(T('আমার কোর্স', 'My courses'), cs.length ? `<div class="mc-g">${cs.map(courseCardMini).join('')}</div>` : UI.empty(T('আপনি এখনো কোনো কোর্সে এনরোল করেননি। ', 'You have not enrolled in any course yet. ') + `<a href="#courses">${T('কোর্স দেখুন', 'Browse courses')}</a>`)); };
+  const courseDetail = cid => {
+    if (!SC.loaded && !SC.err && !SC.loading) setTimeout(loadSched, 0);
+    const c = (SV.courses.d || []).find(x => x.cid === cid);
+    const back = `<a class="lnk back" href="#s-courses">${T('← আমার কোর্স', '← My courses')}</a>`;
+    const head = UI.card(courseTitle(cid), c ? `<p class="soft">${c.teacher ? esc(c.teacher) : ''}${c.fmt ? ' · ' + (c.fmt === 'one' ? T('১-টু-১', '1-to-1') : esc(c.fmt)) : ''}</p>` : '');
+    let cls;
+    if (SC.err) cls = errCard(T('ক্লাস', 'Classes'), SC.err, 'schretry');
+    else if (!SC.loaded) cls = UI.card(T('ক্লাস', 'Classes'), `<p class="soft">${T('লোড হচ্ছে…', 'Loading…')}</p>`);
+    else { const rows = (SC.rows || []).filter(x => x.course_id === cid); cls = UI.card(T('এই কোর্সের ক্লাস', "This course's classes"), rows.length ? rows.map(sessionRow).join('') : UI.empty(T('এখনো ক্লাস যোগ হয়নি।', 'No classes added yet.'))); }
+    let notices; const nw = svNeed('notices', T('নোটিশ ও রেজাল্ট', 'Notices & results'));
+    if (nw) notices = nw; else { const list = (SV.notices.d || []).filter(x => x.cid === cid); notices = UI.card(T('নোটিশ ও রেজাল্ট', 'Notices & results'), list.length ? list.map(noticeRow).join('') : UI.empty(T('এই কোর্সে কোনো নোটিশ নেই।', 'No notices for this course.'))); }
+    return back + head + cls + notices;
+  };
+  const payView = () => { const w = svNeed('payments', T('পেমেন্ট', 'Payments')); if (w) return w; const ps = SV.payments.d || []; const stC = st => st === 'SUCCESS' ? UI.chip(T('সফল', 'Paid'), 'ok') : st === 'PENDING' ? UI.chip(T('অপেক্ষমাণ', 'Pending'), 'warn') : st === 'FAILED' ? UI.chip(T('ব্যর্থ', 'Failed'), 'bad') : UI.chip(esc(st), ''); return UI.card(T('পেমেন্ট হিস্ট্রি', 'Payment history'), ps.length ? UI.tbl([T('তারিখ', 'Date'), T('কী কেনা হয়েছে', 'Item'), T('পরিমাণ', 'Amount'), T('অবস্থা', 'Status')], ps.map(p => [fd(String(p.at || '').slice(0, 10)), esc(p.product || '—'), mny(p.amount), stC(p.status)])) : UI.empty(T('এখনো কোনো পেমেন্ট নেই।', 'No payments yet.'))); };
+  const noticesView = () => { const w = svNeed('notices', T('নোটিশ ও রেজাল্ট', 'Notices & results')); if (w) return w; const ns = SV.notices.d || []; return UI.card(T('নোটিশ ও রেজাল্ট', 'Notices & results'), ns.length ? ns.map(noticeRow).join('') : UI.empty(T('এখনো কোনো নোটিশ নেই।', 'No notices yet.'))); };
+  const policiesView = () => { const w = svNeed('policies', T('পলিসি', 'Policies')); if (w) return w; const ps = SV.policies.d || []; return UI.card(T('পলিসি ও নীতিমালা', 'Policies'), ps.length ? ps.map(p => `<details class="pol"><summary>${esc(p.title)}</summary><p style="white-space:pre-wrap">${esc(p.body)}</p>${p.date ? `<small>${T('হালনাগাদ', 'Updated')}: ${fd(p.date)}</small>` : ''}</details>`).join('') : UI.empty(T('এখনো কোনো পলিসি প্রকাশ করা হয়নি।', 'No policies have been published yet.'))); };
+  const profileView = () => { const u = A.user || {}; return UI.card(T('আমার প্রোফাইল', 'My profile'), `<form data-slprof="1" class="fgrid">${UI.fi({ name: 'name', label: T('নাম', 'Name'), half: 1, val: u.name || '' })}${UI.fi({ name: 'phone', label: T('মোবাইল নম্বর', 'Mobile number'), half: 1, val: u.phone || '' })}<div class="fld full"><label>${T('ইমেইল', 'Email')}</label><p class="soft">${esc(u.email || '')} <small>(${T('পরিবর্তন করা যায় না', 'cannot be changed')})</small></p></div><div class="fld"><small class="err" data-slprofe role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('সেভ করুন', 'Save')}</button></div></form>`); };
+  const exploreView = () => UI.card(T('আরও কোর্স', 'Explore courses'), `<p class="soft">${T('সব কোর্স দেখতে ', 'To browse all courses ')}<a href="#courses">${T('এখানে ক্লিক করুন', 'click here')}</a>।</p>`);
+
+  const ov = (k, fn) => { const o = PX.sec.s[k]; PX.sec.s[k] = (...a) => isLive() ? fn(...a) : (o ? o(...a) : ''); };
+  ov('home', liveHome);
+  ov('courses', coursesView);
+  ov('course', courseDetail);
+  ov('pay', payView);
+  ov('notices', noticesView);
+  ov('policies', policiesView);
+  ov('profile', profileView);
+  ov('explore', exploreView);
+  ov('attendance', () => soonCard(T('উপস্থিতি', 'Attendance'), T('উপস্থিতি ট্র্যাকিং শিগগিরই আসছে।', 'Attendance tracking is coming soon.')));
+  ov('messages', () => soonCard(T('মেসেজ', 'Messages'), T('মেসেজিং শিগগিরই আসছে।', 'Messaging is coming soon.')));
+
+  /* save the student's own name + phone */
+  document.addEventListener('submit', async e => {
+    if (!(isLive() && /^#s-profile/.test(location.hash))) return;
+    const f = e.target.closest && e.target.closest('form[data-slprof]'); if (!f) return;
+    e.preventDefault();
+    const er = f.querySelector('[data-slprofe]'), btn = f.querySelector('button[type=submit]');
+    const name = (f.elements.name && f.elements.name.value || '').trim(), phone = (f.elements.phone && f.elements.phone.value || '').trim();
+    if (name.length < 2) { if (er) er.textContent = T('নাম দিন।', 'Enter your name.'); return; }
+    if (btn) btn.disabled = true;
+    const res = A.saveProfile ? await A.saveProfile(name, phone) : { ok: false };
+    if (btn) btn.disabled = false;
+    if (res.ok) { if (PX.toast) PX.toast(T('প্রোফাইল সেভ হয়েছে।', 'Profile saved.')); if (PX.refresh) PX.refresh(); }
+    else if (er) er.textContent = res.code === 'BAD_PHONE' ? T('মোবাইল নম্বরটি ঠিক নয় (যেমন 01XXXXXXXXX)।', 'Invalid mobile number (e.g. 01XXXXXXXXX).') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.');
+  });
 
   document.addEventListener('click', e => {
     if (!isLive()) return;
     if (e.target.closest && e.target.closest('[data-sl="retry"]')) { S.data = null; S.err = ''; load(); }
     else if (e.target.closest && e.target.closest('[data-sl="schretry"]')) { SC.loaded = false; SC.err = ''; loadSched(); }
+    else { const sv = e.target.closest && e.target.closest('[data-sl^="sv-"]'); if (sv) { const k = sv.dataset.sl.slice(3); if (SV[k]) { SV[k].d = null; SV[k].e = ''; svLoad(k); } } }
   });
   /* submit a class review (unlocks the next class) */
   document.addEventListener('submit', async e => {
-    if (!(isLive() && /^#s-schedule/.test(location.hash))) return;
+    if (!(isLive() && /^#s-(schedule|course)/.test(location.hash))) return;
     const f = e.target.closest && e.target.closest('form[data-slrev]'); if (!f) return;
     e.preventDefault();
     const btn = f.querySelector('button[type=submit]');
@@ -157,5 +233,5 @@
       else if (PX.toast) PX.toast((r.j && r.j.code) === 'CLOSED' ? T('টিকিটটি সমাধান হয়ে গেছে।', 'This ticket is already closed.') : T('পাঠানো যায়নি। আবার চেষ্টা করুন।', 'Could not send. Please try again.'));
     }
   });
-  window.addEventListener('chauth', () => { S.data = null; S.err = ''; R.code = null; R.wallet = null; SC.loaded = false; SC.loading = false; SC.rows = []; SC.err = ''; });
+  window.addEventListener('chauth', () => { S.data = null; S.err = ''; R.code = null; R.wallet = null; SC.loaded = false; SC.loading = false; SC.rows = []; SC.err = ''; Object.keys(SV).forEach(k => { SV[k].d = null; SV[k].e = ''; SV[k].l = false; }); });
 })();
