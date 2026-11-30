@@ -40,3 +40,21 @@ create index if not exists course_messages_course_idx on public.course_messages 
 alter table public.class_attendance enable row level security;
 alter table public.course_files    enable row level security;
 alter table public.course_messages enable row level security;
+
+-- 4) The private "form-files" bucket so far accepted only PDF, Word and JPG/PNG. Course files, notice attachments
+--    and message attachments may also be PowerPoint, Excel, WebP, text and ZIP. The 5 MB per-file limit stays.
+update storage.buckets
+   set file_size_limit = 5242880,
+       allowed_mime_types = array[
+         'application/pdf',
+         'application/msword',
+         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+         'application/vnd.ms-powerpoint',
+         'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+         'application/vnd.ms-excel',
+         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+         'image/jpeg', 'image/png', 'image/webp',
+         'text/plain',
+         'application/zip', 'application/x-zip-compressed'
+       ]
+ where id = 'form-files';
