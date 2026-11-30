@@ -16,6 +16,8 @@
   const n = x => (window.CH ? CH.num(x) : String(x));
   const money = x => (window.CH ? CH.money(x) : '৳' + x);
   const fd = s => (PX.fd ? PX.fd(s) : esc(s));
+  /* a finished submit / save: the shared done-popup (falls back to the small notice) */
+  const OK = (m, o) => (window.CHOK ? window.CHOK(m, o) : A.notify(m, false));
 
   /* one place holds everything /api/teacher returns; cleared after any save so the next view reloads */
   const S = { data: null, loading: false, err: '', saving: false };
@@ -533,7 +535,8 @@
     api('/api/teacher', version != null ? { op, data, version } : { op, data }).then(r => {
       if (btn) btn.disabled = false;
       if (r.status === 200 && r.j && r.j.ok) {
-        PX.toast(op === 'submit' ? T('অ্যাডমিন রিভিউয়ে জমা হয়েছে', 'Submitted for admin review') : T('খসড়া সংরক্ষিত হয়েছে', 'Draft saved'));
+        if (op === 'submit') OK(T('আপনার কোর্সটি অ্যাডমিন রিভিউয়ের জন্য সফলভাবে জমা হয়েছে। অনুমোদন হলে সাইটে লাইভ হবে।', 'Your course has been successfully submitted for admin review. It goes live once approved.'), { title: T('কোর্স জমা হয়েছে', 'Course submitted'), keep: true });
+        else PX.toast(T('খসড়া সংরক্ষিত হয়েছে', 'Draft saved'));
         clearDraft(f);   /* the work is saved on the server now; drop the local draft */
         S.data = null; editVer = { id: '', version: 0 }; location.hash = '#t-requests';
       } else {
@@ -615,7 +618,7 @@
     if (btn) btn.disabled = true;
     const r = await api('/api/teacher', { op: 'notice', data });
     if (btn) btn.disabled = false;
-    if (r.status === 200 && r.j && r.j.ok) { A.notify(T('নোটিশ প্রকাশিত হয়েছে।', 'Notice published.'), false); S.data = null; PX.refresh(); }
+    if (r.status === 200 && r.j && r.j.ok) { OK(T('নোটিশ প্রকাশিত হয়েছে।', 'Notice published.')); S.data = null; PX.refresh(); }
     else { const c = r.j && r.j.code; if (er) er.textContent = c === 'BAD_SCOPE' ? T('শুধু নিজের কোর্সে নোটিশ দিতে পারবেন।', 'You can only post to your own course.') : c === 'BAD_DATA' ? T('তথ্য ঠিকভাবে পূরণ করুন।', 'Please check the fields.') : T('প্রকাশ করা যায়নি। আবার চেষ্টা করুন।', 'Could not publish. Please try again.'); }
   });
 
@@ -634,7 +637,7 @@
     if (btn) btn.disabled = true;
     const r = await api('/api/admin/sessions', body);
     if (btn) btn.disabled = false;
-    if (r.status === 200 && r.j && r.j.ok) { A.notify(T('ক্লাস যোগ হয়েছে।', 'Class added.'), false); SCH.loaded = false; try { f.reset(); } catch (x) {} loadSessions(); }
+    if (r.status === 200 && r.j && r.j.ok) { OK(T('ক্লাস যোগ হয়েছে।', 'Class added.')); SCH.loaded = false; try { f.reset(); } catch (x) {} loadSessions(); }
     else { const c = r.j && r.j.code; if (er) er.textContent = c === 'HOLIDAY' ? T('ওই দিন ছুটি — ছুটির দিনে ক্লাস রাখা যায় না।', 'That day is a holiday — no class can be scheduled on it.') : c === 'TIME_CONFLICT' ? T('এই সময়ে আপনার আরেকটি ক্লাস আছে — অন্য সময় বেছে নিন।', 'You already have another class at this time — pick a different time.') : c === 'ZOOM_NOT_CONFIGURED' ? T('Zoom কনফিগার করা নেই — উপরে Zoom চাবি সেভ করুন।', 'Zoom is not configured — save your Zoom credentials above first.') : c === 'ZOOM_AUTH' ? T('Zoom চাবি ঠিক নয় — Account/Client ID ও Secret মিলিয়ে দেখুন।', 'Zoom credentials rejected — check the Account/Client ID and Secret.') : c === 'ZOOM_FAILED' ? T('Zoom মিটিং তৈরি করা যায়নি। আবার চেষ্টা করুন।', 'Could not create the Zoom meeting. Please try again.') : c === 'FORBIDDEN' ? T('শুধু নিজের কোর্সে ক্লাস যোগ করতে পারবেন।', 'You can only add classes to your own course.') : c === 'BAD_DATE' ? T('তারিখ ঠিক নয়।', 'Invalid date.') : c === 'BAD_COURSE' ? T('কোর্স ঠিক নয়।', 'Invalid course.') : r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('যোগ করা যায়নি। আবার চেষ্টা করুন।', 'Could not add. Please try again.'); }
   });
 
@@ -657,7 +660,7 @@
     const r = await api('/api/admin/sessions', { op: 'generate', course_id: cid, dates, start_time, duration_min: 60, join_url: mode === 'manual' ? url : '', zoom: mode === 'zoom' });
     if (btn) btn.disabled = false;
     if (r.status === 200 && r.j && r.j.ok) {
-      A.notify(T(n(r.j.added) + 'টি ক্লাস তৈরি হয়েছে' + (r.j.skipped ? ', ' + n(r.j.skipped) + 'টি বাদ (আগে থেকেই ছিল/সংঘর্ষ)' : '') + '।', r.j.added + ' class(es) created' + (r.j.skipped ? ', ' + r.j.skipped + ' skipped (already there / clash)' : '') + '.'), false);
+      OK(T(n(r.j.added) + 'টি ক্লাস তৈরি হয়েছে' + (r.j.skipped ? ', ' + n(r.j.skipped) + 'টি বাদ (আগে থেকেই ছিল/সংঘর্ষ)' : '') + '।', r.j.added + ' class(es) created' + (r.j.skipped ? ', ' + r.j.skipped + ' skipped (already there / clash)' : '') + '.'));
       SCH.loaded = false; loadSessions();
     } else { const c = r.j && r.j.code; if (er) er.textContent = c === 'ZOOM_NOT_CONFIGURED' ? T('Zoom কনফিগার করা নেই — উপরে Zoom চাবি সেভ করুন।', 'Zoom is not configured — save your Zoom credentials above first.') : c === 'ZOOM_AUTH' ? T('Zoom চাবি ঠিক নয়।', 'Zoom credentials rejected.') : c === 'ZOOM_FAILED' ? T('Zoom মিটিং তৈরি করা যায়নি।', 'Could not create the Zoom meeting.') : c === 'FORBIDDEN' ? T('শুধু নিজের কোর্সে ক্লাস তৈরি করতে পারবেন।', 'You can only generate for your own course.') : c === 'NO_DATES' ? T('তারিখ বের করা যায়নি।', 'Could not work out the dates.') : r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('তৈরি করা যায়নি। আবার চেষ্টা করুন।', 'Could not generate. Please try again.'); }
   });
@@ -675,7 +678,7 @@
     if (btn) btn.disabled = true;
     const r = await api('/api/admin/sessions', body);
     if (btn) btn.disabled = false;
-    if (r.status === 200 && r.j && r.j.ok) { A.notify(T('Zoom কনফিগ সেভ হয়েছে।', 'Zoom config saved.'), false); SCH.loaded = false; loadSessions(); }
+    if (r.status === 200 && r.j && r.j.ok) { OK(T('Zoom কনফিগ সেভ হয়েছে।', 'Zoom config saved.')); SCH.loaded = false; loadSessions(); }
     else if (er) er.textContent = r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.');
   });
 
@@ -701,7 +704,7 @@
     const r = await api('/api/teacher', { op: 'profile', data: { video, bio } });
     if (btn) btn.disabled = false;
     if (r.status === 200 && r.j && r.j.ok) profEdit = false;
-    if (r.status === 200 && r.j && r.j.ok) { A.notify(T('প্রোফাইল হালনাগাদ হয়েছে। পাবলিক পেজে এক মিনিটের মধ্যে দেখাবে।', 'Profile updated. It shows on your public page within a minute.'), false); S.data = null; PX.refresh(); }
+    if (r.status === 200 && r.j && r.j.ok) { OK(T('প্রোফাইল হালনাগাদ হয়েছে। পাবলিক পেজে এক মিনিটের মধ্যে দেখাবে।', 'Profile updated. It shows on your public page within a minute.')); S.data = null; PX.refresh(); }
     else if (er) er.textContent = r.status === 404 ? T('আপনার অনুমোদিত টিচার আবেদন পাওয়া যায়নি।', 'No approved teacher application was found.') : r.status === 400 ? T('তথ্য ঠিকভাবে পূরণ করুন।', 'Please check the fields.') : r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.');
   });
 
@@ -715,7 +718,7 @@
     if (btn) btn.disabled = true;
     const r = await api('/api/teacher', { op: 'coupon', data });
     if (btn) btn.disabled = false;
-    if (r.status === 200 && r.j && r.j.ok) { A.notify(T('কুপন তৈরি হয়েছে — অ্যাডমিন অনুমোদনের অপেক্ষায়।', 'Coupon created — awaiting admin approval.'), false); S.data = null; PX.refresh(); }
+    if (r.status === 200 && r.j && r.j.ok) { OK(T('কুপন তৈরি হয়েছে — অ্যাডমিন অনুমোদনের অপেক্ষায়।', 'Coupon created — awaiting admin approval.')); S.data = null; PX.refresh(); }
     else { const c = r.j && r.j.code; if (er) er.textContent = c === 'CODE_EXISTS' ? T('এই কোড আগে থেকেই আছে।', 'This code already exists.') : c === 'BAD_SCOPE' ? T('শুধু নিজের কোর্সে কুপন দিতে পারবেন।', 'You can only make a coupon for your own course.') : c === 'BAD_CODE' ? T('কোডে শুধু ইংরেজি অক্ষর/সংখ্যা দিন (২–৩০)।', 'Code: English letters/numbers only (2–30).') : c === 'BAD_VALUE' ? T('ছাড়ের পরিমাণ ঠিক নয় (শতকরা হলে ১–১০০)।', 'Invalid value (1–100 for percent).') : c === 'BAD_EXPIRY' ? T('মেয়াদ আজকের পরের তারিখ দিন।', 'Expiry must be a future date.') : T('তৈরি করা যায়নি। আবার চেষ্টা করুন।', 'Could not create. Please try again.'); }
   });
 
@@ -733,7 +736,7 @@
     if (btn) btn.disabled = true;
     const r = await api('/api/teacher', { op: 'payout', data });
     if (btn) btn.disabled = false;
-    if (r.status === 200 && r.j && r.j.ok) { A.notify(T('পে-আউট অ্যাকাউন্ট সংরক্ষিত হয়েছে।', 'Payout account saved.'), false); S.data = null; PX.refresh(); }
+    if (r.status === 200 && r.j && r.j.ok) { OK(T('পে-আউট অ্যাকাউন্ট সংরক্ষিত হয়েছে।', 'Payout account saved.')); S.data = null; PX.refresh(); }
     else if (er) er.textContent = r.status === 400 ? T('তথ্য ঠিকভাবে পূরণ করুন।', 'Please check the fields.') : r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.');
   });
 
@@ -749,7 +752,7 @@
     if (btn) btn.disabled = true;
     const r = await api('/api/teacher', { op: 'payoutreq', data });
     if (btn) btn.disabled = false;
-    if (r.status === 200 && r.j && r.j.ok) { A.notify(T('পে-আউট রিকোয়েস্ট পাঠানো হয়েছে।', 'Payout request sent.'), false); S.data = null; PX.refresh(); }
+    if (r.status === 200 && r.j && r.j.ok) { OK(T('পে-আউট রিকোয়েস্ট পাঠানো হয়েছে।', 'Payout request sent.')); S.data = null; PX.refresh(); }
     else { const c = r.j && r.j.code; if (er) er.textContent = c === 'NO_ACCOUNT' ? T('আগে পে-আউট অ্যাকাউন্ট সেভ করুন।', 'Save a payout account first.') : c === 'BAD_AMOUNT' ? T('সঠিক পরিমাণ দিন।', 'Enter a valid amount.') : T('পাঠানো যায়নি। আবার চেষ্টা করুন।', 'Could not send. Please try again.'); }
   });
 
@@ -764,7 +767,7 @@
     if (btn) btn.disabled = true;
     const r = await api('/api/teacher', { op: 'refpayout', data: { amount, note: (f.elements.note && f.elements.note.value) || '' } });
     if (btn) btn.disabled = false;
-    if (r.status === 200 && r.j && r.j.ok) { A.notify(T('ক্যাশ-আউট রিকোয়েস্ট পাঠানো হয়েছে।', 'Cash-out request sent.'), false); S.data = null; PX.refresh(); }
+    if (r.status === 200 && r.j && r.j.ok) { OK(T('ক্যাশ-আউট রিকোয়েস্ট পাঠানো হয়েছে।', 'Cash-out request sent.')); S.data = null; PX.refresh(); }
     else { const c = r.j && r.j.code; if (er) er.textContent = c === 'NO_ACCOUNT' ? T('আগে পে-আউট অ্যাকাউন্ট সেভ করুন।', 'Save a payout account first.') : c === 'OVER_BALANCE' ? T('ব্যালেন্সের বেশি তোলা যাবে না।', 'Cannot withdraw more than your balance.') : T('পাঠানো যায়নি। আবার চেষ্টা করুন।', 'Could not send. Please try again.'); }
   });
 
@@ -781,7 +784,7 @@
       if (btn) btn.disabled = true;
       const r = await api('/api/teacher', { op: 'ticket', data });
       if (btn) btn.disabled = false;
-      if (r.status === 200 && r.j && r.j.ok) { A.notify(T('টিকিট খোলা হয়েছে।', 'Ticket opened.'), false); S.data = null; PX.refresh(); }
+      if (r.status === 200 && r.j && r.j.ok) { OK(T('টিকিট খোলা হয়েছে।', 'Ticket opened.')); S.data = null; PX.refresh(); }
       else if (er) er.textContent = T('টিকিট খোলা যায়নি। আবার চেষ্টা করুন।', 'Could not open the ticket. Please try again.');
     } else {
       const inp = rf.elements.text, text = (inp && inp.value || '').trim(); if (!text) return;
