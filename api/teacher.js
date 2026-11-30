@@ -9,6 +9,7 @@
 const { requireRole } = require('./_auth');
 const SRV = require('../server/teacher');
 const SUP = require('../server/support');
+const ROOM = require('../server/course');
 const REF = require('../server/referral');
 const { ID } = require('./admin/_collections');
 
@@ -28,7 +29,7 @@ module.exports = async (req, res) => {
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
   const op = b && b.op;
-  if (!['save', 'submit', 'withdraw', 'delete', 'profile', 'coupon', 'payout', 'payoutreq', 'refpayout', 'notice', 'noticedel', 'ticket', 'ticketreply'].includes(op)) return fail(400, 'BAD_BODY');
+  if (!['save', 'submit', 'withdraw', 'delete', 'profile', 'coupon', 'payout', 'payoutreq', 'refpayout', 'notice', 'noticedel', 'ticket', 'ticketreply', 'room'].includes(op)) return fail(400, 'BAD_BODY');
 
   try {
     if (op === 'profile') {
@@ -54,6 +55,11 @@ module.exports = async (req, res) => {
       if (amount > bal) return fail(400, 'OVER_BALANCE');
       const note = (REF.REF_TAG + ' ' + String((b && b.data && b.data.note) || 'Referral cash-out').trim()).slice(0, 500);
       const r = await SRV.createPayoutReq(who.user.id, who.user.name || who.user.email || '', { amount, note });
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    }
+    if (op === 'room') {   /* files, group messages and attendance of this teacher's own courses */
+      const mine = (await SRV.myCourses(who.user.id)).map(c => c.id);
+      const r = await ROOM.handle(who, b, 't', mine);
       return res.status(200).json(Object.assign({ ok: true }, r));
     }
     if (op === 'notice') {

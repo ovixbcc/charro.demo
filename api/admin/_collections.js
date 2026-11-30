@@ -130,7 +130,7 @@ const C = {
   /* a payout request a teacher submits; an admin approves (records a payout + marks it paid, with a reference) or rejects it */
   payout_requests: { read: MONEY, write: MONEY, canDelete: true, shape: obj({ id, tid: id, name: str(200), amount: int(1, 1e7), note: str(500), status: one(['pending', 'approved', 'rejected', 'paid']), ref: str(120), date, decidedAt: str(40) }) },
   /* a course notice a teacher publishes for one of their courses; enrolled students see it on that course */
-  course_notices: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, cid: id, tid: id, title: str(200, 1), body: str(5000, 1), date }) },
+  course_notices: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, cid: id, tid: id, title: str(200, 1), body: str(5000, 1), date, file: opt(obj({ name: str(120, 1), size: int(0, 5242880), path: str(200, 1) })) }) },
   /* a blocked day (government holiday etc.): one row per day. No class happens or can be scheduled on these dates. */
   holidays: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, name: str(160, 1), date }) },
   /* a two-way support ticket a teacher opens from their portal; admins (support) see it, reply and set status */

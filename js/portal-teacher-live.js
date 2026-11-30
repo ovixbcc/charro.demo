@@ -48,6 +48,7 @@
     try { const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: h, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }); let j = null; try { j = await r.json(); } catch (e) {} return { status: r.status, j }; }
     catch (e) { return { status: 0, j: null }; }
   };
+  if (PX.room) PX.room.use('t', b => api('/api/teacher', Object.assign({ op: 'room' }, b)));
   const load = async () => {
     if (S.loading) return; S.loading = true; S.err = '';
     const r = await api('/api/teacher');
@@ -71,6 +72,8 @@
     const [r, z] = await Promise.all([api('/api/admin/sessions'), api('/api/admin/sessions?zoom=1')]);
     SCH.loading = false;
     if (r.status === 200 && r.j && r.j.ok) { SCH.rows = r.j.sessions || []; SCH.loaded = true; }
+    /* who opened the Join link of each class (extra: the schedule still shows without it) */
+    if (SCH.loaded && !isPending()) api('/api/teacher', { op: 'room', act: 'attendance' }).then(q => { if (q.status === 200 && q.j && q.j.ok) { SCH.joined = q.j.joined || {}; if (/^#t-schedule/.test(location.hash) && PX.refresh && !document.querySelector('.pt-body input:focus')) PX.refresh(); } });
     else SCH.err = r.status === 403 ? 'forbidden' : r.status === 401 ? 'login' : 'load';
     SCH.zoom = (z.status === 200 && z.j && z.j.ok) ? z.j : { configured: false };
     if (/^#t-schedule/.test(location.hash) && PX.refresh) PX.refresh();
@@ -373,12 +376,29 @@
     const cs = d.courses || [], notices = d.notices || [];
     const cname = cid => { const c = cs.find(x => x.id === cid); return c ? L(c.title) : cid; };
     const form = cs.length
-      ? UI.card(T('নতুন নোটিশ', 'New notice'), `<form data-tln="1" class="fgrid">${UI.fi({ name: 'cid', label: T('কোন কোর্সে', 'Which course'), opts: cs.map(c => [c.id, L(c.title)]) })}${UI.fi({ name: 'title', label: T('শিরোনাম', 'Title') })}${UI.fi({ name: 'body', label: T('বার্তা', 'Message'), rows: 4 })}<div class="fld"><small class="err" data-tlne role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('প্রকাশ করুন', 'Publish')}</button></div></form><p class="soft">${T('শুধু ওই কোর্সে এনরোল করা স্টুডেন্টরা কোর্স পেজে নোটিশটি দেখবে।', 'Only students enrolled in that course will see the notice on the course page.')}</p>`)
+      ? UI.card(T('নতুন নোটিশ', 'New notice'), `<form data-tln="1" class="fgrid">${UI.fi({ name: 'cid', label: T('কোন কোর্সে', 'Which course'), opts: cs.map(c => [c.id, L(c.title)]) })}${UI.fi({ name: 'title', label: T('শিরোনাম', 'Title') })}${UI.fi({ name: 'body', label: T('বার্তা', 'Message'), rows: 4 })}<div class="fld full"><label>${T('ফাইল সংযুক্ত করুন (ঐচ্ছিক, সর্বোচ্চ ৫ MB)', 'Attach a file (optional, up to 5 MB)')}</label><input type="file" name="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.webp,.txt,.zip"></div><div class="fld"><small class="err" data-tlne role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('প্রকাশ করুন', 'Publish')}</button></div></form><p class="soft">${T('শুধু ওই কোর্সে এনরোল করা স্টুডেন্টরা নোটিশ ও তার ফাইল দেখবে — তাদের নোটিশ বোর্ডে এবং কোর্স পেজে।', 'Only students enrolled in that course see the notice and its file — on their notice board and on the course page.')}</p>`)
       : UI.card(T('নতুন নোটিশ', 'New notice'), `<p class="mute">${T('নোটিশ দিতে আগে আপনার অন্তত একটি লাইভ কোর্স থাকতে হবে।', 'You need at least one live course before you can post a notice.')}</p>`);
     const list = notices.length
-      ? UI.tbl([T('তারিখ', 'Date'), T('কোর্স', 'Course'), T('শিরোনাম', 'Title'), T('বার্তা', 'Message'), ''], notices.map(x => [fd(x.date), esc(cname(x.cid)), `<b>${esc(x.title)}</b>`, esc((x.body || '').slice(0, 120)) + ((x.body || '').length > 120 ? '…' : ''), `<button class="btn btn-o btn-sm danger" type="button" data-tl="ndel" data-id="${esc(x.id)}">${T('মুছুন', 'Delete')}</button>`]))
+      ? UI.tbl([T('তারিখ', 'Date'), T('কোর্স', 'Course'), T('শিরোনাম', 'Title'), T('বার্তা', 'Message'), ''], notices.map(x => [fd(x.date), esc(cname(x.cid)), `<b>${esc(x.title)}</b>` + (x.file && x.file.path && PX.room ? '<br>' + PX.room.fileLink(x.cid, x.file) : ''), esc((x.body || '').slice(0, 120)) + ((x.body || '').length > 120 ? '…' : ''), `<button class="btn btn-o btn-sm danger" type="button" data-tl="ndel" data-id="${esc(x.id)}">${T('মুছুন', 'Delete')}</button>`]))
       : UI.empty(T('এখনো কোনো নোটিশ নেই।', 'No notices yet.'));
     return form + UI.card(T('আমার নোটিশ', 'My notices'), list);
+  };
+
+  /* Course files: the teacher uploads files for one of their courses; its enrolled students see them in the course's Files tab */
+  const liveCs = d => (d.courses || []).filter(c => c && c.id);
+  const filesView = () => {
+    const r = need(); if (r.html) return r.html; const cs = liveCs(r.d), title = T('কোর্সের ফাইল', 'Course files');
+    if (!cs.length) return UI.card(title, `<p class="mute">${T('ফাইল দিতে আগে আপনার অন্তত একটি লাইভ কোর্স থাকতে হবে।', 'You need at least one live course before you can share files.')}</p>`);
+    if (isPending() || !PX.room) return UI.card(title, UI.empty(T('এখনো কোনো ডেটা নেই।', 'There is no data yet.')));
+    const cur = cs.some(c => c.id === PX.S.tab.tfc) ? PX.S.tab.tfc : cs[0].id;
+    return `<p class="soft">${T('কোর্স বেছে নিয়ে ফাইল আপলোড করুন। শুধু ওই কোর্সে এনরোল করা স্টুডেন্টরা ফাইলগুলো দেখতে ও ডাউনলোড করতে পারবে।', 'Pick a course and upload a file. Only students enrolled in that course can see and download it.')}</p>`
+      + UI.tabs('tfc', cs.map(c => [c.id, L(c.title)]), cur) + PX.room.filesCard(cur, true);
+  };
+  /* Messages: every course of this teacher with its message count; open one to read and write (files up to 5 MB) */
+  const messagesView = () => {
+    const r = need(); if (r.html) return r.html;
+    if (isPending() || !PX.room) return UI.card(T('মেসেজ', 'Messages'), UI.empty(T('এখনো কোনো ডেটা নেই।', 'There is no data yet.')));
+    return PX.room.inbox(liveCs(r.d).map(c => ({ cid: c.id, title: L(c.title) })));
   };
 
   /* Support: a teacher opens a two-way ticket; admins reply and set status, and the teacher sees it here */
@@ -441,7 +461,7 @@
         : s.date === today ? UI.chip(T('আজ', 'Today'), 'warn') : UI.chip(T('আসন্ন', 'Upcoming'), 'info');
       const all = SCH.rows.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.start_time || '').localeCompare(String(b.start_time || '')));
       const trow = s => [
-            esc(cname(s.course_id)) + (s.title ? `<small class="soft"> ${esc(s.title)}</small>` : ''),
+            esc(cname(s.course_id)) + (s.title ? `<small class="soft"> ${esc(s.title)}</small>` : '') + (s.date <= today && s.status !== 'cancelled' && SCH.joined ? `<br><small class="soft">${T('যোগ দিয়েছে', 'Joined')}: ${n(((SCH.joined || {})[s.id] || []).length)}</small>` : ''),
             fd(s.date), esc(PX.t24to12(s.start_time) || s.start_time || '—'),
             s.join_url ? `<a href="${esc(s.join_url)}" target="_blank" rel="noopener">${T('লিংক', 'Link')}</a>` : (s.join_source === 'zoom' ? 'Zoom' : '—'),
             chip(s),
@@ -469,7 +489,9 @@
       const dayRows = byDay[sel] || [];
       listCard = weekCard
         + UI.card(T('ক্লাস ক্যালেন্ডার', 'Class calendar'), grid + `<p class="soft">${T('যেকোনো দিনে ক্লিক করলে সেদিনের ক্লাস নিচে দেখাবে।', 'Click any day to see that day\'s classes below.')}</p>`)
-        + UI.card(fd(sel) + (sel === today ? ' · ' + T('আজ', 'Today') : ''), dayRows.length ? UI.tbl(HEAD, dayRows.map(trow)) : UI.empty(T('এই দিনে কোনো ক্লাস নেই।', 'No class on this day.')));
+        + UI.card(fd(sel) + (sel === today ? ' · ' + T('আজ', 'Today') : ''), dayRows.length ? UI.tbl(HEAD, dayRows.map(trow))
+          + (sel <= today ? dayRows.filter(x => x.status !== 'cancelled').map(x => { const who = (SCH.joined || {})[x.id] || []; return `<p class="soft"><b>${esc(cname(x.course_id))} — ${T('উপস্থিতি', 'Attendance')} (${n(who.length)}):</b> ${who.length ? who.map(esc).join(', ') : T('এখনো কোনো ডেটা নেই।', 'There is no data yet.')}</p>`; }).join('') : '')
+          : UI.empty(T('এই দিনে কোনো ক্লাস নেই।', 'No class on this day.')));
     }
     /* One class link per course. The classes themselves come from the course (start date, days, time), so there is
        nothing to schedule: the teacher gives the link once, every class uses it, and it can be changed any time. */
@@ -543,6 +565,8 @@
     { k: 'students', l: T('স্টুডেন্ট', 'Students'), i: 'users' },
     { k: 'schedule', l: T('শিডিউল', 'Schedule'), i: 'calendar' },
     { k: 'notices', l: T('নোটিশ ও রেজাল্ট', 'Notices & results'), i: 'file' },
+    { k: 'files', l: T('কোর্সের ফাইল', 'Course files'), i: 'file' },
+    { k: 'messages', l: T('মেসেজ', 'Messages'), i: 'chat' },
     { k: 'earnings', l: T('আয়', 'Earnings'), i: 'award' },
     { k: 'coupons', l: T('কুপন ও রেফারেল', 'Coupons & referral'), i: 'users' },
     { k: 'reviews', l: T('রিভিউ', 'Reviews'), i: 'check' },
@@ -550,7 +574,7 @@
     { k: 'policies', l: T('পলিসি', 'Policies'), i: 'shield' },
     { k: 'profile', l: T('প্রোফাইল ও ভেরিফিকেশন', 'Profile & verification'), i: 'user' },
   ];
-  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings', 'notices', 'support', 'schedule', 'students', 'reviews', 'policies'];
+  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings', 'notices', 'support', 'schedule', 'students', 'reviews', 'policies', 'files', 'messages'];
   const comingSoon = title => `<div class="alert warn" style="margin-bottom:1rem"><div><b>${T('এই অংশটি এখনো চালু হয়নি', 'This section is not active yet')}</b><p>${T('টিচার পোর্টালের টুলগুলো ধাপে ধাপে আসল ডেটার সঙ্গে যুক্ত হচ্ছে। যুক্ত হলে এখানে আসল তথ্য দেখা যাবে — ততক্ষণ নকল কিছু দেখানো হচ্ছে না।', 'The teacher tools are being connected to real data step by step. Real information will appear here once connected — no sample data is shown in the meantime.')}</p></div></div>`
     + (title === T('সাপোর্ট', 'Support') ? UI.card(T('সাপোর্ট', 'Support'), `<p>${T('কোনো সমস্যা হলে যোগাযোগ করুন:', 'For any problem, contact us:')} <b>support@chaatro.com</b></p>`) : '');
 
@@ -579,6 +603,8 @@
     else if (sec === 'coupons') body = couponsView();
     else if (sec === 'earnings') body = payoutView();
     else if (sec === 'notices') body = noticesView();
+    else if (sec === 'files') body = filesView();
+    else if (sec === 'messages') body = messagesView();
     else if (sec === 'schedule') body = scheduleView();
     else if (sec === 'students') body = studentsView();
     else if (sec === 'reviews') body = reviewsView();
@@ -716,6 +742,12 @@
     const data = { cid: f.elements.cid && f.elements.cid.value, title: (f.elements.title && f.elements.title.value || '').trim(), body: (f.elements.body && f.elements.body.value || '').trim() };
     if (!data.title || !data.body) { if (er) er.textContent = T('শিরোনাম ও বার্তা দিন।', 'Enter a title and a message.'); return; }
     if (btn) btn.disabled = true;
+    const nf = f.elements.file && f.elements.file.files && f.elements.file.files[0];
+    if (nf) {   /* upload the attachment first; the notice then carries it */
+      const u = PX.room ? await PX.room.upload(data.cid, nf, 'file') : { ok: false, msg: T('ফাইল আপলোড করা যাচ্ছে না।', 'File upload is not available.') };
+      if (!u.ok) { if (btn) btn.disabled = false; if (er) er.textContent = u.msg; return; }
+      data.file = u.file;
+    }
     const r = await api('/api/teacher', { op: 'notice', data });
     if (btn) btn.disabled = false;
     if (r.status === 200 && r.j && r.j.ok) { OK(T('নোটিশ প্রকাশিত হয়েছে।', 'Notice published.')); S.data = null; PX.refresh(); }

@@ -11,6 +11,7 @@ const { identify } = require('./_auth');
 const SB = require('./_sb');
 const SUP = require('../server/support');
 const REF = require('../server/referral');
+const ROOM = require('../server/course');
 const CLS = require('../server/_classes');
 
 const enc = encodeURIComponent;
@@ -63,6 +64,7 @@ module.exports = async (req, res) => {
       if (rv === null) return fail(503, 'DB_ERROR');
       const reviewed = new Set(rv.map(r => r.session_id));
       const today = todayBD();
+      let att = new Set(); try { att = new Set((await ROOM.myAttendance(w)).map(x => x.session_id)); } catch (e) { /* attendance is extra */ }
       /* per course: the earliest past, non-cancelled, unreviewed class blocks everything dated after it */
       const blockFrom = {};
       rows.forEach(s => {
@@ -75,12 +77,14 @@ module.exports = async (req, res) => {
         /* the link opens 5 minutes before the class starts (and closes 30 minutes after it ends) */
         const isToday = s.status === 'scheduled' && s.date === today;
         const canJoin = !locked && isToday && !!s.join_url && CLS.linkOpen(s, today);
-        const needsReview = s.status !== 'cancelled' && s.date < today && !reviewed.has(s.id);
+        /* a review can be given as soon as the class has ended (same day); only a class from an earlier day locks the next one */
+        const needsReview = s.status !== 'cancelled' && CLS.ended(s, today) && !reviewed.has(s.id);
         return {
           id: s.id, course_id: s.course_id, title: s.title || '', date: s.date,
           start_time: s.start_time || '', duration_min: s.duration_min || null,
           status: s.status, join_source: s.join_source,
           reviewed: reviewed.has(s.id), needsReview, locked, canJoin,
+          attended: att.has(s.id), ended: CLS.ended(s, today),
           today: isToday, hasLink: !!s.join_url, opensAt: isToday && !locked && s.join_url && !canJoin ? CLS.opensAt(s) : '',
           join_url: canJoin ? s.join_url : null,   /* link is only ever sent for a class you may join right now */
         };
@@ -120,7 +124,7 @@ module.exports = async (req, res) => {
       if (view === 'notices') {
         const r = await SB.rest('admin_records?collection=eq.course_notices&deleted_at=is.null&data->>cid=' + inC + '&select=data&order=created_at.desc&limit=200');
         if (r === null) return fail(503, 'DB_ERROR');
-        return res.status(200).json({ ok: true, notices: r.map(x => x.data).filter(Boolean).map(d => ({ cid: d.cid, title: d.title || '', body: d.body || '', date: d.date || '' })) });
+        return res.status(200).json({ ok: true, notices: r.map(x => x.data).filter(Boolean).map(d => ({ cid: d.cid, title: d.title || '', body: d.body || '', date: d.date || '', file: d.file || null })) });
       }
       /* view === 'courses' */
       const live = String(process.env.VERCEL_ENV || '').trim() === 'production';
@@ -202,13 +206,13 @@ module.exports = async (req, res) => {
     const rating = parseInt(b && b.rating, 10);
     if (!(rating >= 1 && rating <= 5)) return fail(400, 'BAD_RATING');
     const text = String((b && b.text) || '').trim().slice(0, 2000);
-    const s = await SB.rest('class_sessions?id=eq.' + enc(sid) + '&select=course_id,date,status&limit=1');
+    const s = await SB.rest('class_sessions?id=eq.' + enc(sid) + '&select=course_id,date,status,start_time,duration_min&limit=1');
     if (s === null) return fail(503, 'DB_ERROR');
     if (!s.length) return fail(404, 'NOT_FOUND');
     if (s[0].status === 'cancelled') return fail(400, 'CANCELLED');
     const cids = await enrolledCids(w.user.id);
     if (!cids.includes(s[0].course_id)) return fail(403, 'NOT_ENROLLED');   /* only an enrolled student reviews */
-    if (s[0].date > todayBD()) return fail(400, 'NOT_YET');                  /* a class that has not happened cannot be reviewed */
+    if (!CLS.ended(s[0], todayBD())) return fail(400, 'NOT_YET');                  /* a class that has not happened cannot be reviewed */
     const exists = await SB.rest('session_reviews?session_id=eq.' + enc(sid) + '&student_id=eq.' + enc(w.user.id) + '&select=id&limit=1');
     if (exists === null) return fail(503, 'DB_ERROR');
     let okw;
@@ -218,6 +222,11 @@ module.exports = async (req, res) => {
     return res.status(200).json({ ok: true });
   }
 
+  /* the course room: files, group messages and attendance of the courses this user paid for */
+  if (op === 'room') {
+    try { const r = await ROOM.handle(w, b, 's', await enrolledCids(w.user.id)); return res.status(200).json(Object.assign({ ok: true }, r)); }
+    catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
+  }
   if (!['ticket', 'ticketreply'].includes(op)) return fail(400, 'BAD_BODY');
   const by = w.role === 'teacher' ? 't' : 's';
   try {

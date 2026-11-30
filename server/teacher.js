@@ -229,6 +229,7 @@ const createNotice = async (tid, raw) => {
   if (!title || !body) throw fail(400, 'BAD_DATA');
   const id = 'nt' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
   const data = { id, cid, tid, title, body, date: K.todayDhaka() };
+  if (raw && raw.file) data.file = require('./course').fileOf(cid, raw.file);   /* an optional attachment, already uploaded under this course */
   const v = check('course_notices', data); if (!v.ok) throw fail(400, 'BAD_DATA');
   const r = await SB.write('POST', 'admin_records?select=version', Object.assign({ collection: 'course_notices', id, data: v.data }, stamp(tid)));
   if (!r.ok || !r.rows.length) throw fail(r.status === 409 ? 409 : 503, r.status === 409 ? 'CONFLICT' : 'DB_ERROR');

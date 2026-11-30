@@ -98,8 +98,8 @@
       let right;
       if (s.status === 'cancelled') right = UI.chip(T('বাতিল', 'Cancelled'), 'bad');
       else if (s.locked) right = UI.chip('🔒 ' + T('আগের ক্লাসের রিভিউ দিন', 'Review the previous class'), 'warn');
-      else if (s.needsReview) right = `<form data-slrev="1" data-id="${esc(s.id)}" class="srev"><select name="rating" aria-label="${T('রেটিং', 'Rating')}">${[5, 4, 3, 2, 1].map(i => `<option value="${i}">${i} ★</option>`).join('')}</select><input name="text" placeholder="${T('মন্তব্য (ঐচ্ছিক)', 'Comment (optional)')}" autocomplete="off"><button class="btn btn-p btn-sm" type="submit">${T('রিভিউ দিন', 'Review')}</button></form>`;
-      else if (s.canJoin) right = `<a class="btn btn-p btn-sm" href="${esc(s.join_url)}" target="_blank" rel="noopener">${T('ক্লাসে যোগ দিন', 'Join class')}</a>`;
+      else if (s.needsReview && !s.canJoin) right = `<form data-slrev="1" data-id="${esc(s.id)}" class="srev"><select name="rating" aria-label="${T('রেটিং', 'Rating')}">${[5, 4, 3, 2, 1].map(i => `<option value="${i}">${i} ★</option>`).join('')}</select><input name="text" placeholder="${T('মন্তব্য (ঐচ্ছিক)', 'Comment (optional)')}" autocomplete="off"><button class="btn btn-p btn-sm" type="submit">${T('রিভিউ দিন', 'Review')}</button></form>`;
+      else if (s.canJoin) right = `<a class="btn btn-p btn-sm" data-sl="join" data-id="${esc(s.id)}" href="${esc(s.join_url)}" target="_blank" rel="noopener">${T('ক্লাসে যোগ দিন', 'Join class')}</a>`;
       else if (s.reviewed) right = UI.chip(T('রিভিউ হয়েছে', 'Reviewed'), 'ok');
       else if (s.date < today) right = UI.chip(T('হয়ে গেছে', 'Done'), 'ok');
       else right = UI.chip(s.today ? T('আজ', 'Today') : T('আসন্ন', 'Upcoming'), s.today ? 'warn' : 'info') + ' ' + waitTxt(s);
@@ -141,7 +141,7 @@
       const when = fd(s.date) + (s.start_time ? ' · ' + (PX.t24to12(s.start_time) || s.start_time) : '');
       let act;
       if (s.locked) act = UI.chip('🔒 ' + T('আগের ক্লাসের রিভিউ দিন', 'Review the previous class'), 'warn');
-      else if (s.canJoin) act = `<a class="btn btn-p btn-sm" href="${esc(s.join_url)}" target="_blank" rel="noopener">${T('যোগ দিন', 'Join')}</a>`;
+      else if (s.canJoin) act = `<a class="btn btn-p btn-sm" data-sl="join" data-id="${esc(s.id)}" href="${esc(s.join_url)}" target="_blank" rel="noopener">${T('যোগ দিন', 'Join')}</a>`;
       else act = waitTxt(s);
       return `<div class="srow"><div class="srow-m"><b>${cname(s.course_id)}</b>${s.title ? ` — ${esc(s.title)}` : ''}<small>${when}</small></div><div class="srow-a">${act}</div></div>`;
     }).join('');
@@ -160,14 +160,14 @@
     let right;
     if (s2.status === 'cancelled') right = UI.chip(T('বাতিল', 'Cancelled'), 'bad');
     else if (s2.locked) right = UI.chip('🔒 ' + T('আগের ক্লাসের রিভিউ দিন', 'Review the previous class'), 'warn');
-    else if (s2.needsReview) right = `<form data-slrev="1" data-id="${esc(s2.id)}" class="srev"><select name="rating" aria-label="${T('রেটিং', 'Rating')}">${[5, 4, 3, 2, 1].map(i => `<option value="${i}">${i} ★</option>`).join('')}</select><input name="text" placeholder="${T('মন্তব্য (ঐচ্ছিক)', 'Comment (optional)')}" autocomplete="off"><button class="btn btn-p btn-sm" type="submit">${T('রিভিউ দিন', 'Review')}</button></form>`;
-    else if (s2.canJoin) right = `<a class="btn btn-p btn-sm" href="${esc(s2.join_url)}" target="_blank" rel="noopener">${T('ক্লাসে যোগ দিন', 'Join class')}</a>`;
+    else if (s2.needsReview && !s2.canJoin) right = `<form data-slrev="1" data-id="${esc(s2.id)}" class="srev"><select name="rating" aria-label="${T('রেটিং', 'Rating')}">${[5, 4, 3, 2, 1].map(i => `<option value="${i}">${i} ★</option>`).join('')}</select><input name="text" placeholder="${T('মন্তব্য (ঐচ্ছিক)', 'Comment (optional)')}" autocomplete="off"><button class="btn btn-p btn-sm" type="submit">${T('রিভিউ দিন', 'Review')}</button></form>`;
+    else if (s2.canJoin) right = `<a class="btn btn-p btn-sm" data-sl="join" data-id="${esc(s2.id)}" href="${esc(s2.join_url)}" target="_blank" rel="noopener">${T('ক্লাসে যোগ দিন', 'Join class')}</a>`;
     else if (s2.reviewed) right = UI.chip(T('রিভিউ হয়েছে', 'Reviewed'), 'ok');
     else if (s2.date < today) right = UI.chip(T('হয়ে গেছে', 'Done'), 'ok');
     else right = UI.chip(s2.today ? T('আজ', 'Today') : T('আসন্ন', 'Upcoming'), s2.today ? 'warn' : 'info') + ' ' + waitTxt(s2);
     return `<div class="srow ${s2.needsReview ? 'srow-rev' : ''}"><div class="srow-m"><b>${courseTitle(s2.course_id)}</b>${s2.title ? ` — ${esc(s2.title)}` : ''}<small>${when}</small></div><div class="srow-a">${right}</div></div>`;
   };
-  const noticeRow = x => `<article class="post"><header><b>${esc(x.title)}</b></header><p style="white-space:pre-wrap">${esc(x.body)}</p><small class="soft">${courseTitle(x.cid)} · ${fd(x.date)}</small></article>`;
+  const noticeRow = x => `<article class="post"><header><b>${esc(x.title)}</b></header><p style="white-space:pre-wrap">${esc(x.body)}</p>${x.file && x.file.path && PX.room ? PX.room.fileLink(x.cid, x.file) : ''}<small class="soft">${courseTitle(x.cid)} · ${fd(x.date)}</small></article>`;
   /* ---- "My courses": the same look as a course on the website (thumbnail, name, teacher, tags) ---- */
   const bnL = () => !!(window.CH && CH.lang() === 'bn');
   const myTitle = c => (bnL() ? (c.titleBn || c.titleEn) : (c.titleEn || c.titleBn)) || c.title || T('কোর্স', 'Course');
@@ -211,8 +211,18 @@
     if (nw) notices = nw; else { const list = (SV.notices.d || []).filter(x => x.cid === cid); notices = UI.card(T('নোটিশ ও রেজাল্ট', 'Notices & results'), list.length ? list.map(noticeRow).join('') : UI.empty(T('এই কোর্সে কোনো নোটিশ নেই।', 'No notices for this course.'))); }
     /* the course's sections as tabs; Files and Chat join them when they are connected */
     const tk = 'sc' + cid, tab = (PX.S.tab && PX.S.tab[tk]) || 'classes';
-    const tabs = UI.tabs(tk, [['classes', T('ক্লাস', 'Classes')], ['notices', T('নোটিশ', 'Notices')]], tab);
-    return back + head + tabs + (tab === 'notices' ? notices : cls);
+    const tabs = UI.tabs(tk, [['classes', T('ক্লাস', 'Classes')], ['notices', T('নোটিশ', 'Notices')], ['files', T('ফাইল', 'Files')], ['chat', T('মেসেজ', 'Messages')], ['reviews', T('রিভিউ', 'Reviews')]], tab);
+    let body = cls;
+    if (tab === 'notices') body = notices;
+    else if (tab === 'files') body = PX.room ? PX.room.filesCard(cid, false) : '';
+    else if (tab === 'chat') body = PX.room ? PX.room.chatCard(cid) : '';
+    else if (tab === 'reviews') {
+      /* every class of this course that has finished: give the review here, or see that it was given */
+      const done = SC.loaded ? (SC.rows || []).filter(x => x.course_id === cid && x.status !== 'cancelled' && (x.ended || x.reviewed || x.needsReview)).reverse() : [];
+      body = UI.card(T('ক্লাস রিভিউ', 'Class reviews'), `<p class="soft">${T('প্রতিটি ক্লাস শেষ হলে এখানে তার রিভিউ দিন। আগের দিনের ক্লাসের রিভিউ না দিলে পরের ক্লাস খুলবে না।', 'Review each class here once it has finished. The next class stays locked until an earlier day\'s class is reviewed.')}</p>`
+        + (!SC.loaded ? `<p class="soft">${T('লোড হচ্ছে…', 'Loading…')}</p>` : done.length ? done.map(sessionRow).join('') : UI.empty(T('এখনো কোনো ক্লাস শেষ হয়নি। ক্লাস শেষ হলে এখানে রিভিউ দিতে পারবেন।', 'No class has finished yet. Once a class ends you can review it here.'))));
+    }
+    return back + head + tabs + body;
   };
   const payView = () => { const w = svNeed('payments', T('পেমেন্ট', 'Payments')); if (w) return w; const ps = SV.payments.d || []; const stC = st => st === 'SUCCESS' ? UI.chip(T('সফল', 'Paid'), 'ok') : st === 'PENDING' ? UI.chip(T('অপেক্ষমাণ', 'Pending'), 'warn') : st === 'FAILED' ? UI.chip(T('ব্যর্থ', 'Failed'), 'bad') : UI.chip(esc(st), ''); return UI.card(T('পেমেন্ট হিস্ট্রি', 'Payment history'), ps.length ? UI.tbl([T('তারিখ', 'Date'), T('কী কেনা হয়েছে', 'Item'), T('পরিমাণ', 'Amount'), T('অবস্থা', 'Status')], ps.map(p => [fd(String(p.at || '').slice(0, 10)), esc(p.product || '—'), mny(p.amount), stC(p.status)])) : UI.empty(T('এখনো কোনো পেমেন্ট নেই।', 'No payments yet.'))); };
   const noticesView = () => { const w = svNeed('notices', T('নোটিশ ও রেজাল্ট', 'Notices & results')); if (w) return w; const ns = SV.notices.d || []; return UI.card(T('নোটিশ ও রেজাল্ট', 'Notices & results'), ns.length ? ns.map(noticeRow).join('') : UI.empty(T('এখনো কোনো নোটিশ নেই।', 'No notices yet.'))); };
@@ -254,8 +264,25 @@
   ov('policies', policiesView);
   ov('profile', profileView);
   ov('explore', exploreView);
-  ov('attendance', () => UI.card(T('উপস্থিতি', 'Attendance'), UI.empty(T('এখনো কোনো ডেটা নেই।', 'There is no data yet.'))));
-  ov('messages', () => soonCard(T('মেসেজ', 'Messages'), T('মেসেজিং শিগগিরই আসছে।', 'Messaging is coming soon.')));
+  /* attendance: real data. A class counts as "present" when the student opened its Join link; every finished class counts. */
+  const attView = () => {
+    const title = T('উপস্থিতি', 'Attendance'), none = UI.card(title, UI.empty(T('এখনো কোনো ডেটা নেই।', 'There is no data yet.')));
+    if (!SC.loaded && !SC.err && !SC.loading) setTimeout(loadSched, 0);
+    if (SC.err) return errCard(title, SC.err, 'schretry');
+    if (!SC.loaded) return UI.card(title, `<p class="soft">${T('লোড হচ্ছে…', 'Loading…')}</p>`);
+    const done = (SC.rows || []).filter(x => x.status !== 'cancelled' && (x.ended || x.attended));
+    if (!done.length) return none;
+    const by = {}; done.forEach(x => { (by[x.course_id] = by[x.course_id] || []).push(x); });
+    const pct = (p, t) => (t ? Math.round(p * 100 / t) : 0);
+    const allP = done.filter(x => x.attended).length;
+    const top = `<div class="kpis">${UI.kpi(T('মোট ক্লাস হয়েছে', 'Classes held'), n(done.length))}${UI.kpi(T('উপস্থিত', 'Present'), n(allP))}${UI.kpi(T('অনুপস্থিত', 'Absent'), n(done.length - allP))}${UI.kpi(T('উপস্থিতির হার', 'Attendance'), n(pct(allP, done.length)) + '%')}</div>`;
+    return top + Object.keys(by).map(cid => { const rs = by[cid].slice().reverse(), p = rs.filter(x => x.attended).length;
+      return UI.card(cname(cid) + ' — ' + n(p) + '/' + n(rs.length) + ' (' + n(pct(p, rs.length)) + '%)', UI.tbl([T('তারিখ', 'Date'), T('সময়', 'Time'), T('অবস্থা', 'Status')], rs.map(x => [fd(x.date), x.start_time ? esc(PX.t24to12(x.start_time) || x.start_time) : '—', x.attended ? UI.chip(T('উপস্থিত', 'Present'), 'ok') : UI.chip(T('অনুপস্থিত', 'Absent'), 'bad')]))); }).join('')
+      + `<p class="soft">${T('“ক্লাসে যোগ দিন” বাটনে ক্লিক করলে আপনার উপস্থিতি নিজে থেকেই গণনা হয়।', 'Your attendance is counted automatically when you click “Join class”.')}</p>`;
+  };
+  ov('attendance', attView);
+  if (PX.room) PX.room.use('s', b => api('/api/me', Object.assign({ op: 'room' }, b)));
+  ov('messages', () => { if (!PX.room) return soonCard(T('মেসেজ', 'Messages'), T('মেসেজ লোড করা যায়নি।', 'Messages could not be loaded.')); const w = svNeed('courses', T('মেসেজ', 'Messages')); if (w) return w; return PX.room.inbox((SV.courses.d || []).map(c => ({ cid: c.cid, title: esc(myTitle(c)) }))); });
 
   /* save the student's own name + phone */
   document.addEventListener('submit', async e => {
@@ -280,6 +307,8 @@
     if (!isLive()) return;
     const ed = e.target.closest && e.target.closest('[data-slprofed]');
     if (ed) { profEdit = ed.getAttribute('data-slprofed') === '1'; if (PX.refresh) PX.refresh(); return; }
+    const jn = e.target.closest && e.target.closest('[data-sl="join"]');
+    if (jn) { const row = (SC.rows || []).find(x => x.id === jn.dataset.id); if (row && !row.attended) { row.attended = true; api('/api/me', { op: 'room', act: 'attend', session_id: jn.dataset.id }); } return; }   /* the link opens as usual */
     const dy = e.target.closest && e.target.closest('[data-sl="schday"]');
     if (dy) { SC.day = dy.dataset.d; if (PX.refresh) PX.refresh(); return; }
     if (e.target.closest && e.target.closest('[data-sl="retry"]')) { S.data = null; S.err = ''; load(); }

@@ -476,3 +476,18 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 @media (max-width: 640px) { .lnk-row { grid-template-columns: 1fr; } .lnk-f { flex-wrap: wrap; } }
 .cal-b { font: inherit; text-align: start; cursor: pointer; width: 100%; } .cal-b:hover { border-color: var(--p); }
 .cal-c.sel { background: #f3f1fb; border-color: var(--p); }
+
+/* course room: files, group messages, the Messages page */
+.rm-list { display: flex; flex-direction: column; gap: .5rem; max-height: 420px; overflow-y: auto; padding: .6rem; border: 1.5px solid var(--line); border-radius: 14px; background: var(--bg-soft, #faf9ff); margin-bottom: .7rem; }
+.rm-msg { max-width: 82%; align-self: flex-start; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: .45rem .7rem; display: grid; gap: .2rem; }
+.rm-msg.me { align-self: flex-end; background: #f1eaff; border-color: #d9c8ff; }
+.rm-msg.tch:not(.me) { border-color: #8C52FF; }
+.rm-msg small { color: var(--mute); font-size: .74rem; } .rm-msg p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rm-file { display: inline-flex; align-items: center; gap: .35rem; max-width: 100%; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: .3rem .6rem; cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.rm-file span { text-decoration: underline; overflow-wrap: anywhere; } .rm-file small { color: var(--mute); white-space: nowrap; }
+.rm-send, .rm-up { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.rm-send input[name=text] { flex: 1 1 220px; min-width: 0; }
+.rm-send .err, .rm-up .err { flex-basis: 100%; } .rm-up { margin-bottom: .8rem; }
+.rm-att { cursor: pointer; max-width: 200px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rm-row { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.rm-row:hover { background: var(--bg-soft, #faf9ff); } .rm-h { margin: .2rem 0 .8rem; }

@@ -21,7 +21,7 @@ const hhmm = t => {
   m = /^(\d{1,2}):(\d{2})$/.exec(s);
   return m && +m[1] < 24 ? String(+m[1]).padStart(2, '0') + ':' + m[2] : null;
 };
-const toMin = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s == null ? '' : s)); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+const toMin = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm(s) || '')); return m ? (+m[1]) * 60 + (+m[2]) : null; };
 
 /* every class date the course calls for: `weeks` weeks from `start`, on its weekdays */
 const courseDates = (c, start) => {
@@ -90,6 +90,8 @@ const linkOpen = (s, today) => {
   const st = toMin(s.start_time); if (st == null) return true;
   const now = nowMinBD(); return now >= st - 5 && now <= st + (s.duration_min || 60) + 30;
 };
+/* has this class already finished? (a class with no time counts as finished only the day after) */
+const ended = (s, today) => { if (s.date < today) return true; if (s.date > today) return false; const st = toMin(s.start_time); return st != null && nowMinBD() >= st + (s.duration_min || 60); };
 const opensAt = s => { const st = toMin(s.start_time); if (st == null) return ''; const m = Math.max(0, st - 5); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 
-module.exports = { reconcile, holidaySet, hhmm, toMin, courseDates, todayBD, linkOpen, opensAt };
+module.exports = { reconcile, holidaySet, hhmm, toMin, courseDates, todayBD, linkOpen, opensAt, ended };
