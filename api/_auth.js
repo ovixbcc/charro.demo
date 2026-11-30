@@ -13,7 +13,8 @@ async function identify(req) {
   const base = 'profiles?id=eq.' + encodeURIComponent(user.id) + '&select=role,admin_level,full_name,phone,created_at';
   /* the avatar column arrives with a later migration: ask for it, and fall back if that SQL is not applied yet,
      so every signed-in request keeps working in between */
-  let rows = await SB.rest(base + ',avatar');
+  let rows = await SB.rest(base + ',avatar,guardian_name,guardian_phone');
+  if (rows === null) rows = await SB.rest(base + ',avatar');
   if (rows === null) rows = await SB.rest(base);
   if (rows === null) return { ok: false, status: 503, code: 'ROLE_LOOKUP_FAILED' };   /* never guess a higher role when the lookup fails */
   const p = Array.isArray(rows) && rows[0] ? rows[0] : {};
@@ -24,7 +25,8 @@ async function identify(req) {
   const phone = (p.phone && String(p.phone).trim()) || '';
   const joined = p.created_at || '';   /* when the account was created, shown on the user's own profile page */
   const photo = (p.avatar && String(p.avatar).trim()) || '';   /* empty means: show the Google account picture */
-  return { ok: true, user, role, level, name, phone, joined, photo };
+  const guardianName = (p.guardian_name && String(p.guardian_name).trim()) || '', guardianPhone = (p.guardian_phone && String(p.guardian_phone).trim()) || '';
+  return { ok: true, user, role, level, name, phone, joined, photo, guardianName, guardianPhone };
 }
 
 /* Use at the top of any endpoint that changes or reveals protected data:

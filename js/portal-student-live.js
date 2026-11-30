@@ -3,8 +3,10 @@
    and replies to them in the admin Support panel (same two-way thread as the teacher tickets). */
 (function () {
   'use strict';
-  const A = window.CHAUTH; if (!A || !window.PX || !PX.sec || !PX.sec.s) return;
-  const PX = window.PX, UI = PX.ui;
+  /* read window.PX into the local name FIRST: testing the local `PX` before its own declaration throws, and that
+     silently stopped this whole file from ever running. */
+  const A = window.CHAUTH, PX = window.PX; if (!A || !PX || !PX.sec || !PX.sec.s) return;
+  const UI = PX.ui;
   const T = (b, e) => (window.CH && CH.lang() === 'bn' ? b : e);
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const n = x => (window.CH ? CH.num(x) : String(x));
@@ -173,6 +175,8 @@
         + `<dl class="adm-kv">${kv(T('নাম', 'Name'), esc(u.name || ''))}`
         + kv(T('ইমেইল', 'Email'), esc(u.email || ''), T('(পরিবর্তন করা যায় না)', '(cannot be changed)'))
         + kv(T('মোবাইল নম্বর', 'Mobile number'), u.phone ? esc(u.phone) : `<b class="err">${T('দেওয়া হয়নি', 'Not provided')}</b>`)
+        + kv(T('অভিভাবকের নাম (বাবা বা মা)', "Parent's name (father or mother)"), esc(u.guardianName || ''))
+        + kv(T('অভিভাবকের মোবাইল নম্বর', "Parent's contact number"), esc(u.guardianPhone || ''))
         + (joined ? kv(T('যোগদান', 'Joined'), joined) : '')
         + `</dl><div class="fld"><button class="btn btn-p btn-sm" type="button" data-slprofed="1">${T('এডিট করুন', 'Edit')}</button></div>`);
     }
@@ -180,6 +184,8 @@
       + UI.fi({ name: 'name', label: T('নাম', 'Name'), half: 1, val: u.name || '' })
       + UI.fi({ name: 'phone', label: T('মোবাইল নম্বর', 'Mobile number'), half: 1, val: u.phone || '', ph: '01XXXXXXXXX' })
       + `<div class="fld full"><label>${T('ইমেইল', 'Email')}</label><p class="soft">${esc(u.email || '')} <small>(${T('পরিবর্তন করা যায় না', 'cannot be changed')})</small></p></div>`
+      + UI.fi({ name: 'gname', label: T('অভিভাবকের নাম (বাবা বা মা) — ঐচ্ছিক', "Parent's name (father or mother) — optional"), half: 1, val: u.guardianName || '' })
+      + UI.fi({ name: 'gphone', label: T('অভিভাবকের মোবাইল নম্বর — ঐচ্ছিক', "Parent's contact number — optional"), half: 1, val: u.guardianPhone || '', ph: '01XXXXXXXXX' })
       + `<div class="fld full"><small class="err" data-slprofe role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('সেভ করুন', 'Save')}</button> <button class="btn btn-o btn-sm" type="button" data-slprofed="0">${T('বাতিল', 'Cancel')}</button></div></form>`);
   };
   const exploreView = () => UI.card(T('আরও কোর্স', 'Explore courses'), `<p class="soft">${T('সব কোর্স দেখতে ', 'To browse all courses ')}<a href="#courses">${T('এখানে ক্লিক করুন', 'click here')}</a>।</p>`);
@@ -206,10 +212,13 @@
     if (name.length < 2) { if (er) er.textContent = T('নাম দিন।', 'Enter your name.'); return; }
     if (!phone) { if (er) er.textContent = T('মোবাইল নম্বর দিন — এটি বাধ্যতামূলক।', 'Enter your mobile number — it is required.'); return; }
     if (btn) btn.disabled = true;
-    const res = A.saveProfile ? await A.saveProfile(name, phone) : { ok: false };
+    const gname = (f.elements.gname && f.elements.gname.value || '').trim(), gphone = (f.elements.gphone && f.elements.gphone.value || '').trim();
+    if (gphone && !/^01[3-9]\d{8}$/.test(gphone) && !/^\+\d{6,15}$/.test(gphone)) { if (btn) btn.disabled = false; if (er) er.textContent = T('অভিভাবকের নম্বরটি ঠিক নয় (যেমন 01XXXXXXXXX)।', "The parent's number is not valid (e.g. 01XXXXXXXXX)."); return; }
+    const res = A.saveProfile ? await A.saveProfile(name, phone, { guardianName: gname, guardianPhone: gphone }) : { ok: false };
     if (btn) btn.disabled = false;
+    if (res.ok && res.guardianSaved === false && (gname || gphone)) { if (er) er.textContent = T('নাম ও ফোন সেভ হয়েছে, কিন্তু অভিভাবকের তথ্য এখনো সেভ করা যাচ্ছে না।', "Name and phone were saved, but the parent's details cannot be saved yet."); return; }
     if (res.ok) { profEdit = false; OK(T('আপনার প্রোফাইল সফলভাবে সেভ হয়েছে।', 'Your profile has been saved successfully.'), { title: T('প্রোফাইল সেভ হয়েছে', 'Profile saved') }); if (PX.refresh) PX.refresh(); }
-    else if (er) er.textContent = res.code === 'BAD_PHONE' ? T('মোবাইল নম্বরটি ঠিক নয় (যেমন 01XXXXXXXXX)।', 'Invalid mobile number (e.g. 01XXXXXXXXX).') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.');
+    else if (er) er.textContent = res.code === 'BAD_GUARDIAN_PHONE' || res.code === 'BAD_GUARDIAN' ? T('অভিভাবকের তথ্য ঠিক নয়।', "The parent's details are not valid.") : res.code === 'BAD_PHONE' ? T('মোবাইল নম্বরটি ঠিক নয় (যেমন 01XXXXXXXXX)।', 'Invalid mobile number (e.g. 01XXXXXXXXX).') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.');
   });
 
   document.addEventListener('click', e => {

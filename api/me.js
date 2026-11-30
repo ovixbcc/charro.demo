@@ -120,7 +120,7 @@ module.exports = async (req, res) => {
       const ta = await SB.rest('teacher_applications?user_id=eq.' + enc(w.user.id) + '&select=review_status,created_at&order=created_at.desc&limit=1');
       if (Array.isArray(ta) && ta[0]) { teacherStatus = ta[0].review_status || 'pending'; teacherPending = teacherStatus !== 'approved'; }
     }
-    return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level, name: w.name || '', phone: w.phone || '', joined: w.joined || '', photo: w.photo || '', teacherPending, teacherStatus });
+    return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level, name: w.name || '', phone: w.phone || '', joined: w.joined || '', photo: w.photo || '', guardianName: w.guardianName || '', guardianPhone: w.guardianPhone || '', teacherPending, teacherStatus });
   }
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
@@ -143,7 +143,17 @@ module.exports = async (req, res) => {
       phoneSaved = false;
     }
     if (ok !== true) return fail(503, 'DB_ERROR');
-    return res.status(200).json({ ok: true, name, phone: phoneRaw, phoneSaved });
+    /* optional: the student's parent / guardian (name + contact number). Sent only by the student profile form. */
+    let guardianSaved = null;
+    if (b && (b.guardianName != null || b.guardianPhone != null)) {
+      const gName = String(b.guardianName || '').trim().replace(/\s+/g, ' ').slice(0, 120);
+      const gPhone = String(b.guardianPhone || '').trim();
+      if (/[<>]/.test(gName)) return fail(400, 'BAD_GUARDIAN');
+      if (gPhone && !/^01[3-9]\d{8}$/.test(gPhone) && !/^\+\d{6,15}$/.test(gPhone)) return fail(400, 'BAD_GUARDIAN_PHONE');
+      guardianSaved = (await SB.patchRows('profiles?id=eq.' + id, { guardian_name: gName || null, guardian_phone: gPhone || null })) === true;
+      if (guardianSaved) return res.status(200).json({ ok: true, name, phone: phoneRaw, phoneSaved, guardianSaved, guardianName: gName, guardianPhone: gPhone });
+    }
+    return res.status(200).json({ ok: true, name, phone: phoneRaw, phoneSaved, guardianSaved });
   }
 
   /* The user's own profile picture. An empty value puts the Google account photo back.

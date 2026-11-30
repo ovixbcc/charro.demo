@@ -94,7 +94,7 @@ const deleteOne = async (userId, id, version) => {
 /* the teacher's own public profile bits (intro video + bio), kept on their approved teacher_applications row */
 const YT = /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i;
 const myProfile = async userId => {
-  const COLS = 'video_url,bio,created_at,institution,dept,year,district,status,subjects,programs,formats,experience_years,ref';
+  const COLS = 'video_url,bio,created_at,institution,dept,year,district,status,subjects,programs,formats,experience_years,ref,files';
   /* versions / subjects_other arrive with a later migration: ask for them, and fall back if that SQL is not applied yet */
   let r = await SB.rest('teacher_applications?user_id=eq.' + userId + '&review_status=eq.approved&select=' + COLS + ',versions,subjects_other&order=created_at.desc&limit=1');
   if (r === null) r = await SB.rest('teacher_applications?user_id=eq.' + userId + '&review_status=eq.approved&select=' + COLS + '&order=created_at.desc&limit=1');
@@ -105,7 +105,9 @@ const myProfile = async userId => {
   return { video: a.video_url || '', bio: a.bio || '',
     institution: a.institution || '', dept: a.dept || '', year: a.year || '', district: a.district || '', status: a.status || '',
     subjects: Array.isArray(a.subjects) ? a.subjects : [], programs: Array.isArray(a.programs) ? a.programs : [], formats: Array.isArray(a.formats) ? a.formats : [], versions: Array.isArray(a.versions) ? a.versions : [], subjectsOther: a.subjects_other || '',
-    experience: a.experience_years == null ? null : Number(a.experience_years), ref: a.ref || '', appliedAt: a.created_at || '' };
+    experience: a.experience_years == null ? null : Number(a.experience_years), ref: a.ref || '', appliedAt: a.created_at || '',
+    /* which documents are on file (type, name, size) - never the storage path */
+    files: (Array.isArray(a.files) ? a.files : []).map(f => ({ key: String((f && f.key) || ''), name: String((f && f.name) || ''), size: Number(f && f.size) || 0 })) };
 };
 const updateProfile = async (userId, d) => {
   const video = typeof d.video === 'string' ? d.video.trim().slice(0, 300) : '';
