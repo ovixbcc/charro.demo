@@ -467,3 +467,12 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .myc-hb b { color: var(--tx, #1d1b2e); }
 @media (max-width: 640px) { .myc-head { grid-template-columns: 1fr; } }
 .myc-inst { display: block; font-style: normal; font-size: .78rem; color: var(--mu, #6b6b7b); }
+
+/* teacher: one class link per course */
+.lnk-row { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(260px, 1.4fr); gap: .6rem 1rem; align-items: center; padding: .75rem 0; border-top: 1px solid var(--line, #e7e5f0); }
+.lnk-c b { display: block; } .lnk-c small { color: var(--mu, #6b6b7b); }
+.lnk-f { display: flex; gap: .5rem; } .lnk-f input { flex: 1; min-width: 0; padding: .5rem .65rem; border: 1px solid var(--line, #e7e5f0); border-radius: 8px; font: inherit; }
+.lnk-row .err { grid-column: 1 / -1; }
+@media (max-width: 640px) { .lnk-row { grid-template-columns: 1fr; } .lnk-f { flex-wrap: wrap; } }
+.cal-b { font: inherit; text-align: start; cursor: pointer; width: 100%; } .cal-b:hover { border-color: var(--p); }
+.cal-c.sel { background: #f3f1fb; border-color: var(--p); }

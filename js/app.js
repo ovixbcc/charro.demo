@@ -310,6 +310,9 @@
     if (!window.CHAUTH) return;
     if (!CHAUTH.user) { profileShown = false; closeModal(true); return; }
     const r = route(); if (r.name === 'login' || r.name === 'signup' || r.name === 'authcb') return;
+    /* the purchase pages are the exception: the buyer types their name and mobile number in the order form itself,
+       and the server saves that number on the account, so no separate pop-up is shown there */
+    if (r.name === 'checkout' || r.name === 'bpay' || r.name === 'epsres') { const m = $('#modal'); if (m && m.classList.contains('m-lock')) closeModal(true); return; }
     if (!CHAUTH.needProfile) { profileShown = false; const m = $('#modal'); if (m && m.classList.contains('m-lock')) closeModal(true); return; }
     profileShown = true; profileModal();
   }

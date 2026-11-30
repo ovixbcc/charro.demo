@@ -8,6 +8,7 @@
    Writes always go through the service role; the browser can never read/write these tables directly (RLS, no policies). */
 const SB = require('../../api/_sb');
 const { identify } = require('../../api/_auth');
+const CLS = require('../_classes');
 const ZOOM = require('../_zoom');
 
 const CID = /^[A-Za-z0-9][A-Za-z0-9_-]{1,60}$/;
@@ -108,7 +109,9 @@ module.exports = async (req, res) => {
       if (!mine.length) return res.status(200).json({ ok: true, sessions: [] });
       flt = 'course_id=in.(' + mine.map(enc).join(',') + ')';
     }
-    const path = 'class_sessions?' + (flt ? flt + '&' : '') + 'select=*&order=date.desc&limit=1000';
+    /* classes follow each course's own schedule: bring them up to date before listing (a teacher's own courses, or the one asked for) */
+    try { await CLS.reconcile(cid ? [cid] : (isTeacher ? mine : [])); } catch (e) { /* listing still works */ }
+    const path = 'class_sessions?' + (flt ? flt + '&' : '') + 'select=*&order=date.desc&limit=3000';
     const rows = await SB.rest(path);
     if (rows === null) return fail(503, 'DB_ERROR');
     return res.status(200).json({ ok: true, sessions: rows });
@@ -116,7 +119,25 @@ module.exports = async (req, res) => {
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
   const op = b && b.op;
-  if (!['create', 'update', 'cancel', 'delete', 'generate', 'zoomcfg'].includes(op)) return fail(400, 'BAD_BODY');
+  if (!['create', 'update', 'cancel', 'delete', 'generate', 'zoomcfg', 'setlink'].includes(op)) return fail(400, 'BAD_BODY');
+
+  /* One class link per course: the teacher (or an admin) gives the link once and every class from today onward uses it.
+     Saving again replaces it. The classes themselves come from the course's start date, weekdays and time. */
+  if (op === 'setlink') {
+    const cid = str(b.course_id, 61);
+    if (!CID.test(cid)) return fail(400, 'BAD_COURSE');
+    if (!(await mayTouch(cid))) return fail(403, 'FORBIDDEN');
+    const url = str(b.join_url, 500);
+    if (url && !/^https:\/\/[^\s"'<>`]{4,490}$/.test(url)) return fail(400, 'BAD_URL');
+    await CLS.reconcile([cid]);
+    const today = CLS.todayBD();
+    const upcoming = await SB.rest('class_sessions?course_id=eq.' + enc(cid) + '&status=eq.scheduled&date=gte.' + today + '&select=id&limit=1');
+    if (upcoming === null) return fail(503, 'DB_ERROR');
+    if (!upcoming.length) return fail(400, 'NO_CLASSES');   /* the course has no start date / weekdays yet, or it has ended */
+    const okp = await SB.patchRows('class_sessions?course_id=eq.' + enc(cid) + '&status=eq.scheduled&date=gte.' + today, { join_url: url || null, join_source: 'manual', zoom_meeting_id: null, updated_at: new Date().toISOString() });
+    if (okp !== true) return fail(503, 'DB_ERROR');
+    return res.status(200).json({ ok: true, join_url: url });
+  }
 
   /* save Zoom credentials for a teacher (a teacher sets their own; an admin may set them for a given teacher_id) */
   if (op === 'zoomcfg') {

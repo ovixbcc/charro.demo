@@ -178,7 +178,7 @@
     const days = ds => (ds || []).map(x => L(DAYS[x])).join(', ');
     const card = c => {
       const rq = reqOf[c.id], pending = rq && rq.status === 'review';
-      return `<div class="mc"><b>${L(c.title)}</b><small>${days(c.days)}${c.time ? ' · ' + L(c.time) : ''}</small><small>${n(c.enrolled || 0)} ${T('জন এনরোলড', 'enrolled')}</small><div>${UI.stChip(c.state === 'off' ? 'off' : 'live')}${pending ? ' ' + UI.chip(T('এডিট অনুমোদনের অপেক্ষায়', 'Edit awaiting approval'), 'warn') : ''}</div>${rq ? `<div><a class="btn btn-o btn-sm" href="#t-edit-${esc(rq.id)}">${PX.ic('edit')} ${T('এডিট', 'Edit')}</a></div>` : ''}</div>`;
+      return `<div class="mc"><b>${L(c.title)}</b><small>${days(c.days)}${c.time ? ' · ' + (typeof c.time === 'object' ? L(c.time) : esc(c.time)) : ''}</small><small>${n(c.enrolled || 0)} ${T('জন এনরোলড', 'enrolled')}</small><div>${UI.stChip(c.state === 'off' ? 'off' : 'live')}${pending ? ' ' + UI.chip(T('এডিট অনুমোদনের অপেক্ষায়', 'Edit awaiting approval'), 'warn') : ''}</div>${rq ? `<div><a class="btn btn-o btn-sm" href="#t-edit-${esc(rq.id)}">${PX.ic('edit')} ${T('এডিট', 'Edit')}</a></div>` : ''}</div>`;
     };
     return UI.card(T('অনুমোদিত লাইভ কোর্স', 'Approved live courses'), `<div class="mc-g">${cs.map(card).join('')}</div>`, createBtn) + reqCard
       + `<p class="soft">${T('লাইভ কোর্স এডিট করলে পরিবর্তন অ্যাডমিন অনুমোদনের পর সাইটে আপডেট হবে; ততক্ষণ আগের কোর্সটাই চালু থাকবে।', 'Editing a live course goes to admin approval; the current course stays live until the change is approved.')}</p>`;
@@ -439,7 +439,11 @@
       const chip = s => s.status === 'cancelled' ? UI.chip(T('বাতিল', 'Cancelled'), 'bad')
         : s.date < today ? UI.chip(T('হয়ে গেছে', 'Done'), 'ok')
         : s.date === today ? UI.chip(T('আজ', 'Today'), 'warn') : UI.chip(T('আসন্ন', 'Upcoming'), 'info');
-      const rows = SCH.rows.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      /* upcoming classes first (soonest on top), then the most recent past ones */
+      const all = SCH.rows.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      const up = all.filter(x => x.date >= today), past = all.filter(x => x.date < today).reverse();
+      const rows = up.slice(0, 40).concat(past.slice(0, 10));
+      const more = up.length > 40 ? `<p class="soft">${T('আরও ' + n(up.length - 40) + 'টি আসন্ন ক্লাস আছে।', n(up.length - 40) + ' more upcoming classes.')}</p>` : '';
       const body = rows.length
         ? UI.tbl([T('কোর্স', 'Course'), T('তারিখ', 'Date'), T('সময়', 'Time'), T('লিংক', 'Link'), T('অবস্থা', 'Status'), ''], rows.map(s => [
             esc(cname(s.course_id)) + (s.title ? `<small class="soft"> ${esc(s.title)}</small>` : ''),
@@ -448,10 +452,22 @@
             chip(s),
             s.status === 'cancelled' ? '' : `<button class="btn btn-o btn-sm danger" type="button" data-tl="schcancel" data-id="${esc(s.id)}">${T('বাতিল', 'Cancel')}</button>`,
           ]))
-        : UI.empty(T('এখনো কোনো ক্লাস যোগ করা হয়নি।', 'No classes added yet.'));
-      listCard = UI.card(T('আমার ক্লাস', 'My classes'), body);
+        : UI.empty(T('এখনো কোনো ক্লাস নেই। কোর্সে শুরুর তারিখ, ক্লাসের দিন ও সময় দেওয়া থাকলে ক্লাসগুলো নিজে থেকেই তৈরি হয়।', 'No classes yet. Classes are created on their own once the course has a start date, class days and a time.'));
+      listCard = UI.card(T('আমার ক্লাস', 'My classes'), body + more);
     }
-    return zoomCard + form + genForm + listCard;
+    /* One class link per course. The classes themselves come from the course (start date, days, time), so there is
+       nothing to schedule: the teacher gives the link once, every class uses it, and it can be changed any time. */
+    const linkOf = cid => { const r0 = SCH.rows.filter(x => x.course_id === cid && x.join_url && x.status !== 'cancelled').sort((a, b) => String(a.date).localeCompare(String(b.date))); return ((r0.find(x => x.date >= today) || r0[r0.length - 1]) || {}).join_url || ''; };
+    const dayTxt = c => (c.days || []).map(x => L(DAYS[x])).join(', ');
+    const linkCards = UI.card(T('ক্লাস লিংক (প্রতি কোর্সে একটি)', 'Class link (one per course)'),
+      `<p class="soft">${T('প্রতিটি কোর্সের জন্য একবার ক্লাস লিংক দিন (Zoom / Google Meet)। কোর্সের দিন ও সময় অনুযায়ী সব ক্লাসে এই লিংকই ব্যবহার হবে। স্টুডেন্টরা ক্লাস শুরুর ৫ মিনিট আগে থেকে লিংকে ঢুকতে পারবে। যেকোনো সময় লিংক বদলাতে পারবেন। অ্যাডমিন কোনো দিন ছুটি ঘোষণা করলে সেদিন ক্লাস থাকবে না।', 'Give each course its class link once (Zoom / Google Meet). Every class of the course, on its days and time, uses this link. Students can enter from 5 minutes before the class starts. You can change the link any time. No class is held on a day the admin marks as a holiday.')}</p>`
+      + cs.filter(c => c.state !== 'off').map(c => {
+        const has = (c.days || []).length && c.time, cur = SCH.loaded ? linkOf(c.id) : '';
+        return `<form data-tllink="1" data-cid="${esc(c.id)}" class="lnk-row"><div class="lnk-c"><b>${L(c.title)}</b><small>${has ? esc(dayTxt(c)) + ' · ' + (c.time && typeof c.time === 'object' ? L(c.time) : esc(c.time || '')) + (c.start ? ' · ' + T('শুরু ', 'from ') + fd(c.start) : '') + (c.weeks ? ' · ' + n(c.weeks) + ' ' + T('সপ্তাহ', 'weeks') : '') : `<span class="err">${T('এই কোর্সে ক্লাসের দিন বা সময় দেওয়া নেই — কোর্স এডিট করে দিন।', 'This course has no class days or time yet — edit the course to add them.')}</span>`}</small></div>
+          <div class="lnk-f"><input type="url" name="url" value="${esc(cur)}" placeholder="https://zoom.us/j/… ${T('বা', 'or')} https://meet.google.com/…" aria-label="${T('ক্লাস লিংক', 'Class link')}" ${has ? '' : 'disabled'}><button class="btn btn-p btn-sm" type="submit" ${has ? '' : 'disabled'}>${cur ? T('লিংক বদলান', 'Change link') : T('লিংক সেভ করুন', 'Save link')}</button></div>
+          <small class="err" data-tllinke role="alert"></small></form>`;
+      }).join(''));
+    return linkCards + listCard;
   };
   /* class dates for a course from its weekly pattern (start date + weeks + days) */
   const DMAP = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
@@ -773,6 +789,20 @@
     if (r.status === 200 && r.j && r.j.ok) profEdit = false;
     if (r.status === 200 && r.j && r.j.ok) { OK(T('প্রোফাইল হালনাগাদ হয়েছে। পাবলিক পেজে এক মিনিটের মধ্যে দেখাবে।', 'Profile updated. It shows on your public page within a minute.')); S.data = null; PX.refresh(); }
     else if (er) er.textContent = r.status === 404 ? T('আপনার অনুমোদিত টিচার আবেদন পাওয়া যায়নি।', 'No approved teacher application was found.') : r.status === 400 ? T('তথ্য ঠিকভাবে পূরণ করুন।', 'Please check the fields.') : r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.');
+  });
+
+  /* save (or change) a course's class link */
+  document.addEventListener('submit', async e => {
+    if (!(A.user && A.role === 'teacher' && /^#t-schedule/.test(location.hash))) return;
+    const f = e.target.closest && e.target.closest('form[data-tllink]'); if (!f) return;
+    e.preventDefault();
+    const er = f.querySelector('[data-tllinke]'), btn = f.querySelector('button[type=submit]'), url = (f.elements.url.value || '').trim();
+    if (!/^https:\/\/\S{4,}$/.test(url)) { if (er) er.textContent = T('সঠিক লিংক দিন (https:// দিয়ে শুরু)।', 'Enter a valid link (starting with https://).'); return; }
+    if (btn) btn.disabled = true;
+    const r = await api('/api/admin/sessions', { op: 'setlink', course_id: f.dataset.cid, join_url: url });
+    if (btn) btn.disabled = false;
+    if (r.status === 200 && r.j && r.j.ok) { OK(T('ক্লাস লিংক সেভ হয়েছে। এই কোর্সের সব আসন্ন ক্লাসে এই লিংক ব্যবহার হবে।', 'Class link saved. Every upcoming class of this course uses it.'), { title: T('লিংক সেভ হয়েছে', 'Link saved') }); SCH.loaded = false; SCH.rows = []; PX.refresh(); }
+    else if (er) { const c = r.j && r.j.code; er.textContent = c === 'NO_CLASSES' ? T('এই কোর্সের কোনো আসন্ন ক্লাস নেই (শুরুর তারিখ/দিন দেখুন, বা কোর্স শেষ)।', 'This course has no upcoming classes (check its start date / days, or it has ended).') : c === 'BAD_URL' ? T('লিংকটি ঠিক নয়।', 'That link is not valid.') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'); }
   });
 
   /* create a coupon for the teacher's own course (saved pending until an admin approves it) */

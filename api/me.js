@@ -11,6 +11,7 @@ const { identify } = require('./_auth');
 const SB = require('./_sb');
 const SUP = require('../server/support');
 const REF = require('../server/referral');
+const CLS = require('../server/_classes');
 
 const enc = encodeURIComponent;
 /* "today" in Bangladesh (UTC+6), as YYYY-MM-DD, for the class review-gate */
@@ -53,8 +54,11 @@ module.exports = async (req, res) => {
          once a past class is unreviewed, every LATER class in that course is locked until the review is given. */
       const cids = await enrolledCids(w.user.id);
       if (!cids.length) return res.status(200).json({ ok: true, sessions: [] });
-      const rows = await SB.rest('class_sessions?course_id=in.(' + cids.map(enc).join(',') + ')&select=id,course_id,title,date,start_time,duration_min,join_url,join_source,status&order=date.asc');
+      /* the classes come from each course's own start date, weekdays and time: make sure they exist before listing them */
+      let hol = new Set(); try { hol = (await CLS.reconcile(cids)) || hol; } catch (e) { /* listing still works */ }
+      let rows = await SB.rest('class_sessions?course_id=in.(' + cids.map(enc).join(',') + ')&select=id,course_id,title,date,start_time,duration_min,join_url,join_source,status&order=date.asc,start_time.asc&limit=3000');
       if (rows === null) return fail(503, 'DB_ERROR');
+      rows = rows.filter(s => !(hol.has(s.date) && s.date >= todayBD()));   /* no class on a day the admin switched off */
       const rv = await SB.rest('session_reviews?student_id=eq.' + enc(w.user.id) + '&select=session_id');
       if (rv === null) return fail(503, 'DB_ERROR');
       const reviewed = new Set(rv.map(r => r.session_id));
@@ -68,13 +72,16 @@ module.exports = async (req, res) => {
       });
       const out = rows.map(s => {
         const locked = !!blockFrom[s.course_id] && s.date > blockFrom[s.course_id] && s.status !== 'cancelled';
-        const canJoin = !locked && s.status === 'scheduled' && s.date === today && !!s.join_url;
+        /* the link opens 5 minutes before the class starts (and closes 30 minutes after it ends) */
+        const isToday = s.status === 'scheduled' && s.date === today;
+        const canJoin = !locked && isToday && !!s.join_url && CLS.linkOpen(s, today);
         const needsReview = s.status !== 'cancelled' && s.date < today && !reviewed.has(s.id);
         return {
           id: s.id, course_id: s.course_id, title: s.title || '', date: s.date,
           start_time: s.start_time || '', duration_min: s.duration_min || null,
           status: s.status, join_source: s.join_source,
           reviewed: reviewed.has(s.id), needsReview, locked, canJoin,
+          today: isToday, hasLink: !!s.join_url, opensAt: isToday && !locked && s.join_url && !canJoin ? CLS.opensAt(s) : '',
           join_url: canJoin ? s.join_url : null,   /* link is only ever sent for a class you may join right now */
         };
       });
