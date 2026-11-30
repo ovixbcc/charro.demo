@@ -402,6 +402,46 @@
     return PX.room.inbox(liveCs(r.d).map(c => ({ cid: c.id, title: L(c.title) })));
   };
 
+  /* Blog: a teacher writes a post; it is saved on the server and waits for the admin's approval, exactly like a student's.
+     The editor and the list are the shared ones (js/portal-blog.js); only loading and saving go to the server here. */
+  const BL = { loaded: false, loading: false, err: '' };
+  const blogLive = () => !!(A.user && A.role === 'teacher' && (!A.letter || A.letter() === 't') && PX.S.role === 't');
+  const blogLoad = async () => {
+    if (BL.loading) return; BL.loading = true; BL.err = '';
+    const r = await call('/api/me?view=blogs'); BL.loading = false;
+    if (r.status === 200 && r.j && r.j.ok) { const all = PX.DB.blogReq, keep = all.filter(x => x.by !== 't'); all.length = 0; (r.j.blogs || []).forEach(x => all.push(Object.assign({ note: '', blocks: [], cover: '' }, x, { by: 't' }))); keep.forEach(x => all.push(x)); BL.loaded = true; }
+    else BL.err = r.status === 401 ? 'login' : 'load';
+    if (/^#t-blog/.test(location.hash) && PX.refresh) PX.refresh();
+  };
+  const blogView = () => {
+    const title = T('ব্লগ', 'Blog');
+    if (isPending()) return UI.card(title, `<p class="soft">${T('আপনার টিচার আবেদন অনুমোদিত হলে এখান থেকে ব্লগ লিখতে পারবেন।', 'Once your teacher application is approved you can write blog posts here.')}</p>`);
+    if (!PX.sec.t.blog) return UI.card(title, UI.empty(T('এখনো কোনো ডেটা নেই।', 'There is no data yet.')));
+    if (!BL.loaded && !BL.err && !BL.loading) setTimeout(blogLoad, 0);
+    if (BL.err) return msg(T('লোড করা যায়নি', 'Could not load'), errMsg(BL.err)) + `<p><button class="btn btn-o btn-sm" type="button" data-tl="blretry">${T('আবার চেষ্টা', 'Retry')}</button></p>`;
+    if (!BL.loaded) return UI.card(title, `<p class="soft">${T('লোড হচ্ছে…', 'Loading…')}</p>`);
+    return PX.sec.t.blog();
+  };
+  const blogDone = (r, okMsg, title) => {
+    if (r.status === 200 && r.j && r.j.ok) { BL.loaded = false; if (PX.S.blog) PX.S.blog.mode = 'list'; if (okMsg) OK(okMsg, { title }); if (PX.refresh) PX.refresh(); return true; }
+    const c = r.j && r.j.code; A.notify(c === 'PUBLISHED' ? T('প্রকাশিত লেখা আর বদলানো যায় না।', 'A published post can no longer be changed.') : c === 'BAD_DATA' ? T('লেখাটি সেভ করা যায়নি — শিরোনাম, টপিক ও লেখা দেখে নিন (ছবি খুব বড় হলে ছোট ছবি দিন)।', 'Could not save — check the title, topic and text (use a smaller picture if it is very large).') : T('করা যায়নি। আবার চেষ্টা করুন।', 'Could not do this. Please try again.'), true);
+    return false;
+  };
+  const origBlogSave = PX.FORMS.blogsave;
+  if (origBlogSave) PX.FORMS.blogsave = function (f, d) {
+    if (!blogLive()) return origBlogSave.call(this, f, d);
+    const er = f.querySelector('#bl-err');
+    const blocks = Array.from(f.querySelectorAll('.bl-sec')).map(x => ({ h: x.querySelector('[data-k=h]').value.trim(), sub: x.querySelector('[data-k=sub]').value.trim(), p: x.querySelector('[data-k=p]').value.trim(), img: x.querySelector('.bl-img input[type=hidden]').value })).filter(b => b.h || b.sub || b.p || b.img);
+    if (!(d.title || '').trim() || !(d.topic || '').trim()) { er.textContent = T('শিরোনাম ও টপিক লিখুন', 'Enter a title and a topic'); return; }
+    if (!blocks.some(b => b.p)) { er.textContent = T('অন্তত একটি সেকশনে লেখা দিন', 'Add text to at least one section'); return; }
+    const btn = f.querySelector('button[name=go]'); if (btn) btn.disabled = true;
+    call('/api/me', { op: 'blog', data: { id: d.id || '', title: d.title.trim(), topic: d.topic.trim(), cat: d.cat, cover: (f.querySelector('input[name=cover]') || {}).value || '', blocks } }).then(r => { if (btn) btn.disabled = false; blogDone(r, T('আপনার লেখাটি অ্যাডমিনের কাছে পাঠানো হয়েছে। অনুমোদন হলে সাইটের ব্লগে প্রকাশ হবে।', 'Your post has been sent to the admin. Once approved it appears on the site blog.'), T('লেখা জমা হয়েছে', 'Post submitted')); });
+  };
+  ['blgwd', 'blgrm'].forEach(k => { const o = PX.ACT[k]; if (!o) return; PX.ACT[k] = function (a) {
+    if (!blogLive()) return o.call(this, a);
+    call('/api/me', { op: k === 'blgwd' ? 'blogwd' : 'blogdel', id: a.dataset.id }).then(r => { if (blogDone(r)) A.notify(k === 'blgwd' ? T('রিকোয়েস্ট প্রত্যাহার হয়েছে', 'Request withdrawn') : T('মুছে ফেলা হয়েছে', 'Deleted'), false); });
+  }; });
+
   /* Support: a teacher opens a two-way ticket; admins reply and set status, and the teacher sees it here */
   const supportView = () => {
     const r = need(); if (r.html) return r.html; const d = r.d;
@@ -568,6 +608,7 @@
     { k: 'notices', l: T('নোটিশ ও রেজাল্ট', 'Notices & results'), i: 'file' },
     { k: 'files', l: T('কোর্সের ফাইল', 'Course files'), i: 'file' },
     { k: 'messages', l: T('মেসেজ', 'Messages'), i: 'chat' },
+    { k: 'blog', l: T('ব্লগ লিখুন', 'Write a blog'), i: 'file' },
     { k: 'earnings', l: T('আয়', 'Earnings'), i: 'award' },
     { k: 'coupons', l: T('কুপন ও রেফারেল', 'Coupons & referral'), i: 'users' },
     { k: 'reviews', l: T('রিভিউ', 'Reviews'), i: 'check' },
@@ -575,7 +616,7 @@
     { k: 'policies', l: T('পলিসি', 'Policies'), i: 'shield' },
     { k: 'profile', l: T('প্রোফাইল ও ভেরিফিকেশন', 'Profile & verification'), i: 'user' },
   ];
-  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings', 'notices', 'support', 'schedule', 'students', 'reviews', 'policies', 'files', 'messages'];
+  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings', 'notices', 'support', 'schedule', 'students', 'reviews', 'policies', 'files', 'messages', 'blog'];
   const comingSoon = title => `<div class="alert warn" style="margin-bottom:1rem"><div><b>${T('এই অংশটি এখনো চালু হয়নি', 'This section is not active yet')}</b><p>${T('টিচার পোর্টালের টুলগুলো ধাপে ধাপে আসল ডেটার সঙ্গে যুক্ত হচ্ছে। যুক্ত হলে এখানে আসল তথ্য দেখা যাবে — ততক্ষণ নকল কিছু দেখানো হচ্ছে না।', 'The teacher tools are being connected to real data step by step. Real information will appear here once connected — no sample data is shown in the meantime.')}</p></div></div>`
     + (title === T('সাপোর্ট', 'Support') ? UI.card(T('সাপোর্ট', 'Support'), `<p>${T('কোনো সমস্যা হলে যোগাযোগ করুন:', 'For any problem, contact us:')} <b>support@chaatro.com</b></p>`) : '');
 
@@ -606,6 +647,7 @@
     else if (sec === 'notices') body = noticesView();
     else if (sec === 'files') body = filesView();
     else if (sec === 'messages') body = messagesView();
+    else if (sec === 'blog') body = blogView();
     else if (sec === 'schedule') body = scheduleView();
     else if (sec === 'students') body = studentsView();
     else if (sec === 'reviews') body = reviewsView();
@@ -713,6 +755,7 @@
     const b = e.target.closest('[data-tl]'); if (!b) return;
     const a = b.dataset.tl;
     if (a === 'schday') { SCH.day = b.dataset.d; PX.refresh(); return; }
+    if (a === 'blretry') { BL.err = ''; blogLoad(); return; }
     if (a === 'retry') { S.data = null; S.err = ''; PX.refresh(); }
     else if (a === 'wd') confirmAct('withdraw', b.dataset.id, b.dataset.ver);
     else if (a === 'del') confirmAct('delete', b.dataset.id, b.dataset.ver);
