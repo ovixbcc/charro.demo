@@ -138,10 +138,22 @@
     const live = (d.courses || []).filter(c => c.state !== 'off').length, off = (d.courses || []).length - live;
     const review = byStatus(rows, 'review').length, draft = byStatus(rows, 'draft').length, rej = byStatus(rows, 'rejected').length;
     const kpis = `<div class="kpis">${UI.kpi(T('লাইভ কোর্স', 'Live courses'), n(live))}${UI.kpi(T('রিভিউয়ে', 'In review'), n(review), '', review ? 'warn' : '')}${UI.kpi(T('খসড়া', 'Drafts'), n(draft))}${UI.kpi(T('বাতিল', 'Rejected'), n(rej), '', rej ? 'bad' : '')}</div>`;
-    const alerts = (review ? `<div class="alert warn">${PX.ic('clock')}<div><b>${T('অ্যাডমিন রিভিউয়ের অপেক্ষায়', 'Awaiting admin review')}</b><p>${T(n(review) + 'টি কোর্স অনুমোদনের অপেক্ষায় আছে।', n(review) + ' course request(s) pending approval.')}</p></div><a class="btn btn-o btn-sm" href="#t-requests">${T('দেখুন', 'View')}</a></div>` : '')
-      + (rej ? `<div class="alert bad">${PX.ic('close')}<div><b>${T('বাতিল হওয়া কোর্স', 'Rejected course requests')}</b><p>${T(n(rej) + 'টি কোর্স বাতিল হয়েছে — কারণ দেখে সম্পাদনা করে আবার জমা দিন।', n(rej) + ' request(s) were rejected — see the reason, edit and resubmit.')}</p></div><a class="btn btn-o btn-sm" href="#t-requests">${T('দেখুন', 'View')}</a></div>` : '');
-    const quick = UI.card(T('দ্রুত কাজ', 'Quick actions'), `<div class="qa"><a class="btn btn-p" href="#t-new">${PX.ic('plus')} ${T('নতুন কোর্স তৈরি', 'Create course')}</a><a class="btn btn-o" href="#t-requests">${T('আমার কোর্স রিকোয়েস্ট', 'My course requests')}</a><a class="btn btn-o" href="#t-courses">${T('লাইভ কোর্স', 'Live courses')}</a></div><p class="soft">${T('কোর্স জমা দেওয়ার পর অ্যাডমিন অনুমোদন দিলে তবেই সাইটে লাইভ হবে।', 'A course goes live on the site only after an admin approves it.')}</p>`);
-    return kpis + alerts + quick;
+    const alerts = (review ? `<div class="alert warn">${PX.ic('clock')}<div><b>${T('অ্যাডমিন রিভিউয়ের অপেক্ষায়', 'Awaiting admin review')}</b><p>${T(n(review) + 'টি কোর্স অনুমোদনের অপেক্ষায় আছে।', n(review) + ' course request(s) pending approval.')}</p></div><a class="btn btn-o btn-sm" href="#t-courses">${T('দেখুন', 'View')}</a></div>` : '')
+      + (rej ? `<div class="alert bad">${PX.ic('close')}<div><b>${T('বাতিল হওয়া কোর্স', 'Rejected course requests')}</b><p>${T(n(rej) + 'টি কোর্স বাতিল হয়েছে — কারণ দেখে সম্পাদনা করে আবার জমা দিন।', n(rej) + ' request(s) were rejected — see the reason, edit and resubmit.')}</p></div><a class="btn btn-o btn-sm" href="#t-courses">${T('দেখুন', 'View')}</a></div>` : '');
+    /* the teacher's own numbers (server-computed from real payments and payouts) */
+    const st = d.stats, mny = v => '৳' + n(Math.round(+v || 0));
+    const money = !st ? '' : `<div class="kpis">`
+      + UI.kpi(T('মোট এনরোলড স্টুডেন্ট', 'Students enrolled'), n(st.students), T(n(st.liveCourses) + 'টি চলমান কোর্স/ব্যাচে', 'across ' + n(st.liveCourses) + ' running course(s) / batch(es)'))
+      + UI.kpi(T('মোট কোর্স বিক্রি', 'Total course sales'), mny(st.sales), T(n(st.orders) + 'টি পেমেন্ট', n(st.orders) + ' payment(s)'))
+      + UI.kpi(T('এ মাসের বিক্রি', 'Sales this month'), mny(st.salesMonth))
+      + (st.earned != null ? UI.kpi(T('আপনার আয় (শেয়ার ' + n(100 - st.sharePct) + '%)', 'Your earnings (' + n(100 - st.sharePct) + '% share)'), mny(st.earned), '', 'ok') : '')
+      + UI.kpi(T('পরিশোধ পেয়েছেন', 'Paid out to you'), mny(st.paid))
+      + (st.due != null ? UI.kpi(T('বাকি পাওনা', 'Still due to you'), mny(st.due), st.requested ? T('রিকোয়েস্ট করা: ', 'requested: ') + mny(st.requested) : '', st.due > 0 ? 'warn' : '') : '')
+      + `</div>` + (st.earned == null ? `<p class="soft">${T('আপনার আয়ের শেয়ার হার এখনো ঠিক করা হয়নি, তাই শুধু মোট বিক্রি দেখানো হচ্ছে।', 'Your earnings share has not been set yet, so only total sales are shown.')}</p>` : '');
+    const per = !st || !st.perCourse.length ? '' : UI.card(T('কোর্স অনুযায়ী', 'By course'),
+      UI.tbl([T('কোর্স', 'Course'), T('অবস্থা', 'Status'), T('স্টুডেন্ট', 'Students'), T('বিক্রি', 'Sales')], st.perCourse.map(x => [`<b>${L(x.title)}</b>`, UI.stChip(x.state === 'off' ? 'off' : 'live'), n(x.students), mny(x.sales)])),
+      `<a class="btn btn-o btn-sm" href="#t-earnings">${T('আয় ও পেআউট', 'Earnings & payouts')}</a>`);
+    return kpis + money + alerts + per;
   };
 
   const reqRow = c => {
@@ -153,17 +165,14 @@
         : '';
     return [esc(c.title), fd(c.date), UI.stChip(c.status) + (c.status === 'rejected' && c.reason ? `<small class="soft"> ${esc(c.reason)}</small>` : ''), acts];
   };
-  const requestsView = () => {
-    const r = need(); if (r.html) return r.html; const d = r.d, rows = reqs(d).filter(x => x.status !== 'live');   /* live ones are managed on the Live courses page */
-    const body = rows.length
-      ? UI.tbl([T('কোর্স', 'Course'), T('তারিখ', 'Date'), T('অবস্থা', 'Status'), ''], rows.map(reqRow))
-      : UI.empty(T('এখনো কোনো কোর্স রিকোয়েস্ট নেই। "নতুন কোর্স তৈরি" থেকে শুরু করুন।', 'No course requests yet. Start from "Create course".'));
-    return UI.card(T('অনুমোদনের অপেক্ষায় / খসড়া / বাতিল', 'In review / drafts / rejected'), body, `<a class="btn btn-p btn-sm" href="#t-new">${PX.ic('plus')} ${T('নতুন কোর্স', 'New course')}</a>`);
-  };
+  const requestsView = () => coursesView();
 
   const coursesView = () => {
     const r = need(); if (r.html) return r.html; const d = r.d, cs = d.courses || [];
-    if (!cs.length) return UI.card(T('লাইভ কোর্স', 'Live courses'), UI.empty(T('এখনো কোনো অনুমোদিত লাইভ কোর্স নেই।', 'No approved live courses yet.')));
+    const createBtn = `<a class="btn btn-p btn-sm" href="#t-new">${PX.ic('plus')} ${T('নতুন কোর্স তৈরি', 'Create course')}</a>`;
+    const others = reqs(d).filter(x => x.status !== 'live');
+    const reqCard = others.length ? UI.card(T('অনুমোদনের অপেক্ষায় / খসড়া / বাতিল', 'In review / drafts / rejected'), UI.tbl([T('কোর্স', 'Course'), T('তারিখ', 'Date'), T('অবস্থা', 'Status'), ''], others.map(reqRow))) : '';
+    if (!cs.length) return UI.card(T('আমার কোর্স', 'My courses'), UI.empty(T('এখনো কোনো অনুমোদিত লাইভ কোর্স নেই। ডানের “নতুন কোর্স তৈরি” বাটন থেকে শুরু করুন।', 'No approved live courses yet. Start with the “Create course” button on the right.')), createBtn) + reqCard;
     /* the backing course request for each live course, so the teacher can edit it (edits go back to admin review) */
     const reqOf = {}; (d.requests || []).forEach(x => { if (x.data && x.data.liveId) reqOf[x.data.liveId] = { id: x.id, status: x.data.status }; });
     const days = ds => (ds || []).map(x => L(DAYS[x])).join(', ');
@@ -171,7 +180,7 @@
       const rq = reqOf[c.id], pending = rq && rq.status === 'review';
       return `<div class="mc"><b>${L(c.title)}</b><small>${days(c.days)}${c.time ? ' · ' + L(c.time) : ''}</small><small>${n(c.enrolled || 0)} ${T('জন এনরোলড', 'enrolled')}</small><div>${UI.stChip(c.state === 'off' ? 'off' : 'live')}${pending ? ' ' + UI.chip(T('এডিট অনুমোদনের অপেক্ষায়', 'Edit awaiting approval'), 'warn') : ''}</div>${rq ? `<div><a class="btn btn-o btn-sm" href="#t-edit-${esc(rq.id)}">${PX.ic('edit')} ${T('এডিট', 'Edit')}</a></div>` : ''}</div>`;
     };
-    return UI.card(T('অনুমোদিত লাইভ কোর্স', 'Approved live courses'), `<div class="mc-g">${cs.map(card).join('')}</div>`, '')
+    return UI.card(T('অনুমোদিত লাইভ কোর্স', 'Approved live courses'), `<div class="mc-g">${cs.map(card).join('')}</div>`, createBtn) + reqCard
       + `<p class="soft">${T('লাইভ কোর্স এডিট করলে পরিবর্তন অ্যাডমিন অনুমোদনের পর সাইটে আপডেট হবে; ততক্ষণ আগের কোর্সটাই চালু থাকবে।', 'Editing a live course goes to admin approval; the current course stays live until the change is approved.')}</p>`;
   };
 
@@ -498,9 +507,7 @@
 
   const NAV = () => [
     { k: 'home', l: T('ড্যাশবোর্ড', 'Dashboard'), i: 'home' },
-    { k: 'courses', l: T('লাইভ কোর্স', 'Live courses'), i: 'book', also: ['edit'] },
-    { k: 'new', l: T('নতুন কোর্স তৈরি', 'Create course'), i: 'plus' },
-    { k: 'requests', l: T('কোর্স রিকোয়েস্ট', 'Course requests'), i: 'file' },
+    { k: 'courses', l: T('কোর্স', 'Courses'), i: 'book', also: ['edit', 'new', 'requests'] },
     { k: 'students', l: T('স্টুডেন্ট', 'Students'), i: 'users' },
     { k: 'schedule', l: T('শিডিউল', 'Schedule'), i: 'calendar' },
     { k: 'notices', l: T('নোটিশ ও রেজাল্ট', 'Notices & results'), i: 'file' },
@@ -548,7 +555,7 @@
     else if (sec === 'profile') body = profileView();
     else if (cur) body = comingSoon(String(cur.l));
     else body = msg(T('পেজ পাওয়া যায়নি', 'Page not found'), '');
-    const title = cur ? String(cur.l) : sec === 'edit' ? T('কোর্স সম্পাদনা', 'Edit course') : T('টিচার পোর্টাল', 'Teacher portal');
+    const title = sec === 'edit' ? T('কোর্স সম্পাদনা', 'Edit course') : sec === 'new' ? T('নতুন কোর্স তৈরি', 'Create course') : cur ? String(cur.l) : T('টিচার পোর্টাল', 'Teacher portal');
     PX.S.sec = sec; PX.S.title = title;
     if (pending && A.teacherStatus !== 'rejected') body = `<div class="alert warn pend-bar"><div><b>${T('অনুমোদনের অপেক্ষায় (Under approval)', 'Under approval')}</b><p>${T('আপনার টিচার আবেদন যাচাই করা হচ্ছে। ততক্ষণ আপনি পোর্টালের সব পেজ ঘুরে দেখতে পারবেন, কিন্তু অনুমোদন না পাওয়া পর্যন্ত কোর্স তৈরি বা কোনো কিছু পরিবর্তন করতে পারবেন না।', 'Your teacher application is being reviewed. You can look around every page of the portal, but you cannot create a course or change anything until it is approved.')} <a href="#t-support">${T('প্রশ্ন থাকলে সাপোর্টে লিখুন।', 'Questions? Write to Support.')}</a></p></div></div>` + body;
     if (!pending && (sec === 'new' || sec === 'edit')) setTimeout(restoreDraft, 0);   /* bring back any saved draft once the form is in the page */
@@ -590,7 +597,7 @@
         if (op === 'submit') OK(T('আপনার কোর্সটি অ্যাডমিন রিভিউয়ের জন্য সফলভাবে জমা হয়েছে। অনুমোদন হলে সাইটে লাইভ হবে।', 'Your course has been successfully submitted for admin review. It goes live once approved.'), { title: T('কোর্স জমা হয়েছে', 'Course submitted'), keep: true });
         else PX.toast(T('খসড়া সংরক্ষিত হয়েছে', 'Draft saved'));
         clearDraft(f);   /* the work is saved on the server now; drop the local draft */
-        S.data = null; editVer = { id: '', version: 0 }; location.hash = '#t-requests';
+        S.data = null; editVer = { id: '', version: 0 }; location.hash = '#t-courses';
       } else {
         const c = r.j && r.j.code;
         PX.toast(

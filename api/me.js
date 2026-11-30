@@ -123,10 +123,13 @@ module.exports = async (req, res) => {
       const cr = await SB.rest('admin_records?collection=eq.courses&deleted_at=is.null&id=' + inC + '&select=id,data');
       const cmap = {}; (Array.isArray(cr) ? cr : []).forEach(r => { cmap[r.id] = r.data || {}; });
       const tids = [...new Set(Object.values(cmap).map(c => c.teacher).filter(Boolean))];
-      const tmap = {};
-      if (tids.length) { const pr = await SB.rest('profiles?id=in.(' + tids.map(enc).join(',') + ')&select=id,full_name'); (Array.isArray(pr) ? pr : []).forEach(p => { tmap[p.id] = p.full_name || ''; }); }
+      const tmap = {}, imap = {};
+      if (tids.length) { const pr = await SB.rest('profiles?id=in.(' + tids.map(enc).join(',') + ')&select=id,full_name'); (Array.isArray(pr) ? pr : []).forEach(p => { tmap[p.id] = p.full_name || ''; });
+        /* the institution each teacher shows under their name (from the approved application) */
+        const ap = await SB.rest('teacher_applications?user_id=in.(' + tids.map(enc).join(',') + ')&review_status=eq.approved&select=user_id,institution,created_at&order=created_at.desc');
+        (Array.isArray(ap) ? ap : []).forEach(x => { if (x.user_id && !(x.user_id in imap)) imap[x.user_id] = x.institution || ''; }); }
       const courses = cids.map(cid => { const c = cmap[cid] || {}, o = meta[cid] || {}; const tt = c.title && typeof c.title === 'object' ? c.title : null;
-        return { cid, title: titleOf(c.title) || o.product || cid, titleBn: (tt && tt.bn) || '', titleEn: (tt && tt.en) || '', teacher: tmap[c.teacher] || '', fmt: o.fmt || '', plan: o.plan || '', kind: o.kind || '', days: c.days || [], time: c.time || '', at: o.created_at,
+        return { cid, title: titleOf(c.title) || o.product || cid, titleBn: (tt && tt.bn) || '', titleEn: (tt && tt.en) || '', teacher: tmap[c.teacher] || '', teacherInst: imap[c.teacher] || '', fmt: o.fmt || '', plan: o.plan || '', kind: o.kind || '', days: c.days || [], time: c.time || '', at: o.created_at,
           /* what the public course card shows, so "My courses" can look the same */
           thumb: typeof c.thumb === 'string' ? c.thumb : '', medium: c.medium || '', subject: c.subject || '', subjectOther: c.subjectOther || '', program: c.program || '', programOther: c.programOther || '', courseKind: c.kind || '', weeks: c.weeks || null, cpw: c.cpw || null, off: c.state === 'off' }; });
       return res.status(200).json({ ok: true, courses });

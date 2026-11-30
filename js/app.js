@@ -1275,7 +1275,7 @@
       </form>` : buyGate()}
       <aside class="checkout"><h3>${t('ck_summary')}</h3>
         <div class="cc-top ck-thumb" style="--cc:${progColor(c.program)}">${ckImg(c)}<span class="cc-shade"></span><span class="cc-code">${esc(byId(PROGRAMS, c.program).code)}</span><span class="cc-emb">${subjArt(c.subject)}</span></div>
-        <div class="ck-c" style="--cc:${progColor(c.program)}"><span><b>${esc(L(c.title))}</b><small>${avatar(tc, 20)} ${esc(L(tc.n))}</small></span></div>
+        <div class="ck-c" style="--cc:${progColor(c.program)}"><span><b>${esc(L(c.title))}</b><small>${avatar(tc, 20)} ${esc(L(tc.n))}${L(tc.feat || tc.inst) ? ' · ' + esc(L(tc.feat || tc.inst)) : ''}</small></span></div>
         <ul class="ck-l"><li><span>${t('co_fmt')}</span><b>${esc(ctName(CO.fmt))}</b></li><li><span>${t('co_plan')}</span><b>${planLabel(k.opt)}</b></li><li><span>${t('starts')}</span><b>${fdate(c.start)}</b></li>${CO.fmt === 'one' ? `<li><span>${t('pref_time')}</span><b>${esc(CO.pref || t('pref_none'))}</b></li>` : `<li><span>${t('batch_l')}</span><b>${t('batch_v')}</b></li>`}</ul>
         <dl class="sum"><div><dt>${t('sum_price')}</dt><dd>${money(k.disc)}</dd></div>${k.cut ? `<div class="ok"><dt>${t('sum_cp')}</dt><dd>− ${money(k.cut)}</dd></div>` : ''}<div class="tot"><dt>${t('sum_total')}</dt><dd>${money(k.total)}</dd></div>${rc ? `<div class="ok"><dt>${t('sum_ref')}</dt><dd>− ${money(rc)}</dd></div>` : ''}${wApp ? `<div class="ok"><dt>${t('sum_wallet')}</dt><dd>− ${money(wApp)}</dd></div>` : ''}<div class="now"><dt>${k.one ? t('sum_now') : t('sum_first')}</dt><dd>${money(payNow)}</dd></div></dl>
         <a class="btn btn-o btn-block" href="#course-${c.id}">${t('ck_change')}</a>

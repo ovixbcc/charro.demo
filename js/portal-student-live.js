@@ -156,7 +156,7 @@
   const myTags = c => [c.fmt && fmtName(c.fmt), c.courseKind === 'crash' && T('ক্র্যাশ কোর্স', 'Crash course'), c.medium && MED[c.medium] && T(MED[c.medium][0], MED[c.medium][1]), progName(c), subjName(c)].filter(Boolean).map(x => `<span class="tag">${esc(x)}</span>`).join('');
   const myArt = c => (c.thumb && /^(data:image\/|https:\/\/)/.test(c.thumb)) ? `<img src="${esc(c.thumb)}" alt="" loading="lazy">` : `<span class="myc-ph">${esc((subjName(c) || myTitle(c)).trim().charAt(0).toUpperCase())}</span>`;
   const courseCardMini = c => `<a class="myc" href="#s-course-${esc(c.cid)}"><span class="myc-top">${myArt(c)}${c.off ? `<em class="myc-off">${T('নতুন ভর্তি বন্ধ', 'Closed to new students')}</em>` : ''}</span>
-    <span class="myc-body"><span class="tags">${myTags(c)}</span><b class="myc-t">${esc(myTitle(c))}</b>${c.teacher ? `<small class="myc-tr">${CH.ic('user')}${esc(c.teacher)}</small>` : ''}${whenTxt(c) ? `<small class="myc-w">${CH.ic('calendar')}${esc(whenTxt(c))}</small>` : ''}</span></a>`;
+    <span class="myc-body"><span class="tags">${myTags(c)}</span><b class="myc-t">${esc(myTitle(c))}</b>${c.teacher ? `<small class="myc-tr">${CH.ic('user')}<span>${esc(c.teacher)}${c.teacherInst ? `<i class="myc-inst">${esc(c.teacherInst)}</i>` : ''}</span></small>` : ''}${whenTxt(c) ? `<small class="myc-w">${CH.ic('calendar')}${esc(whenTxt(c))}</small>` : ''}</span></a>`;
   const soonCard = (title, msg) => UI.card(title, UI.empty(msg));
 
   const liveHome = () => {
@@ -173,7 +173,7 @@
     const back = `<a class="lnk back" href="#s-courses">${T('← আমার কোর্স', '← My courses')}</a>`;
     const head = c
       ? `<div class="card myc-head"><div class="myc-hart">${myArt(c)}</div><div class="myc-hb"><div class="tags">${myTags(c)}</div><h2>${esc(myTitle(c))}</h2>
-          ${c.teacher ? `<p class="myc-tr">${CH.ic('user')}<span>${T('টিচার', 'Teacher')}: <b>${esc(c.teacher)}</b></span></p>` : ''}
+          ${c.teacher ? `<p class="myc-tr">${CH.ic('user')}<span>${T('টিচার', 'Teacher')}: <b>${esc(c.teacher)}</b>${c.teacherInst ? `<i class="myc-inst">${esc(c.teacherInst)}</i>` : ''}</span></p>` : ''}
           ${whenTxt(c) ? `<p class="myc-w">${CH.ic('calendar')}<span>${T('ক্লাসের সময়', 'Class time')}: <b>${esc(whenTxt(c))}</b></span></p>` : ''}
           ${c.weeks ? `<p class="myc-w">${CH.ic('clock')}<span>${n(c.weeks)} ${T('সপ্তাহ', 'weeks')}${c.cpw ? ' · ' + T('সপ্তাহে ', '') + n(c.cpw) + T('টি ক্লাস', ' classes a week') : ''}</span></p>` : ''}</div></div>`
       : UI.card(courseTitle(cid), '');

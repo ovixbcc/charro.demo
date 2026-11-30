@@ -244,4 +244,35 @@ const deleteNotice = async (tid, id) => {
   return { id };
 };
 
-module.exports = { myRequests, myCourses, myProfile, updateProfile, myCoupons, createCoupon, createOne, updateOne, withdrawOne, deleteOne, myPayout, savePayout, myPayoutReqs, myPayouts, createPayoutReq, myNotices, createNotice, deleteNotice, fail };
+/* ---------- the teacher's own numbers for the dashboard ----------
+   Sales = successful payments for the teacher's own courses (the live site never counts a sandbox payment).
+   The teacher's share is what is left after the company share the admin saved in Settings; when no share has been
+   saved yet it is reported as unknown rather than guessed. Paid = payouts the admin has recorded (not voided). */
+const myStats = async (tid, courses) => {
+  const live = String(process.env.VERCEL_ENV || '').trim() === 'production';
+  const ids = courses.map(c => c.id).filter(x => ID.test(x || ''));
+  const out = { courses: courses.length, liveCourses: courses.filter(c => c.data && c.data.state !== 'off').length, students: 0, enrolments: 0, sales: 0, salesMonth: 0, orders: 0, sharePct: null, earned: null, paid: 0, due: null, requested: 0, perCourse: [] };
+  const [payouts, preqs, st] = await Promise.all([myPayouts(tid), myPayoutReqs(tid), SB.rest('admin_records?collection=eq.settings&id=eq.general&deleted_at=is.null&select=data&limit=1')]);
+  out.paid = payouts.filter(x => x && !x.voided).reduce((a, x) => a + (+x.amount || 0), 0);
+  out.requested = preqs.filter(x => x && x.status === 'pending').reduce((a, x) => a + (+x.amount || 0), 0);
+  if (Array.isArray(st) && st[0] && st[0].data && isFinite(+st[0].data.share)) out.sharePct = +st[0].data.share;
+  if (ids.length) {
+    const rows = await SB.rest('orders?status=eq.SUCCESS' + (live ? '&sandbox=eq.false' : '') + '&cid=in.(' + ids.map(encodeURIComponent).join(',') + ')&select=cid,amount,user_id,created_at&limit=5000');
+    if (rows === null) throw fail(503, 'DB_ERROR');
+    const month = K.todayDhaka().slice(0, 7), stu = new Set(), per = {};
+    rows.forEach(o => {
+      const a = Number(o.amount) || 0, d = new Date(Date.parse(o.created_at) + 6 * 3600000).toISOString().slice(0, 7);
+      out.sales += a; out.orders++; if (d === month) out.salesMonth += a;
+      if (o.user_id) stu.add(o.user_id);
+      const pc = per[o.cid] || (per[o.cid] = { cid: o.cid, sales: 0, students: new Set() }); pc.sales += a; if (o.user_id) pc.students.add(o.user_id);
+    });
+    out.students = stu.size;
+    out.perCourse = courses.map(c => { const pc = per[c.id]; return { cid: c.id, title: c.data.title || '', state: c.data.state || 'live', students: pc ? pc.students.size : 0, sales: pc ? Math.round(pc.sales) : 0 }; });
+    out.enrolments = out.perCourse.reduce((a, x) => a + x.students, 0);
+  }
+  out.sales = Math.round(out.sales); out.salesMonth = Math.round(out.salesMonth);
+  if (out.sharePct != null) { out.earned = Math.round(out.sales * (100 - out.sharePct) / 100); out.due = Math.max(0, out.earned - out.paid); }
+  return out;
+};
+
+module.exports = { myStats, myRequests, myCourses, myProfile, updateProfile, myCoupons, createCoupon, createOne, updateOne, withdrawOne, deleteOne, myPayout, savePayout, myPayoutReqs, myPayouts, createPayoutReq, myNotices, createNotice, deleteNotice, fail };
