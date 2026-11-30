@@ -210,7 +210,7 @@
       + (p.ref ? kv(T('আবেদন নম্বর', 'Application ref'), esc(p.ref)) : '')
       + `</dl><p class="mute">${T('এই তথ্যগুলো দেখে অ্যাডমিন আপনার আবেদন অনুমোদন করেছে, তাই এখান থেকে বদলানো যায় না। পরিবর্তন দরকার হলে সাপোর্টে জানান।', 'The admin approved your application on these details, so they cannot be changed here. Contact Support if something needs to change.')}</p>`);
 
-    if (isPending()) return account + UI.card(T('আবেদনের তথ্য', 'Application details'), `<p class="soft">${T('আপনার আবেদনের তথ্য ও ডকুমেন্ট অনুমোদনের পর এখানে দেখাবে।', 'Your application details and documents will show here once it is approved.')}</p>`);
+    if (isPending()) return account + UI.card(T('আবেদনের তথ্য', 'Application details'), `<p class="soft">${T('আপনার আবেদনের তথ্য ও ডকুমেন্ট অনুমোদনের পর এখানে দেখাবে।', 'Your application details and documents will show here once it is approved.')}</p>`) + (PX.switchBlock ? PX.switchBlock() : '');
     const DOCN = { cv: T('সিভি', 'CV'), idDoc: T('পরিচয়পত্র', 'ID document'), certs: T('সার্টিফিকেট', 'Certificate'), photo: T('ছবি', 'Photo') };
     const docs = UI.card(T('জমা দেওয়া ডকুমেন্ট', 'Submitted documents'), (p.files || []).length
       ? `<dl class="adm-kv">${p.files.map(f => kv(esc(DOCN[f.key] || f.key), esc(f.name || '') + ' ' + UI.chip(T('জমা হয়েছে', 'Submitted'), 'ok'))).join('')}</dl><p class="mute">${T('ডকুমেন্ট বদলাতে হলে সাপোর্টে জানান।', 'Contact Support to replace a document.')}</p>`
@@ -218,7 +218,7 @@
     if (!profEdit) {
       return account + verified + docs
         + UI.card(T('পরিচিতি ভিডিও ও বায়ো (পাবলিক প্রোফাইলে দেখায়)', 'Intro video & bio (shown on your public profile)'),
-          prev + `<dl class="adm-kv">${kv(T('ইউটিউব ভিডিও লিংক', 'YouTube video link'), esc(p.video || ''))}${kv(T('পরিচিতি (বায়ো)', 'About you (bio)'), p.bio ? `<span style="white-space:pre-wrap">${esc(p.bio)}</span>` : '')}</dl>`);
+          prev + `<dl class="adm-kv">${kv(T('ইউটিউব ভিডিও লিংক', 'YouTube video link'), esc(p.video || ''))}${kv(T('পরিচিতি (বায়ো)', 'About you (bio)'), p.bio ? `<span style="white-space:pre-wrap">${esc(p.bio)}</span>` : '')}</dl>`) + (PX.switchBlock ? PX.switchBlock() : '');
     }
     return account
       + UI.card(T('প্রোফাইল এডিট', 'Edit profile'),
@@ -491,7 +491,7 @@
     /* applied to teach but not yet approved: every page shows a "get verified" message; no real data is shown */
     const pending = isPending();
     let body;
-    if (pending && A.teacherStatus === 'rejected') body = pendingView();
+    if (pending && A.teacherStatus === 'rejected') body = pendingView() + (PX.switchBlock ? PX.switchBlock() : '');
     else if (pending && (sec === 'new' || sec === 'edit')) body = UI.card(T('নতুন কোর্স তৈরি', 'Create a course'), `<p class="soft">${T('আপনার টিচার আবেদন অনুমোদিত হলে এখান থেকে কোর্স তৈরি করতে পারবেন।', 'Once your teacher application is approved you can create a course here.')}</p>`);
     else if (sec === 'home') body = homeView();
     else if (sec === 'requests') body = requestsView();
@@ -595,7 +595,7 @@
   document.addEventListener('click', e => {
     if (!inPendingBody(e.target)) return;
     const hit = e.target.closest('button, .upl, input[type=file], input[type=checkbox], input[type=radio], select');
-    if (!hit || hit.closest('[data-pa="tab"], [data-rcopy], [data-rselect]')) return;
+    if (!hit || hit.closest('[data-pa="tab"], [data-rcopy], [data-rselect], [data-act="switchacct"]')) return;
     e.preventDefault(); e.stopImmediatePropagation(); pendingNote();
   }, true);
   document.addEventListener('click', e => {

@@ -7,7 +7,18 @@
   const A = window.CHAUTH = { user: null, provisional: false, error: '', ready: null, callback: false, settled: false, role: null, level: null, roleLoaded: false, roleError: false, needProfile: false, teacherPending: false, teacherStatus: null };
   const RL = { student: 's', teacher: 't', admin: 'a', institution: 'i' };
   /* portal letter: a teacher-applicant who is not yet approved is sent to the teacher portal (pending mode), not the student one */
-  A.letter = () => (A.roleLoaded ? ((A.role === 'student' && A.teacherPending) ? 't' : (RL[A.role] || 's')) : null);
+  /* One account can have two sides: a teacher (or someone whose teacher application is on file) is also a student.
+     canSwitch says whether both sides exist; the chosen side is remembered per account on this device.
+     Default side: a teacher, or an applicant still under review, opens the teacher portal; everyone else the student one. */
+  const SW = 'chaatro_view:';
+  A.canSwitch = () => !!(A.user && A.roleLoaded && (A.role === 'teacher' || (A.role === 'student' && !!A.teacherStatus)));
+  A.letter = () => {
+    if (!A.roleLoaded) return null;
+    const base = (A.role === 'student' && A.teacherPending && A.teacherStatus !== 'rejected') ? 't' : (RL[A.role] || 's');
+    if (A.canSwitch()) { let v = null; try { v = localStorage.getItem(SW + A.user.id); } catch (e) {} if (v === 's' || v === 't') return v; }
+    return base;
+  };
+  A.switchView = () => { if (!A.canSwitch()) return A.letter(); const to = A.letter() === 't' ? 's' : 't'; try { localStorage.setItem(SW + A.user.id, to); } catch (e) {} emit(); return to; };
   A.home = () => '#' + (A.letter() || 's') + '-home';
   const bn = () => { try { return window.CH && CH.lang() === 'bn'; } catch (e) { return false; } };
   const tx = (b, e) => (bn() ? b : e);

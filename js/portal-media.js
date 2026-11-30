@@ -76,6 +76,16 @@
     else photoErr(a, T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'));
   };
 
+  /* "Switch account": shown at the bottom of the account page when the same login has both a student and a teacher side */
+  PX.switchBlock = () => {
+    const A = window.CHAUTH; if (!A || !A.canSwitch || !A.canSwitch()) return '';
+    const toT = A.letter() !== 't';
+    return PX.ui.card(T('অ্যাকাউন্ট বদলান', 'Switch account'), `<p class="soft">${toT
+      ? T('এই লগইনে আপনার একটি টিচার অ্যাকাউন্টও আছে। সেখানে যেতে নিচের বাটনে চাপুন।', 'This login also has a teacher account. Use the button below to go there.')
+      : T('এই লগইনে আপনার একটি স্টুডেন্ট অ্যাকাউন্টও আছে — কেনা কোর্স ও ক্লাস সেখানে। যেতে নিচের বাটনে চাপুন।', 'This login also has a student account, with your purchased courses and classes. Use the button below to go there.')}</p>
+      <button type="button" class="btn btn-p swacct" data-act="switchacct">${PX.ic('repeat')} ${toT ? T('টিচার অ্যাকাউন্টে যান', 'Switch to teacher account') : T('স্টুডেন্ট অ্যাকাউন্টে যান', 'Switch to student account')}</button>`);
+  };
+
   /* ইউটিউব লিংক ফিল্ড ও লাইভ প্রিভিউ */
   PX.ytField = (cur, label, name) => `<div class="fld full"><label>${label || T('ইউটিউব ভিডিও লিংক', 'YouTube video link')}</label>
     <input name="${name || 'video'}" value="${esc(cur || '')}" placeholder="https://www.youtube.com/watch?v=…" data-pi="ytprev" inputmode="url" autocomplete="off">

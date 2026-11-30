@@ -11,7 +11,8 @@
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const n = x => (window.CH ? CH.num(x) : String(x));
   const fd = s => (PX.fd ? PX.fd(s) : esc(s));
-  const isLive = () => !!(A.user && A.role === 'student');
+  /* the student side is live for a student, and for a teacher who switched to their student account */
+  const isLive = () => !!(A.user && (A.role === 'student' || A.role === 'teacher') && A.letter && A.letter() === 's');
   const OK = (m, o) => (window.CHOK ? window.CHOK(m, o) : (PX.toast && PX.toast(m)));   /* the shared done-popup */
   const S = { data: null, loading: false, err: '' };
 
@@ -178,7 +179,7 @@
         + kv(T('অভিভাবকের নাম (বাবা বা মা)', "Parent's name (father or mother)"), esc(u.guardianName || ''))
         + kv(T('অভিভাবকের মোবাইল নম্বর', "Parent's contact number"), esc(u.guardianPhone || ''))
         + (joined ? kv(T('যোগদান', 'Joined'), joined) : '')
-        + `</dl><div class="fld"><button class="btn btn-p btn-sm" type="button" data-slprofed="1">${T('এডিট করুন', 'Edit')}</button></div>`);
+        + `</dl><div class="fld"><button class="btn btn-p btn-sm" type="button" data-slprofed="1">${T('এডিট করুন', 'Edit')}</button></div>`) + (PX.switchBlock ? PX.switchBlock() : '');
     }
     return UI.card(T('প্রোফাইল এডিট', 'Edit profile'), `<form data-slprof="1" class="fgrid">`
       + UI.fi({ name: 'name', label: T('নাম', 'Name'), half: 1, val: u.name || '' })
