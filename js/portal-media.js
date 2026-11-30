@@ -38,6 +38,44 @@
     r.onerror = bad; r.readAsDataURL(file);
   });
   PX.ACT.thumbclear = a => { const box = a.closest('.thf'); box.querySelector('input[name=thumb]').value = ''; box.querySelector('[data-thp]').textContent = T('১৬:৯ ছবি', '16:9 image'); a.remove(); };
+  /* ---- the signed-in user's profile picture ----
+     The Google account photo is shown by default; picking a file replaces it, and "Use Google photo" clears the
+     upload so the Google one comes back. The picture is shrunk in the browser and saved on the profile row. */
+  const PHOTO_MAX = 1.5 * 1048576;
+  PX.photoBlock = () => {
+    const A = window.CHAUTH; if (!A || !A.user) return '';
+    const pic = A.photo ? A.photo() : '', own = !!A.user.photo;
+    const face = pic
+      ? `<img class="av av-img" style="--s:84px" src="${esc(pic)}" alt="" referrerpolicy="no-referrer">`
+      : `<span class="av" style="--s:84px;--c:#8C52FF">${esc(String(A.user.name || 'U').charAt(0).toUpperCase())}</span>`;
+    return `<div class="pfoto">${face}<div class="pfoto-b">
+      <label class="btn btn-o btn-sm upl">${PX.ic('upload')} ${T('ছবি বদলান', 'Change photo')}<input type="file" accept="image/png,image/jpeg,image/webp" data-pc="avatarpick" hidden></label>
+      ${own ? `<button type="button" class="btn btn-o btn-sm" data-pa="avatarreset">${T('Google ছবি ব্যবহার করুন', 'Use Google photo')}</button>` : ''}
+      <small class="pfoto-n">${T('JPG/PNG/WebP, সর্বোচ্চ ১.৫ এমবি। সেভ করার আগে ছবিটি ছোট করে নেওয়া হয়।', 'JPG/PNG/WebP, max 1.5 MB. It is shrunk before saving.')}</small>
+      <small class="err" data-pfe role="alert"></small></div></div>`;
+  };
+  const photoErr = (el, msg) => { const e = el.closest('.pfoto') && el.closest('.pfoto').querySelector('[data-pfe]'); if (e) e.textContent = msg; };
+  CHG.avatarpick = el => {
+    const f = el.files[0]; if (!f) return;
+    const A = window.CHAUTH; if (!A || !A.saveAvatar) return;
+    if (!/^image\/(png|jpe?g|webp)$/.test(f.type) || f.size > PHOTO_MAX) { el.value = ''; photoErr(el, T('১.৫ এমবির মধ্যে JPG/PNG/WebP ছবি দিন', 'Choose a JPG/PNG/WebP under 1.5 MB')); return; }
+    photoErr(el, '');
+    PX.shrink(f, { side: 320, limit: 220000 }).then(async url => {
+      const r = await A.saveAvatar(url);
+      el.value = '';
+      if (r.ok) { PX.toast(T('ছবি সংরক্ষিত হয়েছে', 'Photo saved')); PX.refresh(); }
+      else photoErr(el, r.code === 'BAD_IMAGE' ? T('ছবিটি নেওয়া যায়নি; অন্য ছবি দিন', 'That picture could not be used; try another') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'));
+    }, () => { el.value = ''; photoErr(el, T('ছবিটি পড়া যায়নি; অন্য ছবি দিন', 'Could not read this image; choose another')); });
+  };
+  PX.ACT.avatarreset = async a => {
+    const A = window.CHAUTH; if (!A || !A.saveAvatar) return;
+    a.disabled = true;
+    const r = await A.saveAvatar('');
+    a.disabled = false;
+    if (r.ok) { PX.toast(T('Google ছবি ফিরিয়ে আনা হয়েছে', 'Google photo restored')); PX.refresh(); }
+    else photoErr(a, T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'));
+  };
+
   /* ইউটিউব লিংক ফিল্ড ও লাইভ প্রিভিউ */
   PX.ytField = (cur, label, name) => `<div class="fld full"><label>${label || T('ইউটিউব ভিডিও লিংক', 'YouTube video link')}</label>
     <input name="${name || 'video'}" value="${esc(cur || '')}" placeholder="https://www.youtube.com/watch?v=…" data-pi="ytprev" inputmode="url" autocomplete="off">

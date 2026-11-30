@@ -116,11 +116,11 @@ module.exports = async (req, res) => {
     }
     /* a signed-in user who has applied to teach but is not yet an approved teacher: show them the teacher portal in a pending state */
     let teacherPending = false, teacherStatus = null;
-    if (w.role !== 'teacher') {
+    if (w.role === 'student') {   /* only a student account waits in the teacher portal; an admin or institution keeps its own panel */
       const ta = await SB.rest('teacher_applications?user_id=eq.' + enc(w.user.id) + '&select=review_status,created_at&order=created_at.desc&limit=1');
       if (Array.isArray(ta) && ta[0]) { teacherStatus = ta[0].review_status || 'pending'; teacherPending = teacherStatus !== 'approved'; }
     }
-    return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level, name: w.name || '', phone: w.phone || '', teacherPending, teacherStatus });
+    return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level, name: w.name || '', phone: w.phone || '', joined: w.joined || '', photo: w.photo || '', teacherPending, teacherStatus });
   }
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
@@ -144,6 +144,17 @@ module.exports = async (req, res) => {
     }
     if (ok !== true) return fail(503, 'DB_ERROR');
     return res.status(200).json({ ok: true, name, phone: phoneRaw, phoneSaved });
+  }
+
+  /* The user's own profile picture. An empty value puts the Google account photo back.
+     The picture is a small data URL (the browser shrinks it before sending), stored on the profile row. */
+  if (op === 'avatar') {
+    const raw = String((b && b.avatar) || '').trim();
+    const okImg = raw === '' || (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(raw) && raw.length <= 300000);
+    if (!okImg) return fail(400, 'BAD_IMAGE');
+    const saved = await SB.patchRows('profiles?id=eq.' + enc(w.user.id), { avatar: raw || null });
+    if (saved !== true) return fail(503, 'DB_ERROR');
+    return res.status(200).json({ ok: true, photo: raw });
   }
 
   /* A student's review of one class they attended. Required by the review-gate: until a past class is reviewed,

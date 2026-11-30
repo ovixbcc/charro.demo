@@ -37,12 +37,16 @@ module.exports = async (req, res) => {
     if (row.name.length < 2 || !PHONE.test(row.phone.replace(/[\s-]/g, '')) || row.message.length < 3) return bad(res, 400, 'INVALID');
     table = 'contact_messages';
   } else if (type === 'teacher') {
+    /* A teacher application must belong to a real account: approving it turns THAT account into a teacher, and the
+       e-mail is taken from the account, never from the form (so it cannot be pointed at somebody else). */
+    if (!u) return bad(res, 401, 'LOGIN_REQUIRED');
     ref = code('CHT-T-');
     const exp = d.experience_years === '' || d.experience_years == null ? null : Number(d.experience_years);
-    row = { ref, full_name: str(d.fullName, 120), phone: str(d.phone, 20), email: str(d.email, 160), district: str(d.district, 60), institution: str(d.institution, 160), dept: str(d.dept, 120), status: str(d.status, 20), year: str(d.year, 40),
-      subjects: list(d.subjects, 40, 30), programs: list(d.programs, 40, 30), formats: list(d.formats, 40, 10), experience_years: exp != null && isFinite(exp) && exp >= 0 && exp <= 60 ? exp : null,
+    row = { ref, full_name: str(d.fullName, 120), phone: str(d.phone, 20), email: str(u.email || '', 160), district: str(d.district, 60), institution: str(d.institution, 160), dept: str(d.dept, 120), status: str(d.status, 20), year: str(d.year, 40),
+      subjects: list(d.subjects, 40, 30), programs: list(d.programs, 40, 30), formats: list(d.formats, 40, 10), versions: list(d.versions, 20, 5), subjects_other: str(d.subjectsOther, 200),
+      experience_years: exp != null && isFinite(exp) && exp >= 0 && exp <= 60 ? exp : null,
       video_url: str(d.video, 300), bio: str(d.bio, 3000), referral: str(d.referral, 40), user_id: uid };
-    if (row.full_name.length < 3 || !PHONE.test(row.phone.replace(/[\s-]/g, '')) || !EMAIL.test(row.email) || !row.subjects.length || row.bio.length < 30) return bad(res, 400, 'INVALID');
+    if (row.full_name.length < 3 || !PHONE.test(row.phone.replace(/[\s-]/g, '')) || !EMAIL.test(row.email) || !row.subjects.length || !row.programs.length || !row.versions.length || row.bio.length < 30) return bad(res, 400, 'INVALID');
     if (row.video_url && !/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(row.video_url)) return bad(res, 400, 'INVALID');
     table = 'teacher_applications';
   } else {
@@ -64,7 +68,13 @@ module.exports = async (req, res) => {
   }
   if (type !== 'contact') row.files = files.map(f => ({ key: f.key, path: f.path, name: f.name, size: f.size }));
 
-  const ok = await SB.insertRow(table, row);
+  let ok = await SB.insertRow(table, row);
+  /* versions / subjects_other need the newer columns; if that SQL has not been applied yet, save the application
+     without them rather than losing it. */
+  if (ok !== true && type === 'teacher') {
+    const r2 = Object.assign({}, row); delete r2.versions; delete r2.subjects_other;
+    ok = await SB.insertRow(table, r2);
+  }
   if (ok !== true) return bad(res, 503, 'SAVE_FAILED');
   for (const f of files) {
     const url = await SB.signUpload(BUCKET, f.path);

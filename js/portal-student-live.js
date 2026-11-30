@@ -159,7 +159,28 @@
   const payView = () => { const w = svNeed('payments', T('পেমেন্ট', 'Payments')); if (w) return w; const ps = SV.payments.d || []; const stC = st => st === 'SUCCESS' ? UI.chip(T('সফল', 'Paid'), 'ok') : st === 'PENDING' ? UI.chip(T('অপেক্ষমাণ', 'Pending'), 'warn') : st === 'FAILED' ? UI.chip(T('ব্যর্থ', 'Failed'), 'bad') : UI.chip(esc(st), ''); return UI.card(T('পেমেন্ট হিস্ট্রি', 'Payment history'), ps.length ? UI.tbl([T('তারিখ', 'Date'), T('কী কেনা হয়েছে', 'Item'), T('পরিমাণ', 'Amount'), T('অবস্থা', 'Status')], ps.map(p => [fd(String(p.at || '').slice(0, 10)), esc(p.product || '—'), mny(p.amount), stC(p.status)])) : UI.empty(T('এখনো কোনো পেমেন্ট নেই।', 'No payments yet.'))); };
   const noticesView = () => { const w = svNeed('notices', T('নোটিশ ও রেজাল্ট', 'Notices & results')); if (w) return w; const ns = SV.notices.d || []; return UI.card(T('নোটিশ ও রেজাল্ট', 'Notices & results'), ns.length ? ns.map(noticeRow).join('') : UI.empty(T('এখনো কোনো নোটিশ নেই।', 'No notices yet.'))); };
   const policiesView = () => { const w = svNeed('policies', T('পলিসি', 'Policies')); if (w) return w; const ps = SV.policies.d || []; return UI.card(T('পলিসি ও নীতিমালা', 'Policies'), ps.length ? ps.map(p => `<details class="pol"><summary>${esc(p.title)}</summary><p style="white-space:pre-wrap">${esc(p.body)}</p>${p.date ? `<small>${T('হালনাগাদ', 'Updated')}: ${fd(p.date)}</small>` : ''}</details>`).join('') : UI.empty(T('এখনো কোনো পলিসি প্রকাশ করা হয়নি।', 'No policies have been published yet.'))); };
-  const profileView = () => { const u = A.user || {}; return UI.card(T('আমার প্রোফাইল', 'My profile'), `<form data-slprof="1" class="fgrid">${UI.fi({ name: 'name', label: T('নাম', 'Name'), half: 1, val: u.name || '' })}${UI.fi({ name: 'phone', label: T('মোবাইল নম্বর', 'Mobile number'), half: 1, val: u.phone || '' })}<div class="fld full"><label>${T('ইমেইল', 'Email')}</label><p class="soft">${esc(u.email || '')} <small>(${T('পরিবর্তন করা যায় না', 'cannot be changed')})</small></p></div><div class="fld"><small class="err" data-slprofe role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('সেভ করুন', 'Save')}</button></div></form>`); };
+  /* the profile page: everything on file is shown; "Edit" opens the form. The e-mail comes from the Google account
+     and is never editable. The mobile number is required for every account. */
+  let profEdit = false;
+  const kv = (label, val, note) => `<div><dt>${label}</dt><dd>${val || '—'}${note ? ` <small class="mute">${note}</small>` : ''}</dd></div>`;
+  const profileView = () => {
+    const u = A.user || {};
+    const joined = u.joined ? fd(String(u.joined).slice(0, 10)) : '';
+    if (!profEdit) {
+      return UI.card(T('আমার প্রোফাইল', 'My profile'),
+        (PX.photoBlock ? PX.photoBlock() : '')
+        + `<dl class="adm-kv">${kv(T('নাম', 'Name'), esc(u.name || ''))}`
+        + kv(T('ইমেইল', 'Email'), esc(u.email || ''), T('(পরিবর্তন করা যায় না)', '(cannot be changed)'))
+        + kv(T('মোবাইল নম্বর', 'Mobile number'), u.phone ? esc(u.phone) : `<b class="err">${T('দেওয়া হয়নি', 'Not provided')}</b>`)
+        + (joined ? kv(T('যোগদান', 'Joined'), joined) : '')
+        + `</dl><div class="fld"><button class="btn btn-p btn-sm" type="button" data-slprofed="1">${T('এডিট করুন', 'Edit')}</button></div>`);
+    }
+    return UI.card(T('প্রোফাইল এডিট', 'Edit profile'), `<form data-slprof="1" class="fgrid">`
+      + UI.fi({ name: 'name', label: T('নাম', 'Name'), half: 1, val: u.name || '' })
+      + UI.fi({ name: 'phone', label: T('মোবাইল নম্বর', 'Mobile number'), half: 1, val: u.phone || '', ph: '01XXXXXXXXX' })
+      + `<div class="fld full"><label>${T('ইমেইল', 'Email')}</label><p class="soft">${esc(u.email || '')} <small>(${T('পরিবর্তন করা যায় না', 'cannot be changed')})</small></p></div>`
+      + `<div class="fld full"><small class="err" data-slprofe role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('সেভ করুন', 'Save')}</button> <button class="btn btn-o btn-sm" type="button" data-slprofed="0">${T('বাতিল', 'Cancel')}</button></div></form>`);
+  };
   const exploreView = () => UI.card(T('আরও কোর্স', 'Explore courses'), `<p class="soft">${T('সব কোর্স দেখতে ', 'To browse all courses ')}<a href="#courses">${T('এখানে ক্লিক করুন', 'click here')}</a>।</p>`);
 
   const ov = (k, fn) => { const o = PX.sec.s[k]; PX.sec.s[k] = (...a) => isLive() ? fn(...a) : (o ? o(...a) : ''); };
@@ -182,15 +203,18 @@
     const er = f.querySelector('[data-slprofe]'), btn = f.querySelector('button[type=submit]');
     const name = (f.elements.name && f.elements.name.value || '').trim(), phone = (f.elements.phone && f.elements.phone.value || '').trim();
     if (name.length < 2) { if (er) er.textContent = T('নাম দিন।', 'Enter your name.'); return; }
+    if (!phone) { if (er) er.textContent = T('মোবাইল নম্বর দিন — এটি বাধ্যতামূলক।', 'Enter your mobile number — it is required.'); return; }
     if (btn) btn.disabled = true;
     const res = A.saveProfile ? await A.saveProfile(name, phone) : { ok: false };
     if (btn) btn.disabled = false;
-    if (res.ok) { if (PX.toast) PX.toast(T('প্রোফাইল সেভ হয়েছে।', 'Profile saved.')); if (PX.refresh) PX.refresh(); }
+    if (res.ok) { profEdit = false; if (PX.toast) PX.toast(T('প্রোফাইল সেভ হয়েছে।', 'Profile saved.')); if (PX.refresh) PX.refresh(); }
     else if (er) er.textContent = res.code === 'BAD_PHONE' ? T('মোবাইল নম্বরটি ঠিক নয় (যেমন 01XXXXXXXXX)।', 'Invalid mobile number (e.g. 01XXXXXXXXX).') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.');
   });
 
   document.addEventListener('click', e => {
     if (!isLive()) return;
+    const ed = e.target.closest && e.target.closest('[data-slprofed]');
+    if (ed) { profEdit = ed.getAttribute('data-slprofed') === '1'; if (PX.refresh) PX.refresh(); return; }
     if (e.target.closest && e.target.closest('[data-sl="retry"]')) { S.data = null; S.err = ''; load(); }
     else if (e.target.closest && e.target.closest('[data-sl="schretry"]')) { SC.loaded = false; SC.err = ''; loadSched(); }
     else { const sv = e.target.closest && e.target.closest('[data-sl^="sv-"]'); if (sv) { const k = sv.dataset.sl.slice(3); if (SV[k]) { SV[k].d = null; SV[k].e = ''; svLoad(k); } } }

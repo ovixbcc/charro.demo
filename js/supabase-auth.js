@@ -7,7 +7,7 @@
   const A = window.CHAUTH = { user: null, provisional: false, error: '', ready: null, callback: false, settled: false, role: null, level: null, roleLoaded: false, roleError: false, needProfile: false, teacherPending: false, teacherStatus: null };
   const RL = { student: 's', teacher: 't', admin: 'a', institution: 'i' };
   /* portal letter: a teacher-applicant who is not yet approved is sent to the teacher portal (pending mode), not the student one */
-  A.letter = () => (A.roleLoaded ? ((A.role !== 'teacher' && A.teacherPending) ? 't' : (RL[A.role] || 's')) : null);
+  A.letter = () => (A.roleLoaded ? ((A.role === 'student' && A.teacherPending) ? 't' : (RL[A.role] || 's')) : null);
   A.home = () => '#' + (A.letter() || 's') + '-home';
   const bn = () => { try { return window.CH && CH.lang() === 'bn'; } catch (e) { return false; } };
   const tx = (b, e) => (bn() ? b : e);
@@ -50,16 +50,16 @@
     if (A._rid === u.id) return A._rp;
     A._rid = u.id;
     return (A._rp = (async () => {
-      let role = 'student', level = null, err = false, name = '', phone = '';
+      let role = 'student', level = null, err = false, name = '', phone = '', joined = '', photo = '';
       try {
         const tk = await A.token();
         const r = tk ? await fetch('/api/me', { headers: { Authorization: 'Bearer ' + tk }, cache: 'no-store' }) : null;
         const j = r && r.ok ? await r.json() : null;
-        if (j && j.ok) { role = j.role; level = j.level || null; name = j.name || ''; phone = j.phone || ''; A.teacherPending = !!j.teacherPending; A.teacherStatus = j.teacherStatus || null; } else err = true;
+        if (j && j.ok) { role = j.role; level = j.level || null; name = j.name || ''; phone = j.phone || ''; joined = j.joined || ''; photo = j.photo || ''; A.teacherPending = !!j.teacherPending; A.teacherStatus = j.teacherStatus || null; } else err = true;
       } catch (e) { err = true; }
       if (!A.user || A.user.id !== u.id) return;
       A.role = role; A.level = level; A.roleError = err; A.roleLoaded = true;
-      if (A.user) { if (name) A.user.name = name; A.user.phone = phone; }
+      if (A.user) { if (name) A.user.name = name; A.user.phone = phone; A.user.joined = joined; A.user.photo = photo; }
       /* students and teachers must have a name + phone on file; prompt once the role is known and the lookup succeeded */
       A.needProfile = !err && (role === 'student' || role === 'teacher') && !phone;
       emit();
@@ -82,6 +82,18 @@
   };
 
   /* force a fresh role/pending lookup (e.g. right after submitting a teacher application) and re-render */
+  /* the picture to show anywhere: the one the user uploaded, otherwise their Google account photo */
+  A.photo = () => (A.user && (A.user.photo || A.user.avatar)) || '';
+  /* save (or, with an empty string, clear) the user's own profile picture */
+  A.saveAvatar = async dataUrl => {
+    const tk = await A.token(); if (!tk) return { ok: false, code: 'NOAUTH' };
+    try {
+      const r = await fetch('/api/me', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'avatar', avatar: dataUrl || '' }) });
+      const j = await r.json().catch(() => null);
+      if (r.ok && j && j.ok) { if (A.user) A.user.photo = j.photo || ''; emit(); return { ok: true }; }
+      return { ok: false, code: (j && j.code) || 'ERR' };
+    } catch (e) { return { ok: false, code: 'NET' }; }
+  };
   A.recheck = async () => { if (!A.user) return; A._rid = null; try { await A.loadRole(); } catch (e) {} };
 
   let client = null, loading = null;

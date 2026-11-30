@@ -115,7 +115,7 @@
   };
   const calcMax = () => { const p = COURSES.flatMap(c => c.formats.map(f => (pricingFor(c)[f] || { fullD: 0 }).fullD)); return p.length ? Math.ceil(Math.max(...p) / 500) * 500 : 0; };
   let MAXP = calcMax();
-  const F0 = { q: '', program: 'all', subject: 'all', kind: 'all', format: 'all', teacher: 'all', max: MAXP, sort: 'rec' };
+  const F0 = { q: '', program: 'all', subject: 'all', medium: 'all', kind: 'all', format: 'all', teacher: 'all', max: MAXP, sort: 'rec' };
   let F = Object.assign({}, F0);
   /* the live catalog arrives after this file loads (js/catalog-live.js): refresh the price slider's top value */
   if (window.CHCAT) CHCAT.hooks.push(() => { MAXP = calcMax(); F0.max = MAXP; F.max = MAXP; });
@@ -131,6 +131,7 @@
       matchesQ(c, F.q) &&
       (F.program === 'all' || c.program === F.program) &&
       (F.subject === 'all' || c.subject === F.subject) &&
+      (F.medium === 'all' || (c.medium || 'bangla') === F.medium) &&
       (F.kind === 'all' || c.kind === F.kind) &&
       (F.format === 'all' || c.formats.includes(F.format)) &&
       (F.teacher === 'all' || c.teacher === F.teacher) &&
@@ -228,14 +229,48 @@
   const authUser = () => (window.CHAUTH && CHAUTH.user) || null;
   const homeHash = () => (window.CHAUTH && CHAUTH.home ? CHAUTH.home() : '#s-home');
   const roleReady = () => !window.CHAUTH || !CHAUTH.user || CHAUTH.roleLoaded;
-  const authNav = act => { const u = authUser(); return u ? `<a class="btn btn-o btn-sm" href="${homeHash()}" title="${esc(u.email)}">${esc((u.name || u.email || '').split(' ')[0])}</a><button class="btn btn-o btn-sm" type="button" data-act="logout">${lang === 'bn' ? 'লগআউট' : 'Log out'}</button>` : `<a class="btn btn-o btn-sm" href="#login"${act('login')}>${t('login')}</a>`; };
+  /* ---------- the profile menu (avatar + dropdown), used by the site header AND every portal top bar ----------
+     CHUM.html(name, email, size) draws the button; the dropdown opens on click (data-act="umenu") and closes when
+     the user clicks anywhere else. Links depend on the signed-in role: a student and a teacher get their own
+     profile and course pages; an admin / institution account gets the dashboard only. */
+  let userMenu = false;
+  const umLinks = () => {
+    const L = (window.CHAUTH && CHAUTH.letter && CHAUTH.letter()) || null, out = [];
+    if (L === 's' || L === 't') {
+      out.push(['#' + L + '-profile', lang === 'bn' ? 'আমার প্রোফাইল' : 'My profile', 'user']);
+      out.push(['#' + L + '-courses', lang === 'bn' ? 'আমার কোর্স' : 'My courses', 'book']);
+    }
+    out.push([homeHash(), lang === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard', 'home']);
+    return out;
+  };
+  window.CHUM = {
+    html(name, email, size) {
+      const full = String(name || email || '').trim();
+      const first = full.split(' ')[0] || (lang === 'bn' ? 'অ্যাকাউন্ট' : 'Account');
+      const ltr = (full || 'U').charAt(0).toUpperCase();
+      const pic = (window.CHAUTH && CHAUTH.photo && CHAUTH.photo()) || '';
+      const face = pic ? `<img class="av av-img" style="--s:${+size || 32}px" src="${esc(pic)}" alt="" referrerpolicy="no-referrer">` : `<span class="av" style="--s:${+size || 32}px;--c:#8C52FF">${esc(ltr)}</span>`;
+      return `<div class="umw" data-n="${esc(full)}" data-e="${esc(email || '')}" data-s="${+size || 32}">
+        <button type="button" class="um-btn" data-act="umenu" aria-haspopup="true" aria-expanded="${userMenu}" title="${esc(email || '')}">${face}<b>${esc(first)}</b></button>
+        ${userMenu ? `<div class="um-pop" role="menu">
+          <div class="um-head"><b>${esc(full)}</b>${email ? `<small>${esc(email)}</small>` : ''}</div>
+          ${umLinks().map(([h, l, i]) => `<a href="${h}" role="menuitem">${ic(i)}<span>${l}</span></a>`).join('')}
+          <button type="button" role="menuitem" data-act="logout">${ic('right')}<span>${lang === 'bn' ? 'লগআউট' : 'Log out'}</span></button>
+        </div>` : ''}
+      </div>`;
+    },
+    /* redraw just the menu in place (no full page render, so the portals keep their scroll position) */
+    paint(el) { const w = el && el.closest('.umw'); if (w) w.outerHTML = CHUM.html(w.dataset.n, w.dataset.e, w.dataset.s); },
+    close() { if (!userMenu) return; userMenu = false; $$('.umw .um-pop').forEach(p => p.remove()); $$('.umw .um-btn').forEach(b => b.setAttribute('aria-expanded', 'false')); },
+  };
+  const authNav = act => { const u = authUser(); return u ? CHUM.html(u.name, u.email, 30) : `<a class="btn btn-o btn-sm" href="#login"${act('login')}>${t('login')}</a>`; };
   /* checkout: prefill name/email for logged-in users (never overwrites what the user already typed) */
   function prefillAuth() {
     const u = authUser(); if (!u) return;
-    [['en_name', u.name], ['en_email', u.email], ['c_name', u.name]].forEach(([n, v]) => { $$(`#app [name="${n}"], #modal [name="${n}"]`).forEach(el => { if (v && !el.value) el.value = v; }); });
+    [['en_name', u.name], ['en_email', u.email], ['c_name', u.name], ['fullName', u.name]].forEach(([n, v]) => { $$(`#app [name="${n}"], #modal [name="${n}"]`).forEach(el => { if (v && !el.value) el.value = v; }); });
     if (u.phone) {
       const sp = splitPhone(u.phone);
-      ['en_phone', 'c_phone'].forEach(n => { $$(`#app [name="${n}"], #modal [name="${n}"]`).forEach(inp => {
+      ['en_phone', 'c_phone', 'phone'].forEach(n => { $$(`#app [name="${n}"], #modal [name="${n}"]`).forEach(inp => {
         if (inp.value) return;
         inp.value = sp ? sp.local : u.phone;
         const sel = inp.form && inp.form.elements[n + '_cc']; if (sel && sp) sel.value = sp.iso;
@@ -247,13 +282,15 @@
   let profileShown = false;
   function profileModal() {
     const u = authUser() || {}; const sp = u.phone ? splitPhone(u.phone) : null;
-    openModal(`<button class="m-x" data-act="close" aria-label="${t('close')}">${ic('close')}</button>
-      <div class="m-head"><h3>${t('pf_title')}</h3><p class="soft">${t('pf_sub')}</p></div>
+    /* the mobile number is required for every account, so this form cannot be closed or skipped */
+    openModal(`<div class="m-head"><h3>${t('pf_title')}</h3><p class="soft">${t('pf_sub')}</p></div>
       <form data-form="profile" novalidate class="pf-form">
         ${fld({ name: 'pf_name', label: t('f_name'), req: true, auto: 'name' })}
         ${phoneFld({ name: 'pf_phone', label: t('f_phone'), req: true, cc: sp ? sp.iso : 'BD' })}
+        <p class="mute sm">${lang === 'bn' ? 'মোবাইল নম্বর ছাড়া পোর্টাল, কোর্স কেনা বা টিচার আবেদন চালু হবে না।' : 'Without a mobile number the portal, checkout and teacher application stay closed.'}</p>
         <button class="btn btn-p btn-block" type="submit">${t('pf_save')}</button>
-      </form>`, 'm-prof');
+        <p class="mute sm center"><button type="button" class="lnk" data-act="logout">${lang === 'bn' ? 'অন্য অ্যাকাউন্টে লগইন করুন' : 'Sign in with a different account'}</button></p>
+      </form>`, 'm-prof', true);
     const nmEl = $('#pf_name'); if (nmEl && u.name && !nmEl.value) nmEl.value = u.name;
     if (sp) { const pEl = $('#pf_phone'); if (pEl) pEl.value = sp.local; }
   }
@@ -265,13 +302,15 @@
     const btn = f.querySelector('button[type=submit]'); btn.disabled = true; const lbl = btn.innerHTML; btn.textContent = t('pf_saving');
     const res = window.CHAUTH ? await CHAUTH.saveProfile(nm, pr.value) : { ok: false };
     if (!res.ok) { btn.disabled = false; btn.innerHTML = lbl; const e = $('#e-pf_phone'); if (e) e.textContent = t('pf_err'); return; }
-    closeModal(); if (CHAUTH.notify) CHAUTH.notify(t('pf_done'), false); prefillAuth();
+    closeModal(true); if (CHAUTH.notify) CHAUTH.notify(t('pf_done'), false); prefillAuth(); render(true);
   }
+  /* The mobile number is mandatory, so this prompt comes back on every page until it is filled in — it is the gate
+     that keeps the portal, checkout and the teacher application closed for an account without a phone number. */
   function maybeProfilePrompt() {
     if (!window.CHAUTH) return;
-    if (!CHAUTH.user) { profileShown = false; return; }
+    if (!CHAUTH.user) { profileShown = false; closeModal(true); return; }
     const r = route(); if (r.name === 'login' || r.name === 'signup' || r.name === 'authcb') return;
-    if (!CHAUTH.needProfile || profileShown) return;
+    if (!CHAUTH.needProfile) { profileShown = false; const m = $('#modal'); if (m && m.classList.contains('m-lock')) closeModal(true); return; }
     profileShown = true; profileModal();
   }
   function header(r) {
@@ -282,7 +321,7 @@
         ${navOn('home') ? `<a href="#home"${act('home')}>${t('nav_home')}</a>` : ''}${navOn('courses') ? `<a href="#courses"${act('courses')}>${t('nav_courses')}</a>` : ''}${navOn('teachers') ? `<a href="#teachers"${act('teachers')}>${t('nav_teachers')}</a>` : ''}${navOn('blog') ? `<a href="#blog"${act('blog')}>${t('nav_blog')}</a>` : ''}<a href="#s-courses">${t('nav_mycourses')}</a>
         <div class="nav-end">
           ${authNav(act)}
-          ${navOn('become') ? `<a class="btn btn-p btn-sm becomet" href="#become-teacher"${act('become-teacher')}>${ic('award')}${t('nav_become')}</a>` : ''}
+          ${navOn('become') && !authUser() ? `<a class="btn btn-p btn-sm becomet" href="#become-teacher"${act('become-teacher')}>${ic('award')}${t('nav_become')}</a>` : ''}
         </div>
       </nav>
       <div class="hd-tools">
@@ -317,7 +356,8 @@
     if (simple) { Object.assign(F, { q: '', kind: 'all', teacher: 'all', sort: 'rec' }); return `<div class="fb fb-s" id="filter" role="search">
       <div class="chips" id="chips" role="group" aria-label="${t('f_program')}">${chips()}</div>
       <div class="fb-row">
-        ${sel('subject', t('f_subject'), [['all', t('all')]].concat(SUBJECTS.map(s => [s.id, L(s)])), F.subject)}
+        ${sel('subject', t('f_subject'), [['all', t('all')]].concat(subjOn().map(s => [s.id, L(s)])), F.subject)}
+        ${sel('medium', t('f_medium'), [['all', t('all')]].concat(VERSION_OPTS()), F.medium)}
         ${sel('format', t('f_format'), [['all', t('all')]].concat(CTYPES.filter(x => x.on).map(x => [x.id, L(x)])), F.format)}
         <label class="rng" for="f-max"><span>${t('f_price')} <b id="maxv">${money(F.max)}</b></span><input id="f-max" data-f="max" type="range" min="1500" max="${MAXP}" step="50" value="${F.max}"></label>
       </div>
@@ -330,7 +370,8 @@
       </div>
       <div class="chips" id="chips" role="group" aria-label="${t('f_program')}">${chips()}</div>
       <div class="fb-row">
-        ${sel('subject', t('f_subject'), [['all', t('all')]].concat(SUBJECTS.map(s => [s.id, L(s)])), F.subject)}
+        ${sel('subject', t('f_subject'), [['all', t('all')]].concat(subjOn().map(s => [s.id, L(s)])), F.subject)}
+        ${sel('medium', t('f_medium'), [['all', t('all')]].concat(VERSION_OPTS()), F.medium)}
         ${sel('kind', t('f_kind'), [['all', t('all')], ['regular', t('regular')], ['crash', t('crash')]], F.kind)}
         ${sel('format', t('f_format'), [['all', t('all')]].concat(CTYPES.filter(x => x.on).map(x => [x.id, L(x)])), F.format)}
         ${sel('teacher', t('f_teacher'), [['all', t('all')]].concat(pubTeachers().map(x => [x.id, L(x.n)])), F.teacher)}
@@ -365,7 +406,7 @@
     math: ['#9B5CFF', '#DCC8FF', '<rect x="44" y="40" width="152" height="104" rx="12" fill="#fff" opacity=".95"/><text x="76" y="92" font-size="34" font-weight="600" fill="#6B34E0" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">π</text><text x="126" y="92" font-size="30" font-weight="600" fill="#E8590C" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">∑</text><text x="170" y="92" font-size="30" font-weight="600" fill="#12907C" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">√x</text><text x="120" y="128" font-size="26" font-weight="600" fill="#0E0B16" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">x² + y² = r²</text>'],
     combined: ['#FF5BA7', '#FFD0E6', '<rect x="56" y="104" width="128" height="22" rx="5" fill="#8C52FF"/><rect x="68" y="80" width="112" height="22" rx="5" fill="#FFC53D"/><rect x="50" y="56" width="120" height="22" rx="5" fill="#22B8A0"/><rect x="62" y="132" width="116" height="20" rx="5" fill="#2F5BE0"/><path d="M110 56 l10 -22 l10 22z" fill="#fff"/><path d="M96 36 l24 -10 l24 10 l-24 10z" fill="#0E0B16"/>'],
   };
-  const subjArt = id => { const a = SART[id] || SART.combined; return `<svg class="sc-art" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a[0]}"/><stop offset="1" stop-color="${a[1]}"/></linearGradient></defs><rect width="240" height="160" fill="url(#g-${id})"/><circle cx="26" cy="26" r="40" fill="#fff" opacity=".18"/><circle cx="220" cy="150" r="50" fill="#fff" opacity=".15"/>${a[2]}</svg>`; };
+  const subjArt = id => { const sb = byId(SUBJECTS, id); if (sb && sb.thumb) return `<img class="sc-art" src="${esc(sb.thumb)}" alt="" loading="lazy">`; const a = SART[id] || SART.combined; return `<svg class="sc-art" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a[0]}"/><stop offset="1" stop-color="${a[1]}"/></linearGradient></defs><rect width="240" height="160" fill="url(#g-${id})"/><circle cx="26" cy="26" r="40" fill="#fff" opacity=".18"/><circle cx="220" cy="150" r="50" fill="#fff" opacity=".15"/>${a[2]}</svg>`; };
   const RLOOK = [
     { g: 'h', skin: '#E3A87C', hair: '#1B1424', shirt: '#8C52FF' }, { g: 'f', skin: '#E8B48A', hair: '#241545', shirt: '#B794FF', gl: 1 },
     { g: 'f', skin: '#D99A6C', hair: '#1B1424', shirt: '#0E0B16' }, { g: 'm', skin: '#E8B48A', hair: '#3A2418', shirt: '#6B34E0' },
@@ -431,7 +472,7 @@
         <a class="btn btn-p btn-block" href="#bundle-${b.id}">${t('details')}${ic('arrow')}</a></div></article>`;
   }
   /* shown wherever the catalog is empty: no sample courses, teachers or reviews exist */
-  const soonSec = () => sec('sec-soft', '', `<div class="bt-form done-w"><div class="done"><span class="done-i">${ic('clock')}</span><h3>${t('soon_t')}</h3><p>${t('soon_d')}</p><div class="btns"><a class="btn btn-p" href="#become-teacher">${t('nav_become')}</a> <a class="btn btn-o" href="#how-it-works">${t('tb3')}</a></div></div></div>`);
+  const soonSec = () => sec('sec-soft', '', `<div class="bt-form done-w"><div class="done"><span class="done-i">${ic('clock')}</span><h3>${t('soon_t')}</h3><p>${t('soon_d')}</p><div class="btns">${authUser() ? '' : `<a class="btn btn-p" href="#become-teacher">${t('nav_become')}</a> `}<a class="btn btn-o" href="#how-it-works">${t('tb3')}</a></div></div></div>`);
   function viewBundles() {
     const l = BUNDLES.filter(b => b.active && bundleCourses(b).length > 1);
     return pagehead(t('bd_t'), t('bd_d'), `<span>/</span><span>${t('bd_t')}</span>`) + sec('', '', l.length ? `<div class="grid grid-c">${l.map(bundleCard).join('')}</div>` : `<p class="mute">${t('bd_none')}</p>`);
@@ -490,7 +531,7 @@
           <button data-act="next" aria-label="${t('next')}">${ic('right')}</button></div>
       </div>
       <div class="thin">
-        <a href="#become-teacher" class="tb">${ic('award')}<span>${t('tb1')}</span></a>
+        ${authUser() ? '' : `<a href="#become-teacher" class="tb">${ic('award')}<span>${t('tb1')}</span></a>`}
         <a href="#how-it-works" class="tb">${ic('video')}<span>${t('tb3')}</span></a>
       </div>
     </div></section>
@@ -507,7 +548,7 @@
 
     ${none ? '' : sec('sec-soft', sechead(t('brt_t'), t('brt_d'), `<a class="btn btn-o" href="#teachers">${t('all_teachers')}${ic('arrow')}</a>`), scroller(pubTeachers().map(x => `<div class="scr-i scr-t1">${teacherCard(x)}</div>`).join(''), 'teachers'))}
 
-    ${none ? '' : sec('', sechead(t('subj_t'), t('subj_d')), scroller(SUBJECTS.map(s => {
+    ${none ? '' : sec('', sechead(t('subj_t'), t('subj_d')), scroller(subjOn().map(s => {
       const n = COURSES.filter(c => c.subject === s.id).length;
       return `<button class="scr-i scard sc-img" data-pick="subject" data-val="${s.id}" data-go="1">${subjArt(s.id)}<span class="sc-body"><b>${esc(L(s))}</b><small>${num(n)} ${t('courses_n')}</small></span></button>`;
     }).join(''), 'subjects'))}
@@ -529,7 +570,7 @@
 
     ${BLOG.length ? sec('', sechead(t('blog_t'), t('blog_home_d'), `<a class="btn btn-o" href="#blog">${t('all_posts')}${ic('arrow')}</a>`), `<div class="grid grid-b">${BLOG.slice(0, 3).map(blogCard).join('')}</div>`) : ''}
 
-    ${sec('', '', `<div class="cta"><div><h2>${t('cta_t')}</h2><p>${t('cta_d')}</p></div><div class="cta-b"><a class="btn btn-w" href="#signup">${t('signup')}</a><a class="btn btn-ow" href="#become-teacher">${t('nav_become')}</a></div></div>`)}`;
+    ${sec('', '', `<div class="cta"><div><h2>${t('cta_t')}</h2><p>${t('cta_d')}</p></div><div class="cta-b">${authUser() ? `<a class="btn btn-w" href="#courses">${t('nav_courses')}</a><a class="btn btn-ow" href="${homeHash()}">${lang === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard'}</a>` : `<a class="btn btn-w" href="#signup">${t('signup')}</a><a class="btn btn-ow" href="#become-teacher">${t('nav_become')}</a>`}</div></div>`)}`;
   }
 
   function reviewCard(r) {
@@ -687,14 +728,16 @@
     const mb = $('#mbar-p'); if (mb) mb.textContent = money(calc(c, CO).now);
   }
 
-  function openModal(html, cls = '') {
-    closeModal();
-    const m = document.createElement('div'); m.className = 'modal'; m.id = 'modal';
-    m.innerHTML = `<div class="m-bg" data-act="close"></div><div class="m-box ${cls}" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`;
+  /* locked = the user must finish this form; the backdrop, the X and Escape do not close it (used for the
+     mandatory name + mobile-number form after sign-in). */
+  function openModal(html, cls = '', locked) {
+    closeModal(true);
+    const m = document.createElement('div'); m.className = 'modal' + (locked ? ' m-lock' : ''); m.id = 'modal';
+    m.innerHTML = `<div class="m-bg"${locked ? '' : ' data-act="close"'}></div><div class="m-box ${cls}" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`;
     document.body.appendChild(m); document.body.classList.add('noscroll');
     const box = $('.m-box', m); box.focus(); prefillAuth();
   }
-  function closeModal() { const m = $('#modal'); if (m) m.remove(); document.body.classList.remove('noscroll'); }
+  function closeModal(force) { const m = $('#modal'); if (!m) return; if (m.classList.contains('m-lock') && !force) return; m.remove(); document.body.classList.remove('noscroll'); }
 
   function enrollModal() {
     const c = byId(COURSES, CO.id), k = calc(c, CO);
@@ -728,7 +771,7 @@
       (!pubTeachers().length ? soonSec() : sec('sec-filter', '', `<div class="fb"><div class="fb-top"><label class="srch" for="t-q">${ic('search')}<input id="t-q" data-tf="q" type="search" value="${esc(TF.q)}" placeholder="${t('t_ph')}" autocomplete="off"></label></div>
       <div class="fb-row">
         ${sel('t-inst', t('t_inst'), [['all', t('all')]].concat(INSTITUTIONS.map(i => [i.id, L(i)])), TF.inst).replace('data-f="t-inst"', 'data-tf="inst"')}
-        ${sel('t-subj', t('f_subject'), [['all', t('all')]].concat(SUBJECTS.map(s => [s.id, L(s)])), TF.subject).replace('data-f="t-subj"', 'data-tf="subject"')}
+        ${sel('t-subj', t('f_subject'), [['all', t('all')]].concat(subjOn().map(s => [s.id, L(s)])), TF.subject).replace('data-f="t-subj"', 'data-tf="subject"')}
       </div></div><div class="rhead" aria-live="polite"><b id="tcount"></b></div><div class="grid grid-t" id="tresults"></div>`));
   }
 
@@ -839,6 +882,23 @@
     return `<div class="fld ${o.half ? 'half' : ''}"><label for="${o.name}">${o.label}${o.req ? '<b class="rq" aria-hidden="true"> *</b>' : ''}</label>
       <select id="${o.name}" name="${o.name}" ${o.req ? 'required' : ''} aria-describedby="e-${o.name}">${o.opts.map(x => `<option value="${x[0]}">${esc(x[1])}</option>`).join('')}</select><small class="err" id="e-${o.name}" role="alert"></small></div>`;
   }
+  /* A dropdown the applicant opens to tick several options (levels, subjects): a long list stays compact, and the
+     summary line shows what is chosen. The values are ordinary checkboxes, so reading the form does not change. */
+  function pickFld(name, items, label, req, hint) {
+    return `<div class="fld mpick" data-mp="${name}"><span class="lbl">${label}${req ? '<b class="rq" aria-hidden="true"> *</b>' : ''}</span>
+      <details class="mp"><summary class="mp-sum"><span data-mp-txt>${t('mp_none')}</span>${ic('arrow')}</summary>
+        <div class="mp-pop">${items.map(x => `<label class="ck"><input type="checkbox" name="${name}" value="${esc(x[0])}"><span>${esc(x[1])}</span></label>`).join('')}</div>
+      </details>${hint ? `<small class="hint">${hint}</small>` : ''}<small class="err" id="e-${name}" role="alert"></small></div>`;
+  }
+  /* keep every dropdown's summary line in step with its ticked boxes */
+  function mpSync(root) {
+    $$('.mpick', root || document).forEach(w => {
+      const picked = $$('input[type=checkbox]:checked', w).map(i => i.nextElementSibling ? i.nextElementSibling.textContent : '');
+      const out = w.querySelector('[data-mp-txt]'); if (!out) return;
+      out.textContent = !picked.length ? t('mp_none') : picked.length <= 2 ? picked.join(', ') : picked.slice(0, 2).join(', ') + ' +' + num(picked.length - 2);
+      w.classList.toggle('mp-on', !!picked.length);
+    });
+  }
   function checks(name, items, label, req) {
     return `<fieldset class="fld cks" id="${name}"><legend>${label}${req ? '<b class="rq" aria-hidden="true"> *</b>' : ''}</legend><div class="ck-g">${items.map(x => `<label class="ck"><input type="checkbox" name="${name}" value="${x[0]}"><span>${esc(x[1])}</span></label>`).join('')}</div><small class="err" id="e-${name}" role="alert"></small></fieldset>`;
   }
@@ -873,8 +933,11 @@
     const ul = $('#fl-' + k); if (ul) ul.innerHTML = fileList(k);
   }
 
-  const SUBJ_OPTS = () => SUBJECTS.map(s => [s.id, L(s)]);
+  const subjOn = () => SUBJECTS.filter(s => !s.hidden);   /* a subject the admin hid is not offered anywhere */
+  const SUBJ_OPTS = () => subjOn().map(s => [s.id, L(s)]);
   const PROG_OPTS = () => PROGRAMS.filter(p => !p.hidden).map(p => [p.id, L(p.s)]);
+  /* the teacher application uses the same three values a course does (c.medium), so the two line up */
+  const VERSION_OPTS = () => Object.keys(MEDIUMS).map(k => [k, lang === 'bn' ? MEDIUMS[k][0] : MEDIUMS[k][1]]);
   const DIST = ['ঢাকা', 'চট্টগ্রাম', 'রাজশাহী', 'খুলনা', 'বরিশাল', 'সিলেট', 'রংপুর', 'ময়মনসিংহ', 'কুমিল্লা', 'অন্য জেলা'];
   const DIST_EN = ['Dhaka', 'Chattogram', 'Rajshahi', 'Khulna', 'Barishal', 'Sylhet', 'Rangpur', 'Mymensingh', 'Cumilla', 'Other district'];
 
@@ -905,15 +968,17 @@
       <div class="bt-form" id="bt-form-wrap">${authUser() ? `<form data-form="teacher" novalidate>${HP}
         <h3 class="fs-t">${t('fs_personal')}</h3>
         <div class="row">${fld({ name: 'fullName', label: t('f_name'), req: true, half: true, auto: 'name' })}${phoneFld({ name: 'phone', label: t('f_phone'), req: true, half: true })}</div>
-        <div class="row">${fld({ name: 'email', label: t('f_email'), req: true, half: true, type: 'email', auto: 'email' })}${selFld({ name: 'district', label: t('f_district'), req: true, half: true, opts: [['', t('choose')]].concat(DIST.map((d, i) => [d, lang === 'bn' ? d : DIST_EN[i]])) })}</div>
+        <div class="row"><div class="fld half"><span class="lbl">${t('f_email')}</span><p class="lockv">${esc((authUser() || {}).email || '')} <small>${lang === 'bn' ? '(আপনার অ্যাকাউন্টের ইমেইল — বদলানো যায় না)' : '(your account e-mail — cannot be changed)'}</small></p><input type="hidden" name="email" value="${esc((authUser() || {}).email || '')}"></div>${selFld({ name: 'district', label: t('f_district'), req: true, half: true, opts: [['', t('choose')]].concat(DIST.map((d, i) => [d, lang === 'bn' ? d : DIST_EN[i]])) })}</div>
 
         <h3 class="fs-t">${t('fs_edu')}</h3>
         <div class="row">${instFld()}${fld({ name: 'dept', label: t('f_dept'), req: true, half: true })}</div>
         <div class="row">${selFld({ name: 'status', label: t('f_status'), req: true, half: true, opts: [['', t('choose')], ['student', t('st_student')], ['faculty', t('st_faculty')], ['grad', t('st_grad')]] })}${fld({ name: 'year', label: t('f_year'), half: true, ph: t('f_year_ph') })}</div>
 
         <h3 class="fs-t">${t('fs_teach')}</h3>
-        ${checks('subjects', SUBJ_OPTS(), t('f_subjects'), true)}
-        ${checks('programs', PROG_OPTS(), t('f_programs'), false)}
+        ${checks('versions', VERSION_OPTS(), t('f_versions'), true)}
+        ${pickFld('programs', PROG_OPTS(), t('f_programs'), true, t('f_programs_h'))}
+        ${pickFld('subjects', SUBJ_OPTS(), t('f_subjects'), true, t('f_subjects_h'))}
+        <div id="subjOther-wrap" hidden>${fld({ name: 'subjectsOther', label: t('f_subj_other'), ph: t('f_subj_other_ph') })}</div>
         ${checks('formats', CTYPES.filter(x => x.on).map(x => [x.id, L(x)]), t('f_formats'), false)}
         <div class="row">${fld({ name: 'exp', label: t('f_exp') + (lang === 'bn' ? ' (কত বছর)' : ' (years)'), half: true, type: 'number', ph: lang === 'bn' ? 'যেমন ২ (নতুন হলে ০)' : 'e.g. 2 (0 if new)', hint: lang === 'bn' ? 'সংখ্যায় লিখুন' : 'Type the number of years' })}${fld({ name: 'video', label: t('f_video'), half: true, type: 'url', ph: 'https://youtube.com/…', hint: t('f_video_h') })}</div>
         ${areaFld({ name: 'bio', label: t('f_bio'), req: true, ph: t('f_bio_ph'), rows: 4 })}
@@ -958,9 +1023,12 @@
     const errs = {};
     if (v('fullName').length < 3) errs.fullName = t('e_req');
     if (!readPhone(form, 'phone').ok) errs.phone = t('e_phone');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('email'))) errs.email = t('e_email');
     ['district', 'institution', 'dept', 'status'].forEach(n => { if (!v(n)) errs[n] = t('e_req'); });
+    if (!$$('input[name=versions]:checked', form).length) errs.versions = t('e_versions');
+    if (!$$('input[name=programs]:checked', form).length) errs.programs = t('e_programs');
     if (!$$('input[name=subjects]:checked', form).length) errs.subjects = t('e_subj');
+    /* "Other" is only a real answer once it is written out */
+    if ($$('input[name=subjects]:checked', form).some(x => x.value === 'other') && !v('subjectsOther')) errs.subjectsOther = t('e_req');
     if (v('bio').length < 30) errs.bio = t('e_bio');
     if (v('video') && !/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(v('video'))) errs.video = t('e_video');
     if (!UP.cv.length) errs.cv = t('e_file');
@@ -973,7 +1041,7 @@
     const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
     const vals = n => $$('input[name=' + n + ']:checked', form).map(x => x.value);
     const files = ['cv', 'idDoc', 'certs', 'photo'].reduce((a, k) => a.concat(UP[k].filter(f => f.file).map(f => ({ key: k, file: f.file }))), []);
-    const sent = await sendForm('teacher', { fullName: v('fullName'), phone: readPhone(form, 'phone').value || v('phone'), email: v('email'), district: v('district'), institution: v('institution'), dept: v('dept'), status: v('status'), year: v('year'), subjects: vals('subjects'), programs: vals('programs'), formats: vals('formats'), experience_years: v('exp'), video: v('video'), bio: v('bio'), referral: v('referral'), website: v('website') }, files);
+    const sent = await sendForm('teacher', { fullName: v('fullName'), phone: readPhone(form, 'phone').value || v('phone'), email: v('email'), district: v('district'), institution: v('institution'), dept: v('dept'), status: v('status'), year: v('year'), subjects: vals('subjects'), programs: vals('programs'), formats: vals('formats'), versions: vals('versions'), subjectsOther: v('subjectsOther'), experience_years: v('exp'), video: v('video'), bio: v('bio'), referral: v('referral'), website: v('website') }, files);
     if (!sent.ok) { btn.disabled = false; const e = $('#e-agree'); if (e) { e.textContent = sent.msg; e.scrollIntoView({ block: 'center' }); } return; }
     const id = sent.ref;
     const subs = $$('input[name=subjects]:checked', form).map(x => L(byId(SUBJECTS, x.value))).join(', ');
@@ -1054,7 +1122,7 @@
       if (!h.Authorization) throw new Error(lang === 'bn' ? 'কোর্স কিনতে আগে লগইন করুন।' : 'Please log in to buy this course.');
       const r = await fetch('/api/eps/init', { method: 'POST', headers: h, body: JSON.stringify({ kind: 'course', cid: c.id, fmt: CO.fmt, plan: k.opt.key, code: couponFor(c, CO.code) ? CO.code : '', ref: CO.ref || '', wallet: wApp, orderId: oid, name: nm, phone: ph, email: em, product: L(c.title) }) });
       const d = await r.json().catch(() => ({}));
-      if (!d.ok) throw new Error(d.code === 'NOT_CONFIGURED' ? (lang === 'bn' ? 'অনলাইন পেমেন্ট এখনও সম্পূর্ণ চালু হয়নি। অনুগ্রহ করে একটু পরে আবার চেষ্টা করুন।' : 'Online payment is not fully set up yet. Please try again later.') : d.code === 'ALREADY_ENROLLED' ? (lang === 'bn' ? 'আপনি এই কোর্সে আগে থেকেই এনরোল করা আছেন — একই কোর্স দুবার কেনা যায় না।' : 'You are already enrolled in this course — it cannot be bought twice.') : d.code === 'TIME_CONFLICT' ? (lang === 'bn' ? 'এই কোর্সের ক্লাসের সময় আপনার আগের একটি কোর্সের সাথে মিলে যাচ্ছে — একই সময়ে দুটি কোর্সে এনরোল করা যাবে না।' : (d.error || 'This clashes with a course you are already enrolled in at the same time.')) : (d.error || 'Payment could not start'));
+      if (!d.ok) throw new Error(d.code === 'NOT_CONFIGURED' ? (lang === 'bn' ? 'অনলাইন পেমেন্ট এখনও সম্পূর্ণ চালু হয়নি। অনুগ্রহ করে একটু পরে আবার চেষ্টা করুন।' : 'Online payment is not fully set up yet. Please try again later.') : d.code === 'ALREADY_ENROLLED' ? (lang === 'bn' ? 'আপনি এই কোর্সে আগে থেকেই এনরোল করা আছেন — একই কোর্স দুবার কেনা যায় না।' : 'You are already enrolled in this course — it cannot be bought twice.') : d.code === 'TIME_CONFLICT' ? (lang === 'bn' ? 'এই কোর্সের ক্লাসের সময় আপনার আগের একটি কোর্সের সাথে মিলে যাচ্ছে — একই সময়ে দুটি কোর্সে এনরোল করা যাবে না।' : (d.error || 'This clashes with a course you are already enrolled in at the same time.')) : d.code === 'PROFILE_INCOMPLETE' ? (lang === 'bn' ? 'কোর্স কেনার আগে প্রোফাইলে আপনার মোবাইল নম্বর যোগ করুন।' : 'Please add your mobile number to your profile before buying a course.') : (d.error || 'Payment could not start'));
       try { localStorage.setItem(PEND, JSON.stringify({ txn: d.txn, cid: c.id, fmt: CO.fmt, pref: CO.pref || '', amount: payNow, ref: CO.ref || '', oid, name: nm, phone: ph, email: em, at: Date.now() })); } catch (e) {}
       location.href = d.redirectUrl;
     } catch (e) { er.textContent = e.message; btn.disabled = false; btn.innerHTML = lbl; }
@@ -1333,6 +1401,7 @@
 
   function render(keep) {
     stopSlides();
+    userMenu = false;   /* the profile menu never survives a page change */
     const r = route();
     if ((r.name === 'login' || r.name === 'signup') && authUser() && roleReady()) { location.replace(homeHash()); return; }
     /* portals need a real Supabase login; teacher/admin/institution roles do not exist server-side yet (PX.view blocks them) */
@@ -1374,7 +1443,9 @@
     if (r.name === 'home') startSlides();
     if (snap) restore(snap);
     prefillAuth();
+    mpSync();
     if (!keep) window.scrollTo(0, 0);
+    maybeProfilePrompt();   /* the mandatory name + mobile-number gate, on every page */
   }
 
   /* carousel */
@@ -1401,6 +1472,8 @@
   function setPick(k, v) { F[k] = v; const ch = $('#chips'); if (ch) ch.innerHTML = chips(); const s = $('#f-' + k); if (s) s.value = v; }
 
   document.addEventListener('click', e => {
+    /* a click anywhere outside the profile menu closes it (the menu's own button is handled below) */
+    if (userMenu && !(e.target.closest && e.target.closest('.umw'))) CHUM.close();
     const rc = e.target.closest && e.target.closest('[data-rcopy]');
     if (rc) {
       const txt = rc.getAttribute('data-rcopy') || '';
@@ -1433,6 +1506,7 @@
     else if (act === 'scr') { const tr = a.parentElement.querySelector('.scr-t'); tr.scrollBy({ left: +a.dataset.dir * Math.max(240, tr.clientWidth * .85), behavior: 'smooth' }); }
     else if (act === 'logout') { Promise.resolve(window.CHAUTH && CHAUTH.signOut()).then(() => { if (route().name === 'portal') location.hash = '#home'; else render(true); }); }
     else if (act === 'menu') { menuOpen = !menuOpen; $('#hd').innerHTML = header(route()); }
+    else if (act === 'umenu') { userMenu = !userMenu; CHUM.paint(a); }
     else if (act === 'reset') { F = Object.assign({}, F0); const keepScroll = window.scrollY; render(true); window.scrollTo(0, keepScroll); }
     else if (act === 'next') { showSlide(slide + 1); stopSlides(); }
     else if (act === 'prev') { showSlide(slide - 1); stopSlides(); }
@@ -1474,6 +1548,12 @@
       const pn = $('#pay-note'); if (pn) pn.innerHTML = payNote(); const ep = $('#e-pay'); if (ep) ep.textContent = ''; return;
     }
     if (e.target.type === 'radio' && e.target.closest('.m-box')) { $$('.m-box .opt').forEach(o => o.classList.toggle('on', o.contains(e.target) && e.target.checked)); }
+    /* the pick-dropdowns: keep the summary line current, and ask for the subject name when "Other" is ticked */
+    if (e.target.type === 'checkbox' && e.target.closest('.mpick')) mpSync(e.target.closest('form') || document);
+    if (e.target.type === 'checkbox' && e.target.name === 'subjects') {
+      const w = document.getElementById('subjOther-wrap');
+      if (w) w.hidden = !$$('input[name=subjects]:checked', e.target.form || document).some(x => x.value === 'other');
+    }
   };
   document.addEventListener('input', onFilter);
   document.addEventListener('change', onFilter);

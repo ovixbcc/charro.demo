@@ -18,6 +18,12 @@ module.exports = async (req, res) => {
   const m = /^Bearer\s+(.+)$/i.exec(String(req.headers.authorization || '')); let user = null;
   if (m && SB.on()) { user = await SB.verifyUser(m[1].trim()); }
   if (!user) { res.status(401).json({ ok: false, code: 'LOGIN_REQUIRED', error: 'Please log in to buy a course.' }); return; }
+  /* the mobile number is mandatory on every account: no phone saved on the profile, no checkout.
+     Fail open if the lookup itself fails, so a database hiccup never blocks a payment. */
+  {
+    const pf0 = await SB.rest('profiles?id=eq.' + encodeURIComponent(user.id) + '&select=phone');
+    if (Array.isArray(pf0) && pf0[0] && !String(pf0[0].phone || '').trim()) { res.status(403).json({ ok: false, code: 'PROFILE_INCOMPLETE', error: 'Please add your mobile number to your profile first.' }); return; }
+  }
   let pr; try { pr = await P.price(b); } catch (e) { res.status(e.status || 400).json({ ok: false, code: e.code, error: e.message }); return; }
   /* the same course cannot be bought twice: one paid enrolment per course per account (monthly instalments use kind 'sub') */
   if (String(b.kind || '') === 'course' && pr.course && pr.course.id) {

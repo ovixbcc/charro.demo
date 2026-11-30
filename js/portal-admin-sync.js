@@ -10,7 +10,7 @@
   const DB = PX.DB;
   const clone = x => JSON.parse(JSON.stringify(x));
   const fill = (arr, items) => { arr.length = 0; items.forEach(x => arr.push(x)); };
-  const BUILTIN = { programs: clone(PROGRAMS), course_types: clone(CTYPES), courses: clone(COURSES), bundles: clone(BUNDLES), reviews: clone(REVIEWS), posts: clone(BLOG) };
+  const BUILTIN = { programs: clone(PROGRAMS), course_types: clone(CTYPES), subjects: clone(SUBJECTS), courses: clone(COURSES), bundles: clone(BUNDLES), reviews: clone(REVIEWS), posts: clone(BLOG) };
   const BUILTIN_SITE = SITE.data;   /* the panel never changes this object: it is given a fresh one */
   const DEF = { policies: clone(DB.policies), badges: clone(DB.badges), refS: clone(DB.settings.refS), refT: clone(DB.settings.refT), refDisc: clone(DB.settings.refDisc), share: DB.settings.share, channels: clone(DB.settings.channels) };
   /* batch 4 lists (the built-in sample entries are removed for a real admin, so these start empty) */
@@ -68,7 +68,7 @@
      such records have no title of their own, so one is taken from the built-in list */
   const SINGLE = ['featured', 'site', 'referral', 'settings', 'gateway'];
   const readable = x => {
-    const base = { policies: DEF.policies, badges: DEF.badges, programs: BUILTIN.programs, course_types: BUILTIN.course_types }[x.c];
+    const base = { policies: DEF.policies, badges: DEF.badges, programs: BUILTIN.programs, course_types: BUILTIN.course_types, subjects: BUILTIN.subjects }[x.c];
     const own = base && base.find(y => y.id === x.record), out = Object.assign({}, x);
     if (out.action === 'create' && (own || SINGLE.includes(x.c))) out.action = 'update';
     if (!out.title && own) out.title = own.title || own.name || own.bn || '';
@@ -81,6 +81,7 @@
   const COLS = {
     programs: { list: () => PROGRAMS, put: rows => { fill(PROGRAMS, overlay(BUILTIN.programs, rows)); PROGRAMS.forEach((p, i) => { if (!CH.PCOLOR[p.id]) CH.PCOLOR[p.id] = PCOLS[i % PCOLS.length]; }); } },
     course_types: { list: () => CTYPES, put: rows => fill(CTYPES, overlay(BUILTIN.course_types, rows)) },
+    subjects: { list: () => SUBJECTS, put: rows => fill(SUBJECTS, overlay(BUILTIN.subjects, rows)) },
     courses: {
       list: () => COURSES.map(c => saved(c, 'live')).concat((DB.offList || []).map(c => saved(c, 'off'))),
       put: rows => {   /* split first, then drop the state field (the lists themselves say whether a course is on or off) */
@@ -155,7 +156,7 @@
   const ACADEMIC = ['super', 'academic'], CONTENT_R = ['super', 'academic', 'dev'], DEV = ['super', 'dev'], SUPER = ['super'], PRICE_R = ['super', 'accounts', 'dev'];
   const MONEY = ['super', 'accounts'], HELP = ['super', 'accounts', 'academic'], ALL = ['super', 'accounts', 'academic', 'dev'];
   const ACCESS = {
-    programs: { r: ACADEMIC, w: ACADEMIC }, course_types: { r: ACADEMIC, w: ACADEMIC }, courses: { r: CONTENT_R, w: ACADEMIC }, course_requests: { r: ACADEMIC, w: ACADEMIC }, bundles: { r: ACADEMIC, w: ACADEMIC },
+    programs: { r: ACADEMIC, w: ACADEMIC }, course_types: { r: ACADEMIC, w: ACADEMIC }, subjects: { r: ACADEMIC, w: ACADEMIC }, courses: { r: CONTENT_R, w: ACADEMIC }, course_requests: { r: ACADEMIC, w: ACADEMIC }, bundles: { r: ACADEMIC, w: ACADEMIC },
     announcements: { r: CONTENT_R, w: DEV }, featured: { r: CONTENT_R, w: DEV }, reviews: { r: ACADEMIC, w: ACADEMIC }, blog_posts: { r: CONTENT_R, w: DEV }, site: { r: DEV, w: DEV },
     policies: { r: DEV, w: DEV }, badges: { r: DEV, w: DEV }, coupons: { r: PRICE_R, w: SUPER }, referral: { r: PRICE_R, w: SUPER }, settings: { r: DEV, w: DEV }, gateway: { r: DEV, w: DEV }, staff: { r: SUPER, w: SUPER }, history: { r: DEV, w: [] },
     payouts: { r: MONEY, w: MONEY }, manual_payments: { r: MONEY, w: MONEY }, sub_flags: { r: MONEY, w: MONEY }, reschedules: { r: ACADEMIC, w: ACADEMIC }, tickets: { r: HELP, w: ACADEMIC },
@@ -163,7 +164,7 @@
     teacher_payouts: { r: MONEY, w: MONEY }, payout_requests: { r: MONEY, w: MONEY }, holidays: { r: ACADEMIC, w: ACADEMIC }, support_tickets: { r: HELP, w: HELP },
   };
   /* page -> who may open it and what it needs ("featured" must come after "courses") */
-  const COURSE_PAGE = { who: ACADEMIC, cols: ['programs', 'course_types', 'courses', 'course_requests', 'bundles'], teachers: true };
+  const COURSE_PAGE = { who: ACADEMIC, cols: ['programs', 'course_types', 'subjects', 'courses', 'course_requests', 'bundles'], teachers: true };
   const PAGES = {
     courses: COURSE_PAGE, newcourse: COURSE_PAGE, coursedit: COURSE_PAGE, programs: COURSE_PAGE, bundles: COURSE_PAGE,
     content: { who: CONTENT_R, cols: ['courses', 'announcements', 'featured'] },
@@ -210,7 +211,7 @@
   const restore = () => {
     reset(); S.leaving = false;
     if (!S.dirty) return; S.dirty = false;   /* nothing was loaded, so there is nothing to put back */
-    fill(PROGRAMS, clone(BUILTIN.programs)); fill(CTYPES, clone(BUILTIN.course_types)); fill(COURSES, clone(BUILTIN.courses)); fill(BUNDLES, clone(BUILTIN.bundles));
+    fill(PROGRAMS, clone(BUILTIN.programs)); fill(CTYPES, clone(BUILTIN.course_types)); fill(SUBJECTS, clone(BUILTIN.subjects)); fill(COURSES, clone(BUILTIN.courses)); fill(BUNDLES, clone(BUILTIN.bundles));
     fill(REVIEWS, clone(BUILTIN.reviews)); fill(BLOG, clone(BUILTIN.posts)); fill(DB.newCourses, []); if (DB.offList) fill(DB.offList, []); fill(TEACHERS, []);
     if (DB.announcements) fill(DB.announcements, []); if (DB.blogReq) fill(DB.blogReq, []);
     if (window.CHCAT) CHCAT.apply(true);   /* the public site shows the live catalog (courses and teachers from the database) */
