@@ -297,8 +297,9 @@
     return `<div class="wrap">
       <div class="ft-top"><a class="logo" href="#home" aria-label="${esc(sname())}"><img src="${BR().logoFooter || BR().logo || 'img/logo-footer.png'}" alt="${esc(sname())}" width="800" height="240"></a><p>${t('ft_short')}</p></div>
       <nav class="ft-links" aria-label="footer">${lk('about', 'nav_about')}${lk('how-it-works', 'nav_how')}${lk('blog', 'nav_blog')}${lk('faq', 'nav_faq')}${lk('become-teacher', 'nav_become')}<a href="#institution-onboard">${lang === 'bn' ? 'ইনস্টিটিউশন হিসেবে অনবোর্ড হন' : 'Onboard as an institution'}</a>${lk('contact', 'nav_contact')}</nav>
-      <nav class="ft-pol" aria-label="policies">${lk('policy-payment', 'p_payment')}${lk('policy-refund', 'p_refund')}${lk('policy-cookie', 'p_cookie')}${lk('policy-terms', 'p_terms')}${lk('policy-privacy', 'p_privacy')}</nav>
+      <nav class="ft-pol" aria-label="policies">${polOrder().map(s => `<a href="#policy-${s}">${esc(polTitle(s))}</a>`).join('')}</nav>
       <div class="ft-pay"><picture><source srcset="img/pay-eps.webp" type="image/webp"><img src="img/pay-eps.png" alt="${lang === 'bn' ? 'ভিসা, মাস্টারকার্ড, বিকাশ-সহ সব মাধ্যমে পেমেন্ট করুন — EPS দ্বারা যাচাইকৃত' : 'Pay with Visa, Mastercard, mobile wallets and more. Verified by EPS (Easy Payment System)'}" width="1600" height="284" loading="lazy"></picture></div>
+      <nav class="ft-eps" aria-label="payment policies">${(window.EPS_POLICIES || []).map(s => `<a href="#policy-${s}">${esc(polTitle(s))}</a>`).join('')}${lk('faq', 'nav_faq')}${lk('contact', 'nav_contact')}</nav>
       <div class="ft-bot"><span>${BR().copyright ? esc(BR().copyright) : `© ${num(2026)} ${esc(sname())} · ${t('ft_rights')}`}</span></div>
     </div>`;
   }
@@ -1239,12 +1240,18 @@
       </div></div></section>`;
   }
 
-  const POLS = { payment: ['p_payment', 3], refund: ['p_refund', 3], cookie: ['p_cookie', 3], terms: ['p_terms', 4], privacy: ['p_privacy', 3] };
+  const POL = slug => (window.POLICIES || {})[slug];
+  const polTitle = slug => { const p = POL(slug); return p ? L(p.title) : ''; };
+  const polOrder = () => window.POLICY_ORDER || Object.keys(window.POLICIES || {});
   function viewPolicy(slug) {
-    const p = POLS[slug]; if (!p) return view404();
-    return pagehead(t(p[0]), t('pol_draft'), `<span>/</span><span>${t(p[0])}</span>`) +
-      sec('', '', `<div class="prose narrow"><p class="notice">${t('pol_draft_d')}</p>${Array.from({ length: p[1] }, (_, i) => `<h2>${t('pol_' + slug + '_h' + (i + 1))}</h2><p>${t('pol_' + slug + '_p' + (i + 1))}</p>`).join('')}
-      <div class="pol-g"><a href="#policy-payment">${t('p_payment')}</a><a href="#policy-refund">${t('p_refund')}</a><a href="#policy-cookie">${t('p_cookie')}</a><a href="#policy-terms">${t('p_terms')}</a><a href="#policy-privacy">${t('p_privacy')}</a></div></div>`);
+    const p = POL(slug); if (!p) return view404();
+    const x = (b, e) => lang === 'bn' ? b : e;
+    const audTxt = p.aud === 'student' ? x('স্টুডেন্টদের জন্য', 'For students') : p.aud === 'teacher' ? x('টিচারদের জন্য', 'For teachers') : x('স্টুডেন্ট ও টিচার', 'Students & teachers');
+    const links = polOrder().map(s => `<a href="#policy-${s}"${s === slug ? ' class="on"' : ''}>${esc(polTitle(s))}</a>`).join('');
+    return pagehead(L(p.title), audTxt, `<span>/</span><span>${esc(L(p.title))}</span>`) +
+      sec('', '', `<div class="prose narrow"><p class="soft">${esc(L(p.intro))}</p><ol class="pol-list">${(p.points || []).map(pt => `<li>${esc(L(pt))}</li>`).join('')}</ol>
+      <p class="soft">${x('কিছু জানার থাকলে', 'Questions?')} <a href="#faq">${t('nav_faq')}</a> ${x('দেখুন বা', 'or')} <a href="#contact">${t('nav_contact')}</a>।</p>
+      <div class="pol-g">${links}</div></div>`);
   }
 
   /* ---------- ইনস্টিটিউশন অনবোর্ডিং (পাবলিক) ---------- */
@@ -1353,7 +1360,7 @@
     let ttl = TITLES[r.name] ? t(TITLES[r.name]) : '';
     if (r.name === 'course') { const c = byId(COURSES, r.id); if (c) ttl = L(c.title); }
     if (r.name === 'teacher') { const x = byId(TEACHERS, r.id); if (x) ttl = L(x.n); }
-    if (r.name === 'policy' && POLS[r.id]) ttl = t(POLS[r.id][0]);
+    if (r.name === 'policy' && POL(r.id)) ttl = polTitle(r.id);
     if (r.name === 'post') { const x = byId(BLOG, r.id); if (x) ttl = L(x.title); }
     if (r.name === 'checkout' || r.name === 'bpay') ttl = t('ck_t');
     if (r.name === 'epsres') ttl = lang === 'bn' ? 'পেমেন্টের ফলাফল' : 'Payment result';
