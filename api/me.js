@@ -116,7 +116,7 @@ module.exports = async (req, res) => {
     }
     /* a signed-in user who has applied to teach but is not yet an approved teacher: show them the teacher portal in a pending state */
     let teacherPending = false, teacherStatus = null;
-    if (w.role !== 'teacher') {
+    if (w.role === 'student') {   /* only a student account waits in the teacher portal; an admin or institution keeps its own panel */
       const ta = await SB.rest('teacher_applications?user_id=eq.' + enc(w.user.id) + '&select=review_status,created_at&order=created_at.desc&limit=1');
       if (Array.isArray(ta) && ta[0]) { teacherStatus = ta[0].review_status || 'pending'; teacherPending = teacherStatus !== 'approved'; }
     }

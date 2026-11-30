@@ -476,7 +476,7 @@
     sec = sec || 'home';
     const nav = NAV(), has = x => x.k === sec || (x.also || []).includes(sec), cur = nav.find(has);
     /* applied to teach but not yet approved: every page shows a "get verified" message; no real data is shown */
-    const pending = !!(A.user && A.role !== 'teacher' && A.teacherPending);
+    const pending = !!(A.user && A.role === 'student' && A.teacherPending);
     let body;
     if (pending) body = pendingView();
     else if (sec === 'home') body = homeView();

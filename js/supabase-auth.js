@@ -7,7 +7,7 @@
   const A = window.CHAUTH = { user: null, provisional: false, error: '', ready: null, callback: false, settled: false, role: null, level: null, roleLoaded: false, roleError: false, needProfile: false, teacherPending: false, teacherStatus: null };
   const RL = { student: 's', teacher: 't', admin: 'a', institution: 'i' };
   /* portal letter: a teacher-applicant who is not yet approved is sent to the teacher portal (pending mode), not the student one */
-  A.letter = () => (A.roleLoaded ? ((A.role !== 'teacher' && A.teacherPending) ? 't' : (RL[A.role] || 's')) : null);
+  A.letter = () => (A.roleLoaded ? ((A.role === 'student' && A.teacherPending) ? 't' : (RL[A.role] || 's')) : null);
   A.home = () => '#' + (A.letter() || 's') + '-home';
   const bn = () => { try { return window.CH && CH.lang() === 'bn'; } catch (e) { return false; } };
   const tx = (b, e) => (bn() ? b : e);
