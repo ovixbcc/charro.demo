@@ -911,3 +911,4 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 @keyframes okpop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .okp .done-i { animation: none; } }
 .rich p { margin: 0 0 .6rem; } .rich ul { margin: 0 0 .6rem 1.2rem; padding: 0; list-style: disc; } .rich li { margin: .15rem 0; } .rich { overflow-wrap: anywhere; }
+.pr-from .pr-lbl, .pr-from .pr-per { color: var(--mute); font-size: .78rem; font-weight: 500; }

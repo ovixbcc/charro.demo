@@ -192,8 +192,8 @@
         </ul>
         <p class="cc-start">${ic('play')}${t(g ? 'starts' : 'starts_one')} <b>${fdate(c.start)}</b>${seats != null ? ` · <span class="${seats <= 3 ? 'warn' : ''}">${t('seats_left')} ${num(seats)}/${num(ctSeats(gf))}</span>` : ''}</p>
         <div class="cc-price">
-          ${g ? `<div><small>${esc(ctName(gf))}</small>${prc(g.fullA, g.fullD)}</div>` : ''}
-          ${one ? `<div><small>${esc(ctName('one'))}</small>${prc(one.fullA, one.fullD)}</div>` : ''}
+          ${g ? `<div><small>${esc(ctName(gf))}</small>${fromPrice(c, gf)}</div>` : ''}
+          ${one ? `<div><small>${esc(ctName('one'))}</small>${fromPrice(c, 'one')}</div>` : ''}
         </div>
         <a class="btn btn-p btn-block" href="#course-${c.id}">${t('details')}${ic('arrow')}</a>
       </div>
@@ -618,6 +618,13 @@
   }
   /* দাম: মূল দাম লাল কাটা, আসল (ছাড়ের পর) দাম সি-গ্রিন, সঙ্গে ছাড়ের অঙ্ক */
   const prc = (a, d) => `<span class="pr"><b class="pr-new">${money(d)}</b>${a > d ? ` <s class="pr-old">${money(a)}</s> <em class="pr-off">− ${money(a - d)}</em>` : ''}</span>`;
+  /* the course card shows the smallest payment a student can start with: "Starting from ৳X / month" */
+  const fromPrice = (c, f) => {
+    const os = (planOptions(c, f) || []).filter(o => o && +o.disc > 0); if (!os.length) return '';
+    const o = os.reduce((a, b) => (+b.disc < +a.disc ? b : a));
+    const per = o.m === 0 ? (lang === 'bn' ? 'পুরো কোর্স' : 'full course') : o.m === 1 ? (lang === 'bn' ? '/ মাস' : '/ month') : (lang === 'bn' ? '/ ' + num(o.m) + ' মাস' : '/ ' + o.m + ' months');
+    return `<span class="pr pr-from"><small class="pr-lbl">${lang === 'bn' ? 'শুরু' : 'Starting from'}</small> <b class="pr-new">${money(o.disc)}</b> <small class="pr-per">${per}</small>${+o.actual > +o.disc ? ` <s class="pr-old">${money(o.actual)}</s>` : ''}</span>`;
+  };
   const BCO = { id: '', code: '', input: '', err: false };
   const couponRec = code => COUPONS[code] || (window.CHCAT && CHCAT.coupon ? CHCAT.coupon(code) : null);
   const bcouponFor = (b, code) => { const cp = couponRec(code); return cp && cp.active !== false && (cp.scope === 'bundles' || cp.scope === 'b:' + b.id) ? cp : null; };
