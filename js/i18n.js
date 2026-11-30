@@ -317,6 +317,7 @@ add('f_subjects', 'যে বিষয়ে পড়াবেন', 'Subjects y
 add('f_programs', 'যে প্রোগ্রামে পড়াতে চান', 'Programs you want to teach');
 add('f_formats', 'ক্লাসের ধরন', 'Class types');
 add('f_versions', 'কোন ভার্সনে পড়াবেন', 'Which version will you teach');
+add('f_medium', 'ভার্সন / মাধ্যম', 'Version / medium');
 add('f_programs_h', 'একাধিক বেছে নিতে পারেন — যে শ্রেণি বা ভর্তি পরীক্ষার জন্য পড়াতে চান।', 'Pick as many as you like — the classes or admission tests you want to teach for.');
 add('f_subjects_h', 'একাধিক বেছে নিতে পারেন। তালিকায় না থাকলে “অন্যান্য” বেছে নিয়ে নিচে লিখুন।', 'Pick as many as you like. If one is missing, choose “Other” and type it below.');
 add('f_subj_other', 'অন্যান্য বিষয় (লিখুন)', 'Other subjects (type them)');

@@ -115,7 +115,7 @@
   };
   const calcMax = () => { const p = COURSES.flatMap(c => c.formats.map(f => (pricingFor(c)[f] || { fullD: 0 }).fullD)); return p.length ? Math.ceil(Math.max(...p) / 500) * 500 : 0; };
   let MAXP = calcMax();
-  const F0 = { q: '', program: 'all', subject: 'all', kind: 'all', format: 'all', teacher: 'all', max: MAXP, sort: 'rec' };
+  const F0 = { q: '', program: 'all', subject: 'all', medium: 'all', kind: 'all', format: 'all', teacher: 'all', max: MAXP, sort: 'rec' };
   let F = Object.assign({}, F0);
   /* the live catalog arrives after this file loads (js/catalog-live.js): refresh the price slider's top value */
   if (window.CHCAT) CHCAT.hooks.push(() => { MAXP = calcMax(); F0.max = MAXP; F.max = MAXP; });
@@ -131,6 +131,7 @@
       matchesQ(c, F.q) &&
       (F.program === 'all' || c.program === F.program) &&
       (F.subject === 'all' || c.subject === F.subject) &&
+      (F.medium === 'all' || (c.medium || 'bangla') === F.medium) &&
       (F.kind === 'all' || c.kind === F.kind) &&
       (F.format === 'all' || c.formats.includes(F.format)) &&
       (F.teacher === 'all' || c.teacher === F.teacher) &&
@@ -356,6 +357,7 @@
       <div class="chips" id="chips" role="group" aria-label="${t('f_program')}">${chips()}</div>
       <div class="fb-row">
         ${sel('subject', t('f_subject'), [['all', t('all')]].concat(subjOn().map(s => [s.id, L(s)])), F.subject)}
+        ${sel('medium', t('f_medium'), [['all', t('all')]].concat(VERSION_OPTS()), F.medium)}
         ${sel('format', t('f_format'), [['all', t('all')]].concat(CTYPES.filter(x => x.on).map(x => [x.id, L(x)])), F.format)}
         <label class="rng" for="f-max"><span>${t('f_price')} <b id="maxv">${money(F.max)}</b></span><input id="f-max" data-f="max" type="range" min="1500" max="${MAXP}" step="50" value="${F.max}"></label>
       </div>
@@ -369,6 +371,7 @@
       <div class="chips" id="chips" role="group" aria-label="${t('f_program')}">${chips()}</div>
       <div class="fb-row">
         ${sel('subject', t('f_subject'), [['all', t('all')]].concat(subjOn().map(s => [s.id, L(s)])), F.subject)}
+        ${sel('medium', t('f_medium'), [['all', t('all')]].concat(VERSION_OPTS()), F.medium)}
         ${sel('kind', t('f_kind'), [['all', t('all')], ['regular', t('regular')], ['crash', t('crash')]], F.kind)}
         ${sel('format', t('f_format'), [['all', t('all')]].concat(CTYPES.filter(x => x.on).map(x => [x.id, L(x)])), F.format)}
         ${sel('teacher', t('f_teacher'), [['all', t('all')]].concat(pubTeachers().map(x => [x.id, L(x.n)])), F.teacher)}
@@ -403,7 +406,7 @@
     math: ['#9B5CFF', '#DCC8FF', '<rect x="44" y="40" width="152" height="104" rx="12" fill="#fff" opacity=".95"/><text x="76" y="92" font-size="34" font-weight="600" fill="#6B34E0" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">π</text><text x="126" y="92" font-size="30" font-weight="600" fill="#E8590C" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">∑</text><text x="170" y="92" font-size="30" font-weight="600" fill="#12907C" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">√x</text><text x="120" y="128" font-size="26" font-weight="600" fill="#0E0B16" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">x² + y² = r²</text>'],
     combined: ['#FF5BA7', '#FFD0E6', '<rect x="56" y="104" width="128" height="22" rx="5" fill="#8C52FF"/><rect x="68" y="80" width="112" height="22" rx="5" fill="#FFC53D"/><rect x="50" y="56" width="120" height="22" rx="5" fill="#22B8A0"/><rect x="62" y="132" width="116" height="20" rx="5" fill="#2F5BE0"/><path d="M110 56 l10 -22 l10 22z" fill="#fff"/><path d="M96 36 l24 -10 l24 10 l-24 10z" fill="#0E0B16"/>'],
   };
-  const subjArt = id => { const a = SART[id] || SART.combined; return `<svg class="sc-art" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a[0]}"/><stop offset="1" stop-color="${a[1]}"/></linearGradient></defs><rect width="240" height="160" fill="url(#g-${id})"/><circle cx="26" cy="26" r="40" fill="#fff" opacity=".18"/><circle cx="220" cy="150" r="50" fill="#fff" opacity=".15"/>${a[2]}</svg>`; };
+  const subjArt = id => { const sb = byId(SUBJECTS, id); if (sb && sb.thumb) return `<img class="sc-art" src="${esc(sb.thumb)}" alt="" loading="lazy">`; const a = SART[id] || SART.combined; return `<svg class="sc-art" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a[0]}"/><stop offset="1" stop-color="${a[1]}"/></linearGradient></defs><rect width="240" height="160" fill="url(#g-${id})"/><circle cx="26" cy="26" r="40" fill="#fff" opacity=".18"/><circle cx="220" cy="150" r="50" fill="#fff" opacity=".15"/>${a[2]}</svg>`; };
   const RLOOK = [
     { g: 'h', skin: '#E3A87C', hair: '#1B1424', shirt: '#8C52FF' }, { g: 'f', skin: '#E8B48A', hair: '#241545', shirt: '#B794FF', gl: 1 },
     { g: 'f', skin: '#D99A6C', hair: '#1B1424', shirt: '#0E0B16' }, { g: 'm', skin: '#E8B48A', hair: '#3A2418', shirt: '#6B34E0' },
@@ -547,8 +550,7 @@
 
     ${none ? '' : sec('', sechead(t('subj_t'), t('subj_d')), scroller(subjOn().map(s => {
       const n = COURSES.filter(c => c.subject === s.id).length;
-      const art = s.thumb ? `<img class="sc-art" src="${esc(s.thumb)}" alt="" loading="lazy">` : subjArt(s.id);
-      return `<button class="scr-i scard sc-img" data-pick="subject" data-val="${s.id}" data-go="1">${art}<span class="sc-body"><b>${esc(L(s))}</b><small>${num(n)} ${t('courses_n')}</small></span></button>`;
+      return `<button class="scr-i scard sc-img" data-pick="subject" data-val="${s.id}" data-go="1">${subjArt(s.id)}<span class="sc-body"><b>${esc(L(s))}</b><small>${num(n)} ${t('courses_n')}</small></span></button>`;
     }).join(''), 'subjects'))}
 
     ${BUNDLES.some(b => b.active && bundleCourses(b).length > 1) ? sec('sec-soft', sechead(t('bd_t'), t('bd_d'), `<a class="btn btn-o" href="#bundles">${t('bd_all')}${ic('arrow')}</a>`), `<div class="grid grid-c">${BUNDLES.filter(b => b.active && bundleCourses(b).length > 1).map(bundleCard).join('')}</div>`) : ''}
@@ -934,8 +936,8 @@
   const subjOn = () => SUBJECTS.filter(s => !s.hidden);   /* a subject the admin hid is not offered anywhere */
   const SUBJ_OPTS = () => subjOn().map(s => [s.id, L(s)]);
   const PROG_OPTS = () => PROGRAMS.filter(p => !p.hidden).map(p => [p.id, L(p.s)]);
-  const VERSIONS = [['bangla', 'বাংলা ভার্সন', 'Bangla Version'], ['english', 'ইংলিশ ভার্সন', 'English Version'], ['medium', 'ইংলিশ মিডিয়াম', 'English Medium']];
-  const VERSION_OPTS = () => VERSIONS.map(v => [v[0], lang === 'bn' ? v[1] : v[2]]);
+  /* the teacher application uses the same three values a course does (c.medium), so the two line up */
+  const VERSION_OPTS = () => Object.keys(MEDIUMS).map(k => [k, lang === 'bn' ? MEDIUMS[k][0] : MEDIUMS[k][1]]);
   const DIST = ['ঢাকা', 'চট্টগ্রাম', 'রাজশাহী', 'খুলনা', 'বরিশাল', 'সিলেট', 'রংপুর', 'ময়মনসিংহ', 'কুমিল্লা', 'অন্য জেলা'];
   const DIST_EN = ['Dhaka', 'Chattogram', 'Rajshahi', 'Khulna', 'Barishal', 'Sylhet', 'Rangpur', 'Mymensingh', 'Cumilla', 'Other district'];
 

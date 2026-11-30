@@ -17,7 +17,7 @@
 
   /* which admin levels may see which part: mirrors the server (api/admin/*) */
   const ALL = ['super', 'accounts', 'academic', 'dev'];
-  const VRS = { bangla: ['বাংলা ভার্সন', 'Bangla Version'], english: ['ইংলিশ ভার্সন', 'English Version'], medium: ['ইংলিশ মিডিয়াম', 'English Medium'] };
+  const VRS = { bangla: ['বাংলা ভার্সন', 'Bangla version'], english: ['ইংলিশ ভার্সন', 'English version'], em: ['ইংলিশ মিডিয়াম', 'English medium'], medium: ['ইংলিশ মিডিয়াম', 'English medium'] };
   const vrs = k => (VRS[k] ? T(VRS[k][0], VRS[k][1]) : k);
   const CAN = { home: ALL, profile: ALL, analytics: ALL, classes: ['super', 'academic'], students: ['super', 'accounts', 'academic'], applications: ['super', 'academic'], payments: ['super', 'accounts'] };
   const can = k => CAN[k].includes(A.level);

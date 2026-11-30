@@ -177,7 +177,7 @@
     const joined = u.joined ? fd(String(u.joined).slice(0, 10)) : '';
     /* show readable names, not the stored ids */
     const nameIn = (arr, id) => { try { const x = (arr || []).find(y => y.id === id); return x ? (bn() ? x.bn : x.en) : id; } catch (e) { return id; } };
-    const VRS = { bangla: ['বাংলা ভার্সন', 'Bangla Version'], english: ['ইংলিশ ভার্সন', 'English Version'], medium: ['ইংলিশ মিডিয়াম', 'English Medium'] };
+    const VRS = { bangla: ['বাংলা ভার্সন', 'Bangla version'], english: ['ইংলিশ ভার্সন', 'English version'], em: ['ইংলিশ মিডিয়াম', 'English medium'], medium: ['ইংলিশ মিডিয়াম', 'English medium'] };
     const lst = (a, src) => (Array.isArray(a) && a.length ? esc(a.map(x => (src ? nameIn(src, x) : x)).join(', ')) : '');
     const vlist = a => (Array.isArray(a) && a.length ? esc(a.map(k => (VRS[k] ? T(VRS[k][0], VRS[k][1]) : k)).join(', ')) : '');
 
