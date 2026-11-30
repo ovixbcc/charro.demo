@@ -209,7 +209,10 @@
     else { const rows = (SC.rows || []).filter(x => x.course_id === cid); cls = UI.card(T('এই কোর্সের ক্লাস', "This course's classes"), rows.length ? rows.map(sessionRow).join('') : UI.empty(T('এখনো ক্লাস যোগ হয়নি।', 'No classes added yet.'))); }
     let notices; const nw = svNeed('notices', T('নোটিশ ও রেজাল্ট', 'Notices & results'));
     if (nw) notices = nw; else { const list = (SV.notices.d || []).filter(x => x.cid === cid); notices = UI.card(T('নোটিশ ও রেজাল্ট', 'Notices & results'), list.length ? list.map(noticeRow).join('') : UI.empty(T('এই কোর্সে কোনো নোটিশ নেই।', 'No notices for this course.'))); }
-    return back + head + cls + notices;
+    /* the course's sections as tabs; Files and Chat join them when they are connected */
+    const tk = 'sc' + cid, tab = (PX.S.tab && PX.S.tab[tk]) || 'classes';
+    const tabs = UI.tabs(tk, [['classes', T('ক্লাস', 'Classes')], ['notices', T('নোটিশ', 'Notices')]], tab);
+    return back + head + tabs + (tab === 'notices' ? notices : cls);
   };
   const payView = () => { const w = svNeed('payments', T('পেমেন্ট', 'Payments')); if (w) return w; const ps = SV.payments.d || []; const stC = st => st === 'SUCCESS' ? UI.chip(T('সফল', 'Paid'), 'ok') : st === 'PENDING' ? UI.chip(T('অপেক্ষমাণ', 'Pending'), 'warn') : st === 'FAILED' ? UI.chip(T('ব্যর্থ', 'Failed'), 'bad') : UI.chip(esc(st), ''); return UI.card(T('পেমেন্ট হিস্ট্রি', 'Payment history'), ps.length ? UI.tbl([T('তারিখ', 'Date'), T('কী কেনা হয়েছে', 'Item'), T('পরিমাণ', 'Amount'), T('অবস্থা', 'Status')], ps.map(p => [fd(String(p.at || '').slice(0, 10)), esc(p.product || '—'), mny(p.amount), stC(p.status)])) : UI.empty(T('এখনো কোনো পেমেন্ট নেই।', 'No payments yet.'))); };
   const noticesView = () => { const w = svNeed('notices', T('নোটিশ ও রেজাল্ট', 'Notices & results')); if (w) return w; const ns = SV.notices.d || []; return UI.card(T('নোটিশ ও রেজাল্ট', 'Notices & results'), ns.length ? ns.map(noticeRow).join('') : UI.empty(T('এখনো কোনো নোটিশ নেই।', 'No notices yet.'))); };
@@ -251,7 +254,7 @@
   ov('policies', policiesView);
   ov('profile', profileView);
   ov('explore', exploreView);
-  ov('attendance', () => soonCard(T('উপস্থিতি', 'Attendance'), T('উপস্থিতি ট্র্যাকিং শিগগিরই আসছে।', 'Attendance tracking is coming soon.')));
+  ov('attendance', () => UI.card(T('উপস্থিতি', 'Attendance'), UI.empty(T('এখনো কোনো ডেটা নেই।', 'There is no data yet.'))));
   ov('messages', () => soonCard(T('মেসেজ', 'Messages'), T('মেসেজিং শিগগিরই আসছে।', 'Messaging is coming soon.')));
 
   /* save the student's own name + phone */

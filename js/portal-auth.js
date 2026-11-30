@@ -91,10 +91,7 @@
     }
     if (A.user && role === 's' && !loaded) return `<div class="card" style="max-width:560px;margin:48px auto;padding:24px;text-align:center">${T('আপনার কোর্স লোড হচ্ছে…', 'Loading your courses…')}</div>`;
     let h = view.apply(this, arguments);
-    if (A.user && role === 's' && PX.DB.enr.length && ['home', 'schedule', 'notices', 'attendance', 'messages'].includes(sec || 'home')) {
-      const note = `<div class="alert warn"><div><b>${T('ক্লাসের সময়সূচি এখনও প্রকাশিত হয়নি', 'Your class schedule is not published yet')}</b><p>${T('টিচার ক্লাস, নোটিশ ও কুইজ প্রকাশ করলে এখানে দেখা যাবে।', 'Classes, notices and quizzes will appear here once your teacher publishes them.')}</p></div></div>`;
-      h = h.replace(/(<div class="pt-body"[^>]*>|<main[^>]*class="pt-main"[^>]*>)/, '$1' + note);
-    }
+    /* (the old "your class schedule is not published yet" banner is gone: classes now come from the course itself) */
     return h;
   };
 })();

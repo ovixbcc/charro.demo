@@ -439,21 +439,37 @@
       const chip = s => s.status === 'cancelled' ? UI.chip(T('বাতিল', 'Cancelled'), 'bad')
         : s.date < today ? UI.chip(T('হয়ে গেছে', 'Done'), 'ok')
         : s.date === today ? UI.chip(T('আজ', 'Today'), 'warn') : UI.chip(T('আসন্ন', 'Upcoming'), 'info');
-      /* upcoming classes first (soonest on top), then the most recent past ones */
-      const all = SCH.rows.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
-      const up = all.filter(x => x.date >= today), past = all.filter(x => x.date < today).reverse();
-      const rows = up.slice(0, 40).concat(past.slice(0, 10));
-      const more = up.length > 40 ? `<p class="soft">${T('আরও ' + n(up.length - 40) + 'টি আসন্ন ক্লাস আছে।', n(up.length - 40) + ' more upcoming classes.')}</p>` : '';
-      const body = rows.length
-        ? UI.tbl([T('কোর্স', 'Course'), T('তারিখ', 'Date'), T('সময়', 'Time'), T('লিংক', 'Link'), T('অবস্থা', 'Status'), ''], rows.map(s => [
+      const all = SCH.rows.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.start_time || '').localeCompare(String(b.start_time || '')));
+      const trow = s => [
             esc(cname(s.course_id)) + (s.title ? `<small class="soft"> ${esc(s.title)}</small>` : ''),
             fd(s.date), esc(PX.t24to12(s.start_time) || s.start_time || '—'),
             s.join_url ? `<a href="${esc(s.join_url)}" target="_blank" rel="noopener">${T('লিংক', 'Link')}</a>` : (s.join_source === 'zoom' ? 'Zoom' : '—'),
             chip(s),
             s.status === 'cancelled' ? '' : `<button class="btn btn-o btn-sm danger" type="button" data-tl="schcancel" data-id="${esc(s.id)}">${T('বাতিল', 'Cancel')}</button>`,
-          ]))
-        : UI.empty(T('এখনো কোনো ক্লাস নেই। কোর্সে শুরুর তারিখ, ক্লাসের দিন ও সময় দেওয়া থাকলে ক্লাসগুলো নিজে থেকেই তৈরি হয়।', 'No classes yet. Classes are created on their own once the course has a start date, class days and a time.'));
-      listCard = UI.card(T('আমার ক্লাস', 'My classes'), body + more);
+          ];
+      const HEAD = [T('কোর্স', 'Course'), T('তারিখ', 'Date'), T('সময়', 'Time'), T('লিংক', 'Link'), T('অবস্থা', 'Status'), ''];
+      /* 1) the coming week */
+      const wkEnd = new Date(Date.parse(today + 'T00:00:00Z') + 7 * 86400000).toISOString().slice(0, 10);
+      const week = all.filter(x => x.date >= today && x.date <= wkEnd);
+      const weekCard = UI.card(T('আগামী ৭ দিনের ক্লাস', 'Classes in the next 7 days'), week.length ? UI.tbl(HEAD, week.map(trow))
+        : UI.empty(all.length ? T('আগামী ৭ দিনে কোনো ক্লাস নেই।', 'No classes in the next 7 days.') : T('এখনো কোনো ক্লাস নেই। কোর্সে শুরুর তারিখ, ক্লাসের দিন ও সময় দেওয়া থাকলে ক্লাসগুলো নিজে থেকেই তৈরি হয়।', 'No classes yet. Classes are created on their own once the course has a start date, class days and a time.')));
+      /* 2) the month calendar: click a day to see that day's classes */
+      if (!SCH.calInit) { SCH.calInit = true; PX.S.cal = { y: +today.slice(0, 4), mo: +today.slice(5, 7) - 1 }; }
+      const cal = PX.S.cal, sel = SCH.day || today, byDay = {}; all.forEach(x => { (byDay[x.date] = byDay[x.date] || []).push(x); });
+      const first = new Date(Date.UTC(cal.y, cal.mo, 1)), lead = (first.getUTCDay() + 1) % 7, dim = new Date(Date.UTC(cal.y, cal.mo + 1, 0)).getUTCDate(), cells = [];
+      for (let k = 0; k < lead; k++) cells.push('<div class="cal-c off"></div>');
+      for (let dd = 1; dd <= dim; dd++) {
+        const key = cal.y + '-' + String(cal.mo + 1).padStart(2, '0') + '-' + String(dd).padStart(2, '0'), ds = byDay[key] || [];
+        const hol = (window.CHHOL || []).find(h => h && h.date === key);
+        cells.push(`<button type="button" class="cal-c cal-b ${key === today ? 'today' : ''}${key === sel ? ' sel' : ''}${hol ? ' holiday' : ''}" data-tl="schday" data-d="${key}"${hol ? ` title="${esc(hol.name)}"` : ''}><span class="cal-d">${n(dd)}</span>${hol ? `<span class="cal-e holiday">${esc(hol.name)}</span>` : ''}${ds.slice(0, 3).map(x => `<span class="cal-e ${x.status === 'cancelled' ? 'cancelled' : x.date < today ? 'done' : 'upcoming'}">${x.start_time ? esc(PX.t24to12(x.start_time) || x.start_time) + ' ' : ''}${esc(cname(x.course_id))}</span>`).join('')}${ds.length > 3 ? `<span class="cal-e">+${n(ds.length - 3)}</span>` : ''}</button>`);
+      }
+      const MON = [['জানুয়ারি', 'January'], ['ফেব্রুয়ারি', 'February'], ['মার্চ', 'March'], ['এপ্রিল', 'April'], ['মে', 'May'], ['জুন', 'June'], ['জুলাই', 'July'], ['আগস্ট', 'August'], ['সেপ্টেম্বর', 'September'], ['অক্টোবর', 'October'], ['নভেম্বর', 'November'], ['ডিসেম্বর', 'December']];
+      const grid = `<div class="cal"><div class="cal-h"><button class="btn btn-o btn-sm" data-pa="calp" aria-label="prev">${CH.ic('left')}</button><b>${T(MON[cal.mo][0], MON[cal.mo][1])} ${n(cal.y)}</b><button class="btn btn-o btn-sm" data-pa="caln" aria-label="next">${CH.ic('right')}</button></div>
+        <div class="cal-g">${[0, 1, 2, 3, 4, 5, 6].map(k => `<div class="cal-w">${UI.dayName ? UI.dayName(k) : ''}</div>`).join('')}${cells.join('')}</div></div>`;
+      const dayRows = byDay[sel] || [];
+      listCard = weekCard
+        + UI.card(T('ক্লাস ক্যালেন্ডার', 'Class calendar'), grid + `<p class="soft">${T('যেকোনো দিনে ক্লিক করলে সেদিনের ক্লাস নিচে দেখাবে।', 'Click any day to see that day\'s classes below.')}</p>`)
+        + UI.card(fd(sel) + (sel === today ? ' · ' + T('আজ', 'Today') : ''), dayRows.length ? UI.tbl(HEAD, dayRows.map(trow)) : UI.empty(T('এই দিনে কোনো ক্লাস নেই।', 'No class on this day.')));
     }
     /* One class link per course. The classes themselves come from the course (start date, days, time), so there is
        nothing to schedule: the teacher gives the link once, every class uses it, and it can be changed any time. */
@@ -667,6 +683,7 @@
     if (ed) { profEdit = ed.getAttribute('data-tlped') === '1'; if (PX.refresh) PX.refresh(); return; }
     const b = e.target.closest('[data-tl]'); if (!b) return;
     const a = b.dataset.tl;
+    if (a === 'schday') { SCH.day = b.dataset.d; PX.refresh(); return; }
     if (a === 'retry') { S.data = null; S.err = ''; PX.refresh(); }
     else if (a === 'wd') confirmAct('withdraw', b.dataset.id, b.dataset.ver);
     else if (a === 'del') confirmAct('delete', b.dataset.id, b.dataset.ver);
