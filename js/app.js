@@ -1041,7 +1041,15 @@
       try { const tk = window.CHAUTH && CHAUTH.token ? await CHAUTH.token() : null; if (tk) h.Authorization = 'Bearer ' + tk; } catch (e) {}
       const r = await fetch('/api/forms', { method: 'POST', headers: h, body: JSON.stringify({ type, data, files: files.map(f => ({ key: f.key, name: f.file.name, size: f.file.size })) }) });
       const j = await r.json().catch(() => null);
-      if (!r.ok || !j || !j.ok) return { ok: false, msg: r.status === 400 ? (bn ? 'ফর্মের তথ্য ঠিক নেই। সব ঘর আবার দেখুন।' : 'Some details are not valid. Please check the form.') : fail };
+      if (!r.ok || !j || !j.ok) {
+        const code = j && j.error;
+        const msg = code === 'ALREADY_APPLIED' ? (bn ? 'আপনার একটি আবেদন ইতিমধ্যে জমা আছে। অনুগ্রহ করে অনুমোদনের জন্য অপেক্ষা করুন — অবস্থা টিচার পোর্টালে দেখতে পাবেন।' : 'You already have an application on file. Please wait for the review — you can see its status in the teacher portal.')
+          : code === 'TOO_MANY' ? (bn ? 'অল্প সময়ে অনেকবার পাঠানো হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' : 'That was sent too many times in a short while. Please try again later.')
+          : code === 'BUSY' ? (bn ? 'এখন অনেক অনুরোধ আসছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' : 'Things are busy right now. Please try again in a few minutes.')
+          : code === 'LOGIN_REQUIRED' ? (bn ? 'আবেদন করতে আগে লগইন করুন।' : 'Please log in before applying.')
+          : r.status === 400 ? (bn ? 'ফর্মের তথ্য ঠিক নেই। সব ঘর আবার দেখুন।' : 'Some details are not valid. Please check the form.') : fail;
+        return { ok: false, msg };
+      }
       let upFail = 0;
       for (let i = 0; i < files.length; i++) {
         const u = (j.uploads || []).find(x => x.key === files[i].key && !x._used); if (u) u._used = true;
@@ -1167,6 +1175,7 @@
       const d = await r.json().catch(() => ({}));
       if (!d.ok) throw new Error(d.code === 'NOT_CONFIGURED' ? (lang === 'bn' ? 'অনলাইন পেমেন্ট এখনও সম্পূর্ণ চালু হয়নি। অনুগ্রহ করে একটু পরে আবার চেষ্টা করুন।' : 'Online payment is not fully set up yet. Please try again later.') : d.code === 'ALREADY_ENROLLED' ? (lang === 'bn' ? 'আপনি এই কোর্সে আগে থেকেই এনরোল করা আছেন — একই কোর্স দুবার কেনা যায় না।' : 'You are already enrolled in this course — it cannot be bought twice.') : d.code === 'TIME_CONFLICT' ? (lang === 'bn' ? 'এই কোর্সের ক্লাসের সময় আপনার আগের একটি কোর্সের সাথে মিলে যাচ্ছে — একই সময়ে দুটি কোর্সে এনরোল করা যাবে না।' : (d.error || 'This clashes with a course you are already enrolled in at the same time.')) : d.code === 'PROFILE_INCOMPLETE' ? (lang === 'bn' ? 'কোর্স কেনার আগে প্রোফাইলে আপনার মোবাইল নম্বর যোগ করুন।' : 'Please add your mobile number to your profile before buying a course.') : (d.error || 'Payment could not start'));
       try { localStorage.setItem(PEND, JSON.stringify({ txn: d.txn, cid: c.id, fmt: CO.fmt, pref: CO.pref || '', amount: payNow, ref: CO.ref || '', oid, name: nm, phone: ph, email: em, at: Date.now() })); } catch (e) {}
+      if (d.free) { location.hash = '#eps-return-' + d.txn; return; }   /* a 100% discount: nothing to pay, the enrolment is already recorded */
       location.href = d.redirectUrl;
     } catch (e) { er.textContent = e.message; btn.disabled = false; btn.innerHTML = lbl; }
   }
@@ -1183,7 +1192,7 @@
       const r = await fetch('/api/me?ref=' + encodeURIComponent(code), { headers: { Authorization: 'Bearer ' + tk } });
       const d = await r.json().catch(() => ({}));
       if (d && d.ok && d.valid && d.disc && +d.disc.v > 0) { CO.ref = code; CO.refCfg = { type: d.disc.type === 'fixed' ? 'fixed' : 'pct', v: +d.disc.v }; CO.refErr = false; }
-      else { CO.ref = ''; CO.refCfg = null; CO.refErr = true; }
+      else { CO.ref = ''; CO.refCfg = null; CO.refErr = (d && d.why === 'NOT_NEW') ? 'notnew' : (d && d.why === 'OWN_CODE') ? 'own' : true; }
     } catch (e) { CO.ref = ''; CO.refCfg = null; CO.refErr = true; }
     render(true);
   }
@@ -1208,6 +1217,7 @@
       const d = await r.json().catch(() => ({}));
       if (!d.ok) throw new Error(d.code === 'NOT_CONFIGURED' ? (lang === 'bn' ? 'অনলাইন পেমেন্ট এখনও সম্পূর্ণ চালু হয়নি। অনুগ্রহ করে একটু পরে আবার চেষ্টা করুন।' : 'Online payment is not fully set up yet. Please try again later.') : (d.error || 'Payment could not start'));
       try { localStorage.setItem(PEND, JSON.stringify({ kind: 'bundle', txn: d.txn, bid: b.id, member, amount: k.final, oid, name: nm, phone: ph, email: em, at: Date.now() })); } catch (e) {}
+      if (d.free) { location.hash = '#eps-return-' + d.txn; return; }   /* a 100% discount: nothing to pay, the enrolment is already recorded */
       location.href = d.redirectUrl;
     } catch (e) { er.textContent = e.message; btn.disabled = false; btn.innerHTML = lbl; }
   }
@@ -1221,7 +1231,11 @@
     if (!txn && pend) txn = pend.txn;
     const show = (ic0, ttl, msg, extra) => { box.innerHTML = `<div class="done"><span class="done-i">${ic(ic0)}</span><h3>${ttl}</h3><p>${msg}</p>${extra || ''}<div class="btns"><a class="btn btn-p" href="#courses">${t('nav_courses')}</a> <a class="btn btn-o" href="#home">${t('back_home')}</a></div></div>`;  if (ic0 === 'check') { const tmp = document.createElement('div'); tmp.innerHTML = msg; CHOK(tmp.textContent, { title: ttl, home: '#s-courses', homeLabel: lang === 'bn' ? 'আমার কোর্সে যান' : 'Go to my courses' }); } };
     if (!txn) { show('close', lang === 'bn' ? 'কোনো পেমেন্ট পাওয়া যায়নি' : 'No payment found', ''); return; }
-    let d; try { const r = await fetch('/api/eps/verify?txn=' + encodeURIComponent(txn)); d = await r.json(); } catch (e) { d = { ok: false }; }
+    /* the result page asks about the buyer's own payment, so it must be signed in */
+    let d; try {
+      const h = {}; try { const tk = window.CHAUTH && CHAUTH.token ? await CHAUTH.token() : null; if (tk) h.Authorization = 'Bearer ' + tk; } catch (e2) {}
+      const r = await fetch('/api/eps/verify?txn=' + encodeURIComponent(txn), { headers: h, cache: 'no-store' }); d = await r.json();
+    } catch (e) { d = { ok: false }; }
     if (!d.ok) { show('close', lang === 'bn' ? 'যাচাই করা যায়নি' : 'Could not verify', lang === 'bn' ? 'কিছুক্ষণ পর আবার চেষ্টা করুন বা সাপোর্টে যোগাযোগ করুন। লেনদেন আইডি: ' + txn : 'Try again shortly or contact support. Transaction ID: ' + txn); return; }
     if (d.status === 'SUCCESS') {
       if (pend && pend.txn === txn && pend.kind === 'sub') {
@@ -1284,7 +1298,7 @@
         ${emailFld()}
         <div class="coupon"><label for="refcode">${t('f_ref')}</label>
           <div class="cp-row"><input id="refcode" name="en_ref" type="text" value="${esc(CO.refInput || '')}" placeholder="CHT-XXXXX" autocomplete="off" autocapitalize="characters"><button type="button" class="btn btn-o" data-act="refapply">${t('apply')}</button></div>
-          <small class="${CO.refCfg ? 'okm' : CO.refErr ? 'err' : 'hint'}" role="status">${CO.refCfg ? t('ref_ok') : CO.refErr === 'login' ? t('ref_login') : CO.refErr ? t('ref_bad') : t('ref_hint')}</small></div>
+          <small class="${CO.refCfg ? 'okm' : CO.refErr ? 'err' : 'hint'}" role="status">${CO.refCfg ? t('ref_ok') : CO.refErr === 'login' ? t('ref_login') : CO.refErr === 'notnew' ? (lang === 'bn' ? 'রেফারেল ছাড় শুধু প্রথম কোর্স কেনার সময় পাওয়া যায়।' : 'The referral discount is only for your first course.') : CO.refErr === 'own' ? (lang === 'bn' ? 'নিজের কোড নিজে ব্যবহার করা যায় না।' : 'You cannot use your own code.') : CO.refErr ? t('ref_bad') : t('ref_hint')}</small></div>
         ${wbal > 0 ? `<label class="wallet-opt"><input type="checkbox" data-act="wallet" ${wApp > 0 ? 'checked' : ''}><span>${t('wallet_use')} <b>${money(wbal)}</b>${wAvail < wbal ? ` <small class="mute">${lang === 'bn' ? '(এই কোর্সে সর্বোচ্চ ' + money(wAvail) + ')' : '(up to ' + money(wAvail) + ' here)'}</small>` : ''}</span></label>` : ''}
         <h3 class="fs-t">${t('ck_pay')}</h3>
         ${payBox()}

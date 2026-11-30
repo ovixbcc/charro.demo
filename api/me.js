@@ -45,11 +45,12 @@ module.exports = async (req, res) => {
       catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
     }
     if (req.query && req.query.ref) {
-      try { const v = await REF.validateForBuyer(String(req.query.ref), w.user.id); return res.status(200).json({ ok: true, valid: v.valid, disc: v.disc }); }
+      try { const v = await REF.validateForBuyer(String(req.query.ref), w.user.id); return res.status(200).json({ ok: true, valid: v.valid, disc: v.disc, why: v.why || '' }); }
       catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
     }
     if (req.query && req.query.inbox === 'wallet') {
-      try { const l = await REF.ledgerOf(w.user.id); return res.status(200).json({ ok: true, wallet: l.balance, earned: l.earned, spent: l.spent, paidout: l.paidout }); }
+      try { const l = await REF.ledgerOf(w.user.id), held = await REF.reservedOf(w.user.id).catch(() => 0);
+        return res.status(200).json({ ok: true, wallet: Math.max(0, l.balance - held), balance: l.balance, held, earned: l.earned, spent: l.spent, paidout: l.paidout }); }
       catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
     }
     if (req.query && req.query.sessions != null) {

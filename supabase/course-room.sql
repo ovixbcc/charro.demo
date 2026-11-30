@@ -58,3 +58,9 @@ update storage.buckets
          'application/zip', 'application/x-zip-compressed'
        ]
  where id = 'form-files';
+
+-- 5) The public "media" storage bucket is not used by the website, but any signed-in user could upload files into
+--    it. Taking away the upload and delete rules closes that door; reading stays allowed so nothing already there
+--    breaks. (The site's own private bucket is "form-files" and is unaffected.)
+drop policy if exists "media own upload" on storage.objects;
+drop policy if exists "media own delete" on storage.objects;
