@@ -100,15 +100,17 @@ const deleteOne = async (userId, id, version) => {
 const YT = /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i;
 const myProfile = async userId => {
   const COLS = 'video_url,bio,created_at,institution,dept,year,district,status,subjects,programs,formats,experience_years,ref,files';
+  const COLS2 = COLS + ',institution2';
   /* versions / subjects_other arrive with a later migration: ask for them, and fall back if that SQL is not applied yet */
-  let r = await SB.rest('teacher_applications?user_id=eq.' + userId + '&review_status=eq.approved&select=' + COLS + ',versions,subjects_other&order=created_at.desc&limit=1');
+  let r = await SB.rest('teacher_applications?user_id=eq.' + userId + '&review_status=eq.approved&select=' + COLS2 + ',versions,subjects_other&order=created_at.desc&limit=1');
+  if (r === null) r = await SB.rest('teacher_applications?user_id=eq.' + userId + '&review_status=eq.approved&select=' + COLS + ',versions,subjects_other&order=created_at.desc&limit=1');
   if (r === null) r = await SB.rest('teacher_applications?user_id=eq.' + userId + '&review_status=eq.approved&select=' + COLS + '&order=created_at.desc&limit=1');
   if (r === null) throw fail(503, 'DB_ERROR');
   const a = r[0] || {};
   /* the facts below come from the approved application: shown on the profile page, read-only (changing them would
      undo what the admin actually approved — a teacher asks Support instead). */
   return { video: a.video_url || '', bio: a.bio || '',
-    institution: a.institution || '', dept: a.dept || '', year: a.year || '', district: a.district || '', status: a.status || '',
+    institution: [a.institution, a.institution2].filter(Boolean).join(' · '), dept: a.dept || '', year: a.year || '', district: a.district || '', status: a.status || '',
     subjects: Array.isArray(a.subjects) ? a.subjects : [], programs: Array.isArray(a.programs) ? a.programs : [], formats: Array.isArray(a.formats) ? a.formats : [], versions: Array.isArray(a.versions) ? a.versions : [], subjectsOther: a.subjects_other || '',
     experience: a.experience_years == null ? null : Number(a.experience_years), ref: a.ref || '', appliedAt: a.created_at || '',
     /* which documents are on file (type, name, size) - never the storage path */

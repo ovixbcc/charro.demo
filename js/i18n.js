@@ -250,6 +250,9 @@ add('tp_teach', 'শিক্ষকতার অভিজ্ঞতা', 'Teachin
 add('tp_special', 'যে বিষয়ে দক্ষ', 'Specialities');
 add('tp_interest', 'আগ্রহের বিষয়', 'Interests');
 add('tp_hobby', 'শখ', 'Hobbies');
+add('f_inst2', 'দ্বিতীয় প্রতিষ্ঠান (ঐচ্ছিক)', 'Second organisation (optional)');
+add('f_inst_ph', 'যেমন: ঢাকা বিশ্ববিদ্যালয়', 'e.g. Dhaka University');
+add('f_inst2_ph', 'যেমন: নটর ডেম কলেজ', 'e.g. Notre Dame College');
 add('batches', 'ব্যাচ', 'Batches');
 add('upcoming', 'শুরু হবে', 'Starts');
 add('t_courses', 'এই টিচারের কোর্স', 'Courses by this teacher');

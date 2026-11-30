@@ -184,7 +184,7 @@
       <div class="cc-body">
         <div class="tags">${fmtTag(c)}${kindTag(c)}${mediumTag(c)}<span class="tag">${esc(subName(c))}</span></div>
         <h3 class="cc-title"><a href="#course-${c.id}">${esc(L(c.title))}</a></h3>
-        <a class="cc-teacher" href="#teacher-${tc.id}">${avatar(tc, 30)}<span><b>${esc(L(tc.n))}</b><small>${esc(L(tc.feat || tc.inst))}</small></span></a>
+        <a class="cc-teacher" href="#teacher-${tc.id}">${avatar(tc, 30)}<span><b>${esc(L(tc.n))}</b><small>${esc(instOf(tc))}</small></span></a>
         <ul class="meta">
           <li>${ic('calendar')}${num(c.cpw)} ${t('cls_week')}</li>
           <li>${ic('clock')}${num(c.weeks)} ${t('weeks')}</li>
@@ -204,7 +204,7 @@
     const cs = liveCourses().filter(c => c.teacher === tc.id);
     return `<article class="tcard">
       <a href="#teacher-${tc.id}" class="tc-head">${avatar(tc, 64)}
-        <span><h3>${esc(L(tc.n))}</h3><small>${esc(L(tc.inst))}</small></span></a>
+        <span><h3>${esc(L(tc.n))}</h3><small>${esc(instOf(tc))}</small></span></a>
       <p class="tc-dept">${esc(L(tc.dept))} · ${esc(L(tc.yr))}</p>
       <div class="tags">${tc.subs.map(s => `<span class="tag">${esc(L(byId(SUBJECTS, s)))}</span>`).join('')}</div>
       <ul class="meta">
@@ -710,7 +710,7 @@
       <ul class="meta meta-w"><li>${ic('calendar')}${t('starts')}: ${fdate(c.start)}</li><li>${ic('clock')}${num(c.weeks)} ${t('weeks')} · ${num(c.cpw)} ${t('cls_week')}</li><li>${ic('users')}${num(c.enrolled)} ${t('enrolled')}</li><li>${rate(c.rating)}<span>(${num(c.reviews)})</span></li></ul>
       <div class="cd-hero">
         <div class="cd-hero-v">${(c.video && ytId(c.video)) || c.thumb ? player(c.video, c.thumb, L(c.title)) : `<div class="video"><span class="vplay">${ic('play')}</span><div><b>${t('intro_video')}</b><small>${t('video_note')}</small></div></div>`}</div>
-        <div class="cd-hero-t"><a class="thl" href="#teacher-${tc.id}">${avatar(tc, 64)}<span><b>${esc(L(tc.n))}</b><small>${esc(L(tc.inst))} · ${esc(L(tc.dept))}</small><span class="meta"><span>${rate(tc.rating)}</span><span>${ic('users')}${num(tc.stu)} ${t('students')}</span><span>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</span></span></span></a>
+        <div class="cd-hero-t"><a class="thl" href="#teacher-${tc.id}">${avatar(tc, 64)}<span><b>${esc(L(tc.n))}</b><small>${esc(instOf(tc))}${L(tc.dept) ? ' · ' + esc(L(tc.dept)) : ''}</small><span class="meta"><span>${rate(tc.rating)}</span><span>${ic('users')}${num(tc.stu)} ${t('students')}</span><span>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</span></span></span></a>
           <p>${esc(L(tc.bio))}</p><div class="vbadges">${verBadges(tc)}</div>${window.PXB ? PXB.strip(tc) : ''}
           <a class="btn btn-o btn-sm" href="#teacher-${tc.id}">${t('view_profile')}${ic('arrow')}</a></div>
       </div>
@@ -826,7 +826,7 @@
       <div class="tp-av">${avatar(tc, 176)}</div>
       <div><nav class="crumbs"><a href="#home">${t('nav_home')}</a><span>/</span><a href="#teachers">${t('nav_teachers')}</a></nav>
         <h1>${esc(L(tc.n))}</h1>
-        <p class="tp-inst">${esc(L(tc.inst))} · ${esc(L(tc.dept))} · ${esc(L(tc.yr))}</p>
+        <p class="tp-inst">${esc([instOf(tc), L(tc.dept), L(tc.yr)].filter(Boolean).join(' · '))}</p>
         ${tc.web && tc.web.tagline ? `<p class="tp-tag">${esc(tc.web.tagline)}</p>` : ''}
         ${tc.feat ? `<span class="featinst">${ic('check')}${t('featured_inst')}: <b>${esc(L(tc.feat))}</b></span>` : ''}
         <ul class="meta meta-w"><li>${rate(tc.rating)}</li><li>${ic('users')}${num(tc.stu)} ${t('students')}</li><li>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</li><li>${ic('book')}${num(cs.length)} ${t('courses_n')}</li></ul>
@@ -847,6 +847,9 @@
         <ul class="facts"><li><small>${t('feat_pending')}</small></li></ul></div></aside>
     </div>`;
   }
+
+  /* where a teacher studies or works: both organisations on one line */
+  const instOf = tc => [L(tc.feat) || L(tc.inst), L(tc.inst2)].filter(Boolean).join(' · ');
 
   /* ---------- a teacher's public profile blocks ----------
      Everything the teacher writes about themselves in their portal. A block is drawn only when it has something
@@ -930,12 +933,14 @@
   }
 
   /* বর্তমান প্রতিষ্ঠান: UGC তালিকার সব বিশ্ববিদ্যালয়ের ড্রপডাউন */
+  /* A teacher writes where they study or work, rather than picking from a list — the list could never hold every
+     school, college and company. Two boxes: the first is required, the second is there for anyone who belongs to
+     two places. Both are shown next to their name on the site. */
   function instFld() {
-    const og = (lb, l) => `<optgroup label="${lb}">${l.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('')}</optgroup>`;
-    return `<div class="fld half"><label for="institution">${t('f_inst')}<b class="rq" aria-hidden="true"> *</b></label>
-      <select id="institution" name="institution" required aria-required="true" aria-describedby="e-institution"><option value="">${t('choose')}</option>${og(lang === 'bn' ? 'সরকারি বিশ্ববিদ্যালয়' : 'Public universities', UNIVERSITIES.public)}${og(lang === 'bn' ? 'বেসরকারি বিশ্ববিদ্যালয়' : 'Private universities', UNIVERSITIES.private)}${og(lang === 'bn' ? 'আন্তর্জাতিক' : 'International', UNIVERSITIES.intl)}<option value="other">${t('other')}</option></select>
-      <small class="err" id="e-institution" role="alert"></small></div>`;
+    return fld({ name: 'institution', label: t('f_inst'), req: true, half: true, ph: t('f_inst_ph') })
+      + fld({ name: 'institution2', label: t('f_inst2'), half: true, ph: t('f_inst2_ph') });
   }
+
   function areaFld(o) {
     return `<div class="fld"><label for="${o.name}">${o.label}${o.req ? '<b class="rq" aria-hidden="true"> *</b>' : ''}</label>
       <textarea id="${o.name}" name="${o.name}" rows="${o.rows || 4}" ${o.req ? 'required' : ''} placeholder="${esc(o.ph || '')}" aria-describedby="e-${o.name}"></textarea>
@@ -1341,7 +1346,7 @@
       </form>` : buyGate()}
       <aside class="checkout"><h3>${t('ck_summary')}</h3>
         <div class="cc-top ck-thumb" style="--cc:${progColor(c.program)}">${ckImg(c)}<span class="cc-shade"></span><span class="cc-code">${esc(byId(PROGRAMS, c.program).code)}</span><span class="cc-emb">${subjArt(c.subject)}</span></div>
-        <div class="ck-c" style="--cc:${progColor(c.program)}"><span><b>${esc(L(c.title))}</b><small>${avatar(tc, 20)} ${esc(L(tc.n))}${L(tc.feat || tc.inst) ? ' · ' + esc(L(tc.feat || tc.inst)) : ''}</small></span></div>
+        <div class="ck-c" style="--cc:${progColor(c.program)}"><span><b>${esc(L(c.title))}</b><small>${avatar(tc, 20)} ${esc(L(tc.n))}${instOf(tc) ? ' · ' + esc(instOf(tc)) : ''}</small></span></div>
         <ul class="ck-l"><li><span>${t('co_fmt')}</span><b>${esc(ctName(CO.fmt))}</b></li><li><span>${t('co_plan')}</span><b>${planLabel(k.opt)}</b></li><li><span>${t('starts')}</span><b>${fdate(c.start)}</b></li>${CO.fmt === 'one' ? `<li><span>${t('pref_time')}</span><b>${esc(CO.pref || t('pref_none'))}</b></li>` : `<li><span>${t('batch_l')}</span><b>${t('batch_v')}</b></li>`}</ul>
         <dl class="sum"><div><dt>${t('sum_price')}</dt><dd>${money(k.disc)}</dd></div>${k.cut ? `<div class="ok"><dt>${t('sum_cp')}</dt><dd>− ${money(k.cut)}</dd></div>` : ''}<div class="tot"><dt>${t('sum_total')}</dt><dd>${money(k.total)}</dd></div>${rc ? `<div class="ok"><dt>${t('sum_ref')}</dt><dd>− ${money(rc)}</dd></div>` : ''}${wApp ? `<div class="ok"><dt>${t('sum_wallet')}</dt><dd>− ${money(wApp)}</dd></div>` : ''}<div class="now"><dt>${k.one ? t('sum_now') : t('sum_first')}</dt><dd>${money(payNow)}</dd></div></dl>
         <a class="btn btn-o btn-block" href="#course-${c.id}">${t('ck_change')}</a>

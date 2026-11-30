@@ -79,3 +79,8 @@ begin
   end if;
 end $$;
 create index if not exists session_reviews_status_idx on public.session_reviews (review_status, created_at desc);
+
+-- 7) A teacher may name a SECOND organisation (both are shown next to their name on the site). The first one is
+--    the existing "institution" column; this is the optional second one.
+alter table public.teacher_applications
+  add column if not exists institution2 text;

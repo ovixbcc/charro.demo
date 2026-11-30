@@ -45,14 +45,18 @@ const publicTeachers = async (ids, courses) => {
   const want = [...new Set(ids.filter(x => UUID.test(x || '')))], out = {};
   if (!want.length) return out;
   const list = want.join(',');
-  const [pr, ap, web] = await Promise.all([
+  let [pr, ap, web] = await Promise.all([
     SB.rest('profiles?id=in.(' + list + ')&select=id,full_name'),
-    SB.rest('teacher_applications?user_id=in.(' + list + ')&review_status=eq.approved&select=user_id,institution,dept,year,subjects,experience_years,bio,video_url,files,created_at&order=created_at.desc'),
+    SB.rest('teacher_applications?user_id=in.(' + list + ')&review_status=eq.approved&select=user_id,institution,institution2,dept,year,subjects,experience_years,bio,video_url,files,created_at&order=created_at.desc'),
     /* what each teacher writes about themselves in their portal (qualifications, experience, interests…) */
     SB.rest('admin_records?collection=eq.teacher_web&deleted_at=is.null&id=in.(' + list + ')&select=id,data'),
   ]);
   const webOf = {}; (Array.isArray(web) ? web : []).forEach(x => { webOf[x.id] = x.data || {}; });
-  if (pr === null || ap === null) throw fail(503, 'DB_ERROR', 'The catalog could not be read');
+  if (pr === null) throw fail(503, 'DB_ERROR', 'The catalog could not be read');
+  if (ap === null) {   /* the institution2 column is not there yet: read the applications without it */
+    ap = await SB.rest('teacher_applications?user_id=in.(' + list + ')&review_status=eq.approved&select=user_id,institution,dept,year,subjects,experience_years,bio,video_url,files,created_at&order=created_at.desc');
+    if (ap === null) throw fail(503, 'DB_ERROR', 'The catalog could not be read');
+  }
   const two = s => { const v = String(s == null ? '' : s).slice(0, 2000); return { bn: v, en: v }; };
   /* the teacher's own profile entries, cleaned down to what the public page shows */
   const wtxt = (v, n) => String(v == null ? '' : v).slice(0, n);
@@ -67,7 +71,7 @@ const publicTeachers = async (ids, courses) => {
     const a = ap.find(x => x.user_id === p.id) || {}, mine = courses.filter(c => c.teacher === p.id);
     const stu = mine.reduce((s, c) => s + (+c.enrolled || 0), 0), rev = mine.reduce((s, c) => s + (+c.reviews || 0), 0);
     out[p.id] = {
-      id: p.id, n: two(p.full_name || 'Teacher'), inst: two(a.institution), dept: two(a.dept), yr: two(a.year),
+      id: p.id, n: two(p.full_name || 'Teacher'), inst: two(a.institution), inst2: two(a.institution2), dept: two(a.dept), yr: two(a.year),
       subs: Array.isArray(a.subjects) ? a.subjects.slice(0, 10) : [], exp: +a.experience_years || 0, bio: two(a.bio),
       rating: rev ? Math.round(mine.reduce((s, c) => s + (+c.rating || 0) * (+c.reviews || 0), 0) / rev * 10) / 10 : 0, stu,
       badges: { id: true, pay: true, doc: true }, color: '#8C52FF', video: ytOk(a.video_url),

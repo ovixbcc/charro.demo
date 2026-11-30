@@ -74,7 +74,7 @@ module.exports = async (req, res) => {
     if (!u) return bad(res, 401, 'LOGIN_REQUIRED');
     ref = code('CHT-T-');
     const exp = d.experience_years === '' || d.experience_years == null ? null : Number(d.experience_years);
-    row = { ref, full_name: str(d.fullName, 120), phone: str(d.phone, 20), email: str(u.email || '', 160), district: str(d.district, 60), institution: str(d.institution, 160), dept: str(d.dept, 120), status: str(d.status, 20), year: str(d.year, 40),
+    row = { ref, full_name: str(d.fullName, 120), phone: str(d.phone, 20), email: str(u.email || '', 160), district: str(d.district, 60), institution: str(d.institution, 160), institution2: str(d.institution2, 160), dept: str(d.dept, 120), status: str(d.status, 20), year: str(d.year, 40),
       subjects: list(d.subjects, 40, 30), programs: list(d.programs, 40, 30), formats: list(d.formats, 40, 10), versions: list(d.versions, 20, 5), subjects_other: str(d.subjectsOther, 200),
       experience_years: exp != null && isFinite(exp) && exp >= 0 && exp <= 60 ? exp : null,
       video_url: str(d.video, 300), bio: str(d.bio, 3000), referral: str(d.referral, 40), user_id: uid };
@@ -112,7 +112,7 @@ module.exports = async (req, res) => {
   /* versions / subjects_other need the newer columns; if that SQL has not been applied yet, save the application
      without them rather than losing it. */
   if (ok !== true && type === 'teacher') {
-    const r2 = Object.assign({}, row); delete r2.versions; delete r2.subjects_other;
+    const r2 = Object.assign({}, row); delete r2.versions; delete r2.subjects_other; delete r2.institution2;
     ok = await SB.insertRow(table, r2);
   }
   /* same for the contact form's e-mail column: never lose a message because the column is not there yet */
