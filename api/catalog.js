@@ -6,7 +6,14 @@ const SB = require('./_sb');
 const K = require('../server/catalog');
 module.exports = async (req, res) => {
   if (req.method !== 'GET') { res.setHeader('Cache-Control', 'no-store'); return res.status(405).json({ ok: false, code: 'METHOD' }); }
-  if (!SB.on()) { res.setHeader('Cache-Control', 'no-store'); return res.status(200).json({ ok: true, courses: [], teachers: [], bundles: [], programs: [], ctypes: [], subjects: [], coupons: [], mine: { courses: [], teachers: [] } }); }
+  if (!SB.on()) { res.setHeader('Cache-Control', 'no-store'); return res.status(200).json({ ok: true, courses: [], teachers: [], bundles: [], programs: [], ctypes: [], subjects: [], mine: { courses: [], teachers: [] } }); }
+  /* check one typed coupon code against one course or bundle (no list of codes is ever sent to the browser) */
+  const q = req.query || {};
+  if (q.coupon != null) {
+    res.setHeader('Cache-Control', 'no-store');
+    try { return res.status(200).json(Object.assign({ ok: true }, await K.couponCheck(q.coupon, String(q.cid || ''), String(q.bid || '')))); }
+    catch (e) { return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
+  }
   try {
     const v = await K.publicView();
     let mine = { courses: [], teachers: [] }, user = null;
@@ -18,7 +25,7 @@ module.exports = async (req, res) => {
     }
     /* the public part may be cached for a minute; anything for a logged-in student never is */
     res.setHeader('Cache-Control', user ? 'private, no-store' : 'public, s-maxage=60, stale-while-revalidate=300');
-    res.status(200).json({ ok: true, courses: v.courses, teachers: v.teachers, bundles: v.bundles, programs: v.programs, ctypes: v.ctypes, subjects: v.subjects || [], coupons: v.coupons || [], mine });
+    res.status(200).json({ ok: true, courses: v.courses, teachers: v.teachers, bundles: v.bundles, programs: v.programs, ctypes: v.ctypes, subjects: v.subjects || [], mine });
   } catch (e) {
     res.setHeader('Cache-Control', 'no-store');
     res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' });

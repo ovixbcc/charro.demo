@@ -101,7 +101,22 @@ const C = {
   announcements: { read: CONTENT_R, write: DEV, canDelete: true, shape: obj({ id, title: str(200, 1), body: str(2000, 1), aud: one(['all', 'student', 'teacher']), active: bool, date }) },
   featured: { read: CONTENT_R, write: DEV, canDelete: false, shape: obj({ id: one(['home']), courses: arr(id, 0, 200) }) },
   reviews: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, by: one(['a', 's']), name: two(120), from: two(160), course: str(80), teacher: id, rating: int(1, 5), text: two(3000), date, photo: opt(image) }) },
-  blog_posts: { read: CONTENT_R, write: DEV, canDelete: true, shape: obj({ id, by: one(['a', 's', 't']), author: str(120), status: one(['pending', 'published', 'rejected', 'draft', 'withdrawn']), date, title: str(140, 1), topic: str(200, 1), cat: id, cover: opt(image), note: opt(str(1000)), postId: opt(str(80)), blocks: arr(block, 0, 30) }) },
+  /* A teacher's own public profile: what the website shows about them beyond the application. The teacher edits
+     this freely from their portal (server/teacher.js), unlike the KYC facts, which come from the approved
+     application and can never be changed from the browser. id = the teacher's account id. */
+  teacher_web: { read: CONTENT_R, write: ACADEMIC, canDelete: false, shape: obj({
+    id,
+    tagline: opt(str(160)),
+    edu: opt(arr(obj({ t: str(160, 1), o: opt(str(160)), y: opt(str(60)), d: opt(str(400)) }), 0, 20)),
+    work: opt(arr(obj({ t: str(160, 1), o: opt(str(160)), y: opt(str(60)), d: opt(str(400)) }), 0, 20)),
+    teach: opt(arr(obj({ t: str(160, 1), o: opt(str(160)), y: opt(str(60)), d: opt(str(400)) }), 0, 20)),
+    certs: opt(arr(obj({ t: str(160, 1), o: opt(str(160)), y: opt(str(60)) }), 0, 30)),
+    co: opt(arr(str(160, 1), 0, 30)),
+    interests: opt(arr(str(80, 1), 0, 30)),
+    hobbies: opt(arr(str(80, 1), 0, 30)),
+    special: opt(arr(str(120, 1), 0, 30)),
+  }) },
+  blog_posts: { read: CONTENT_R, write: DEV, canDelete: true, shape: obj({ id, by: one(['a', 's', 't']), uid: opt(id), author: str(120), status: one(['pending', 'published', 'rejected', 'draft', 'withdrawn']), date, title: str(140, 1), topic: str(200, 1), cat: id, cover: opt(image), note: opt(str(1000)), postId: opt(str(80)), blocks: arr(block, 0, 30) }) },
   site: { read: DEV, write: DEV, canDelete: false, shape: sitePart },
   policies: { read: DEV, write: DEV, canDelete: true, shape: orRemoved({ id, title: str(200, 1), body: str(20000, 1), aud: arr(one(['student', 'teacher']), 1, 2), date }) },
   badges: { read: DEV, write: DEV, canDelete: true, shape: orRemoved({ id, aud: one(['student', 'teacher']), name: str(60, 1), desc: str(200), metric: one(['courses', 'quizzes', 'reviews', 'blogs', 'students', 'rating', 'exp']), target: num(0.1, 1e9), color, icon: one(['star', 'trophy', 'book', 'heart', 'bolt', 'crown']), img: image, on: bool }) },
@@ -130,7 +145,7 @@ const C = {
   /* a payout request a teacher submits; an admin approves (records a payout + marks it paid, with a reference) or rejects it */
   payout_requests: { read: MONEY, write: MONEY, canDelete: true, shape: obj({ id, tid: id, name: str(200), amount: int(1, 1e7), note: str(500), status: one(['pending', 'approved', 'rejected', 'paid']), ref: str(120), date, decidedAt: str(40) }) },
   /* a course notice a teacher publishes for one of their courses; enrolled students see it on that course */
-  course_notices: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, cid: id, tid: id, title: str(200, 1), body: str(5000, 1), date }) },
+  course_notices: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, cid: id, tid: id, title: str(200, 1), body: str(5000, 1), date, file: opt(obj({ name: str(120, 1), size: int(0, 5242880), path: str(200, 1) })) }) },
   /* a blocked day (government holiday etc.): one row per day. No class happens or can be scheduled on these dates. */
   holidays: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, name: str(160, 1), date }) },
   /* a two-way support ticket a teacher opens from their portal; admins (support) see it, reply and set status */

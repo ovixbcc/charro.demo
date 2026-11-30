@@ -24,7 +24,8 @@
   const LIVE = Object.keys(CAN);
 
   const S = { students: { q: '', page: 1, size: 20, data: null, loading: false, err: '', open: {} }, teachers: { page: 1, size: 20, data: null, loading: false, err: '', open: {} },
-    payments: { status: 'all', page: 1, size: 20, data: null, loading: false, err: '' }, summary: { data: null, loading: false, err: '' } };
+    payments: { status: 'all', page: 1, size: 20, data: null, loading: false, err: '' }, summary: { data: null, loading: false, err: '' },
+    crev: { status: 'pending', data: null, loading: false, err: '', needsSql: false } };
   const reset = k => { S[k].data = null; S[k].err = ''; };
 
   const api = async (path, body) => {
@@ -160,11 +161,43 @@
   };
 
   const payTbl = os => `<div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('তারিখ', 'Date')}</th><th>${T('ক্রেতা', 'Buyer')}</th><th>${T('কোর্স / পণ্য', 'Course / item')}</th><th>${T('পরিমাণ', 'Amount')}</th><th>${T('অবস্থা', 'Status')}</th><th>${T('ধরন', 'Mode')}</th></tr></thead><tbody>${os.map(o => `<tr><td>${dt(o.at)}</td><td><b>${esc(o.name || '—')}</b><small class="adm-sm">${esc([o.phone, o.email].filter(Boolean).join(' · '))}</small></td><td>${esc(o.product || '—')}<small class="adm-sm">${esc(o.txn || o.orderId || '')}</small></td><td>${money(o.amount)}</td><td>${stChip(o.status)}</td><td>${modeChip(o.sandbox)}</td></tr>`).join('')}</tbody></table></div>`;
+  /* ---------- class reviews waiting for approval ----------
+     A student's review of a class is shown nowhere public until an admin approves it here; once approved it
+     appears on the teacher's profile, on the course page and in the home-page carousel. */
+  const loadCrev = async () => {
+    const s0 = S.crev; if (s0.loading) return; s0.loading = true; s0.err = '';
+    const r = await api('/api/admin/sessions?view=reviews&status=' + s0.status);
+    s0.loading = false;
+    if (r.status === 200 && r.j && r.j.ok) { s0.data = r.j.rows || []; s0.needsSql = !!r.j.needsSql; } else { s0.data = null; s0.err = errOf(r.status); }
+    if (/^#a-reviews/.test(location.hash) && PX.refresh) PX.refresh();
+  };
+  const stars = k => '★★★★★'.slice(0, Math.max(0, Math.min(5, +k || 0))) + '☆☆☆☆☆'.slice(0, 5 - Math.max(0, Math.min(5, +k || 0)));
+  const classReviewsCard = () => {
+    const s0 = S.crev, title = T('ক্লাস রিভিউ (স্টুডেন্টদের দেওয়া)', 'Class reviews from students');
+    if (!s0.data && !s0.err && !s0.loading) setTimeout(loadCrev, 0);
+    const tabs = `<div class="ptabs" role="tablist">${[['pending', T('অপেক্ষমাণ', 'Pending')], ['approved', T('অনুমোদিত', 'Approved')], ['rejected', T('বাতিল', 'Rejected')]].map(x => `<button type="button" role="tab" aria-selected="${s0.status === x[0]}" data-ad="crevtab" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
+    let inner;
+    if (s0.err) inner = `<div class="alert bad"><div><p>${T('লোড করা যায়নি।', 'Could not load.')} <button class="btn btn-o btn-sm" type="button" data-ad="crevretry">${T('আবার চেষ্টা', 'Retry')}</button></p></div></div>`;
+    else if (!s0.data) inner = `<p class="soft">${T('লোড হচ্ছে…', 'Loading…')}</p>`;
+    else if (s0.needsSql) inner = `<div class="alert warn"><div><b>${T('ডাটাবেস আপডেট বাকি', 'Database update pending')}</b><p>${T('রিভিউ অনুমোদনের ঘরটি এখনো ডাটাবেসে যোগ করা হয়নি, তাই এখানে কিছু দেখাচ্ছে না। course-room.sql ফাইলটি চালালে কাজ করবে।', 'The approval column has not been added to the database yet, so nothing shows here. Running course-room.sql fixes it.')}</p></div></div>`;
+    else if (!s0.data.length) inner = `<p class="pempty">${s0.status === 'pending' ? T('অনুমোদনের অপেক্ষায় কোনো রিভিউ নেই।', 'No reviews are waiting for approval.') : T('এখানে কিছু নেই।', 'Nothing here.')}</p>`;
+    else inner = `<div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('তারিখ', 'Date')}</th><th>${T('স্টুডেন্ট', 'Student')}</th><th>${T('কোর্স ও টিচার', 'Course & teacher')}</th><th>${T('রেটিং', 'Rating')}</th><th>${T('রিভিউ', 'Review')}</th><th></th></tr></thead><tbody>`
+      + s0.data.map(x => `<tr><td>${dd(x.at)}</td><td><b class="nm">${esc(x.student || '—')}</b></td><td>${esc(x.course || '—')}${x.teacher ? `<br><small class="soft">${esc(x.teacher)}</small>` : ''}</td><td title="${num(x.rating)}">${stars(x.rating)}</td><td>${esc(x.text || '')}</td>`
+        + `<td>${s0.status !== 'approved' ? `<button class="btn btn-p btn-sm" type="button" data-ad="crevok" data-id="${esc(x.id)}">${T('অনুমোদন', 'Approve')}</button> ` : ''}`
+        + `${s0.status !== 'rejected' ? `<button class="btn btn-o btn-sm danger" type="button" data-ad="crevno" data-id="${esc(x.id)}">${T('বাতিল', 'Reject')}</button>` : ''}`
+        + `${s0.status !== 'pending' ? ` <button class="btn btn-o btn-sm" type="button" data-ad="crevwait" data-id="${esc(x.id)}">${T('অপেক্ষায় রাখুন', 'Back to pending')}</button>` : ''}</td></tr>`).join('')
+      + '</tbody></table></div>';
+    return PX.ui.card(title, `<p class="soft">${T('অনুমোদন দিলে রিভিউটি টিচারের প্রোফাইল, কোর্স পেজ ও হোম পেজে দেখাবে। অনুমোদন না দিলে কোথাও দেখাবে না।', 'Once approved, a review shows on the teacher\'s profile, the course page and the home page. Until then it is shown nowhere.')}</p>` + tabs + inner);
+  };
+
   const paymentsView = () => {
     const s = S.payments;
     const tabs = `<div class="ptabs" role="tablist">${[['all', T('সব', 'All')], ['paid', T('সফল', 'Paid')], ['pending', T('অপেক্ষমাণ', 'Pending')], ['failed', T('ব্যর্থ / বাতিল', 'Failed / cancelled')]].map(x => `<button type="button" role="tab" aria-selected="${s.status === x[0]}" data-ad="filter" data-k="payments" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
     const r = need('payments'); if (r.html) return tabs + r.html; const d = r.d;
-    return tabs + `<div class="adm-bar"><span class="adm-count">${T('মোট অর্ডার', 'Orders')}: <b>${num(d.total)}</b></span></div>` + (d.orders.length ? `<div class="card">${payTbl(d.orders)}${pager('payments', d)}</div>` : msg(T('কোনো অর্ডার নেই', 'No orders'), ''));
+    /* a payment the student made but never came back from stays "Pending": this asks the gateway again and
+       settles the ones that really went through, so they get the course they paid for */
+    const recheck = `<button class="btn btn-o btn-sm" type="button" data-ad="repend">${T('অপেক্ষমাণ পেমেন্ট আবার যাচাই করুন', 'Re-check pending payments')}</button>`;
+    return tabs + `<div class="adm-bar"><span class="adm-count">${T('মোট অর্ডার', 'Orders')}: <b>${num(d.total)}</b></span>${recheck}</div>` + (d.orders.length ? `<div class="card">${payTbl(d.orders)}${pager('payments', d)}</div>` : msg(T('কোনো অর্ডার নেই', 'No orders'), ''));
   };
 
   const homeView = () => {
@@ -226,7 +259,7 @@
     if (!A.level) body = msg(T('অ্যাডমিন স্তর ঠিক করা হয়নি', 'No admin level set'), T('মালিককে আপনার স্তর ঠিক করতে বলুন।', 'Ask the owner to set your level.'));
     else if (LIVE.includes(sec) && synced) body = !can(sec) ? NOACCESS() : SY.render(sec, () => (sec === 'students' ? studentsView() : paymentsView() + PX.adminReal.manualCard()));   /* real list plus what the admin saves about it */
     else if (LIVE.includes(sec)) body = !can(sec) ? NOACCESS() : sec === 'home' ? homeView() : sec === 'applications' ? applicationsView() : (sec === 'analytics' || sec === 'classes') ? liveBody(sec, arg) : profileView(lv);
-    else if (synced) body = !cur || !SY.allowed(sec) ? NOACCESS() : SY.render(sec, () => { const t = document.createElement('template'); t.innerHTML = fullView('a', sec, arg); return t.content.querySelector('.pt-body').innerHTML; });
+    else if (synced) body = !cur || !SY.allowed(sec) ? NOACCESS() : (sec === 'reviews' ? classReviewsCard() : '') + SY.render(sec, () => { const t = document.createElement('template'); t.innerHTML = fullView('a', sec, arg); return t.content.querySelector('.pt-body').innerHTML; });
     else body = !cur ? NOACCESS() : offView(sec, arg);
     const title = cur ? String(cur.l) : sec === 'profile' ? T('আমার প্রোফাইল', 'My profile') : T('অ্যাডমিন প্যানেল', 'Admin panel');
     PX.S.sec = sec; PX.S.title = title;
@@ -263,6 +296,28 @@
     else if (a === 'page') { const p = parseInt(b.dataset.p, 10); if (p >= 1) { s.page = p; s.data = null; s.open = {}; PX.refresh(); window.scrollTo(0, 0); } }
     else if (a === 'filter') { if (!s.loading) { s.status = b.dataset.v; s.page = 1; reset(k); PX.refresh(); } }
     else if (a === 'toggle') { s.open[b.dataset.id] = !s.open[b.dataset.id]; PX.refresh(); }
+    else if (a === 'repend') {
+      b.disabled = true; const t0 = b.textContent; b.textContent = T('যাচাই চলছে…', 'Checking…');
+      const r = await api('/api/admin/orders', { op: 'recheck' });
+      b.disabled = false; b.textContent = t0;
+      if (r.status === 200 && r.j && r.j.ok) {
+        const j = r.j;
+        A.notify(!j.checked ? T('যাচাই করার মতো অপেক্ষমাণ পেমেন্ট নেই।', 'There is no pending payment to check.')
+          : T(num(j.checked) + 'টি যাচাই হয়েছে — ' + num(j.paid) + 'টি সফল, ' + num(j.failed) + 'টি ব্যর্থ/বাতিল।', j.checked + ' checked — ' + j.paid + ' paid, ' + j.failed + ' failed/cancelled.')
+          + (j.mismatched ? ' ' + T(num(j.mismatched) + 'টির টাকার অঙ্ক মেলেনি — দেখে নিন।', j.mismatched + ' had a mismatched amount — please check.') : ''), !!j.mismatched);
+        S.payments.data = null; S.summary.data = null; PX.refresh();
+      } else A.notify(r.status === 403 ? T('এই কাজের অনুমতি নেই।', 'You are not allowed to do this.') : T('যাচাই করা যায়নি। আবার চেষ্টা করুন।', 'Could not check. Please try again.'), true);
+    }
+    else if (a === 'crevtab') { S.crev.status = b.dataset.v; S.crev.data = null; S.crev.err = ''; PX.refresh(); }
+    else if (a === 'crevretry') { S.crev.data = null; S.crev.err = ''; PX.refresh(); }
+    else if (a === 'crevok' || a === 'crevno' || a === 'crevwait') {
+      b.disabled = true;
+      const decision = a === 'crevok' ? 'approved' : a === 'crevno' ? 'rejected' : 'pending';
+      const r = await api('/api/admin/sessions', { op: 'reviewdecide', id: b.dataset.id, decision });
+      b.disabled = false;
+      if (r.status === 200 && r.j && r.j.ok) { S.crev.data = null; A.notify(decision === 'approved' ? T('রিভিউটি অনুমোদিত হয়েছে — এখন সাইটে দেখাবে।', 'Review approved — it now shows on the site.') : decision === 'rejected' ? T('রিভিউটি বাতিল করা হয়েছে।', 'Review rejected.') : T('আবার অপেক্ষমাণ করা হলো।', 'Moved back to pending.'), false); PX.refresh(); }
+      else A.notify(r.status === 403 ? T('এই কাজের অনুমতি নেই।', 'You are not allowed to do this.') : T('করা যায়নি। আবার চেষ্টা করুন।', 'Could not do this. Please try again.'), true);
+    }
     else if (a === 'stuview') { stuProfile(b.dataset.id); }
     else if (a === 'ask') askDecision(b.dataset.id, b.dataset.d);
     else if (a === 'decide') decide(b, b.dataset.id, b.dataset.d);

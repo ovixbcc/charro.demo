@@ -45,22 +45,37 @@ const publicTeachers = async (ids, courses) => {
   const want = [...new Set(ids.filter(x => UUID.test(x || '')))], out = {};
   if (!want.length) return out;
   const list = want.join(',');
-  const [pr, ap] = await Promise.all([
+  let [pr, ap, web] = await Promise.all([
     SB.rest('profiles?id=in.(' + list + ')&select=id,full_name'),
-    SB.rest('teacher_applications?user_id=in.(' + list + ')&review_status=eq.approved&select=user_id,institution,dept,year,subjects,experience_years,bio,video_url,files,created_at&order=created_at.desc'),
+    SB.rest('teacher_applications?user_id=in.(' + list + ')&review_status=eq.approved&select=user_id,institution,institution2,dept,year,subjects,experience_years,bio,video_url,files,created_at&order=created_at.desc'),
+    /* what each teacher writes about themselves in their portal (qualifications, experience, interests…) */
+    SB.rest('admin_records?collection=eq.teacher_web&deleted_at=is.null&id=in.(' + list + ')&select=id,data'),
   ]);
-  if (pr === null || ap === null) throw fail(503, 'DB_ERROR', 'The catalog could not be read');
+  const webOf = {}; (Array.isArray(web) ? web : []).forEach(x => { webOf[x.id] = x.data || {}; });
+  if (pr === null) throw fail(503, 'DB_ERROR', 'The catalog could not be read');
+  if (ap === null) {   /* the institution2 column is not there yet: read the applications without it */
+    ap = await SB.rest('teacher_applications?user_id=in.(' + list + ')&review_status=eq.approved&select=user_id,institution,dept,year,subjects,experience_years,bio,video_url,files,created_at&order=created_at.desc');
+    if (ap === null) throw fail(503, 'DB_ERROR', 'The catalog could not be read');
+  }
   const two = s => { const v = String(s == null ? '' : s).slice(0, 2000); return { bn: v, en: v }; };
+  /* the teacher's own profile entries, cleaned down to what the public page shows */
+  const wtxt = (v, n) => String(v == null ? '' : v).slice(0, n);
+  const wrows = (v, max) => (Array.isArray(v) ? v : []).slice(0, max).map(x => ({ t: wtxt(x && x.t, 160), o: wtxt(x && x.o, 160), y: wtxt(x && x.y, 60), d: wtxt(x && x.d, 400) })).filter(x => x.t);
+  const wwords = (v, n, max) => (Array.isArray(v) ? v : []).slice(0, max).map(x => wtxt(x, n)).filter(Boolean);
+  const webRow = w => ({ tagline: wtxt(w && w.tagline, 160), edu: wrows(w && w.edu, 20), work: wrows(w && w.work, 20), teach: wrows(w && w.teach, 20),
+    certs: wrows(w && w.certs, 30), co: wwords(w && w.co, 160, 30), interests: wwords(w && w.interests, 80, 30),
+    hobbies: wwords(w && w.hobbies, 80, 30), special: wwords(w && w.special, 120, 30) });
   /* the teacher's public intro video: only a real YouTube link is passed through (the site shows its thumbnail and plays it) */
   const ytOk = u => (typeof u === 'string' && /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(u.trim()) ? u.trim().slice(0, 300) : '');
   pr.forEach(p => {
     const a = ap.find(x => x.user_id === p.id) || {}, mine = courses.filter(c => c.teacher === p.id);
     const stu = mine.reduce((s, c) => s + (+c.enrolled || 0), 0), rev = mine.reduce((s, c) => s + (+c.reviews || 0), 0);
     out[p.id] = {
-      id: p.id, n: two(p.full_name || 'Teacher'), inst: two(a.institution), dept: two(a.dept), yr: two(a.year),
+      id: p.id, n: two(p.full_name || 'Teacher'), inst: two(a.institution), inst2: two(a.institution2), dept: two(a.dept), yr: two(a.year),
       subs: Array.isArray(a.subjects) ? a.subjects.slice(0, 10) : [], exp: +a.experience_years || 0, bio: two(a.bio),
       rating: rev ? Math.round(mine.reduce((s, c) => s + (+c.rating || 0) * (+c.reviews || 0), 0) / rev * 10) / 10 : 0, stu,
-      hsc: two(''), ssc: two(''), certs: [], co: [], badges: { id: true, pay: true, doc: true }, color: '#8C52FF', video: ytOk(a.video_url),
+      badges: { id: true, pay: true, doc: true }, color: '#8C52FF', video: ytOk(a.video_url),
+      web: webRow(webOf[p.id]),
       photo: (Array.isArray(a.files) && a.files.some(f => f && f.key === 'photo' && f.path)) ? '/api/public?tphoto=' + p.id : '',
     };
   });
@@ -86,15 +101,33 @@ const load = async () => {
   return { B, programs: progAll, ctypes: typeAll, subjects: subAll, courses: sale, bundles: bundleOk, coupons: cp, saved: courses };
 };
 
+/* Check ONE coupon code against ONE course or bundle. The website no longer receives the list of coupon codes
+   (anyone could have read it and used every code), so this is how the checkout learns that a typed code is good.
+   A code that does not exist, is off, expired, used up, not yet approved, or made for another course answers the
+   same way: not valid. The real discount is always worked out again in api/_price.js when the payment starts. */
+const couponCheck = async (code, cid, bid) => {
+  const k = String(code || '').trim().toUpperCase().slice(0, 40);
+  const no = { valid: false };
+  if (!/^[A-Z0-9_-]{2,40}$/.test(k)) return no;
+  const all = await load();
+  const c = all.coupons[k];
+  const today = todayDhaka();
+  if (!c || c.active === false || (c.expiry && c.expiry < today) || (c.limit > 0 && c.uses >= c.limit) || (c.status && c.status !== 'approved')) return no;
+  if (bid) {
+    const b = (all.bundles || []).find(x => x.id === bid);
+    if (!b || !(c.scope === 'bundles' || c.scope === 'b:' + b.id)) return no;
+  } else {
+    const course = (all.courses || []).find(x => x.id === cid);
+    if (!course || !(!c.scope || c.scope === course.id || c.scope === 't:' + course.teacher || c.scope === String(course.id).split('-')[0])) return no;
+  }
+  return { valid: true, code: k, type: c.type, v: c.v, bn: c.bn || '', en: c.en || '' };
+};
+
 /* what the website may show to anyone */
 const publicView = async () => {
   const k = await load(), t = await publicTeachers(k.courses.map(c => c.teacher), k.courses);
-  /* usable coupons the checkout can honour now (active, not expired, under limit, and approved). Minimal fields only. */
-  const today = todayDhaka();
-  const coupons = Object.values(k.coupons)
-    .filter(c => c && c.active !== false && (!c.expiry || c.expiry >= today) && !(c.limit > 0 && c.uses >= c.limit) && (!c.status || c.status === 'approved'))
-    .map(c => ({ id: c.id, code: c.code, type: c.type, v: c.v, scope: c.scope || '', active: true, expiry: c.expiry || '' }));
-  return { courses: k.courses.filter(c => t[c.teacher]), teachers: Object.values(t), bundles: k.bundles, programs: k.programs, ctypes: k.ctypes, subjects: k.subjects, coupons };
+  /* coupon codes are NOT sent to the browser: the checkout asks the server to check one typed code (couponCheck) */
+  return { courses: k.courses.filter(c => t[c.teacher]), teachers: Object.values(t), bundles: k.bundles, programs: k.programs, ctypes: k.ctypes, subjects: k.subjects };
 };
 
 /* courses a student has PAID for, even when the course is switched off later, so "My courses" keeps working. { courses, teachers } */
@@ -120,4 +153,4 @@ const ownView = async (userId, sandboxOk, liveCourses) => {
   return { courses: mine, teachers: Object.values(t), notices };
 };
 
-module.exports = { load, publicView, ownView, todayDhaka, fail };
+module.exports = { load, couponCheck, publicView, ownView, todayDhaka, fail };

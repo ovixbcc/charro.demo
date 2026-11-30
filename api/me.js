@@ -11,6 +11,10 @@ const { identify } = require('./_auth');
 const SB = require('./_sb');
 const SUP = require('../server/support');
 const REF = require('../server/referral');
+const ROOM = require('../server/course');
+const BLOGS = require('../server/blog');
+const ORD = require('../server/_orders');
+const CLS = require('../server/_classes');
 
 const enc = encodeURIComponent;
 /* "today" in Bangladesh (UTC+6), as YYYY-MM-DD, for the class review-gate */
@@ -41,11 +45,12 @@ module.exports = async (req, res) => {
       catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
     }
     if (req.query && req.query.ref) {
-      try { const v = await REF.validateForBuyer(String(req.query.ref), w.user.id); return res.status(200).json({ ok: true, valid: v.valid, disc: v.disc }); }
+      try { const v = await REF.validateForBuyer(String(req.query.ref), w.user.id); return res.status(200).json({ ok: true, valid: v.valid, disc: v.disc, why: v.why || '' }); }
       catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
     }
     if (req.query && req.query.inbox === 'wallet') {
-      try { const l = await REF.ledgerOf(w.user.id); return res.status(200).json({ ok: true, wallet: l.balance, earned: l.earned, spent: l.spent, paidout: l.paidout }); }
+      try { const l = await REF.ledgerOf(w.user.id), held = await REF.reservedOf(w.user.id).catch(() => 0);
+        return res.status(200).json({ ok: true, wallet: Math.max(0, l.balance - held), balance: l.balance, held, earned: l.earned, spent: l.spent, paidout: l.paidout }); }
       catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
     }
     if (req.query && req.query.sessions != null) {
@@ -53,12 +58,16 @@ module.exports = async (req, res) => {
          once a past class is unreviewed, every LATER class in that course is locked until the review is given. */
       const cids = await enrolledCids(w.user.id);
       if (!cids.length) return res.status(200).json({ ok: true, sessions: [] });
-      const rows = await SB.rest('class_sessions?course_id=in.(' + cids.map(enc).join(',') + ')&select=id,course_id,title,date,start_time,duration_min,join_url,join_source,status&order=date.asc');
+      /* the classes come from each course's own start date, weekdays and time: make sure they exist before listing them */
+      let hol = new Set(); try { hol = (await CLS.reconcile(cids)) || hol; } catch (e) { /* listing still works */ }
+      let rows = await SB.rest('class_sessions?course_id=in.(' + cids.map(enc).join(',') + ')&select=id,course_id,title,date,start_time,duration_min,join_url,join_source,status&order=date.asc,start_time.asc&limit=3000');
       if (rows === null) return fail(503, 'DB_ERROR');
+      rows = rows.filter(s => !(hol.has(s.date) && s.date >= todayBD()));   /* no class on a day the admin switched off */
       const rv = await SB.rest('session_reviews?student_id=eq.' + enc(w.user.id) + '&select=session_id');
       if (rv === null) return fail(503, 'DB_ERROR');
       const reviewed = new Set(rv.map(r => r.session_id));
       const today = todayBD();
+      let att = new Set(); try { att = new Set((await ROOM.myAttendance(w)).map(x => x.session_id)); } catch (e) { /* attendance is extra */ }
       /* per course: the earliest past, non-cancelled, unreviewed class blocks everything dated after it */
       const blockFrom = {};
       rows.forEach(s => {
@@ -68,13 +77,18 @@ module.exports = async (req, res) => {
       });
       const out = rows.map(s => {
         const locked = !!blockFrom[s.course_id] && s.date > blockFrom[s.course_id] && s.status !== 'cancelled';
-        const canJoin = !locked && s.status === 'scheduled' && s.date === today && !!s.join_url;
-        const needsReview = s.status !== 'cancelled' && s.date < today && !reviewed.has(s.id);
+        /* the link opens 5 minutes before the class starts (and closes 30 minutes after it ends) */
+        const isToday = s.status === 'scheduled' && s.date === today;
+        const canJoin = !locked && isToday && !!s.join_url && CLS.linkOpen(s, today);
+        /* a review can be given as soon as the class has ended (same day); only a class from an earlier day locks the next one */
+        const needsReview = s.status !== 'cancelled' && CLS.ended(s, today) && !reviewed.has(s.id);
         return {
           id: s.id, course_id: s.course_id, title: s.title || '', date: s.date,
           start_time: s.start_time || '', duration_min: s.duration_min || null,
           status: s.status, join_source: s.join_source,
           reviewed: reviewed.has(s.id), needsReview, locked, canJoin,
+          attended: att.has(s.id), ended: CLS.ended(s, today),
+          today: isToday, hasLink: !!s.join_url, opensAt: isToday && !locked && s.join_url && !canJoin ? CLS.opensAt(s) : '',
           join_url: canJoin ? s.join_url : null,   /* link is only ever sent for a class you may join right now */
         };
       });
@@ -85,15 +99,19 @@ module.exports = async (req, res) => {
        exactly what they sent. Only their own row, matched by the verified account id; never the storage paths. */
     if (view === 'application') {
       const COLS = 'ref,full_name,phone,email,district,institution,dept,status,year,subjects,programs,formats,experience_years,video_url,bio,files,review_status,created_at';
-      let r = await SB.rest('teacher_applications?user_id=eq.' + enc(w.user.id) + '&select=' + COLS + ',versions,subjects_other&order=created_at.desc&limit=1');
+      const COLS2 = COLS + ',institution2';
+      let r = await SB.rest('teacher_applications?user_id=eq.' + enc(w.user.id) + '&select=' + COLS2 + ',versions,subjects_other&order=created_at.desc&limit=1');
       if (r === null) r = await SB.rest('teacher_applications?user_id=eq.' + enc(w.user.id) + '&select=' + COLS + '&order=created_at.desc&limit=1');
       if (r === null) return fail(503, 'DB_ERROR');
       const a = r[0]; if (!a) return res.status(200).json({ ok: true, application: null });
       return res.status(200).json({ ok: true, application: {
-        ref: a.ref || '', name: a.full_name || '', phone: a.phone || '', email: a.email || '', district: a.district || '', institution: a.institution || '', dept: a.dept || '', status: a.status || '', year: a.year || '',
+        ref: a.ref || '', name: a.full_name || '', phone: a.phone || '', email: a.email || '', district: a.district || '', institution: [a.institution, a.institution2].filter(Boolean).join(' · '), dept: a.dept || '', status: a.status || '', year: a.year || '',
         subjects: a.subjects || [], subjectsOther: a.subjects_other || '', programs: a.programs || [], formats: a.formats || [], versions: a.versions || [],
         experience: a.experience_years == null ? null : Number(a.experience_years), video: a.video_url || '', bio: a.bio || '', review: a.review_status || 'pending', at: a.created_at,
         files: (Array.isArray(a.files) ? a.files : []).map(f => ({ key: String((f && f.key) || ''), name: String((f && f.name) || ''), size: Number(f && f.size) || 0 })) } });
+    }
+    if (view === 'blogs') {   /* the user's own blog posts, whatever their status */
+      try { return res.status(200).json({ ok: true, blogs: await BLOGS.mine(w.user.id) }); } catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
     }
     if (view === 'courses' || view === 'payments' || view === 'policies' || view === 'notices') {
       const id = enc(w.user.id);
@@ -113,7 +131,7 @@ module.exports = async (req, res) => {
       if (view === 'notices') {
         const r = await SB.rest('admin_records?collection=eq.course_notices&deleted_at=is.null&data->>cid=' + inC + '&select=data&order=created_at.desc&limit=200');
         if (r === null) return fail(503, 'DB_ERROR');
-        return res.status(200).json({ ok: true, notices: r.map(x => x.data).filter(Boolean).map(d => ({ cid: d.cid, title: d.title || '', body: d.body || '', date: d.date || '' })) });
+        return res.status(200).json({ ok: true, notices: r.map(x => x.data).filter(Boolean).map(d => ({ cid: d.cid, title: d.title || '', body: d.body || '', date: d.date || '', file: d.file || null })) });
       }
       /* view === 'courses' */
       const live = String(process.env.VERCEL_ENV || '').trim() === 'production';
@@ -123,14 +141,21 @@ module.exports = async (req, res) => {
       const cr = await SB.rest('admin_records?collection=eq.courses&deleted_at=is.null&id=' + inC + '&select=id,data');
       const cmap = {}; (Array.isArray(cr) ? cr : []).forEach(r => { cmap[r.id] = r.data || {}; });
       const tids = [...new Set(Object.values(cmap).map(c => c.teacher).filter(Boolean))];
-      const tmap = {};
-      if (tids.length) { const pr = await SB.rest('profiles?id=in.(' + tids.map(enc).join(',') + ')&select=id,full_name'); (Array.isArray(pr) ? pr : []).forEach(p => { tmap[p.id] = p.full_name || ''; }); }
+      const tmap = {}, imap = {};
+      if (tids.length) { const pr = await SB.rest('profiles?id=in.(' + tids.map(enc).join(',') + ')&select=id,full_name'); (Array.isArray(pr) ? pr : []).forEach(p => { tmap[p.id] = p.full_name || ''; });
+        /* the institution each teacher shows under their name (from the approved application) */
+        let ap = await SB.rest('teacher_applications?user_id=in.(' + tids.map(enc).join(',') + ')&review_status=eq.approved&select=user_id,institution,institution2,created_at&order=created_at.desc');
+        if (ap === null) ap = await SB.rest('teacher_applications?user_id=in.(' + tids.map(enc).join(',') + ')&review_status=eq.approved&select=user_id,institution,created_at&order=created_at.desc');   /* before the institution2 column exists */
+        (Array.isArray(ap) ? ap : []).forEach(x => { if (x.user_id && !(x.user_id in imap)) imap[x.user_id] = [x.institution, x.institution2].filter(Boolean).join(' · '); }); }
       const courses = cids.map(cid => { const c = cmap[cid] || {}, o = meta[cid] || {}; const tt = c.title && typeof c.title === 'object' ? c.title : null;
-        return { cid, title: titleOf(c.title) || o.product || cid, titleBn: (tt && tt.bn) || '', titleEn: (tt && tt.en) || '', teacher: tmap[c.teacher] || '', fmt: o.fmt || '', plan: o.plan || '', kind: o.kind || '', days: c.days || [], time: c.time || '', at: o.created_at,
+        return { cid, title: titleOf(c.title) || o.product || cid, titleBn: (tt && tt.bn) || '', titleEn: (tt && tt.en) || '', teacher: tmap[c.teacher] || '', teacherInst: imap[c.teacher] || '', fmt: o.fmt || '', plan: o.plan || '', kind: o.kind || '', days: c.days || [], time: c.time || '', at: o.created_at,
           /* what the public course card shows, so "My courses" can look the same */
           thumb: typeof c.thumb === 'string' ? c.thumb : '', medium: c.medium || '', subject: c.subject || '', subjectOther: c.subjectOther || '', program: c.program || '', programOther: c.programOther || '', courseKind: c.kind || '', weeks: c.weeks || null, cpw: c.cpw || null, off: c.state === 'off' }; });
       return res.status(200).json({ ok: true, courses });
     }
+    /* A payment the student made but never came back from (tab closed, network died) is still PENDING: ask the
+       gateway again now, so the course they paid for shows up by itself the next time they open the site. */
+    try { await ORD.reconcilePending(w.user.id, 5); } catch (e) { /* the portal opens either way */ }
     /* a signed-in user who has applied to teach but is not yet an approved teacher: show them the teacher portal in a pending state */
     let teacherPending = false, teacherStatus = null;
     if (w.role === 'student') {   /* only a student account waits in the teacher portal; an admin or institution keeps its own panel */
@@ -192,13 +217,13 @@ module.exports = async (req, res) => {
     const rating = parseInt(b && b.rating, 10);
     if (!(rating >= 1 && rating <= 5)) return fail(400, 'BAD_RATING');
     const text = String((b && b.text) || '').trim().slice(0, 2000);
-    const s = await SB.rest('class_sessions?id=eq.' + enc(sid) + '&select=course_id,date,status&limit=1');
+    const s = await SB.rest('class_sessions?id=eq.' + enc(sid) + '&select=course_id,date,status,start_time,duration_min&limit=1');
     if (s === null) return fail(503, 'DB_ERROR');
     if (!s.length) return fail(404, 'NOT_FOUND');
     if (s[0].status === 'cancelled') return fail(400, 'CANCELLED');
     const cids = await enrolledCids(w.user.id);
     if (!cids.includes(s[0].course_id)) return fail(403, 'NOT_ENROLLED');   /* only an enrolled student reviews */
-    if (s[0].date > todayBD()) return fail(400, 'NOT_YET');                  /* a class that has not happened cannot be reviewed */
+    if (!CLS.ended(s[0], todayBD())) return fail(400, 'NOT_YET');                  /* a class that has not happened cannot be reviewed */
     const exists = await SB.rest('session_reviews?session_id=eq.' + enc(sid) + '&student_id=eq.' + enc(w.user.id) + '&select=id&limit=1');
     if (exists === null) return fail(503, 'DB_ERROR');
     let okw;
@@ -208,6 +233,18 @@ module.exports = async (req, res) => {
     return res.status(200).json({ ok: true });
   }
 
+  /* the user's own blog posts: send one to the admin for approval, take it back, or delete it */
+  if (op === 'blog' || op === 'blogwd' || op === 'blogdel') {
+    try {
+      const r = op === 'blog' ? await BLOGS.save(w, w.role === 'teacher' ? 't' : 's', (b && b.data) || {}) : op === 'blogwd' ? await BLOGS.withdraw(w.user.id, b && b.id) : await BLOGS.remove(w.user.id, b && b.id);
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    } catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
+  }
+  /* the course room: files, group messages and attendance of the courses this user paid for */
+  if (op === 'room') {
+    try { const r = await ROOM.handle(w, b, 's', await enrolledCids(w.user.id)); return res.status(200).json(Object.assign({ ok: true }, r)); }
+    catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
+  }
   if (!['ticket', 'ticketreply'].includes(op)) return fail(400, 'BAD_BODY');
   const by = w.role === 'teacher' ? 't' : 's';
   try {

@@ -40,13 +40,43 @@ const discountConfig = async () => {
   return { type: d && d.type === 'fixed' ? 'fixed' : 'pct', v: d && +d.v > 0 ? +d.v : 0 };
 };
 
-/* validate a code for a buyer: it must exist and NOT be the buyer's own (no self-referral). Returns the discount config too. */
+/* Has this buyer bought anything before? The referral discount is a welcome gift for a NEW student, so it counts
+   only on their first purchase; without this the same person could use a code on every course they ever buy. */
+const hasBought = async uid => {
+  if (!uid) return false;
+  const live = String(process.env.VERCEL_ENV || '').trim() === 'production';
+  const r = await SB.rest('orders?user_id=eq.' + encodeURIComponent(uid) + '&status=eq.SUCCESS' + (live ? '&sandbox=eq.false' : '') + '&select=txn&limit=1');
+  return Array.isArray(r) && r.length > 0;
+};
+
+/* validate a code for a buyer: it must exist, NOT be the buyer's own (no self-referral), and the buyer must not have
+   bought before. Returns the discount config too, and why it was refused. */
 const validateForBuyer = async (code, buyerUid) => {
   const owner = await codeOwner(code);
   const disc = await discountConfig();
-  const valid = !!(owner && owner.uid && owner.uid !== buyerUid && disc.v > 0);
-  return { valid, owner: valid ? owner : null, disc };
+  if (!(owner && owner.uid && disc.v > 0)) return { valid: false, owner: null, disc, why: 'BAD_CODE' };
+  if (owner.uid === buyerUid) return { valid: false, owner: null, disc, why: 'OWN_CODE' };
+  if (await hasBought(buyerUid)) return { valid: false, owner: null, disc, why: 'NOT_NEW' };
+  return { valid: true, owner, disc };
 };
+
+/* Wallet money already promised to a purchase that is still being paid for. Two checkout pages open at once would
+   otherwise each see the whole balance and spend it twice. */
+const reservedOf = async uid => {
+  if (!uid) return 0;
+  const rows = await SB.rest('admin_records?collection=eq.referral_pending&deleted_at=is.null&data->>buyer=eq.' + encodeURIComponent(uid) + '&select=data&limit=50');
+  if (!Array.isArray(rows)) return 0;
+  const want = rows.map(r => r.data).filter(d => d && +d.wallet > 0 && d.id);
+  if (!want.length) return 0;
+  const ids = want.map(d => String(d.id)).filter(x => /^[A-Za-z0-9_-]{1,80}$/.test(x)).slice(0, 50);
+  if (!ids.length) return 0;
+  const ords = await SB.rest('orders?txn=in.(' + ids.map(encodeURIComponent).join(',') + ')&select=txn,status');
+  if (!Array.isArray(ords)) return 0;
+  const stillPaying = new Set(ords.filter(o => o.status === 'PENDING').map(o => o.txn));
+  return want.filter(d => stillPaying.has(String(d.id))).reduce((a, d) => a + (+d.wallet || 0), 0);
+};
+/* what the buyer may actually put towards a purchase right now */
+const spendableOf = async uid => Math.max(0, (await balanceOf(uid)) - (await reservedOf(uid)));
 
 /* the taka discount to subtract from `base` for a valid referral on this purchase (0 if invalid or no config). */
 const discountFor = async (code, buyerUid, base) => {
@@ -138,4 +168,4 @@ const refBalanceTeacher = async tid => {
   return Math.max(0, l.earned - l.paidout - held);
 };
 
-module.exports = { getOrCreateCode, codeOwner, discountConfig, validateForBuyer, discountFor, bonusConfig, calcBonus, ledgerOf, balanceOf, addLedger, recordPending, settle, refBalanceTeacher, REF_TAG, fail };
+module.exports = { hasBought, reservedOf, spendableOf, getOrCreateCode, codeOwner, discountConfig, validateForBuyer, discountFor, bonusConfig, calcBonus, ledgerOf, balanceOf, addLedger, recordPending, settle, refBalanceTeacher, REF_TAG, fail };

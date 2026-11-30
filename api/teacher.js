@@ -9,6 +9,7 @@
 const { requireRole } = require('./_auth');
 const SRV = require('../server/teacher');
 const SUP = require('../server/support');
+const ROOM = require('../server/course');
 const REF = require('../server/referral');
 const { ID } = require('./admin/_collections');
 
@@ -20,16 +21,21 @@ module.exports = async (req, res) => {
 
   if (req.method === 'GET') {
     try {
-      const [requests, courses, profile, coupons, payout, payoutReqs, payouts, notices, tickets, refcode, refBalance] = await Promise.all([SRV.myRequests(who.user.id), SRV.myCourses(who.user.id), SRV.myProfile(who.user.id), SRV.myCoupons(who.user.id), SRV.myPayout(who.user.id), SRV.myPayoutReqs(who.user.id), SRV.myPayouts(who.user.id), SRV.myNotices(who.user.id), SUP.myTickets(who.user.id), REF.getOrCreateCode(who.user.id, 't', who.user.name || who.user.email || '').catch(() => null), REF.refBalanceTeacher(who.user.id).catch(() => 0)]);
-      return res.status(200).json({ ok: true, teacher: { id: who.user.id, name: who.user.name || who.user.email || '' }, requests, courses: courses.map(c => c.data), profile, coupons, payout, payoutReqs, payouts, notices, tickets, refcode: (refcode && refcode.id) || '', refBalance });
+      const [requests, courses, profile, web, coupons, payout, payoutReqs, payouts, notices, tickets, refcode, refBalance] = await Promise.all([SRV.myRequests(who.user.id), SRV.myCourses(who.user.id), SRV.myProfile(who.user.id), SRV.myWeb(who.user.id).catch(() => null), SRV.myCoupons(who.user.id), SRV.myPayout(who.user.id), SRV.myPayoutReqs(who.user.id), SRV.myPayouts(who.user.id), SRV.myNotices(who.user.id), SUP.myTickets(who.user.id), REF.getOrCreateCode(who.user.id, 't', who.user.name || who.user.email || '').catch(() => null), REF.refBalanceTeacher(who.user.id).catch(() => 0)]);
+      let stats = null; try { stats = await SRV.myStats(who.user.id, courses); } catch (e) { stats = null; }   /* the dashboard still opens if the numbers cannot be read */
+      return res.status(200).json({ ok: true, teacher: { id: who.user.id, name: who.user.name || who.user.email || '' }, stats, requests, courses: courses.map(c => c.data), profile, web, coupons, payout, payoutReqs, payouts, notices, tickets, refcode: (refcode && refcode.id) || '', refBalance });
     } catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
   }
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
   const op = b && b.op;
-  if (!['save', 'submit', 'withdraw', 'delete', 'profile', 'coupon', 'payout', 'payoutreq', 'refpayout', 'notice', 'noticedel', 'ticket', 'ticketreply'].includes(op)) return fail(400, 'BAD_BODY');
+  if (!['save', 'submit', 'withdraw', 'delete', 'profile', 'coupon', 'payout', 'payoutreq', 'refpayout', 'notice', 'noticedel', 'ticket', 'ticketreply', 'room', 'web'].includes(op)) return fail(400, 'BAD_BODY');
 
   try {
+    if (op === 'web') {   /* the teacher's own public profile: qualifications, experience, certifications, interests */
+      const r = await SRV.saveWeb(who.user.id, (b && b.data) || {});
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    }
     if (op === 'profile') {
       const r = await SRV.updateProfile(who.user.id, (b && b.data) || {});
       return res.status(200).json(Object.assign({ ok: true }, r));
@@ -43,8 +49,9 @@ module.exports = async (req, res) => {
       return res.status(200).json(Object.assign({ ok: true }, r));
     }
     if (op === 'payoutreq') {
-      const r = await SRV.createPayoutReq(who.user.id, who.user.name || who.user.email || '', (b && b.data) || {});
-      return res.status(200).json(Object.assign({ ok: true }, r));
+      try { const r = await SRV.createPayoutReq(who.user.id, who.user.name || who.user.email || '', (b && b.data) || {});
+        return res.status(200).json(Object.assign({ ok: true }, r));
+      } catch (e) { if (e.code === 'OVER_BALANCE') return res.status(400).json({ ok: false, code: 'OVER_BALANCE', available: e.available }); throw e; }
     }
     if (op === 'refpayout') {   /* cash out referral balance: a payout request tagged [REF], capped at the withdrawable balance */
       const amount = Math.round(Number(b && b.data && b.data.amount) || 0);
@@ -52,7 +59,12 @@ module.exports = async (req, res) => {
       if (!(amount > 0)) return fail(400, 'BAD_AMOUNT');
       if (amount > bal) return fail(400, 'OVER_BALANCE');
       const note = (REF.REF_TAG + ' ' + String((b && b.data && b.data.note) || 'Referral cash-out').trim()).slice(0, 500);
-      const r = await SRV.createPayoutReq(who.user.id, who.user.name || who.user.email || '', { amount, note });
+      const r = await SRV.createPayoutReq(who.user.id, who.user.name || who.user.email || '', { amount, note }, { skipBalance: true });   /* checked against the referral balance just above */
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    }
+    if (op === 'room') {   /* files, group messages and attendance of this teacher's own courses */
+      const mine = (await SRV.myCourses(who.user.id)).map(c => c.id);
+      const r = await ROOM.handle(who, b, 't', mine);
       return res.status(200).json(Object.assign({ ok: true }, r));
     }
     if (op === 'notice') {

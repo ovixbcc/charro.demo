@@ -17,6 +17,34 @@ const list = (v, n, m) => (Array.isArray(v) ? v : []).slice(0, m).map(x => str(x
 const code = p => p + String(10000 + Math.floor(Math.random() * 89999));
 const bad = (res, status, error) => res.status(status).json({ ok: false, error });
 
+/* ---- how often the same person may send a public form ----
+   These endpoints are open to anyone, so one script could fill the tables (and the admin's inbox) in minutes.
+   We count what is already saved — by mobile number, by account and in total — and refuse politely when it is
+   clearly too much. Counting uses the columns the tables already have, so no database change is needed.
+   A counting problem never blocks a real person: if the count cannot be read, the form goes through. */
+const enc = encodeURIComponent;
+const countSince = async (table, filter, minutes) => {
+  try {
+    const since = new Date(Date.now() - minutes * 60000).toISOString();
+    const r = await SB.restPage(table + '?select=id&created_at=gte.' + enc(since) + (filter || ''), 0, 0);
+    return r ? r.total : -1;   /* -1 = could not count */
+  } catch (e) { return -1; }
+};
+const over = (n, max) => n >= 0 && n >= max;
+/* -> an error code when this submission should be refused, otherwise '' */
+const tooMany = async (table, phone, uid) => {
+  const digits = String(phone || '').replace(/\D/g, '').replace(/^88/, '');
+  const [byPhone, byUser, all] = await Promise.all([
+    digits ? countSince(table, '&phone=like.*' + enc(digits) + '*', 60) : Promise.resolve(0),
+    uid ? countSince(table, '&user_id=eq.' + enc(uid), 60) : Promise.resolve(0),
+    countSince(table, '', 10),
+  ]);
+  if (over(byPhone, 3)) return 'TOO_MANY';          /* same number, 3 in the last hour */
+  if (over(byUser, 5)) return 'TOO_MANY';           /* same account, 5 in the last hour */
+  if (over(all, 60)) return 'BUSY';                 /* a flood from anywhere: 60 in ten minutes */
+  return '';
+};
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return bad(res, 405, 'METHOD');
@@ -38,25 +66,35 @@ module.exports = async (req, res) => {
     if (row.email && !EMAIL.test(row.email)) return bad(res, 400, 'INVALID');   /* optional, but must be an e-mail when given */
     if (!row.email) row.email = null;
     table = 'contact_messages';
+    const t0 = await tooMany(table, row.phone, uid);
+    if (t0) return bad(res, 429, t0);
   } else if (type === 'teacher') {
     /* A teacher application must belong to a real account: approving it turns THAT account into a teacher, and the
        e-mail is taken from the account, never from the form (so it cannot be pointed at somebody else). */
     if (!u) return bad(res, 401, 'LOGIN_REQUIRED');
     ref = code('CHT-T-');
     const exp = d.experience_years === '' || d.experience_years == null ? null : Number(d.experience_years);
-    row = { ref, full_name: str(d.fullName, 120), phone: str(d.phone, 20), email: str(u.email || '', 160), district: str(d.district, 60), institution: str(d.institution, 160), dept: str(d.dept, 120), status: str(d.status, 20), year: str(d.year, 40),
+    row = { ref, full_name: str(d.fullName, 120), phone: str(d.phone, 20), email: str(u.email || '', 160), district: str(d.district, 60), institution: str(d.institution, 160), institution2: str(d.institution2, 160), dept: str(d.dept, 120), status: str(d.status, 20), year: str(d.year, 40),
       subjects: list(d.subjects, 40, 30), programs: list(d.programs, 40, 30), formats: list(d.formats, 40, 10), versions: list(d.versions, 20, 5), subjects_other: str(d.subjectsOther, 200),
       experience_years: exp != null && isFinite(exp) && exp >= 0 && exp <= 60 ? exp : null,
       video_url: str(d.video, 300), bio: str(d.bio, 3000), referral: str(d.referral, 40), user_id: uid };
     if (row.full_name.length < 3 || !PHONE.test(row.phone.replace(/[\s-]/g, '')) || !EMAIL.test(row.email) || !row.subjects.length || !row.programs.length || !row.versions.length || row.bio.length < 30) return bad(res, 400, 'INVALID');
     if (row.video_url && !/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(row.video_url)) return bad(res, 400, 'INVALID');
     table = 'teacher_applications';
+    /* one application per account at a time: a second one while the first is waiting (or already approved) would
+       just confuse the admin. After a rejection the person may apply again. */
+    const mineA = await SB.rest('teacher_applications?user_id=eq.' + enc(u.id) + '&select=review_status&order=created_at.desc&limit=5');
+    if (Array.isArray(mineA) && mineA.some(x => x.review_status === 'pending' || x.review_status === 'approved')) return bad(res, 409, 'ALREADY_APPLIED');
+    const t1 = await tooMany(table, row.phone, uid);
+    if (t1) return bad(res, 429, t1);
   } else {
     ref = code('CHT-I-');
     const est = parseInt(d.est, 10);
     row = { ref, name: str(d.name, 160), type: str(d.type, 20), est_students: isFinite(est) && est >= 0 && est < 1e6 ? est : null, address: str(d.address, 300), contact_person: str(d.contact, 120), designation: str(d.desig, 80), phone: str(d.phone, 20), email: str(d.email, 160), requirements: str(d.msg, 3000), user_id: uid };
     if (row.name.length < 3 || !row.address || !row.contact_person || !PHONE.test(row.phone.replace(/[\s-]/g, '')) || !EMAIL.test(row.email)) return bad(res, 400, 'INVALID');
     table = 'institution_applications';
+    const t2 = await tooMany(table, row.phone, uid);
+    if (t2) return bad(res, 429, t2);
   }
 
   /* files: validate names/sizes/types, build storage paths (server-chosen; client names are only stored as labels) */
@@ -74,7 +112,7 @@ module.exports = async (req, res) => {
   /* versions / subjects_other need the newer columns; if that SQL has not been applied yet, save the application
      without them rather than losing it. */
   if (ok !== true && type === 'teacher') {
-    const r2 = Object.assign({}, row); delete r2.versions; delete r2.subjects_other;
+    const r2 = Object.assign({}, row); delete r2.versions; delete r2.subjects_other; delete r2.institution2;
     ok = await SB.insertRow(table, r2);
   }
   /* same for the contact form's e-mail column: never lose a message because the column is not there yet */

@@ -37,8 +37,12 @@ const ownRow = async (userId, id) => {
   return r[0];
 };
 
+/* a course sent for review needs a description of 50 to 250 words (formatting marks are not counted) */
+const descWords = t => String(t == null ? '' : t).replace(/\*\*?/g, '').replace(/^\s*[-•]\s+/gm, '').trim().split(/\s+/).filter(Boolean).length;
+const descOk = (raw, status) => { if (status !== 'review') return; const w = descWords(raw && raw.desc); if (w < 50 || w > 250) throw fail(400, 'BAD_DESC'); };
 const createOne = async (userId, raw, status) => {
   if (!OWN_STATUS.includes(status)) throw fail(400, 'BAD_STATUS');
+  descOk(raw, status);
   const data = Object.assign({}, raw, { tid: userId, status, date: K.todayDhaka(), liveId: undefined, reason: undefined });
   const v = check('course_requests', data);
   if (!v.ok) throw fail(400, 'BAD_DATA');
@@ -49,6 +53,7 @@ const createOne = async (userId, raw, status) => {
 
 const updateOne = async (userId, id, version, raw, status) => {
   if (!OWN_STATUS.includes(status)) throw fail(400, 'BAD_STATUS');
+  descOk(raw, status);
   if (typeof version !== 'number' || version <= 0) throw fail(400, 'BAD_BODY');
   const old = await ownRow(userId, id);
   if (old.version !== version) throw fail(409, 'CONFLICT');
@@ -95,15 +100,17 @@ const deleteOne = async (userId, id, version) => {
 const YT = /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i;
 const myProfile = async userId => {
   const COLS = 'video_url,bio,created_at,institution,dept,year,district,status,subjects,programs,formats,experience_years,ref,files';
+  const COLS2 = COLS + ',institution2';
   /* versions / subjects_other arrive with a later migration: ask for them, and fall back if that SQL is not applied yet */
-  let r = await SB.rest('teacher_applications?user_id=eq.' + userId + '&review_status=eq.approved&select=' + COLS + ',versions,subjects_other&order=created_at.desc&limit=1');
+  let r = await SB.rest('teacher_applications?user_id=eq.' + userId + '&review_status=eq.approved&select=' + COLS2 + ',versions,subjects_other&order=created_at.desc&limit=1');
+  if (r === null) r = await SB.rest('teacher_applications?user_id=eq.' + userId + '&review_status=eq.approved&select=' + COLS + ',versions,subjects_other&order=created_at.desc&limit=1');
   if (r === null) r = await SB.rest('teacher_applications?user_id=eq.' + userId + '&review_status=eq.approved&select=' + COLS + '&order=created_at.desc&limit=1');
   if (r === null) throw fail(503, 'DB_ERROR');
   const a = r[0] || {};
   /* the facts below come from the approved application: shown on the profile page, read-only (changing them would
      undo what the admin actually approved — a teacher asks Support instead). */
   return { video: a.video_url || '', bio: a.bio || '',
-    institution: a.institution || '', dept: a.dept || '', year: a.year || '', district: a.district || '', status: a.status || '',
+    institution: [a.institution, a.institution2].filter(Boolean).join(' · '), dept: a.dept || '', year: a.year || '', district: a.district || '', status: a.status || '',
     subjects: Array.isArray(a.subjects) ? a.subjects : [], programs: Array.isArray(a.programs) ? a.programs : [], formats: Array.isArray(a.formats) ? a.formats : [], versions: Array.isArray(a.versions) ? a.versions : [], subjectsOther: a.subjects_other || '',
     experience: a.experience_years == null ? null : Number(a.experience_years), ref: a.ref || '', appliedAt: a.created_at || '',
     /* which documents are on file (type, name, size) - never the storage path */
@@ -197,11 +204,28 @@ const myPayouts = async tid => {
   if (r === null) throw fail(503, 'DB_ERROR');
   return r.map(x => x.data);
 };
-const createPayoutReq = async (tid, tname, raw) => {
+/* How much of their course earnings this teacher may still ask for: what they earned, minus what the admin has
+   already paid, minus the requests still waiting. Referral cash-outs are counted on their own balance
+   (server/referral.js) and are left out of this one, so the two cannot be spent twice. */
+const payableNow = async tid => {
+  const courses = await myCourses(tid);
+  const st = await myStats(tid, courses);
+  if (st.earned == null) throw fail(409, 'NO_SHARE');   /* the admin has not saved the revenue share yet: no balance can be worked out */
+  const reqs = await myPayoutReqs(tid);
+  const waiting = reqs.filter(x => x && x.status === 'pending' && !(typeof x.note === 'string' && x.note.indexOf('[REF]') === 0)).reduce((a, x) => a + (+x.amount || 0), 0);
+  return Math.max(0, Math.round(st.earned - st.paid - waiting));
+};
+
+const createPayoutReq = async (tid, tname, raw, opts) => {
   const amount = Math.round(Number(raw && raw.amount) || 0);
   if (!(amount > 0) || amount > 1e7) throw fail(400, 'BAD_AMOUNT');
   const acc = await myPayout(tid);
   if (!acc) throw fail(400, 'NO_ACCOUNT');   /* must save a payout account before requesting */
+  /* a teacher cannot ask for more than they have actually earned (a referral cash-out is checked on its own balance) */
+  if (!(opts && opts.skipBalance)) {
+    const left = await payableNow(tid);
+    if (amount > left) { const e = fail(400, 'OVER_BALANCE'); e.available = left; throw e; }
+  }
   const note = String((raw && raw.note) || '').trim().slice(0, 500);
   const id = 'pr' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
   const data = { id, tid, name: String(tname || '').slice(0, 200) || tid, amount, note, status: 'pending', ref: '', date: K.todayDhaka(), decidedAt: '' };
@@ -210,6 +234,45 @@ const createPayoutReq = async (tid, tname, raw) => {
   const r = await SB.write('POST', 'admin_records?select=version', Object.assign({ collection: 'payout_requests', id, data: v.data }, stamp(tid)));
   if (!r.ok || !r.rows.length) throw fail(r.status === 409 ? 409 : 503, r.status === 409 ? 'CONFLICT' : 'DB_ERROR');
   return { id, status: 'pending' };
+};
+
+/* ---------- the teacher's own public profile ("web profile") ----------
+   Everything the website shows about a teacher beyond their approved application: qualifications, work and
+   teaching experience, certifications, co-curricular activities, interests, hobbies and specialities. The teacher
+   edits this freely. The KYC facts (name on file, photo, ID, phone, e-mail, institution) are NOT here: they come
+   from the approved application and cannot be changed from the browser. Stored in admin_records as "teacher_web",
+   one record per teacher, so no database change is needed. */
+const WKEY = tid => 'admin_records?collection=eq.teacher_web&id=eq.' + encodeURIComponent(tid);
+const EMPTY_WEB = { tagline: '', edu: [], work: [], teach: [], certs: [], co: [], interests: [], hobbies: [], special: [] };
+const myWeb = async tid => {
+  const r = await SB.rest(WKEY(tid) + '&deleted_at=is.null&select=data,version');
+  if (r === null) return Object.assign({ version: 0 }, EMPTY_WEB);   /* never block the profile page on this */
+  if (!r.length) return Object.assign({ version: 0 }, EMPTY_WEB);
+  return Object.assign({}, EMPTY_WEB, r[0].data, { version: r[0].version });
+};
+const saveWeb = async (tid, raw) => {
+  const txt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, n);
+  const rows = (v, withDetail) => (Array.isArray(v) ? v : []).slice(0, 20)
+    .map(x => { const o = { t: txt(x && x.t, 160), o: txt(x && x.o, 160), y: txt(x && x.y, 60) }; if (withDetail) o.d = txt(x && x.d, 400); return o; })
+    .filter(x => x.t);
+  const words = (v, n, max) => (Array.isArray(v) ? v : []).slice(0, max).map(x => txt(x, n)).filter(Boolean);
+  const data = { id: tid, tagline: txt(raw && raw.tagline, 160),
+    edu: rows(raw && raw.edu, true), work: rows(raw && raw.work, true), teach: rows(raw && raw.teach, true),
+    certs: (Array.isArray(raw && raw.certs) ? raw.certs : []).slice(0, 30).map(x => ({ t: txt(x && x.t, 160), o: txt(x && x.o, 160), y: txt(x && x.y, 60) })).filter(x => x.t),
+    co: words(raw && raw.co, 160, 30), interests: words(raw && raw.interests, 80, 30),
+    hobbies: words(raw && raw.hobbies, 80, 30), special: words(raw && raw.special, 120, 30) };
+  const v = check('teacher_web', data); if (!v.ok) throw fail(400, 'BAD_DATA');
+  const cur = await SB.rest(WKEY(tid) + '&select=id,version,deleted_at');
+  if (cur === null) throw fail(503, 'DB_ERROR');
+  if (cur.length) {
+    const w = await SB.write('PATCH', WKEY(tid) + '&version=eq.' + cur[0].version + '&select=version', Object.assign({ data: v.data, deleted_at: null, version: cur[0].version + 1 }, stamp(tid)));
+    if (!w.ok) throw fail(503, 'DB_ERROR');
+    if (!w.rows.length) throw fail(409, 'CONFLICT');
+    return { saved: true, version: w.rows[0].version };
+  }
+  const w = await SB.write('POST', 'admin_records?select=version', Object.assign({ collection: 'teacher_web', id: tid, data: v.data }, stamp(tid)));
+  if (!w.ok || !w.rows.length) throw fail(w.status === 409 ? 409 : 503, w.status === 409 ? 'CONFLICT' : 'DB_ERROR');
+  return { saved: true, version: w.rows[0].version };
 };
 
 /* ---------- course notices (a teacher publishes a notice for one of their courses) ----------
@@ -229,6 +292,7 @@ const createNotice = async (tid, raw) => {
   if (!title || !body) throw fail(400, 'BAD_DATA');
   const id = 'nt' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
   const data = { id, cid, tid, title, body, date: K.todayDhaka() };
+  if (raw && raw.file) data.file = require('./course').fileOf(cid, raw.file);   /* an optional attachment, already uploaded under this course */
   const v = check('course_notices', data); if (!v.ok) throw fail(400, 'BAD_DATA');
   const r = await SB.write('POST', 'admin_records?select=version', Object.assign({ collection: 'course_notices', id, data: v.data }, stamp(tid)));
   if (!r.ok || !r.rows.length) throw fail(r.status === 409 ? 409 : 503, r.status === 409 ? 'CONFLICT' : 'DB_ERROR');
@@ -244,4 +308,35 @@ const deleteNotice = async (tid, id) => {
   return { id };
 };
 
-module.exports = { myRequests, myCourses, myProfile, updateProfile, myCoupons, createCoupon, createOne, updateOne, withdrawOne, deleteOne, myPayout, savePayout, myPayoutReqs, myPayouts, createPayoutReq, myNotices, createNotice, deleteNotice, fail };
+/* ---------- the teacher's own numbers for the dashboard ----------
+   Sales = successful payments for the teacher's own courses (the live site never counts a sandbox payment).
+   The teacher's share is what is left after the company share the admin saved in Settings; when no share has been
+   saved yet it is reported as unknown rather than guessed. Paid = payouts the admin has recorded (not voided). */
+const myStats = async (tid, courses) => {
+  const live = String(process.env.VERCEL_ENV || '').trim() === 'production';
+  const ids = courses.map(c => c.id).filter(x => ID.test(x || ''));
+  const out = { courses: courses.length, liveCourses: courses.filter(c => c.data && c.data.state !== 'off').length, students: 0, enrolments: 0, sales: 0, salesMonth: 0, orders: 0, sharePct: null, earned: null, paid: 0, due: null, requested: 0, perCourse: [] };
+  const [payouts, preqs, st] = await Promise.all([myPayouts(tid), myPayoutReqs(tid), SB.rest('admin_records?collection=eq.settings&id=eq.general&deleted_at=is.null&select=data&limit=1')]);
+  out.paid = payouts.filter(x => x && !x.voided).reduce((a, x) => a + (+x.amount || 0), 0);
+  out.requested = preqs.filter(x => x && x.status === 'pending').reduce((a, x) => a + (+x.amount || 0), 0);
+  if (Array.isArray(st) && st[0] && st[0].data && isFinite(+st[0].data.share)) out.sharePct = +st[0].data.share;
+  if (ids.length) {
+    const rows = await SB.rest('orders?status=eq.SUCCESS' + (live ? '&sandbox=eq.false' : '') + '&cid=in.(' + ids.map(encodeURIComponent).join(',') + ')&select=cid,amount,user_id,created_at&limit=5000');
+    if (rows === null) throw fail(503, 'DB_ERROR');
+    const month = K.todayDhaka().slice(0, 7), stu = new Set(), per = {};
+    rows.forEach(o => {
+      const a = Number(o.amount) || 0, d = new Date(Date.parse(o.created_at) + 6 * 3600000).toISOString().slice(0, 7);
+      out.sales += a; out.orders++; if (d === month) out.salesMonth += a;
+      if (o.user_id) stu.add(o.user_id);
+      const pc = per[o.cid] || (per[o.cid] = { cid: o.cid, sales: 0, students: new Set() }); pc.sales += a; if (o.user_id) pc.students.add(o.user_id);
+    });
+    out.students = stu.size;
+    out.perCourse = courses.map(c => { const pc = per[c.id]; return { cid: c.id, title: c.data.title || '', state: c.data.state || 'live', students: pc ? pc.students.size : 0, sales: pc ? Math.round(pc.sales) : 0 }; });
+    out.enrolments = out.perCourse.reduce((a, x) => a + x.students, 0);
+  }
+  out.sales = Math.round(out.sales); out.salesMonth = Math.round(out.salesMonth);
+  if (out.sharePct != null) { out.earned = Math.round(out.sales * (100 - out.sharePct) / 100); out.due = Math.max(0, out.earned - out.paid); }
+  return out;
+};
+
+module.exports = { myWeb, saveWeb, payableNow, myStats, myRequests, myCourses, myProfile, updateProfile, myCoupons, createCoupon, createOne, updateOne, withdrawOne, deleteOne, myPayout, savePayout, myPayoutReqs, myPayouts, createPayoutReq, myNotices, createNotice, deleteNotice, fail };

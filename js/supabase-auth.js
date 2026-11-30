@@ -4,6 +4,7 @@
   'use strict';
   const HINT = 'chaatro_auth_hint';            // display-only (name/email) so the header does not flash "Log in" on reload
   const RET = 'chaatro_return';                // where to send the user back after a Google sign-in (e.g. the course they were buying)
+  const GOFORM = 'chaatro_goform';             // set when that sign-in started on the teacher-application page
   const A = window.CHAUTH = { user: null, provisional: false, error: '', ready: null, callback: false, settled: false, role: null, level: null, roleLoaded: false, roleError: false, needProfile: false, teacherPending: false, teacherStatus: null };
   const RL = { student: 's', teacher: 't', admin: 'a', institution: 'i' };
   /* portal letter: a teacher-applicant who is not yet approved is sent to the teacher portal (pending mode), not the student one */
@@ -168,7 +169,13 @@
     b.disabled = true;
     /* remember where to come back to: a course/checkout the user was buying, or the teacher-application
        form. From the plain login/signup page there is nothing to return to, so send them to their portal. */
-    try { const h = location.hash || ''; if (/^#(course|checkout|bpay|bundle|become)/.test(h)) localStorage.setItem(RET, h); else localStorage.removeItem(RET); } catch (e2) {}
+    try {
+      const h = location.hash || '';
+      if (/^#(course|checkout|bpay|bundle|become)/.test(h)) localStorage.setItem(RET, h); else localStorage.removeItem(RET);
+      /* signing in from the "Become a teacher" page means they came to apply: once back, take them to the form
+         itself rather than the top of the page. Read and cleared once, by js/app.js. */
+      if (/^#become/.test(h)) localStorage.setItem(GOFORM, '1'); else localStorage.removeItem(GOFORM);
+    } catch (e2) {}
     try {
       const sb = await load();
       if (!sb) { A.notify(tx('Google লগইন এখনও চালু হয়নি।', 'Google login is not set up yet.')); return; }

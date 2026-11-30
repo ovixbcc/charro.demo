@@ -19,7 +19,6 @@
     const seen = new Set(pub.teachers.map(t => t.id)), extraT = mine.teachers.filter(t => !seen.has(t.id)).map(t => Object.assign({}, t, { off: true }));
     fill(TEACHERS, pub.teachers.concat(extraT)); fill(COURSES, pub.courses.concat(extraC)); fill(BUNDLES, pub.bundles);
     /* the usable coupons the checkout can honour (the server is still the authority on the final discount) */
-    if (typeof COUPONS !== 'undefined') { Object.keys(COUPONS).forEach(k => delete COUPONS[k]); (pub.coupons || []).forEach(c => { if (c && c.code) COUPONS[c.code] = c; }); }
     hooks.forEach(h => { try { h(); } catch (e) { /* a hook must never stop the site */ } });
     const el = document.activeElement, typing = el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
     if (!quiet && drawn && !typing && window.CH && CH.rerender) CH.rerender();
@@ -43,14 +42,44 @@
       const tk = await A.token(); if (!tk) return;
       const j = await get(tk), m = j.mine || { courses: [], teachers: [] }, key = A.user.id + ':' + m.courses.map(c => c.id).join(',');
       if (key === mineKey) return; mineKey = key; mine = { courses: m.courses || [], teachers: m.teachers || [], notices: m.notices || [] };
-      if (!pub) pub = { courses: j.courses || [], teachers: j.teachers || [], bundles: j.bundles || [], programs: j.programs || [], ctypes: j.ctypes || [], subjects: j.subjects || [], coupons: j.coupons || [] };
+      if (!pub) pub = { courses: j.courses || [], teachers: j.teachers || [], bundles: j.bundles || [], programs: j.programs || [], ctypes: j.ctypes || [], subjects: j.subjects || [] };
       apply();
     } catch (e) { /* the public catalog is still shown */ }
   };
-  /* the public, server-approved coupon list (never touched by the admin panel's own coupon sync), so the checkout can
-     always validate a code — even for a signed-in admin, where the shared COUPONS map gets cleared by the panel. */
-  const couponOf = code => { const k = String(code || '').trim().toUpperCase(); return ((pub && pub.coupons) || []).find(c => c && c.code === k) || null; };
-  window.CHCAT = { ready: Promise.race([ready, new Promise(r => setTimeout(r, 3000))]), hooks, apply, reloadMine: loadMine, loaded: () => !!pub, notices: () => mine.notices || [], coupon: couponOf };
+  /* Coupons. The browser is never given the list of codes; it asks the server about the one code the buyer typed and
+     remembers the answer, so the price on screen can show the discount. The charged amount is always worked out on
+     the server again when the payment starts. */
+  /* the newest student reviews, for the home page carousel. Loaded on its own so the rest of the catalog is not
+     held up by it, and a failure here simply leaves the section out. */
+  const loadReviews = async () => {
+    if (typeof REVIEWS === 'undefined') return;
+    try {
+      const r = await fetch('/api/public?reviews=1', { cache: 'default' });
+      if (!r.ok) return;
+      const j = await r.json();
+      if (!j || !j.ok || !Array.isArray(j.reviews) || !j.reviews.length) return;
+      REVIEWS.length = 0;
+      j.reviews.forEach(x => REVIEWS.push({ rating: x.rating, text: { bn: x.text, en: x.text }, name: { bn: x.name, en: x.name }, from: { bn: '', en: '' }, course: x.course, teacher: x.teacher, photo: '' }));
+      if (window.CH && CH.rerender && /^#?(home)?$/.test(location.hash)) CH.rerender();
+    } catch (e) { /* the home page works without the reviews */ }
+  };
+  loadReviews();
+
+  const CPC = {};
+  const ck = (code, o) => String(code || '').trim().toUpperCase() + '|' + ((o && o.bid) ? 'b:' + o.bid : (o && o.cid) || '');
+  const checkCoupon = async (code, o) => {
+    const k = ck(code, o); if (k in CPC) return CPC[k];
+    const c = String(code || '').trim().toUpperCase();
+    if (!/^[A-Z0-9_-]{2,40}$/.test(c)) { CPC[k] = null; return null; }
+    try {
+      const u = '/api/catalog?coupon=' + encodeURIComponent(c) + ((o && o.bid) ? '&bid=' + encodeURIComponent(o.bid) : '&cid=' + encodeURIComponent((o && o.cid) || ''));
+      const r = await fetch(u, { cache: 'no-store' }); const j = await r.json();
+      CPC[k] = (j && j.ok && j.valid) ? { code: j.code, type: j.type, v: j.v, bn: j.bn || '', en: j.en || '' } : null;
+    } catch (e) { CPC[k] = null; }
+    return CPC[k];
+  };
+  const couponOf = (code, o) => CPC[ck(code, o)] || null;   /* what the server already said about this code */
+  window.CHCAT = { ready: Promise.race([ready, new Promise(r => setTimeout(r, 3000))]), hooks, apply, reloadMine: loadMine, loaded: () => !!pub, notices: () => mine.notices || [], coupon: couponOf, checkCoupon };
   window.CHCAT.ready.then(() => { drawn = true; });
   loadPublic();
   window.addEventListener('chauth', loadMine);

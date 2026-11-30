@@ -18,12 +18,18 @@ module.exports = async (req, res) => {
   const m = /^Bearer\s+(.+)$/i.exec(String(req.headers.authorization || '')); let user = null;
   if (m && SB.on()) { user = await SB.verifyUser(m[1].trim()); }
   if (!user) { res.status(401).json({ ok: false, code: 'LOGIN_REQUIRED', error: 'Please log in to buy a course.' }); return; }
-  /* the mobile number is mandatory on every account: no phone saved on the profile, no checkout.
-     Fail open if the lookup itself fails, so a database hiccup never blocks a payment. */
-  {
-    const pf0 = await SB.rest('profiles?id=eq.' + encodeURIComponent(user.id) + '&select=phone');
-    if (Array.isArray(pf0) && pf0[0] && !String(pf0[0].phone || '').trim()) { res.status(403).json({ ok: false, code: 'PROFILE_INCOMPLETE', error: 'Please add your mobile number to your profile first.' }); return; }
-  }
+  /* The purchase page is where a buyer may give their name and mobile number for the first time: when the profile has
+     no phone yet, the (already validated) checkout number is saved on it, so the account has one from then on.
+     A number that is already on the profile is never replaced from here. Never blocks a payment. */
+  try {
+    const pf0 = await SB.rest('profiles?id=eq.' + encodeURIComponent(user.id) + '&select=phone,full_name');
+    if (Array.isArray(pf0) && pf0[0] && !String(pf0[0].phone || '').trim()) {
+      const patch = { phone };
+      const nm0 = String(b.name || '').trim().replace(/\s+/g, ' ').slice(0, 120);
+      if (!String(pf0[0].full_name || '').trim() && nm0.length >= 2 && !/[<>]/.test(nm0)) patch.full_name = nm0;
+      await SB.patchRows('profiles?id=eq.' + encodeURIComponent(user.id), patch);
+    }
+  } catch (e) { /* ignore */ }
   let pr; try { pr = await P.price(b); } catch (e) { res.status(e.status || 400).json({ ok: false, code: e.code, error: e.message }); return; }
   /* the same course cannot be bought twice: one paid enrolment per course per account (monthly instalments use kind 'sub') */
   if (String(b.kind || '') === 'course' && pr.course && pr.course.id) {
@@ -69,12 +75,32 @@ module.exports = async (req, res) => {
     try {
       let role = 's'; const pf = await SB.rest('profiles?id=eq.' + encodeURIComponent(user.id) + '&select=role');
       if (pf && pf[0] && pf[0].role === 'teacher') role = 't';
-      if (role === 's') { const bal = await REF.balanceOf(user.id); walletApplied = Math.max(0, Math.min(Math.round(+b.wallet), Math.round(bal), Math.max(0, Math.round(pr.amount) - 1))); if (walletApplied > 0) pr.amount = Math.max(0, pr.amount - walletApplied); }
+      if (role === 's') { const bal = await REF.spendableOf(user.id); walletApplied = Math.max(0, Math.min(Math.round(+b.wallet), Math.round(bal), Math.max(0, Math.round(pr.amount) - 1))); if (walletApplied > 0) pr.amount = Math.max(0, pr.amount - walletApplied); }
     } catch (e) { /* ignore */ }
   }
   const amount = Math.round(pr.amount * 100) / 100;
-  if (!(amount > 0) || amount > 500000) { res.status(400).json({ ok: false, error: 'Invalid amount' }); return; }
+  if (!(amount >= 0) || amount > 500000) { res.status(400).json({ ok: false, error: 'Invalid amount' }); return; }
   const name = String(b.name || (user && user.name) || '').trim().slice(0, 80); if (!name) { res.status(400).json({ ok: false, error: 'Name is required' }); return; }
+  /* Nothing left to pay — a 100% coupon, or a referral discount as large as the price. There is no payment to make,
+     so the gateway is skipped and the enrolment is recorded straight away. Every figure here was worked out on the
+     server (api/_price.js plus the checks above), so a zero can only come from a real, approved discount. */
+  if (amount <= 0) {
+    const ftxn = 'FREE' + Date.now() + Math.floor(100 + Math.random() * 900);
+    const saved = await SB.insertOrder({ order_id: String(b.orderId || '').slice(0, 40) || ftxn, txn: ftxn, customer_name: name, customer_phone: phone, customer_email: String((user && user.email) || '').trim() || null,
+      user_id: user.id, kind: String(b.kind || '').slice(0, 12) || null, cid: pr.course ? pr.course.id : (pr.bundle ? pr.bundle.id : null),
+      fmt: pr.course ? clean(b.fmt) : null, plan: pr.course ? clean(b.plan) : null, product: String(b.product || 'Chaatro course').slice(0, 100),
+      amount: 0, currency: 'BDT', gateway: 'free', sandbox: !!c.sandbox, status: 'SUCCESS' });
+    if (saved !== true) { res.status(503).json({ ok: false, code: 'SAVE_FAILED', error: 'Could not record the enrolment. Please try again.' }); return; }
+    /* the referrer's bonus and the coupon's use count are recorded the same way a paid order records them */
+    if ((bonus > 0 && refInfo) || pr.coupon) {
+      try {
+        await REF.recordPending(ftxn, { coupon: pr.coupon || '', buyer: user.id, ref: refInfo ? refInfo.ref : '', ownerUid: refInfo ? refInfo.ownerUid : '', ownerRole: refInfo ? refInfo.ownerRole : '', bonus: refInfo ? bonus : 0, wallet: 0, order: String(b.orderId || '').slice(0, 40) || ftxn });
+        await REF.settle(ftxn);
+      } catch (e) { console.error('free enrolment settle failed', ftxn, String(e.message || e)); }
+    }
+    res.status(200).json({ ok: true, txn: ftxn, free: true });
+    return;
+  }
   const txn = 'TXN' + Date.now() + Math.floor(100 + Math.random() * 900), o = E.origin(req);
   try {
     const token = await E.getToken(c);
@@ -86,9 +112,10 @@ module.exports = async (req, res) => {
     });
     const url = d.RedirectURL || d.redirectURL || d.redirectUrl;
     if (!url) {
-      const det = [d.ErrorCode || d.errorCode, d.ErrorMessage || d.errorMessage || d.message || d.title, d.raw].filter(Boolean).join(' · ') || JSON.stringify(d).slice(0, 300);
-      console.error('EPS init failed', JSON.stringify(d).slice(0, 500));
-      res.status(502).json({ ok: false, error: 'EPS could not start the payment: ' + det, detail: d }); return;
+      /* the gateway's own words go to the server log, not to the buyer: they mean nothing to a student and can
+         describe our setup. The buyer gets a plain message and the transaction id to quote to Support. */
+      console.error('EPS init failed', txn, JSON.stringify(d).slice(0, 500));
+      res.status(502).json({ ok: false, code: 'GATEWAY', txn, error: 'The payment could not be started just now. Please try again in a few minutes, or contact support@chaatro.com with this id: ' + txn }); return;
     }
     await SB.insertOrder({ order_id: String(b.orderId || '').slice(0, 40) || txn, txn, customer_name: name, customer_phone: phone, user_id: user ? user.id : null, kind: String(b.kind || '').slice(0, 12) || null, cid: pr.course ? pr.course.id : (pr.bundle ? pr.bundle.id : null), fmt: pr.course ? clean(b.fmt) : null, plan: pr.course ? clean(b.plan) : null, customer_email: String((user && user.email) || b.email || '').trim() || null, product: (String(b.product || '').slice(0, 90) + (pr.unverified ? ' [price not verified]' : '')).slice(0, 100), amount, sandbox: c.sandbox, status: 'PENDING' });
     /* remember what to settle when the payment succeeds (referrer bonus + wallet spend). Never block the redirect on this. */

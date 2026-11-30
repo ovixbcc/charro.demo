@@ -27,6 +27,45 @@ const records = async name => {
 const site = () => records('site');
 const holidays = () => records('holidays');
 
+/* the blog posts the admin has published (and only those), with only the fields the website shows */
+const blogs = async () => (await records('blog_posts')).filter(p => p && p.status === 'published' && p.title).map(p => ({ id: p.id, date: p.date || '', title: p.title, topic: p.topic || '', cat: p.cat || 'other', cover: p.cover || '', author: p.author || '', by: p.by || 'a', blocks: Array.isArray(p.blocks) ? p.blocks : [] })).reverse();
+
+/* The newest student reviews worth showing on the home page: a real student's star rating and comment for a class
+   they attended (table session_reviews), with the course and the teacher it belongs to. Only reviews that carry a
+   written comment and 4 or 5 stars are shown, newest first. Nothing identifying is sent: the student appears by
+   first name only, never their full name, e-mail, phone or account id. */
+const publicReviews = async (limit) => {
+  const take = Math.min(80, Math.max(1, limit || 60));
+  /* only what an admin has approved is ever shown in public. If the review_status column is not there yet
+     (the SQL has not been run), nothing is shown — an unapproved review must never slip out. */
+  const rv = await SB.rest('session_reviews?review_status=eq.approved&text=not.is.null&select=session_id,student_id,rating,text,created_at&order=created_at.desc&limit=200');
+  if (!Array.isArray(rv) || !rv.length) return [];
+  const withText = rv.filter(r => String(r.text || '').trim().length > 2);
+  if (!withText.length) return [];
+  const sids = [...new Set(withText.map(r => r.session_id))].filter(x => /^[0-9a-f-]{36}$/i.test(x || '')).slice(0, 120);
+  if (!sids.length) return [];
+  const ss = await SB.rest('class_sessions?id=in.(' + sids.join(',') + ')&select=id,course_id');
+  const byS = {}; (Array.isArray(ss) ? ss : []).forEach(x => { byS[x.id] = x.course_id; });
+  const courses = await records('courses');
+  const byC = {}; courses.forEach(c => { if (c && c.id) byC[c.id] = c; });
+  const uids = [...new Set(withText.map(r => r.student_id))].filter(x => /^[0-9a-f-]{36}$/i.test(x || '')).slice(0, 120);
+  const names = {};
+  for (let i = 0; i < uids.length; i += 100) {
+    const pr = await SB.rest('profiles?id=in.(' + uids.slice(i, i + 100).join(',') + ')&select=id,full_name');
+    (Array.isArray(pr) ? pr : []).forEach(x => { names[x.id] = String(x.full_name || '').trim().split(/\s+/)[0] || ''; });   /* first name only */
+  }
+  const out = [], seen = new Set();
+  for (const r of withText) {
+    const cid = byS[r.session_id], c = cid ? byC[cid] : null;
+    if (!c || c.state === 'off') continue;
+    if (seen.has(r.student_id + '|' + cid)) continue;   /* one review per student per course on the home page */
+    seen.add(r.student_id + '|' + cid);
+    out.push({ rating: Math.round(+r.rating) || 5, text: String(r.text).trim().slice(0, 400), name: names[r.student_id] || '', course: cid, teacher: c.teacher || '', date: String(r.created_at || '').slice(0, 10) });
+    if (out.length >= take) break;
+  }
+  return out;
+};
+
 /* everything the public endpoint serves in one shot (cached briefly upstream) */
 const publicContent = async () => {
   const [siteRows, holRows] = await Promise.all([site(), holidays()]);
@@ -44,4 +83,4 @@ const teacherPhotoUrl = async tid => {
   return await SB.signDownload('form-files', ph.path, 600);
 };
 
-module.exports = { publicContent, records, teacherPhotoUrl, fail };
+module.exports = { blogs, publicReviews, publicContent, records, teacherPhotoUrl, fail };

@@ -3,6 +3,7 @@
    Read only. Money totals count real (non-sandbox) successful payments only. */
 const SB = require('../../api/_sb');
 const { requireRole } = require('../../api/_auth');
+const ORD = require('../_orders');
 const num = (v, d, lo, hi) => { const n = parseInt(v, 10); return isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const MONEY = ['super', 'accounts'], PEOPLE = ['super', 'accounts', 'academic'], APPS = ['super', 'academic'];
 const FILTER = { all: '', paid: '&status=eq.SUCCESS', pending: '&status=eq.PENDING', failed: '&status=in.(FAILED,CANCEL,UNKNOWN)' };
@@ -31,10 +32,16 @@ const summary = async (level, res) => {
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  if (req.method !== 'GET') return res.status(405).json({ ok: false, code: 'METHOD' });
-  const q = req.query || {}, isSum = q.view === 'summary';
+  if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ ok: false, code: 'METHOD' });
+  const q = req.query || {}, isSum = req.method === 'GET' && q.view === 'summary';
   const who = await requireRole(req, res, ['admin'], isSum ? ['super', 'accounts', 'academic', 'dev'] : MONEY); if (!who) return;
   if (isSum) return summary(who.level, res);
+  /* "Re-check pending payments": ask the gateway about every payment still waiting, and settle the ones that went
+     through. This is how a student who paid but never returned to the site gets their enrolment. */
+  if (req.method === 'POST') {
+    const r = await ORD.reconcilePending(null, 50);
+    return res.status(200).json({ ok: true, checked: r.checked, paid: r.paid, failed: r.failed, mismatched: r.mismatched });
+  }
   const size = num(q.size, 20, 5, 50), page = num(q.page, 1, 1, 100000), from = (page - 1) * size;
   const status = Object.prototype.hasOwnProperty.call(FILTER, q.status) ? q.status : 'all';
   const r = await SB.restPage('orders?select=*&order=created_at.desc' + FILTER[status], from, from + size - 1);
