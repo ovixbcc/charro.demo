@@ -63,7 +63,7 @@
     PX.shrink(f, { side: 320, limit: 220000 }).then(async url => {
       const r = await A.saveAvatar(url);
       el.value = '';
-      if (r.ok) { PX.toast(T('ছবি সংরক্ষিত হয়েছে', 'Photo saved')); PX.refresh(); }
+      if (r.ok) { PX.refresh(); if (window.CHOK) CHOK(T('আপনার প্রোফাইল ছবি সফলভাবে আপলোড হয়েছে।', 'Your profile photo has been uploaded successfully.'), { title: T('ছবি আপলোড হয়েছে', 'Photo uploaded') }); else PX.toast(T('ছবি সংরক্ষিত হয়েছে', 'Photo saved')); }
       else photoErr(el, r.code === 'BAD_IMAGE' ? T('ছবিটি নেওয়া যায়নি; অন্য ছবি দিন', 'That picture could not be used; try another') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'));
     }, () => { el.value = ''; photoErr(el, T('ছবিটি পড়া যায়নি; অন্য ছবি দিন', 'Could not read this image; choose another')); });
   };

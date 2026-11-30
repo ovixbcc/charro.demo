@@ -10,6 +10,7 @@
   const n = x => (window.CH ? CH.num(x) : String(x));
   const fd = s => (PX.fd ? PX.fd(s) : esc(s));
   const isLive = () => !!(A.user && A.role === 'student');
+  const OK = (m, o) => (window.CHOK ? window.CHOK(m, o) : (PX.toast && PX.toast(m)));   /* the shared done-popup */
   const S = { data: null, loading: false, err: '' };
 
   const api = async (path, body) => {
@@ -207,7 +208,7 @@
     if (btn) btn.disabled = true;
     const res = A.saveProfile ? await A.saveProfile(name, phone) : { ok: false };
     if (btn) btn.disabled = false;
-    if (res.ok) { profEdit = false; if (PX.toast) PX.toast(T('প্রোফাইল সেভ হয়েছে।', 'Profile saved.')); if (PX.refresh) PX.refresh(); }
+    if (res.ok) { profEdit = false; OK(T('আপনার প্রোফাইল সফলভাবে সেভ হয়েছে।', 'Your profile has been saved successfully.'), { title: T('প্রোফাইল সেভ হয়েছে', 'Profile saved') }); if (PX.refresh) PX.refresh(); }
     else if (er) er.textContent = res.code === 'BAD_PHONE' ? T('মোবাইল নম্বরটি ঠিক নয় (যেমন 01XXXXXXXXX)।', 'Invalid mobile number (e.g. 01XXXXXXXXX).') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.');
   });
 
@@ -231,7 +232,7 @@
     if (btn) btn.disabled = true;
     const r = await api('/api/me', { op: 'review', session_id: f.dataset.id, rating, text });
     if (btn) btn.disabled = false;
-    if (r.status === 200 && r.j && r.j.ok) { if (PX.toast) PX.toast(T('রিভিউ জমা হয়েছে — পরের ক্লাস খুলে গেছে।', 'Review saved — the next class is unlocked.')); SC.loaded = false; loadSched(); }
+    if (r.status === 200 && r.j && r.j.ok) { OK(T('আপনার রিভিউ সফলভাবে জমা হয়েছে — পরের ক্লাস খুলে গেছে।', 'Your review has been received — the next class is unlocked.'), { title: T('রিভিউ জমা হয়েছে', 'Review submitted') }); SC.loaded = false; loadSched(); }
     else { const c = r.j && r.j.code; if (PX.toast) PX.toast(c === 'NOT_ENROLLED' ? T('আপনি এই কোর্সে এনরোল নন।', 'You are not enrolled in this course.') : c === 'NOT_YET' ? T('ক্লাসটি এখনো হয়নি।', 'This class has not happened yet.') : T('রিভিউ জমা হয়নি। আবার চেষ্টা করুন।', 'Could not save the review. Please try again.')); }
   });
   document.addEventListener('submit', async e => {
@@ -246,7 +247,7 @@
       if (btn) btn.disabled = true;
       const r = await api('/api/me', { op: 'ticket', data });
       if (btn) btn.disabled = false;
-      if (r.status === 200 && r.j && r.j.ok) { S.data = null; load(); }
+      if (r.status === 200 && r.j && r.j.ok) { OK(T('আপনার টিকিট সফলভাবে গ্রহণ করা হয়েছে। সাপোর্ট টিম শিগগিরই উত্তর দেবে।', 'Your ticket has been successfully received. Support will reply soon.'), { title: T('টিকিট জমা হয়েছে', 'Ticket submitted') }); S.data = null; load(); }
       else if (er) er.textContent = T('টিকিট খোলা যায়নি। আবার চেষ্টা করুন।', 'Could not open the ticket. Please try again.');
     } else {
       const inp = rf.elements.text, text = (inp && inp.value || '').trim(); if (!text) return;

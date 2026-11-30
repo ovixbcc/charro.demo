@@ -898,3 +898,15 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .pfoto .av { flex: none; }
 .pfoto-b { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
 .pfoto-n { display: block; width: 100%; margin-top: .3rem; color: var(--mu, #6b6b7b); font-size: .8rem; }
+
+/* ---------- the "done" popup (after a submit / upload / purchase) ---------- */
+.m-box.m-ok { max-width: 440px; text-align: center; }
+.okp { display: grid; justify-items: center; gap: .55rem; padding: .4rem 0 .2rem; }
+.okp .done-i { margin-bottom: .2rem; animation: okpop .35s ease-out; }
+.okp h3 { margin: 0; font-size: 1.25rem; }
+.okp p { margin: 0; color: var(--mu, #6b6b7b); line-height: 1.55; }
+.okp .okp-ref { color: inherit; font-size: .92rem; padding: .35rem .8rem; border-radius: 999px; background: #f3f1fb; }
+.okp .btns { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: center; margin-top: .7rem; }
+.okp .btns .btn { display: inline-flex; align-items: center; gap: .4rem; }
+@keyframes okpop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .okp .done-i { animation: none; } }

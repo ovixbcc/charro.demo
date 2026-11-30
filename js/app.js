@@ -302,7 +302,7 @@
     const btn = f.querySelector('button[type=submit]'); btn.disabled = true; const lbl = btn.innerHTML; btn.textContent = t('pf_saving');
     const res = window.CHAUTH ? await CHAUTH.saveProfile(nm, pr.value) : { ok: false };
     if (!res.ok) { btn.disabled = false; btn.innerHTML = lbl; const e = $('#e-pf_phone'); if (e) e.textContent = t('pf_err'); return; }
-    closeModal(true); if (CHAUTH.notify) CHAUTH.notify(t('pf_done'), false); prefillAuth(); render(true);
+    closeModal(true); prefillAuth(); render(true); CHOK(t('pf_done'), { title: lang === 'bn' ? 'প্রোফাইল সেভ হয়েছে' : 'Profile saved' });
   }
   /* The mobile number is mandatory, so this prompt comes back on every page until it is filled in — it is the gate
      that keeps the portal, checkout and the teacher application closed for an account without a phone number. */
@@ -739,6 +739,21 @@
   }
   function closeModal(force) { const m = $('#modal'); if (!m) return; if (m.classList.contains('m-lock') && !force) return; m.remove(); document.body.classList.remove('noscroll'); }
 
+  /* ---------- the "done" popup ----------
+     One confirmation for every finished submit / upload / purchase, on the site and in the student and teacher
+     portals: a tick, what happened, and a way back home (the dashboard when signed in).
+     o: { title, home, homeLabel, extra (trusted html), keep: survive the page change that follows, only: no "stay" button } */
+  window.CHOK = (msg, o) => {
+    o = o || {};
+    const bnL = lang === 'bn', signed = !!authUser();
+    const home = o.home || (signed ? homeHash() : '#home');
+    const homeLbl = o.homeLabel || (signed ? (bnL ? 'ড্যাশবোর্ডে ফিরুন' : 'Return to dashboard') : (bnL ? 'হোমে ফিরুন' : 'Return to home'));
+    openModal(`<div class="okp" role="status"><span class="done-i">${ic('check')}</span>
+      <h3>${esc(o.title || (bnL ? 'সফলভাবে সম্পন্ন হয়েছে' : 'Done successfully'))}</h3>
+      <p>${esc(msg || '')}</p>${o.extra || ''}
+      <div class="btns"><a class="btn btn-p" href="${home}" data-act="close">${ic('home')}${homeLbl}</a>${o.only ? '' : `<button type="button" class="btn btn-o" data-act="close">${bnL ? 'এখানেই থাকুন' : 'Stay here'}</button>`}</div></div>`, 'm-ok');
+    const m = $('#modal'); if (m && o.keep) m.dataset.keep = '1';
+  };
   function enrollModal() {
     const c = byId(COURSES, CO.id), k = calc(c, CO);
     const chans = [['bkash', t('ch_bkash')], ['ssl', t('ch_ssl')], ['cash', t('ch_cash')]];
@@ -1052,7 +1067,16 @@
       <a class="btn btn-o" href="#home">${t('back_home')}</a>${authUser() ? ` <a class="btn btn-p" href="#t-home">${lang === 'bn' ? 'টিচার পোর্টালে যান' : 'Go to teacher portal'}</a>` : ''}</div>`;
     UP.cv = []; UP.idDoc = []; UP.certs = []; UP.photo = [];
     /* a signed-in applicant now has a pending application: refresh the role so they are routed to the teacher portal */
-    if (authUser() && window.CHAUTH && CHAUTH.recheck) CHAUTH.recheck();
+    if (authUser() && window.CHAUTH && CHAUTH.recheck) await CHAUTH.recheck();
+    {
+      const bnL = lang === 'bn', dest = authUser() ? homeHash() : '#home';
+      CHOK(bnL ? 'আপনার আবেদন সফলভাবে গ্রহণ করা হয়েছে। আমাদের টিম যাচাই করে আপনাকে জানাবে।' : 'Your application has been successfully received. Our team will review it and get back to you.', {
+        title: bnL ? 'আবেদন জমা হয়েছে' : 'Application submitted', keep: true, only: true, home: dest,
+        homeLabel: /^#t-/.test(dest) ? (bnL ? 'টিচার পোর্টালে যান' : 'Go to teacher portal') : '',
+        extra: `<p class="okp-ref">${t('app_id')}: <b>${esc(id)}</b></p>` + (sent.upFail ? `<p class="err">${bnL ? num(sent.upFail) + 'টি ফাইল আপলোড হয়নি — সাপোর্টে পাঠিয়ে দিন।' : sent.upFail + ' file(s) did not upload — please send them to Support.'}</p>` : ''),
+      });
+      if (authUser() && location.hash !== dest) location.hash = dest;   /* straight to the portal; the popup stays on top */
+    }
     $('#apply').scrollIntoView({ block: 'start' });
   }
 
@@ -1176,7 +1200,7 @@
     const box = $('#eps-res'); if (!box) return;
     let pend = null; try { pend = JSON.parse(localStorage.getItem(PEND) || 'null'); } catch (e) {}
     if (!txn && pend) txn = pend.txn;
-    const show = (ic0, ttl, msg, extra) => { box.innerHTML = `<div class="done"><span class="done-i">${ic(ic0)}</span><h3>${ttl}</h3><p>${msg}</p>${extra || ''}<div class="btns"><a class="btn btn-p" href="#courses">${t('nav_courses')}</a> <a class="btn btn-o" href="#home">${t('back_home')}</a></div></div>`; };
+    const show = (ic0, ttl, msg, extra) => { box.innerHTML = `<div class="done"><span class="done-i">${ic(ic0)}</span><h3>${ttl}</h3><p>${msg}</p>${extra || ''}<div class="btns"><a class="btn btn-p" href="#courses">${t('nav_courses')}</a> <a class="btn btn-o" href="#home">${t('back_home')}</a></div></div>`;  if (ic0 === 'check') { const tmp = document.createElement('div'); tmp.innerHTML = msg; CHOK(tmp.textContent, { title: ttl, home: '#s-courses', homeLabel: lang === 'bn' ? 'আমার কোর্সে যান' : 'Go to my courses' }); } };
     if (!txn) { show('close', lang === 'bn' ? 'কোনো পেমেন্ট পাওয়া যায়নি' : 'No payment found', ''); return; }
     let d; try { const r = await fetch('/api/eps/verify?txn=' + encodeURIComponent(txn)); d = await r.json(); } catch (e) { d = { ok: false }; }
     if (!d.ok) { show('close', lang === 'bn' ? 'যাচাই করা যায়নি' : 'Could not verify', lang === 'bn' ? 'কিছুক্ষণ পর আবার চেষ্টা করুন বা সাপোর্টে যোগাযোগ করুন। লেনদেন আইডি: ' + txn : 'Try again shortly or contact support. Transaction ID: ' + txn); return; }
@@ -1354,6 +1378,7 @@
     const sent = await sendForm('institution', { name: v('i_name'), type: v('i_type'), est: v('i_est'), address: v('i_address'), contact: v('i_contact'), desig: v('i_desig'), phone: readPhone(form, 'i_phone').value || v('i_phone'), email: v('i_email'), msg: v('i_msg'), website: v('website') }, lf ? [{ key: 'logo', file: lf }] : []);
     if (!sent.ok) { btn.disabled = false; alert(sent.msg); return; }
     const rec = { id: sent.ref, name: v('i_name') };
+    CHOK(bn ? 'আপনার আবেদন সফলভাবে গ্রহণ করা হয়েছে।' : 'Your application has been successfully received.', { title: bn ? 'আবেদন জমা হয়েছে' : 'Application submitted' });
     $('#inst-wrap').innerHTML = `<div class="done"><span class="done-i">${ic('check')}</span><h3>${bn ? 'আবেদন জমা হয়েছে' : 'Application submitted'}</h3><p>${bn ? 'আমাদের টিম যাচাই করে আপনাদের সঙ্গে যোগাযোগ করবে।' : 'Our team will review it and contact you.'}</p>
       <dl class="sum"><div><dt>${bn ? 'আবেদন আইডি' : 'Application ID'}</dt><dd>${esc(rec.id)}</dd></div><div><dt>${bn ? 'ইনস্টিটিউশন' : 'Institution'}</dt><dd>${esc(rec.name)}</dd></div><div class="now"><dt>${t('status')}</dt><dd>${t('pending_v')}</dd></div></dl><a class="btn btn-o" href="#home">${t('back_home')}</a></div>`;
     window.scrollTo(0, 0);
@@ -1592,7 +1617,7 @@
       const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
       sendForm('contact', { name: f.elements.c_name.value.trim(), phone: readPhone(f, 'c_phone').value || f.elements.c_phone.value.trim(), topic: f.elements.c_topic.value, message: f.elements.c_msg.value.trim(), website: f.elements.website ? f.elements.website.value : '' }, []).then(sent => {
         if (!sent.ok) { btn.disabled = false; alert(sent.msg); return; }
-        $('#ct-wrap').innerHTML = `<div class="done"><span class="done-i">${ic('check')}</span><h3>${t('ct_done')}</h3><p>${t('ct_done_d')}</p></div>`;
+        $('#ct-wrap').innerHTML = `<div class="done"><span class="done-i">${ic('check')}</span><h3>${t('ct_done')}</h3><p>${t('ct_done_d')}</p></div>`; CHOK(t('ct_done_d'), { title: t('ct_done') });
       });
     } else {
       location.hash = '#s-home';
@@ -1621,7 +1646,7 @@
     setTimeout(() => { if (sp && sp.parentNode && sp.classList.contains('boot-hide')) sp.parentNode.removeChild(sp); }, 450);
   }
   window.addEventListener('hashchange', () => {
-    menuOpen = false; closeModal(); if (CH.beforeRoute) CH.beforeRoute();
+    menuOpen = false; { const m0 = $('#modal'); if (m0 && m0.dataset.keep) m0.removeAttribute('data-keep'); else closeModal(); } if (CH.beforeRoute) CH.beforeRoute();
     const toPortal = route().name === 'portal';
     if (!toPortal) bootSplashShow();
     render(false);
