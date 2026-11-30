@@ -16,8 +16,8 @@ const HISTORY = ['super', 'dev'], LAST = 100;
 
 /* what people sent through the website forms (saved by /api/forms). Read only here; the newest 200. */
 const INBOX = {
-  messages: { who: ['super', 'accounts', 'academic'], path: 'contact_messages?select=id,name,phone,topic,message,created_at&order=created_at.desc',
-    map: r => ({ id: r.id, name: r.name || '', phone: r.phone || '', topic: r.topic || '', message: r.message || '', at: r.created_at }) },
+  messages: { who: ['super', 'accounts', 'academic'], path: 'contact_messages?select=*&order=created_at.desc',
+    map: r => ({ id: r.id, name: r.name || '', phone: r.phone || '', email: r.email || '', topic: r.topic || '', message: r.message || '', at: r.created_at }) },
   institutions: { who: ['super', 'academic'], path: 'institution_applications?select=ref,name,type,est_students,address,contact_person,designation,phone,email,requirements,review_status,created_at&order=created_at.desc',
     map: r => ({ ref: r.ref, name: r.name || '', type: r.type || '', est: r.est_students || 0, address: r.address || '', contact: r.contact_person || '', desig: r.designation || '', phone: r.phone || '', email: r.email || '', msg: r.requirements || '', review: r.review_status, at: r.created_at }) },
 };

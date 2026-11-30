@@ -23,7 +23,26 @@
   const S = { data: null, loading: false, err: '', saving: false };
   let editVer = { id: '', version: 0 };   /* version of the request currently being edited (the form cannot carry it) */
 
+  /* applied to teach, not approved yet: the applicant may look around the whole portal, but cannot create or change anything */
+  const isPending = () => !!(A.user && A.role === 'student' && A.teacherPending);
+  const pendingNote = () => A.notify(T('আপনার আবেদন অনুমোদনের অপেক্ষায় আছে। অনুমোদনের পর এটি করতে পারবেন।', 'Your application is awaiting approval. You can do this once it is approved.'), true);
+  const EMPTY = () => ({ ok: true, teacher: { id: A.user.id, name: A.user.name || A.user.email || '' }, requests: [], courses: [], profile: {}, coupons: [], payout: null, payoutReqs: [], payouts: [], notices: [], tickets: [], refcode: '', refBalance: 0,
+    sessions: [], rows: [], policies: [], zoom: { configured: false, account_id: '', client_id: '' } });
   const api = async (path, body) => {
+    if (isPending()) {
+      const supportOp = body && (body.op === 'ticket' || body.op === 'ticketreply');
+      if (body && !supportOp) return { status: 403, j: { ok: false, code: 'PENDING' } };
+      if (supportOp) return call('/api/me', body);                       /* an applicant is a student account: tickets go through /api/me */
+      if (path !== '/api/teacher') return { status: 200, j: EMPTY() };
+      const [tk0, ap] = await Promise.all([call('/api/me?inbox=tickets'), call('/api/me?view=application')]);
+      const j = EMPTY();
+      if (tk0.status === 200 && tk0.j && tk0.j.ok) j.tickets = tk0.j.tickets || [];
+      if (ap.status === 200 && ap.j && ap.j.ok) j.application = ap.j.application || null;
+      return { status: 200, j };
+    }
+    return call(path, body);
+  };
+  const call = async (path, body) => {
     const tk = await A.token(); if (!tk) return { status: 401, j: null };
     const h = { Authorization: 'Bearer ' + tk }; if (body) h['Content-Type'] = 'application/json';
     try { const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: h, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }); let j = null; try { j = await r.json(); } catch (e) {} return { status: r.status, j }; }
@@ -188,9 +207,9 @@
       + `<dl class="adm-kv">${kv(T('নাম', 'Name'), esc(u.name || ''))}`
       + kv(T('ইমেইল', 'Email'), esc(u.email || ''), T('(পরিবর্তন করা যায় না)', '(cannot be changed)'))
       + kv(T('মোবাইল নম্বর', 'Mobile number'), u.phone ? esc(u.phone) : `<b class="err">${T('দেওয়া হয়নি', 'Not provided')}</b>`)
-      + kv(T('ভূমিকা', 'Role'), T('টিচার (অ্যাডমিন অনুমোদিত)', 'Teacher (admin approved)'))
+      + kv(T('ভূমিকা', 'Role'), isPending() ? T('টিচার আবেদনকারী (অনুমোদনের অপেক্ষায়)', 'Teacher applicant (under approval)') : T('টিচার (অ্যাডমিন অনুমোদিত)', 'Teacher (admin approved)'))
       + (joined ? kv(T('যোগদান', 'Joined'), joined) : '')
-      + `</dl>${profEdit ? '' : `<div class="fld"><button class="btn btn-p btn-sm" type="button" data-tlped="1">${T('এডিট করুন', 'Edit')}</button></div>`}`);
+      + `</dl>${profEdit || isPending() ? '' : `<div class="fld"><button class="btn btn-p btn-sm" type="button" data-tlped="1">${T('এডিট করুন', 'Edit')}</button></div>`}`);
 
     const verified = UI.card(T('যাচাই করা তথ্য (অনুমোদিত আবেদন থেকে)', 'Verified details (from your approved application)'),
       `<dl class="adm-kv">${kv(T('প্রতিষ্ঠান', 'Institution'), esc(p.institution || ''))}`
@@ -204,10 +223,41 @@
       + (p.ref ? kv(T('আবেদন নম্বর', 'Application ref'), esc(p.ref)) : '')
       + `</dl><p class="mute">${T('এই তথ্যগুলো দেখে অ্যাডমিন আপনার আবেদন অনুমোদন করেছে, তাই এখান থেকে বদলানো যায় না। পরিবর্তন দরকার হলে সাপোর্টে জানান।', 'The admin approved your application on these details, so they cannot be changed here. Contact Support if something needs to change.')}</p>`);
 
+    if (isPending()) {
+      const ap = r.d.application;
+      const DOC0 = { cv: T('সিভি', 'CV'), idDoc: T('পরিচয়পত্র', 'ID document'), certs: T('সার্টিফিকেট', 'Certificate'), photo: T('ছবি', 'Photo') };
+      const STAT = { student: T('শিক্ষার্থী', 'Student'), faculty: T('শিক্ষক/ফ্যাকাল্টি', 'Faculty'), grad: T('গ্র্যাজুয়েট', 'Graduate') };
+      const types = typeof CTYPES !== 'undefined' ? CTYPES : null;
+      const change = `<div class="alert info"><div><p><b>${T('কোনো তথ্য বদলাতে হলে সাপোর্টে যোগাযোগ করুন।', 'Please contact Support for any change.')}</b> <a href="#t-support">${T('সাপোর্ট খুলুন', 'Open Support')}</a></p></div></div>`;
+      const appCard = !ap
+        ? UI.card(T('আমার আবেদন', 'My application'), UI.empty(T('আবেদনের তথ্য পাওয়া যায়নি।', 'No application details were found.')))
+        : UI.card(T('আমার আবেদন (শুধু দেখার জন্য)', 'My application (read-only)'),
+          `<dl class="adm-kv">${kv(T('আবেদন নম্বর', 'Application ref'), esc(ap.ref))}`
+          + kv(T('অবস্থা', 'Status'), ap.review === 'rejected' ? UI.chip(T('অনুমোদিত হয়নি', 'Not approved'), 'bad') : UI.chip(T('অনুমোদনের অপেক্ষায়', 'Under approval'), 'warn'))
+          + kv(T('জমার তারিখ', 'Submitted'), ap.at ? fd(String(ap.at).slice(0, 10)) : '')
+          + kv(T('নাম', 'Name'), esc(ap.name)) + kv(T('মোবাইল', 'Mobile'), esc(ap.phone)) + kv(T('ইমেইল', 'Email'), esc(ap.email)) + kv(T('জেলা', 'District'), esc(ap.district))
+          + kv(T('প্রতিষ্ঠান', 'Institution'), esc(ap.institution)) + kv(T('বিভাগ', 'Department'), esc(ap.dept))
+          + kv(T('বর্ষ / অবস্থা', 'Year / status'), esc([ap.year, STAT[ap.status] || ap.status].filter(Boolean).join(' · ')))
+          + kv(T('ভার্সন', 'Version'), vlist(ap.versions))
+          + kv(T('শ্রেণি / প্রোগ্রাম', 'Classes / programs'), lst(ap.programs, typeof PROGRAMS !== 'undefined' ? PROGRAMS : null))
+          + kv(T('বিষয়', 'Subjects'), lst(ap.subjects, typeof SUBJECTS !== 'undefined' ? SUBJECTS : null) + (ap.subjectsOther ? ' · ' + esc(ap.subjectsOther) : ''))
+          + kv(T('ক্লাসের ধরন', 'Class types'), lst(ap.formats, types))
+          + kv(T('অভিজ্ঞতা', 'Experience'), ap.experience == null ? '' : n(ap.experience) + ' ' + T('বছর', 'years'))
+          + kv(T('ভিডিও লিংক', 'Video link'), esc(ap.video))
+          + kv(T('পরিচিতি (বায়ো)', 'About you (bio)'), ap.bio ? `<span style="white-space:pre-wrap">${esc(ap.bio)}</span>` : '')
+          + `</dl><h4 class="sub">${T('জমা দেওয়া ডকুমেন্ট', 'Submitted documents')}</h4>`
+          + ((ap.files || []).length ? `<dl class="adm-kv">${ap.files.map(f => kv(esc(DOC0[f.key] || f.key), esc(f.name || '') + ' ' + UI.chip(T('জমা হয়েছে', 'Submitted'), 'ok'))).join('')}</dl>` : `<p class="soft">${T('কোনো ডকুমেন্ট পাওয়া যায়নি।', 'No documents on file.')}</p>`)
+          + change);
+      return account + appCard + (PX.switchBlock ? PX.switchBlock() : '');
+    }
+    const DOCN = { cv: T('সিভি', 'CV'), idDoc: T('পরিচয়পত্র', 'ID document'), certs: T('সার্টিফিকেট', 'Certificate'), photo: T('ছবি', 'Photo') };
+    const docs = UI.card(T('জমা দেওয়া ডকুমেন্ট', 'Submitted documents'), (p.files || []).length
+      ? `<dl class="adm-kv">${p.files.map(f => kv(esc(DOCN[f.key] || f.key), esc(f.name || '') + ' ' + UI.chip(T('জমা হয়েছে', 'Submitted'), 'ok'))).join('')}</dl><p class="mute">${T('ডকুমেন্ট বদলাতে হলে সাপোর্টে জানান।', 'Contact Support to replace a document.')}</p>`
+      : UI.empty(T('কোনো ডকুমেন্ট পাওয়া যায়নি।', 'No documents on file.')));
     if (!profEdit) {
-      return account + verified
+      return account + verified + docs
         + UI.card(T('পরিচিতি ভিডিও ও বায়ো (পাবলিক প্রোফাইলে দেখায়)', 'Intro video & bio (shown on your public profile)'),
-          prev + `<dl class="adm-kv">${kv(T('ইউটিউব ভিডিও লিংক', 'YouTube video link'), esc(p.video || ''))}${kv(T('পরিচিতি (বায়ো)', 'About you (bio)'), p.bio ? `<span style="white-space:pre-wrap">${esc(p.bio)}</span>` : '')}</dl>`);
+          prev + `<dl class="adm-kv">${kv(T('ইউটিউব ভিডিও লিংক', 'YouTube video link'), esc(p.video || ''))}${kv(T('পরিচিতি (বায়ো)', 'About you (bio)'), p.bio ? `<span style="white-space:pre-wrap">${esc(p.bio)}</span>` : '')}</dl>`) + (PX.switchBlock ? PX.switchBlock() : '');
     }
     return account
       + UI.card(T('প্রোফাইল এডিট', 'Edit profile'),
@@ -217,7 +267,7 @@
         + UI.fi({ name: 'video', label: T('ইউটিউব ভিডিও লিংক', 'YouTube video link'), val: p.video, ph: 'https://youtu.be/…' })
         + UI.fi({ name: 'bio', label: T('পরিচিতি (বায়ো)', 'About you (bio)'), rows: 4, val: p.bio })
         + `<div class="fld full"><small class="err" data-tlpe role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('সংরক্ষণ', 'Save')}</button> <button class="btn btn-o btn-sm" type="button" data-tlped="0">${T('বাতিল', 'Cancel')}</button></div></form>`)
-      + verified;
+      + verified + docs;
   };
 
   /* Refer & Earn card (shared by the teacher coupons tab and the student referral tab via PX.referCard) */
@@ -478,9 +528,10 @@
     sec = sec || 'home';
     const nav = NAV(), has = x => x.k === sec || (x.also || []).includes(sec), cur = nav.find(has);
     /* applied to teach but not yet approved: every page shows a "get verified" message; no real data is shown */
-    const pending = !!(A.user && A.role === 'student' && A.teacherPending);
+    const pending = isPending();
     let body;
-    if (pending) body = pendingView();
+    if (pending && A.teacherStatus === 'rejected') body = pendingView() + (PX.switchBlock ? PX.switchBlock() : '');
+    else if (pending && (sec === 'new' || sec === 'edit')) body = UI.card(T('নতুন কোর্স তৈরি', 'Create a course'), `<p class="soft">${T('আপনার টিচার আবেদন অনুমোদিত হলে এখান থেকে কোর্স তৈরি করতে পারবেন।', 'Once your teacher application is approved you can create a course here.')}</p>`);
     else if (sec === 'home') body = homeView();
     else if (sec === 'requests') body = requestsView();
     else if (sec === 'new') body = newView();
@@ -499,8 +550,9 @@
     else body = msg(T('পেজ পাওয়া যায়নি', 'Page not found'), '');
     const title = cur ? String(cur.l) : sec === 'edit' ? T('কোর্স সম্পাদনা', 'Edit course') : T('টিচার পোর্টাল', 'Teacher portal');
     PX.S.sec = sec; PX.S.title = title;
-    if (sec === 'new' || sec === 'edit') setTimeout(restoreDraft, 0);   /* bring back any saved draft once the form is in the page */
-    return `<div class="pt pt-t ${PX.S.collapsed ? 'pt-collapsed' : ''}"><aside class="pt-side ${PX.S.side ? 'open' : ''}" id="pt-side">
+    if (pending && A.teacherStatus !== 'rejected') body = `<div class="alert warn pend-bar"><div><b>${T('অনুমোদনের অপেক্ষায় (Under approval)', 'Under approval')}</b><p>${T('আপনার টিচার আবেদন যাচাই করা হচ্ছে। ততক্ষণ আপনি পোর্টালের সব পেজ ঘুরে দেখতে পারবেন, কিন্তু অনুমোদন না পাওয়া পর্যন্ত কোর্স তৈরি বা কোনো কিছু পরিবর্তন করতে পারবেন না।', 'Your teacher application is being reviewed. You can look around every page of the portal, but you cannot create a course or change anything until it is approved.')} <a href="#t-support">${T('প্রশ্ন থাকলে সাপোর্টে লিখুন।', 'Questions? Write to Support.')}</a></p></div></div>` + body;
+    if (!pending && (sec === 'new' || sec === 'edit')) setTimeout(restoreDraft, 0);   /* bring back any saved draft once the form is in the page */
+    return `<div class="pt pt-t ${pending ? 'pt-pending' : ''} ${PX.S.collapsed ? 'pt-collapsed' : ''}"><aside class="pt-side ${PX.S.side ? 'open' : ''}" id="pt-side">
       <a class="pt-logo" href="#home"><img src="img/logo.png" alt="Chaatro.com" width="400" height="120"></a>
       <div class="pt-role">${T('টিচার পোর্টাল', 'Teacher portal')}</div>
       <nav aria-label="teacher">${nav.map(x => `<a href="#t-${x.k}" ${x === cur ? 'aria-current="page"' : ''}>${CH.ic(x.i)}<span>${x.l}</span>${LIVE.includes(x.k) ? '' : `<small class="adm-soon">${T('শিগগির', 'Soon')}</small>`}</a>`).join('')}</nav>
@@ -577,6 +629,14 @@
     S.data = null; PX.refresh();   /* always show what the database says now */
   };
 
+  const inPendingBody = el => isPending() && /^#t(-|$)/.test(location.hash) && !/^#t-support/.test(location.hash) && el && el.closest && el.closest('.pt-t .pt-body');
+  document.addEventListener('submit', e => { if (inPendingBody(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); pendingNote(); } }, true);
+  document.addEventListener('click', e => {
+    if (!inPendingBody(e.target)) return;
+    const hit = e.target.closest('button, .upl, input[type=file], input[type=checkbox], input[type=radio], select');
+    if (!hit || hit.closest('[data-pa="tab"], [data-rcopy], [data-rselect], [data-act="switchacct"]')) return;
+    e.preventDefault(); e.stopImmediatePropagation(); pendingNote();
+  }, true);
   document.addEventListener('click', e => {
     if (!(A.user && A.role === 'teacher' && /^#t(-|$)/.test(location.hash))) return;
     if (e.target.closest('.pt-t .pt-side nav a')) PX.S.side = false;
@@ -773,7 +833,7 @@
 
   /* open a support ticket, or reply to one */
   document.addEventListener('submit', async e => {
-    if (!(A.user && A.role === 'teacher' && /^#t-support/.test(location.hash))) return;
+    if (!(A.user && (A.role === 'teacher' || isPending()) && /^#t-support/.test(location.hash))) return;
     const nf = e.target.closest && e.target.closest('form[data-tlt]'), rf = e.target.closest && e.target.closest('form[data-tltr]');
     if (!nf && !rf) return;
     e.preventDefault();

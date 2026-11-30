@@ -3,13 +3,16 @@
    and replies to them in the admin Support panel (same two-way thread as the teacher tickets). */
 (function () {
   'use strict';
-  const A = window.CHAUTH; if (!A || !window.PX || !PX.sec || !PX.sec.s) return;
-  const PX = window.PX, UI = PX.ui;
+  /* read window.PX into the local name FIRST: testing the local `PX` before its own declaration throws, and that
+     silently stopped this whole file from ever running. */
+  const A = window.CHAUTH, PX = window.PX; if (!A || !PX || !PX.sec || !PX.sec.s) return;
+  const UI = PX.ui;
   const T = (b, e) => (window.CH && CH.lang() === 'bn' ? b : e);
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const n = x => (window.CH ? CH.num(x) : String(x));
   const fd = s => (PX.fd ? PX.fd(s) : esc(s));
-  const isLive = () => !!(A.user && A.role === 'student');
+  /* the student side is live for a student, and for a teacher who switched to their student account */
+  const isLive = () => !!(A.user && (A.role === 'student' || A.role === 'teacher') && A.letter && A.letter() === 's');
   const OK = (m, o) => (window.CHOK ? window.CHOK(m, o) : (PX.toast && PX.toast(m)));   /* the shared done-popup */
   const S = { data: null, loading: false, err: '' };
 
@@ -61,7 +64,13 @@
 
   /* ---------- live class schedule (real classes of the student's paid courses) + the review-gate ---------- */
   const L = o => esc(window.CH ? CH.L(o) : o);
-  const cname = cid => { const c = (typeof COURSES !== 'undefined' && CH.byId) ? CH.byId(COURSES, cid) : null; return c ? L(c.title) : esc(cid); };
+  const cname = cid => {
+    const mine = SV.courses.d ? SV.courses.d.find(x => x.cid === cid) : null;
+    if (mine) return esc(myTitle(mine));
+    if (!SV.courses.d && !SV.courses.l && !SV.courses.e) setTimeout(() => svLoad('courses'), 0);   /* fetch the names once */
+    const c = (typeof COURSES !== 'undefined' && CH.byId) ? CH.byId(COURSES, cid) : null;
+    return c ? L(c.title) : T('কোর্স', 'Course');
+  };
   const SC = { loaded: false, loading: false, rows: [], err: '' };
   const loadSched = async () => {
     if (SC.loading) return; SC.loading = true; SC.err = '';
@@ -119,7 +128,7 @@
   const svLoad = async k => { const x = SV[k]; if (x.l) return; x.l = true; x.e = ''; const r = await api('/api/me?view=' + k); x.l = false; if (r.status === 200 && r.j && r.j.ok) x.d = r.j[k] || []; else x.e = r.status === 401 ? 'login' : 'load'; if (PX.refresh) PX.refresh(); };
   const errCard = (title, er, rk) => UI.card(title, `<div class="alert bad"><div><p>${er === 'login' ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('লোড করা যায়নি।', 'Could not load.')} <button class="btn btn-o btn-sm" type="button" data-sl="${rk}">${T('আবার চেষ্টা', 'Retry')}</button></p></div></div>`);
   const svNeed = (k, title) => { const x = SV[k]; if (!x.d && !x.e && !x.l) setTimeout(() => svLoad(k), 0); if (x.e) return errCard(title, x.e, 'sv-' + k); if (!x.d) return UI.card(title, `<p class="soft">${T('লোড হচ্ছে…', 'Loading…')}</p>`); return null; };
-  const courseTitle = cid => { const l = (SV.courses.d || []).find(c => c.cid === cid); return l ? esc(l.title) : cname(cid); };
+  const courseTitle = cid => cname(cid);
   const sessionRow = s2 => {
     const today = todayBD(), when = fd(s2.date) + (s2.start_time ? ' · ' + (PX.t24to12(s2.start_time) || s2.start_time) : '');
     let right;
@@ -133,7 +142,21 @@
     return `<div class="srow ${s2.needsReview ? 'srow-rev' : ''}"><div class="srow-m"><b>${courseTitle(s2.course_id)}</b>${s2.title ? ` — ${esc(s2.title)}` : ''}<small>${when}</small></div><div class="srow-a">${right}</div></div>`;
   };
   const noticeRow = x => `<article class="post"><header><b>${esc(x.title)}</b></header><p style="white-space:pre-wrap">${esc(x.body)}</p><small class="soft">${courseTitle(x.cid)} · ${fd(x.date)}</small></article>`;
-  const courseCardMini = c => `<a class="mc" href="#s-course-${esc(c.cid)}"><b>${esc(c.title)}</b><small>${c.teacher ? esc(c.teacher) + ' · ' : ''}${c.fmt === 'one' ? T('১-টু-১', '1-to-1') : esc(c.fmt || '')}</small></a>`;
+  /* ---- "My courses": the same look as a course on the website (thumbnail, name, teacher, tags) ---- */
+  const bnL = () => !!(window.CH && CH.lang() === 'bn');
+  const myTitle = c => (bnL() ? (c.titleBn || c.titleEn) : (c.titleEn || c.titleBn)) || c.title || T('কোর্স', 'Course');
+  const MED = { bangla: ['বাংলা ভার্সন', 'Bangla version'], english: ['ইংলিশ ভার্সন', 'English version'], em: ['ইংলিশ মিডিয়াম', 'English medium'] };
+  const DAYN = { sat: ['শনি', 'Sat'], sun: ['রবি', 'Sun'], mon: ['সোম', 'Mon'], tue: ['মঙ্গল', 'Tue'], wed: ['বুধ', 'Wed'], thu: ['বৃহঃ', 'Thu'], fri: ['শুক্র', 'Fri'] };
+  const nameIn = (arr, id) => { try { const x = (arr || []).find(y => y.id === id); return x ? (bnL() ? x.bn : x.en) : ''; } catch (e) { return ''; } };
+  const fmtName = f => (typeof CTYPES !== 'undefined' && nameIn(CTYPES, f)) || (f === 'one' ? T('১-টু-১', '1-to-1') : f || '');
+  const subjName = c => (c.subject === 'other' && c.subjectOther) ? c.subjectOther : (typeof SUBJECTS !== 'undefined' ? nameIn(SUBJECTS, c.subject) : '');
+  const progName = c => (c.program === 'other' && c.programOther) ? c.programOther : (typeof PROGRAMS !== 'undefined' ? nameIn(PROGRAMS, c.program) : '');
+  const timeTxt = c => { const tm = c.time && typeof c.time === 'object' ? (bnL() ? c.time.bn : c.time.en) || c.time.en || c.time.bn : c.time; return tm || ''; };
+  const whenTxt = c => [(c.days || []).map(d => (DAYN[d] ? T(DAYN[d][0], DAYN[d][1]) : d)).join(', '), timeTxt(c)].filter(Boolean).join(' · ');
+  const myTags = c => [c.fmt && fmtName(c.fmt), c.courseKind === 'crash' && T('ক্র্যাশ কোর্স', 'Crash course'), c.medium && MED[c.medium] && T(MED[c.medium][0], MED[c.medium][1]), progName(c), subjName(c)].filter(Boolean).map(x => `<span class="tag">${esc(x)}</span>`).join('');
+  const myArt = c => (c.thumb && /^(data:image\/|https:\/\/)/.test(c.thumb)) ? `<img src="${esc(c.thumb)}" alt="" loading="lazy">` : `<span class="myc-ph">${esc((subjName(c) || myTitle(c)).trim().charAt(0).toUpperCase())}</span>`;
+  const courseCardMini = c => `<a class="myc" href="#s-course-${esc(c.cid)}"><span class="myc-top">${myArt(c)}${c.off ? `<em class="myc-off">${T('নতুন ভর্তি বন্ধ', 'Closed to new students')}</em>` : ''}</span>
+    <span class="myc-body"><span class="tags">${myTags(c)}</span><b class="myc-t">${esc(myTitle(c))}</b>${c.teacher ? `<small class="myc-tr">${CH.ic('user')}${esc(c.teacher)}</small>` : ''}${whenTxt(c) ? `<small class="myc-w">${CH.ic('calendar')}${esc(whenTxt(c))}</small>` : ''}</span></a>`;
   const soonCard = (title, msg) => UI.card(title, UI.empty(msg));
 
   const liveHome = () => {
@@ -148,7 +171,12 @@
     if (!SC.loaded && !SC.err && !SC.loading) setTimeout(loadSched, 0);
     const c = (SV.courses.d || []).find(x => x.cid === cid);
     const back = `<a class="lnk back" href="#s-courses">${T('← আমার কোর্স', '← My courses')}</a>`;
-    const head = UI.card(courseTitle(cid), c ? `<p class="soft">${c.teacher ? esc(c.teacher) : ''}${c.fmt ? ' · ' + (c.fmt === 'one' ? T('১-টু-১', '1-to-1') : esc(c.fmt)) : ''}</p>` : '');
+    const head = c
+      ? `<div class="card myc-head"><div class="myc-hart">${myArt(c)}</div><div class="myc-hb"><div class="tags">${myTags(c)}</div><h2>${esc(myTitle(c))}</h2>
+          ${c.teacher ? `<p class="myc-tr">${CH.ic('user')}<span>${T('টিচার', 'Teacher')}: <b>${esc(c.teacher)}</b></span></p>` : ''}
+          ${whenTxt(c) ? `<p class="myc-w">${CH.ic('calendar')}<span>${T('ক্লাসের সময়', 'Class time')}: <b>${esc(whenTxt(c))}</b></span></p>` : ''}
+          ${c.weeks ? `<p class="myc-w">${CH.ic('clock')}<span>${n(c.weeks)} ${T('সপ্তাহ', 'weeks')}${c.cpw ? ' · ' + T('সপ্তাহে ', '') + n(c.cpw) + T('টি ক্লাস', ' classes a week') : ''}</span></p>` : ''}</div></div>`
+      : UI.card(courseTitle(cid), '');
     let cls;
     if (SC.err) cls = errCard(T('ক্লাস', 'Classes'), SC.err, 'schretry');
     else if (!SC.loaded) cls = UI.card(T('ক্লাস', 'Classes'), `<p class="soft">${T('লোড হচ্ছে…', 'Loading…')}</p>`);
@@ -173,13 +201,17 @@
         + `<dl class="adm-kv">${kv(T('নাম', 'Name'), esc(u.name || ''))}`
         + kv(T('ইমেইল', 'Email'), esc(u.email || ''), T('(পরিবর্তন করা যায় না)', '(cannot be changed)'))
         + kv(T('মোবাইল নম্বর', 'Mobile number'), u.phone ? esc(u.phone) : `<b class="err">${T('দেওয়া হয়নি', 'Not provided')}</b>`)
+        + kv(T('অভিভাবকের নাম (বাবা বা মা)', "Parent's name (father or mother)"), esc(u.guardianName || ''))
+        + kv(T('অভিভাবকের মোবাইল নম্বর', "Parent's contact number"), esc(u.guardianPhone || ''))
         + (joined ? kv(T('যোগদান', 'Joined'), joined) : '')
-        + `</dl><div class="fld"><button class="btn btn-p btn-sm" type="button" data-slprofed="1">${T('এডিট করুন', 'Edit')}</button></div>`);
+        + `</dl><div class="fld"><button class="btn btn-p btn-sm" type="button" data-slprofed="1">${T('এডিট করুন', 'Edit')}</button></div>`) + (PX.switchBlock ? PX.switchBlock() : '');
     }
     return UI.card(T('প্রোফাইল এডিট', 'Edit profile'), `<form data-slprof="1" class="fgrid">`
       + UI.fi({ name: 'name', label: T('নাম', 'Name'), half: 1, val: u.name || '' })
       + UI.fi({ name: 'phone', label: T('মোবাইল নম্বর', 'Mobile number'), half: 1, val: u.phone || '', ph: '01XXXXXXXXX' })
       + `<div class="fld full"><label>${T('ইমেইল', 'Email')}</label><p class="soft">${esc(u.email || '')} <small>(${T('পরিবর্তন করা যায় না', 'cannot be changed')})</small></p></div>`
+      + UI.fi({ name: 'gname', label: T('অভিভাবকের নাম (বাবা বা মা) — ঐচ্ছিক', "Parent's name (father or mother) — optional"), half: 1, val: u.guardianName || '' })
+      + UI.fi({ name: 'gphone', label: T('অভিভাবকের মোবাইল নম্বর — ঐচ্ছিক', "Parent's contact number — optional"), half: 1, val: u.guardianPhone || '', ph: '01XXXXXXXXX' })
       + `<div class="fld full"><small class="err" data-slprofe role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('সেভ করুন', 'Save')}</button> <button class="btn btn-o btn-sm" type="button" data-slprofed="0">${T('বাতিল', 'Cancel')}</button></div></form>`);
   };
   const exploreView = () => UI.card(T('আরও কোর্স', 'Explore courses'), `<p class="soft">${T('সব কোর্স দেখতে ', 'To browse all courses ')}<a href="#courses">${T('এখানে ক্লিক করুন', 'click here')}</a>।</p>`);
@@ -206,10 +238,13 @@
     if (name.length < 2) { if (er) er.textContent = T('নাম দিন।', 'Enter your name.'); return; }
     if (!phone) { if (er) er.textContent = T('মোবাইল নম্বর দিন — এটি বাধ্যতামূলক।', 'Enter your mobile number — it is required.'); return; }
     if (btn) btn.disabled = true;
-    const res = A.saveProfile ? await A.saveProfile(name, phone) : { ok: false };
+    const gname = (f.elements.gname && f.elements.gname.value || '').trim(), gphone = (f.elements.gphone && f.elements.gphone.value || '').trim();
+    if (gphone && !/^01[3-9]\d{8}$/.test(gphone) && !/^\+\d{6,15}$/.test(gphone)) { if (btn) btn.disabled = false; if (er) er.textContent = T('অভিভাবকের নম্বরটি ঠিক নয় (যেমন 01XXXXXXXXX)।', "The parent's number is not valid (e.g. 01XXXXXXXXX)."); return; }
+    const res = A.saveProfile ? await A.saveProfile(name, phone, { guardianName: gname, guardianPhone: gphone }) : { ok: false };
     if (btn) btn.disabled = false;
+    if (res.ok && res.guardianSaved === false && (gname || gphone)) { if (er) er.textContent = T('নাম ও ফোন সেভ হয়েছে, কিন্তু অভিভাবকের তথ্য এখনো সেভ করা যাচ্ছে না।', "Name and phone were saved, but the parent's details cannot be saved yet."); return; }
     if (res.ok) { profEdit = false; OK(T('আপনার প্রোফাইল সফলভাবে সেভ হয়েছে।', 'Your profile has been saved successfully.'), { title: T('প্রোফাইল সেভ হয়েছে', 'Profile saved') }); if (PX.refresh) PX.refresh(); }
-    else if (er) er.textContent = res.code === 'BAD_PHONE' ? T('মোবাইল নম্বরটি ঠিক নয় (যেমন 01XXXXXXXXX)।', 'Invalid mobile number (e.g. 01XXXXXXXXX).') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.');
+    else if (er) er.textContent = res.code === 'BAD_GUARDIAN_PHONE' || res.code === 'BAD_GUARDIAN' ? T('অভিভাবকের তথ্য ঠিক নয়।', "The parent's details are not valid.") : res.code === 'BAD_PHONE' ? T('মোবাইল নম্বরটি ঠিক নয় (যেমন 01XXXXXXXXX)।', 'Invalid mobile number (e.g. 01XXXXXXXXX).') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.');
   });
 
   document.addEventListener('click', e => {

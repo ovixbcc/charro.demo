@@ -7,7 +7,18 @@
   const A = window.CHAUTH = { user: null, provisional: false, error: '', ready: null, callback: false, settled: false, role: null, level: null, roleLoaded: false, roleError: false, needProfile: false, teacherPending: false, teacherStatus: null };
   const RL = { student: 's', teacher: 't', admin: 'a', institution: 'i' };
   /* portal letter: a teacher-applicant who is not yet approved is sent to the teacher portal (pending mode), not the student one */
-  A.letter = () => (A.roleLoaded ? ((A.role === 'student' && A.teacherPending) ? 't' : (RL[A.role] || 's')) : null);
+  /* One account can have two sides: a teacher (or someone whose teacher application is on file) is also a student.
+     canSwitch says whether both sides exist; the chosen side is remembered per account on this device.
+     Default side: a teacher, or an applicant still under review, opens the teacher portal; everyone else the student one. */
+  const SW = 'chaatro_view:';
+  A.canSwitch = () => !!(A.user && A.roleLoaded && (A.role === 'teacher' || (A.role === 'student' && !!A.teacherStatus)));
+  A.letter = () => {
+    if (!A.roleLoaded) return null;
+    const base = (A.role === 'student' && A.teacherPending && A.teacherStatus !== 'rejected') ? 't' : (RL[A.role] || 's');
+    if (A.canSwitch()) { let v = null; try { v = localStorage.getItem(SW + A.user.id); } catch (e) {} if (v === 's' || v === 't') return v; }
+    return base;
+  };
+  A.switchView = () => { if (!A.canSwitch()) return A.letter(); const to = A.letter() === 't' ? 's' : 't'; try { localStorage.setItem(SW + A.user.id, to); } catch (e) {} emit(); return to; };
   A.home = () => '#' + (A.letter() || 's') + '-home';
   const bn = () => { try { return window.CH && CH.lang() === 'bn'; } catch (e) { return false; } };
   const tx = (b, e) => (bn() ? b : e);
@@ -55,11 +66,11 @@
         const tk = await A.token();
         const r = tk ? await fetch('/api/me', { headers: { Authorization: 'Bearer ' + tk }, cache: 'no-store' }) : null;
         const j = r && r.ok ? await r.json() : null;
-        if (j && j.ok) { role = j.role; level = j.level || null; name = j.name || ''; phone = j.phone || ''; joined = j.joined || ''; photo = j.photo || ''; A.teacherPending = !!j.teacherPending; A.teacherStatus = j.teacherStatus || null; } else err = true;
+        if (j && j.ok) { role = j.role; level = j.level || null; name = j.name || ''; phone = j.phone || ''; joined = j.joined || ''; photo = j.photo || ''; A._g = { n: j.guardianName || '', p: j.guardianPhone || '' }; A.teacherPending = !!j.teacherPending; A.teacherStatus = j.teacherStatus || null; } else err = true;
       } catch (e) { err = true; }
       if (!A.user || A.user.id !== u.id) return;
       A.role = role; A.level = level; A.roleError = err; A.roleLoaded = true;
-      if (A.user) { if (name) A.user.name = name; A.user.phone = phone; A.user.joined = joined; A.user.photo = photo; }
+      if (A.user) { if (name) A.user.name = name; A.user.phone = phone; A.user.joined = joined; A.user.photo = photo; A.user.guardianName = (A._g && A._g.n) || ''; A.user.guardianPhone = (A._g && A._g.p) || ''; }
       /* students and teachers must have a name + phone on file; prompt once the role is known and the lookup succeeded */
       A.needProfile = !err && (role === 'student' || role === 'teacher') && !phone;
       emit();
@@ -67,15 +78,15 @@
   };
 
   /* save the user's own display name + phone after Google sign-in (students & teachers). Updates the in-memory user on success. */
-  A.saveProfile = async (name, phone) => {
+  A.saveProfile = async (name, phone, extra) => {
     const tk = await A.token(); if (!tk) return { ok: false, code: 'NOAUTH' };
     try {
-      const r = await fetch('/api/me', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'profile', name, phone }) });
+      const r = await fetch('/api/me', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ op: 'profile', name, phone }, extra || {})) });
       const j = await r.json().catch(() => null);
       if (r.ok && j && j.ok) {
-        if (A.user) { A.user.name = j.name || name; A.user.phone = j.phone || phone; }
+        if (A.user) { A.user.name = j.name || name; A.user.phone = j.phone || phone; if (j.guardianSaved) { A.user.guardianName = j.guardianName || ''; A.user.guardianPhone = j.guardianPhone || ''; } }
         A.needProfile = false; emit();
-        return { ok: true, phoneSaved: j.phoneSaved !== false };
+        return { ok: true, phoneSaved: j.phoneSaved !== false, guardianSaved: j.guardianSaved };
       }
       return { ok: false, code: (j && j.code) || 'ERR' };
     } catch (e) { return { ok: false, code: 'NET' }; }

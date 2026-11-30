@@ -33,8 +33,10 @@ module.exports = async (req, res) => {
 
   let row, table, ref = null;
   if (type === 'contact') {
-    row = { name: str(d.name, 120), phone: str(d.phone, 20), topic: str(d.topic, 20), message: str(d.message, 3000), user_id: uid };
+    row = { name: str(d.name, 120), phone: str(d.phone, 20), email: str(d.email, 160), topic: str(d.topic, 20), message: str(d.message, 3000), user_id: uid };
     if (row.name.length < 2 || !PHONE.test(row.phone.replace(/[\s-]/g, '')) || row.message.length < 3) return bad(res, 400, 'INVALID');
+    if (row.email && !EMAIL.test(row.email)) return bad(res, 400, 'INVALID');   /* optional, but must be an e-mail when given */
+    if (!row.email) row.email = null;
     table = 'contact_messages';
   } else if (type === 'teacher') {
     /* A teacher application must belong to a real account: approving it turns THAT account into a teacher, and the
@@ -75,6 +77,8 @@ module.exports = async (req, res) => {
     const r2 = Object.assign({}, row); delete r2.versions; delete r2.subjects_other;
     ok = await SB.insertRow(table, r2);
   }
+  /* same for the contact form's e-mail column: never lose a message because the column is not there yet */
+  if (ok !== true && type === 'contact') { const r2 = Object.assign({}, row); delete r2.email; ok = await SB.insertRow(table, r2); }
   if (ok !== true) return bad(res, 503, 'SAVE_FAILED');
   for (const f of files) {
     const url = await SB.signUpload(BUCKET, f.path);
