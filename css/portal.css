@@ -493,3 +493,4 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .rm-row:hover { background: var(--bg-soft, #faf9ff); } .rm-h { margin: .2rem 0 .8rem; }
 .rt-bar { display: flex; gap: .35rem; align-items: center; margin-bottom: .35rem; flex-wrap: wrap; }
 .rt-wc { margin-left: auto; font-weight: 600; } .rt-wc.ok { color: #1a8a4a; } .rt-wc.bad { color: #c0392b; }
+.myc-acts { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-top: .3rem; }

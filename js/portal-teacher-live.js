@@ -179,9 +179,21 @@
     /* the backing course request for each live course, so the teacher can edit it (edits go back to admin review) */
     const reqOf = {}; (d.requests || []).forEach(x => { if (x.data && x.data.liveId) reqOf[x.data.liveId] = { id: x.id, status: x.data.status }; });
     const days = ds => (ds || []).map(x => L(DAYS[x])).join(', ');
+    /* the same card a course has on the website and in the student portal: thumbnail, tags, name, class time */
+    const bnL = CH.lang() === 'bn', nameIn = (arr, id) => { const x = (arr || []).find(y => y.id === id); return x ? (bnL ? x.bn : x.en) : ''; };
+    const MED = { bangla: ['বাংলা ভার্সন', 'Bangla version'], english: ['ইংলিশ ভার্সন', 'English version'], em: ['ইংলিশ মিডিয়াম', 'English medium'] };
+    const subj = c => (c.subject === 'other' && c.subjectOther) ? c.subjectOther : (typeof SUBJECTS !== 'undefined' ? nameIn(SUBJECTS, c.subject) : '');
+    const prog = c => (c.program === 'other' && c.programOther) ? c.programOther : (typeof PROGRAMS !== 'undefined' ? nameIn(PROGRAMS, c.program) : '');
+    const tags = c => [typeof CTYPES !== 'undefined' && nameIn(CTYPES, (c.formats || [])[0]), c.kind === 'crash' && T('ক্র্যাশ কোর্স', 'Crash course'), c.medium && MED[c.medium] && T(MED[c.medium][0], MED[c.medium][1]), prog(c), subj(c)].filter(Boolean).map(x => `<span class="tag">${esc(x)}</span>`).join('');
+    const art = c => (typeof c.thumb === 'string' && /^(data:image\/|https:\/\/)/.test(c.thumb)) ? `<img src="${esc(c.thumb)}" alt="" loading="lazy">` : `<span class="myc-ph">${esc((subj(c) || CH.L(c.title) || 'C').trim().charAt(0).toUpperCase())}</span>`;
     const card = c => {
       const rq = reqOf[c.id], pending = rq && rq.status === 'review';
-      return `<div class="mc"><b>${L(c.title)}</b><small>${days(c.days)}${c.time ? ' · ' + (typeof c.time === 'object' ? L(c.time) : esc(c.time)) : ''}</small><small>${n(c.enrolled || 0)} ${T('জন এনরোলড', 'enrolled')}</small><div>${UI.stChip(c.state === 'off' ? 'off' : 'live')}${pending ? ' ' + UI.chip(T('এডিট অনুমোদনের অপেক্ষায়', 'Edit awaiting approval'), 'warn') : ''}</div>${rq ? `<div><a class="btn btn-o btn-sm" href="#t-edit-${esc(rq.id)}">${PX.ic('edit')} ${T('এডিট', 'Edit')}</a></div>` : ''}</div>`;
+      const when = [days(c.days), c.time ? (typeof c.time === 'object' ? L(c.time) : esc(c.time)) : ''].filter(Boolean).join(' · ');
+      return `<div class="myc">${c.state === 'off' ? `<span class="myc-top">${art(c)}<em class="myc-off">${T('নতুন ভর্তি বন্ধ', 'Closed to new students')}</em></span>` : `<a class="myc-top" href="#course-${esc(c.id)}" title="${T('সাইটে কোর্সটি দেখুন', 'See the course on the site')}">${art(c)}</a>`}
+        <div class="myc-body"><div class="tags">${tags(c)}</div><b class="myc-t">${L(c.title)}</b>
+          ${when ? `<small class="myc-w">${CH.ic('calendar')}${when}</small>` : ''}
+          <small class="myc-w">${CH.ic('users')}${n(c.enrolled || 0)} ${T('জন এনরোলড', 'enrolled')}${c.weeks ? ' · ' + n(c.weeks) + ' ' + T('সপ্তাহ', 'weeks') : ''}</small>
+          <div class="myc-acts">${UI.stChip(c.state === 'off' ? 'off' : 'live')}${pending ? ' ' + UI.chip(T('এডিট অনুমোদনের অপেক্ষায়', 'Edit awaiting approval'), 'warn') : ''}${rq ? ` <a class="btn btn-o btn-sm" href="#t-edit-${esc(rq.id)}">${PX.ic('edit')} ${T('এডিট', 'Edit')}</a>` : ''}</div></div></div>`;
     };
     return UI.card(T('অনুমোদিত লাইভ কোর্স', 'Approved live courses'), `<div class="mc-g">${cs.map(card).join('')}</div>`, createBtn) + reqCard
       + `<p class="soft">${T('লাইভ কোর্স এডিট করলে পরিবর্তন অ্যাডমিন অনুমোদনের পর সাইটে আপডেট হবে; ততক্ষণ আগের কোর্সটাই চালু থাকবে।', 'Editing a live course goes to admin approval; the current course stays live until the change is approved.')}</p>`;
