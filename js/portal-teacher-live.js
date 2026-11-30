@@ -418,13 +418,23 @@
   const comingSoon = title => `<div class="alert warn" style="margin-bottom:1rem"><div><b>${T('এই অংশটি এখনো চালু হয়নি', 'This section is not active yet')}</b><p>${T('টিচার পোর্টালের টুলগুলো ধাপে ধাপে আসল ডেটার সঙ্গে যুক্ত হচ্ছে। যুক্ত হলে এখানে আসল তথ্য দেখা যাবে — ততক্ষণ নকল কিছু দেখানো হচ্ছে না।', 'The teacher tools are being connected to real data step by step. Real information will appear here once connected — no sample data is shown in the meantime.')}</p></div></div>`
     + (title === T('সাপোর্ট', 'Support') ? UI.card(T('সাপোর্ট', 'Support'), `<p>${T('কোনো সমস্যা হলে যোগাযোগ করুন:', 'For any problem, contact us:')} <b>support@chaatro.com</b></p>`) : '');
 
+  /* shown on every page while a teacher application is still under review (or was not approved) */
+  const pendingView = () => {
+    if (A.teacherStatus === 'rejected') return msg(T('আবেদন অনুমোদিত হয়নি', 'Application not approved'), T('আপনার টিচার আবেদনটি অনুমোদিত হয়নি। বিস্তারিত জানতে সাপোর্টে যোগাযোগ করুন।', 'Your teacher application was not approved. Please contact Support for details.'));
+    return `<div class="alert warn"><div><b>${T('যাচাই চলছে — অনুগ্রহ করে ভেরিফাই হোন', 'Please get verified first')}</b><p>${T('কোর্স তৈরির আগে আপনাকে ভেরিফাই হতে হবে (please get verified before you create a course)। আপনার টিচার আবেদনটি এখন পর্যালোচনায় আছে; অ্যাডমিন অনুমোদন দিলে পুরো টিচার পোর্টাল খুলে যাবে।', 'Please get verified before you create a course. Your teacher application is under review; once an admin approves it, the full teacher portal unlocks.')}</p></div></div>`
+      + UI.card(T('টিচার পোর্টাল', 'Teacher portal'), `<p class="soft">${T('অনুমোদনের পর এখানে আপনার কোর্স, ক্লাস, স্টুডেন্ট ও আয় দেখা যাবে। ততক্ষণ পর্যন্ত কোনো তথ্য দেখানো হচ্ছে না।', 'After approval, your courses, classes, students and earnings will appear here. Until then, no data is shown.')}</p><p class="soft">${T('কোনো প্রশ্ন থাকলে', 'Questions?')} <a href="#contact">${T('যোগাযোগ করুন', 'Contact us')}</a>।</p>`);
+  };
+
   /* ---------- shell (same look as the admin / student portals) ---------- */
   PX.teacherLive = (sec, arg) => {
     PX.S.role = 't';
     sec = sec || 'home';
     const nav = NAV(), has = x => x.k === sec || (x.also || []).includes(sec), cur = nav.find(has);
+    /* applied to teach but not yet approved: every page shows a "get verified" message; no real data is shown */
+    const pending = !!(A.user && A.role !== 'teacher' && A.teacherPending);
     let body;
-    if (sec === 'home') body = homeView();
+    if (pending) body = pendingView();
+    else if (sec === 'home') body = homeView();
     else if (sec === 'requests') body = requestsView();
     else if (sec === 'new') body = newView();
     else if (sec === 'edit') body = editView(arg);

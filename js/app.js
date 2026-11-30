@@ -981,8 +981,10 @@
       <dl class="sum"><div><dt>${t('app_id')}</dt><dd>${id}</dd></div><div><dt>${t('f_name')}</dt><dd>${esc(v('fullName'))}</dd></div><div><dt>${t('f_subjects')}</dt><dd>${esc(subs)}</dd></div>
       <div><dt>${t('docs_n')}</dt><dd>${num(UP.cv.length + UP.idDoc.length + UP.certs.length + UP.photo.length)}</dd></div><div class="now"><dt>${t('status')}</dt><dd>${t('pending_v')}</dd></div></dl>
       <ol class="steps steps-s"><li><span class="sn">${num(1)}</span><b>${t('bt_s2t')}</b></li><li><span class="sn">${num(2)}</span><b>${t('bt_s3t')}</b></li><li><span class="sn">${num(3)}</span><b>${t('bt_s4t')}</b></li></ol>
-      <a class="btn btn-o" href="#home">${t('back_home')}</a></div>`;
+      <a class="btn btn-o" href="#home">${t('back_home')}</a>${authUser() ? ` <a class="btn btn-p" href="#t-home">${lang === 'bn' ? 'টিচার পোর্টালে যান' : 'Go to teacher portal'}</a>` : ''}</div>`;
     UP.cv = []; UP.idDoc = []; UP.certs = []; UP.photo = [];
+    /* a signed-in applicant now has a pending application: refresh the role so they are routed to the teacher portal */
+    if (authUser() && window.CHAUTH && CHAUTH.recheck) CHAUTH.recheck();
     $('#apply').scrollIntoView({ block: 'start' });
   }
 
