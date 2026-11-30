@@ -798,10 +798,19 @@
   }
 
   /* ---------- teachers ---------- */
+  /* the organisations the live teachers actually belong to. Teachers type their own now, so the filter is built
+     from what they wrote rather than from a fixed list that would never match (and used to return nothing). */
+  const instsOf = x => [L(x.feat) || L(x.inst), L(x.inst2)].filter(Boolean);
+  function instChoices() {
+    const seen = new Map();
+    pubTeachers().forEach(x => instsOf(x).forEach(v => { const k = v.trim(); if (k && !seen.has(k.toLowerCase())) seen.set(k.toLowerCase(), k); }));
+    return [...seen.values()].sort((a0, b0) => a0.localeCompare(b0));
+  }
   function teachersFiltered() {
     const q = TF.q.toLowerCase().trim();
-    return pubTeachers().filter(x => (TF.inst === 'all' || x.ik === TF.inst) && (TF.subject === 'all' || x.subs.includes(TF.subject)) &&
-      (!q || [x.n.bn, x.n.en, x.inst.bn, x.inst.en, x.dept.bn, x.dept.en].join(' ').toLowerCase().includes(q)));
+    return pubTeachers().filter(x => (TF.inst === 'all' || instsOf(x).some(v => v.toLowerCase() === TF.inst.toLowerCase()))
+      && (TF.subject === 'all' || x.subs.includes(TF.subject))
+      && (!q || [x.n.bn, x.n.en, x.inst.bn, x.inst.en, (x.inst2 || {}).bn, (x.inst2 || {}).en, x.dept.bn, x.dept.en].filter(Boolean).join(' ').toLowerCase().includes(q)));
   }
   function teachersGrid() {
     const l = teachersFiltered(); const box = $('#tresults'); if (!box) return;
@@ -812,7 +821,7 @@
     return pagehead(t('nav_teachers'), t('teachers_d'), `<span>/</span><span>${t('nav_teachers')}</span>`) +
       (!pubTeachers().length ? soonSec() : sec('sec-filter', '', `<div class="fb"><div class="fb-top"><label class="srch" for="t-q">${ic('search')}<input id="t-q" data-tf="q" type="search" value="${esc(TF.q)}" placeholder="${t('t_ph')}" autocomplete="off"></label></div>
       <div class="fb-row">
-        ${sel('t-inst', t('t_inst'), [['all', t('all')]].concat(INSTITUTIONS.map(i => [i.id, L(i)])), TF.inst).replace('data-f="t-inst"', 'data-tf="inst"')}
+        ${instChoices().length > 1 ? sel('t-inst', t('t_inst'), [['all', t('all')]].concat(instChoices().map(i => [i, i])), TF.inst).replace('data-f="t-inst"', 'data-tf="inst"') : ''}
         ${sel('t-subj', t('f_subject'), [['all', t('all')]].concat(subjOn().map(s => [s.id, L(s)])), TF.subject).replace('data-f="t-subj"', 'data-tf="subject"')}
       </div></div><div class="rhead" aria-live="polite"><b id="tcount"></b></div><div class="grid grid-t" id="tresults"></div>`));
   }
