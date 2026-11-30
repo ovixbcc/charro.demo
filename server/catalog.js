@@ -86,15 +86,33 @@ const load = async () => {
   return { B, programs: progAll, ctypes: typeAll, subjects: subAll, courses: sale, bundles: bundleOk, coupons: cp, saved: courses };
 };
 
+/* Check ONE coupon code against ONE course or bundle. The website no longer receives the list of coupon codes
+   (anyone could have read it and used every code), so this is how the checkout learns that a typed code is good.
+   A code that does not exist, is off, expired, used up, not yet approved, or made for another course answers the
+   same way: not valid. The real discount is always worked out again in api/_price.js when the payment starts. */
+const couponCheck = async (code, cid, bid) => {
+  const k = String(code || '').trim().toUpperCase().slice(0, 40);
+  const no = { valid: false };
+  if (!/^[A-Z0-9_-]{2,40}$/.test(k)) return no;
+  const all = await load();
+  const c = all.coupons[k];
+  const today = todayDhaka();
+  if (!c || c.active === false || (c.expiry && c.expiry < today) || (c.limit > 0 && c.uses >= c.limit) || (c.status && c.status !== 'approved')) return no;
+  if (bid) {
+    const b = (all.bundles || []).find(x => x.id === bid);
+    if (!b || !(c.scope === 'bundles' || c.scope === 'b:' + b.id)) return no;
+  } else {
+    const course = (all.courses || []).find(x => x.id === cid);
+    if (!course || !(!c.scope || c.scope === course.id || c.scope === 't:' + course.teacher || c.scope === String(course.id).split('-')[0])) return no;
+  }
+  return { valid: true, code: k, type: c.type, v: c.v, bn: c.bn || '', en: c.en || '' };
+};
+
 /* what the website may show to anyone */
 const publicView = async () => {
   const k = await load(), t = await publicTeachers(k.courses.map(c => c.teacher), k.courses);
-  /* usable coupons the checkout can honour now (active, not expired, under limit, and approved). Minimal fields only. */
-  const today = todayDhaka();
-  const coupons = Object.values(k.coupons)
-    .filter(c => c && c.active !== false && (!c.expiry || c.expiry >= today) && !(c.limit > 0 && c.uses >= c.limit) && (!c.status || c.status === 'approved'))
-    .map(c => ({ id: c.id, code: c.code, type: c.type, v: c.v, scope: c.scope || '', active: true, expiry: c.expiry || '' }));
-  return { courses: k.courses.filter(c => t[c.teacher]), teachers: Object.values(t), bundles: k.bundles, programs: k.programs, ctypes: k.ctypes, subjects: k.subjects, coupons };
+  /* coupon codes are NOT sent to the browser: the checkout asks the server to check one typed code (couponCheck) */
+  return { courses: k.courses.filter(c => t[c.teacher]), teachers: Object.values(t), bundles: k.bundles, programs: k.programs, ctypes: k.ctypes, subjects: k.subjects };
 };
 
 /* courses a student has PAID for, even when the course is switched off later, so "My courses" keeps working. { courses, teachers } */
@@ -120,4 +138,4 @@ const ownView = async (userId, sandboxOk, liveCourses) => {
   return { courses: mine, teachers: Object.values(t), notices };
 };
 
-module.exports = { load, publicView, ownView, todayDhaka, fail };
+module.exports = { load, couponCheck, publicView, ownView, todayDhaka, fail };

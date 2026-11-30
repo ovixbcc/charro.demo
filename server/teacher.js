@@ -202,11 +202,28 @@ const myPayouts = async tid => {
   if (r === null) throw fail(503, 'DB_ERROR');
   return r.map(x => x.data);
 };
-const createPayoutReq = async (tid, tname, raw) => {
+/* How much of their course earnings this teacher may still ask for: what they earned, minus what the admin has
+   already paid, minus the requests still waiting. Referral cash-outs are counted on their own balance
+   (server/referral.js) and are left out of this one, so the two cannot be spent twice. */
+const payableNow = async tid => {
+  const courses = await myCourses(tid);
+  const st = await myStats(tid, courses);
+  if (st.earned == null) throw fail(409, 'NO_SHARE');   /* the admin has not saved the revenue share yet: no balance can be worked out */
+  const reqs = await myPayoutReqs(tid);
+  const waiting = reqs.filter(x => x && x.status === 'pending' && !(typeof x.note === 'string' && x.note.indexOf('[REF]') === 0)).reduce((a, x) => a + (+x.amount || 0), 0);
+  return Math.max(0, Math.round(st.earned - st.paid - waiting));
+};
+
+const createPayoutReq = async (tid, tname, raw, opts) => {
   const amount = Math.round(Number(raw && raw.amount) || 0);
   if (!(amount > 0) || amount > 1e7) throw fail(400, 'BAD_AMOUNT');
   const acc = await myPayout(tid);
   if (!acc) throw fail(400, 'NO_ACCOUNT');   /* must save a payout account before requesting */
+  /* a teacher cannot ask for more than they have actually earned (a referral cash-out is checked on its own balance) */
+  if (!(opts && opts.skipBalance)) {
+    const left = await payableNow(tid);
+    if (amount > left) { const e = fail(400, 'OVER_BALANCE'); e.available = left; throw e; }
+  }
   const note = String((raw && raw.note) || '').trim().slice(0, 500);
   const id = 'pr' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
   const data = { id, tid, name: String(tname || '').slice(0, 200) || tid, amount, note, status: 'pending', ref: '', date: K.todayDhaka(), decidedAt: '' };
@@ -281,4 +298,4 @@ const myStats = async (tid, courses) => {
   return out;
 };
 
-module.exports = { myStats, myRequests, myCourses, myProfile, updateProfile, myCoupons, createCoupon, createOne, updateOne, withdrawOne, deleteOne, myPayout, savePayout, myPayoutReqs, myPayouts, createPayoutReq, myNotices, createNotice, deleteNotice, fail };
+module.exports = { payableNow, myStats, myRequests, myCourses, myProfile, updateProfile, myCoupons, createCoupon, createOne, updateOne, withdrawOne, deleteOne, myPayout, savePayout, myPayoutReqs, myPayouts, createPayoutReq, myNotices, createNotice, deleteNotice, fail };

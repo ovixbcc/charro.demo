@@ -626,8 +626,9 @@
     return `<span class="pr pr-from"><small class="pr-lbl">${lang === 'bn' ? 'শুরু' : 'Starting from'}</small> <b class="pr-new">${money(o.disc)}</b> <small class="pr-per">${per}</small>${+o.actual > +o.disc ? ` <s class="pr-old">${money(o.actual)}</s>` : ''}</span>`;
   };
   const BCO = { id: '', code: '', input: '', err: false };
-  const couponRec = code => COUPONS[code] || (window.CHCAT && CHCAT.coupon ? CHCAT.coupon(code) : null);
-  const bcouponFor = (b, code) => { const cp = couponRec(code); return cp && cp.active !== false && (cp.scope === 'bundles' || cp.scope === 'b:' + b.id) ? cp : null; };
+  /* a coupon is only ever known through the server's answer (CHCAT.checkCoupon), remembered per code + course */
+  const couponRec = (code, o) => (window.CHCAT && CHCAT.coupon ? CHCAT.coupon(code, o) : null);
+  const bcouponFor = (b, code) => couponRec(code, { bid: b.id });
   const bdFinal = b => { const k = bundleCalc(b), cp = BCO.id === b.id ? bcouponFor(b, BCO.code) : null, cut = cp ? (cp.type === 'pct' ? Math.round(k.price * cp.v / 100) : Math.min(cp.v, k.price)) : 0; return Object.assign({}, k, { cp, cut, final: k.price - cut }); };
   const cyc = (c, o) => (o.m === 0 ? 1 : Math.max(1, Math.ceil(c.months / o.m)));
   const planLabel = o => (o.m === 0 ? t('plan_full') : (lang === 'bn' ? 'প্রতি ' + num(o.m) + ' মাস পর পর' : 'Every ' + o.m + (o.m === 1 ? ' month' : ' months')));
@@ -638,7 +639,7 @@
     if (o.first != null && cy > 1) return (lang === 'bn' ? `প্রথমবার ${money(o.first)}, পরে ${money(o.disc)}` : `First ${money(o.first)}, then ${money(o.disc)}`) + ` · ${num(cy)}×`;
     return `<s>${money(o.actual)}</s> · ${num(cy)}×`;
   }
-  const couponFor = (c, code) => { const cp = couponRec(code); return cp && cp.active !== false && (!cp.scope || cp.scope === c.id || cp.scope === 't:' + c.teacher || cp.scope === c.id.split('-')[0]) ? cp : null; };
+  const couponFor = (c, code) => couponRec(code, { cid: c.id });
   function calc(c, st) {
     const opts = planOptions(c, st.fmt), o = opts.find(x => x.key === st.plan) || opts[0];
     const tt = planTotal(c, o), cp = couponFor(c, st.code);
@@ -1515,7 +1516,7 @@
   }
   function setPick(k, v) { F[k] = v; const ch = $('#chips'); if (ch) ch.innerHTML = chips(); const s = $('#f-' + k); if (s) s.value = v; }
 
-  document.addEventListener('click', e => {
+  document.addEventListener('click', async e => {
     /* a click anywhere outside the profile menu closes it (the menu's own button is handled below) */
     if (userMenu && !(e.target.closest && e.target.closest('.umw'))) CHUM.close();
     const rc = e.target.closest && e.target.closest('[data-rcopy]');
@@ -1559,12 +1560,16 @@
     else if (act === 'coupon-note') { location.hash = '#courses'; }
     else if (act === 'bapply') {
       const b = byId(BUNDLES, a.dataset.id), code = ($('#bcpn').value || '').trim().toUpperCase(); BCO.id = b.id; BCO.input = code;
-      if (bcouponFor(b, code)) { BCO.code = code; BCO.err = false; } else { BCO.code = ''; BCO.err = !!code; }
+      a.disabled = true;
+      const cp = window.CHCAT && CHCAT.checkCoupon ? await CHCAT.checkCoupon(code, { bid: b.id }) : null;
+      if (cp) { BCO.code = code; BCO.err = false; } else { BCO.code = ''; BCO.err = !!code; }
       render(true);
     }
     else if (act === 'apply') {
       const code = ($('#cpn').value || '').trim().toUpperCase(); CO.input = code;
-      if (couponFor(byId(COURSES, CO.id), code)) { CO.code = code; CO.err = false; } else { CO.code = ''; CO.err = !!code; }
+      a.disabled = true;
+      const cp = window.CHCAT && CHCAT.checkCoupon ? await CHCAT.checkCoupon(code, { cid: CO.id }) : null;
+      if (cp) { CO.code = code; CO.err = false; } else { CO.code = ''; CO.err = !!code; }
       refreshCheckout();
     }
     else if (act === 'refapply') { applyRef(a); }

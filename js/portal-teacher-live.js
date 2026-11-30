@@ -957,7 +957,12 @@
     const r = await api('/api/teacher', { op: 'payoutreq', data });
     if (btn) btn.disabled = false;
     if (r.status === 200 && r.j && r.j.ok) { OK(T('পে-আউট রিকোয়েস্ট পাঠানো হয়েছে।', 'Payout request sent.')); S.data = null; PX.refresh(); }
-    else { const c = r.j && r.j.code; if (er) er.textContent = c === 'NO_ACCOUNT' ? T('আগে পে-আউট অ্যাকাউন্ট সেভ করুন।', 'Save a payout account first.') : c === 'BAD_AMOUNT' ? T('সঠিক পরিমাণ দিন।', 'Enter a valid amount.') : T('পাঠানো যায়নি। আবার চেষ্টা করুন।', 'Could not send. Please try again.'); }
+    else { const c = r.j && r.j.code, av = r.j && r.j.available;
+      if (er) er.textContent = c === 'NO_ACCOUNT' ? T('আগে পে-আউট অ্যাকাউন্ট সেভ করুন।', 'Save a payout account first.')
+        : c === 'BAD_AMOUNT' ? T('সঠিক পরিমাণ দিন।', 'Enter a valid amount.')
+        : c === 'OVER_BALANCE' ? T('আপনার বকেয়ার চেয়ে বেশি চাওয়া হয়েছে। এখন সর্বোচ্চ ' + mny(av || 0) + ' চাইতে পারবেন।', 'That is more than your balance. You can request up to ' + mny(av || 0) + ' right now.')
+        : c === 'NO_SHARE' ? T('অ্যাডমিন এখনো আয়ের ভাগ (শেয়ার) সেট করেননি, তাই বকেয়া হিসাব করা যাচ্ছে না। সাপোর্টে জানান।', 'The admin has not set the revenue share yet, so your balance cannot be worked out. Please tell Support.')
+        : T('পাঠানো যায়নি। আবার চেষ্টা করুন।', 'Could not send. Please try again.'); }
   });
 
   /* cash out referral bonus to the saved bank/mobile account (a payout request tagged [REF]) */

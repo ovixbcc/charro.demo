@@ -13,6 +13,7 @@ const SUP = require('../server/support');
 const REF = require('../server/referral');
 const ROOM = require('../server/course');
 const BLOGS = require('../server/blog');
+const ORD = require('../server/_orders');
 const CLS = require('../server/_classes');
 
 const enc = encodeURIComponent;
@@ -149,6 +150,9 @@ module.exports = async (req, res) => {
           thumb: typeof c.thumb === 'string' ? c.thumb : '', medium: c.medium || '', subject: c.subject || '', subjectOther: c.subjectOther || '', program: c.program || '', programOther: c.programOther || '', courseKind: c.kind || '', weeks: c.weeks || null, cpw: c.cpw || null, off: c.state === 'off' }; });
       return res.status(200).json({ ok: true, courses });
     }
+    /* A payment the student made but never came back from (tab closed, network died) is still PENDING: ask the
+       gateway again now, so the course they paid for shows up by itself the next time they open the site. */
+    try { await ORD.reconcilePending(w.user.id, 5); } catch (e) { /* the portal opens either way */ }
     /* a signed-in user who has applied to teach but is not yet an approved teacher: show them the teacher portal in a pending state */
     let teacherPending = false, teacherStatus = null;
     if (w.role === 'student') {   /* only a student account waits in the teacher portal; an admin or institution keeps its own panel */

@@ -164,7 +164,10 @@
     const s = S.payments;
     const tabs = `<div class="ptabs" role="tablist">${[['all', T('সব', 'All')], ['paid', T('সফল', 'Paid')], ['pending', T('অপেক্ষমাণ', 'Pending')], ['failed', T('ব্যর্থ / বাতিল', 'Failed / cancelled')]].map(x => `<button type="button" role="tab" aria-selected="${s.status === x[0]}" data-ad="filter" data-k="payments" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
     const r = need('payments'); if (r.html) return tabs + r.html; const d = r.d;
-    return tabs + `<div class="adm-bar"><span class="adm-count">${T('মোট অর্ডার', 'Orders')}: <b>${num(d.total)}</b></span></div>` + (d.orders.length ? `<div class="card">${payTbl(d.orders)}${pager('payments', d)}</div>` : msg(T('কোনো অর্ডার নেই', 'No orders'), ''));
+    /* a payment the student made but never came back from stays "Pending": this asks the gateway again and
+       settles the ones that really went through, so they get the course they paid for */
+    const recheck = `<button class="btn btn-o btn-sm" type="button" data-ad="repend">${T('অপেক্ষমাণ পেমেন্ট আবার যাচাই করুন', 'Re-check pending payments')}</button>`;
+    return tabs + `<div class="adm-bar"><span class="adm-count">${T('মোট অর্ডার', 'Orders')}: <b>${num(d.total)}</b></span>${recheck}</div>` + (d.orders.length ? `<div class="card">${payTbl(d.orders)}${pager('payments', d)}</div>` : msg(T('কোনো অর্ডার নেই', 'No orders'), ''));
   };
 
   const homeView = () => {
@@ -263,6 +266,18 @@
     else if (a === 'page') { const p = parseInt(b.dataset.p, 10); if (p >= 1) { s.page = p; s.data = null; s.open = {}; PX.refresh(); window.scrollTo(0, 0); } }
     else if (a === 'filter') { if (!s.loading) { s.status = b.dataset.v; s.page = 1; reset(k); PX.refresh(); } }
     else if (a === 'toggle') { s.open[b.dataset.id] = !s.open[b.dataset.id]; PX.refresh(); }
+    else if (a === 'repend') {
+      b.disabled = true; const t0 = b.textContent; b.textContent = T('যাচাই চলছে…', 'Checking…');
+      const r = await api('/api/admin/orders', { op: 'recheck' });
+      b.disabled = false; b.textContent = t0;
+      if (r.status === 200 && r.j && r.j.ok) {
+        const j = r.j;
+        A.notify(!j.checked ? T('যাচাই করার মতো অপেক্ষমাণ পেমেন্ট নেই।', 'There is no pending payment to check.')
+          : T(num(j.checked) + 'টি যাচাই হয়েছে — ' + num(j.paid) + 'টি সফল, ' + num(j.failed) + 'টি ব্যর্থ/বাতিল।', j.checked + ' checked — ' + j.paid + ' paid, ' + j.failed + ' failed/cancelled.')
+          + (j.mismatched ? ' ' + T(num(j.mismatched) + 'টির টাকার অঙ্ক মেলেনি — দেখে নিন।', j.mismatched + ' had a mismatched amount — please check.') : ''), !!j.mismatched);
+        S.payments.data = null; S.summary.data = null; PX.refresh();
+      } else A.notify(r.status === 403 ? T('এই কাজের অনুমতি নেই।', 'You are not allowed to do this.') : T('যাচাই করা যায়নি। আবার চেষ্টা করুন।', 'Could not check. Please try again.'), true);
+    }
     else if (a === 'stuview') { stuProfile(b.dataset.id); }
     else if (a === 'ask') askDecision(b.dataset.id, b.dataset.d);
     else if (a === 'decide') decide(b, b.dataset.id, b.dataset.d);

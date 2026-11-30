@@ -45,8 +45,9 @@ module.exports = async (req, res) => {
       return res.status(200).json(Object.assign({ ok: true }, r));
     }
     if (op === 'payoutreq') {
-      const r = await SRV.createPayoutReq(who.user.id, who.user.name || who.user.email || '', (b && b.data) || {});
-      return res.status(200).json(Object.assign({ ok: true }, r));
+      try { const r = await SRV.createPayoutReq(who.user.id, who.user.name || who.user.email || '', (b && b.data) || {});
+        return res.status(200).json(Object.assign({ ok: true }, r));
+      } catch (e) { if (e.code === 'OVER_BALANCE') return res.status(400).json({ ok: false, code: 'OVER_BALANCE', available: e.available }); throw e; }
     }
     if (op === 'refpayout') {   /* cash out referral balance: a payout request tagged [REF], capped at the withdrawable balance */
       const amount = Math.round(Number(b && b.data && b.data.amount) || 0);
@@ -54,7 +55,7 @@ module.exports = async (req, res) => {
       if (!(amount > 0)) return fail(400, 'BAD_AMOUNT');
       if (amount > bal) return fail(400, 'OVER_BALANCE');
       const note = (REF.REF_TAG + ' ' + String((b && b.data && b.data.note) || 'Referral cash-out').trim()).slice(0, 500);
-      const r = await SRV.createPayoutReq(who.user.id, who.user.name || who.user.email || '', { amount, note });
+      const r = await SRV.createPayoutReq(who.user.id, who.user.name || who.user.email || '', { amount, note }, { skipBalance: true });   /* checked against the referral balance just above */
       return res.status(200).json(Object.assign({ ok: true }, r));
     }
     if (op === 'room') {   /* files, group messages and attendance of this teacher's own courses */
