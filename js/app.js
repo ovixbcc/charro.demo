@@ -1657,6 +1657,7 @@
     const toPortal = route().name === 'portal';
     if (!toPortal) bootSplashShow();
     render(false);
+    maybeProfilePrompt();   /* the portal pages return early from render(), so ask here too */
     if (!toPortal) requestAnimationFrame(() => requestAnimationFrame(bootSplashHide));
   });
   window.addEventListener('chauth', () => { const r = route(); if (r.name === 'login' || r.name === 'signup') { if (authUser() && roleReady()) location.replace(homeHash()); return; } if (r.name === 'portal' || r.name === 'become-teacher' || r.name === 'checkout' || r.name === 'bpay') render(true); else if (r.name !== 'authcb') { $('#hd').innerHTML = header(r); prefillAuth(); } maybeProfilePrompt(); });
