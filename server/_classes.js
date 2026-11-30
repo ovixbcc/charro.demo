@@ -62,11 +62,17 @@ const reconcileOne = async (cid, c, hol) => {
     const add = want.filter(d => d >= today && !have.has(d)).slice(0, 800)
       .map(d => ({ course_id: cid, teacher_id: c.teacher || null, title: null, date: d, start_time: time, duration_min: 60, join_source: 'manual', join_url: link, status: 'scheduled' }));
     if (add.length) await SB.write('POST', 'class_sessions', add);
-    /* automatic future classes the course no longer calls for (or that doubled up) go away */
+    /* Future classes the course no longer calls for go away. That now includes a class somebody added by hand:
+       the schedule is meant to follow the course, so a leftover sitting on a day the course does not use, or at a
+       different time (a "Tuesday 9:00 AM" on a Sat/Sun/Mon 10:30 course), is removed instead of confusing everyone.
+       Today's classes and every past one are never touched: they are history and may carry attendance and reviews.
+       A course with no class days or time of its own never reaches here (the `want.length` check above returns), so
+       nothing is deleted while there is no schedule to compare against. */
     const seen = new Set(), drop = [];
     rows.forEach(r => {
-      if (r.created_by || r.status !== 'scheduled' || r.date <= today) { seen.add(r.date); return; }
-      if (!wantSet.has(r.date) || seen.has(r.date)) drop.push(r.id); else seen.add(r.date);
+      if (r.status !== 'scheduled' || r.date <= today) { seen.add(r.date); return; }
+      const strayByHand = !!r.created_by && (!wantSet.has(r.date) || (time && r.start_time !== time));
+      if (!wantSet.has(r.date) || seen.has(r.date) || strayByHand) drop.push(r.id); else seen.add(r.date);
     });
     for (let i = 0; i < drop.length; i += 100) await SB.write('DELETE', 'class_sessions?id=in.(' + drop.slice(i, i + 100).join(',') + ')');
     /* the class time follows the course */
