@@ -544,10 +544,6 @@
           <div class="dots">${Array.from({ length: SLIDES.length }, (_, i) => i).map(i => `<button data-act="dot" data-i="${i}" aria-label="${num(i + 1)}" aria-current="${i === 0}"></button>`).join('')}</div>
           <button data-act="next" aria-label="${t('next')}">${ic('right')}</button></div>
       </div>
-      <div class="thin">
-        ${authUser() ? '' : `<a href="#become-teacher" class="tb">${ic('award')}<span>${t('tb1')}</span></a>`}
-        <a href="#how-it-works" class="tb">${ic('video')}<span>${t('tb3')}</span></a>
-      </div>
     </div></section>
 
     ${none ? soonSec() : ''}
@@ -562,10 +558,8 @@
 
     ${none ? '' : sec('sec-soft', sechead(t('brt_t'), t('brt_d'), `<a class="btn btn-o" href="#teachers">${t('all_teachers')}${ic('arrow')}</a>`), scroller(pubTeachers().map(x => `<div class="scr-i scr-t1">${teacherCard(x)}</div>`).join(''), 'teachers'))}
 
-    ${none ? '' : sec('', sechead(t('subj_t'), t('subj_d')), scroller(subjOn().map(s => {
-      const n = COURSES.filter(c => c.subject === s.id).length;
-      return `<button class="scr-i scard sc-img" data-pick="subject" data-val="${s.id}" data-go="1">${subjArt(s.id)}<span class="sc-body"><b>${esc(L(s))}</b><small>${num(n)} ${t('courses_n')}</small></span></button>`;
-    }).join(''), 'subjects'))}
+    ${!REVIEWS.length ? '' : sec('', sechead(t('rev_t'), t('rev_d')), scroller(REVIEWS.map(r => `<div class="scr-i scr-r">${reviewCard(r)}</div>`).join(''), 'reviews'))}
+
 
     ${BUNDLES.some(b => b.active && bundleCourses(b).length > 1) ? sec('sec-soft', sechead(t('bd_t'), t('bd_d'), `<a class="btn btn-o" href="#bundles">${t('bd_all')}${ic('arrow')}</a>`), `<div class="grid grid-c">${BUNDLES.filter(b => b.active && bundleCourses(b).length > 1).map(bundleCard).join('')}</div>`) : ''}
 
@@ -580,7 +574,6 @@
       <div><b>${num(stu)}+</b><span>${t('st_students')}</span></div>
       <div><b>${num(avg)}</b><span>${t('st_rating')}</span></div></div>`)}
 
-    ${!REVIEWS.length ? '' : sec('sec-soft', sechead(t('rev_t'), t('rev_d')), scroller(REVIEWS.map(r => `<div class="scr-i scr-r">${reviewCard(r)}</div>`).join(''), 'reviews'))}
 
     ${BLOG.length ? sec('', sechead(t('blog_t'), t('blog_home_d'), `<a class="btn btn-o" href="#blog">${t('all_posts')}${ic('arrow')}</a>`), `<div class="grid grid-b">${BLOG.slice(0, 3).map(blogCard).join('')}</div>`) : ''}
 
@@ -718,7 +711,7 @@
           <ul class="outs">${outcomes.map(o => `<li>${ic('check')}${t(o)}</li>`).join('')}</ul></section>
 
         <section class="blk"><h2>${t('content')}</h2>${(c.topics && c.topics.length)
-          ? `<div class="acc">${c.topics.map((x, i) => `<details ${i === 0 ? 'open' : ''}><summary><span class="an">${num(i + 1)}</span>${esc(x.t)}${x.subs && x.subs.length ? `<small class="lsn-n">${num(x.subs.length)} ${lang === 'bn' ? 'সাব-টপিক' : 'sub-topics'}</small>` : ''}</summary>${x.subs && x.subs.length ? `<ul class="outs">${x.subs.map(s => `<li>${ic('check')}${esc(s)}</li>`).join('')}</ul>` : ''}</details>`).join('')}</div>`
+          ? `<div class="acc">${c.topics.map((x, i) => `<details ${i === 0 ? 'open' : ''}><summary><span class="an">${num(i + 1)}</span>${esc(x.t)}${x.subs && x.subs.length ? `<small class="lsn-n">${num(x.subs.length)} ${lang === 'bn' ? 'সাব-টপিক' : 'sub-topics'}</small>` : ''}</summary>${x.subs && x.subs.length ? `<ul class="subs">${x.subs.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}</details>`).join('')}</div>`
           : (curriculumHtml(c.id) || `<div class="acc">${topics.map((x, i) => `<details ${i === 0 ? 'open' : ''}><summary><span class="an">${num(i + 1)}</span>${esc(L(x.t))}</summary><p>${esc(L(x.p))}</p></details>`).join('')}</div>`)}</section>
 
         <section class="blk"><h2>${t('batch_sched')}</h2>

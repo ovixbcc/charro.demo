@@ -49,6 +49,22 @@
   /* Coupons. The browser is never given the list of codes; it asks the server about the one code the buyer typed and
      remembers the answer, so the price on screen can show the discount. The charged amount is always worked out on
      the server again when the payment starts. */
+  /* the newest student reviews, for the home page carousel. Loaded on its own so the rest of the catalog is not
+     held up by it, and a failure here simply leaves the section out. */
+  const loadReviews = async () => {
+    if (typeof REVIEWS === 'undefined') return;
+    try {
+      const r = await fetch('/api/public?reviews=1', { cache: 'default' });
+      if (!r.ok) return;
+      const j = await r.json();
+      if (!j || !j.ok || !Array.isArray(j.reviews) || !j.reviews.length) return;
+      REVIEWS.length = 0;
+      j.reviews.forEach(x => REVIEWS.push({ rating: x.rating, text: { bn: x.text, en: x.text }, name: { bn: x.name, en: x.name }, from: { bn: '', en: '' }, course: x.course, teacher: x.teacher, photo: '' }));
+      if (window.CH && CH.rerender && /^#?(home)?$/.test(location.hash)) CH.rerender();
+    } catch (e) { /* the home page works without the reviews */ }
+  };
+  loadReviews();
+
   const CPC = {};
   const ck = (code, o) => String(code || '').trim().toUpperCase() + '|' + ((o && o.bid) ? 'b:' + o.bid : (o && o.cid) || '');
   const checkCoupon = async (code, o) => {

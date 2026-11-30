@@ -20,6 +20,10 @@ module.exports = async (req, res) => {
     } catch (e) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
   }
   if (!SB.on()) { res.setHeader('Cache-Control', 'no-store'); return res.status(200).json({ ok: true, site: [] }); }
+  if (req.query && req.query.reviews != null) {   /* the newest student reviews for the home page */
+    try { const reviews = await C.publicReviews(10); res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600'); return res.status(200).json({ ok: true, reviews }); }
+    catch (e) { res.setHeader('Cache-Control', 'no-store'); return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
+  }
   if (req.query && req.query.blogs != null) {   /* the published blog posts (asked for separately: they can carry pictures) */
     try { const blogs = await C.blogs(); res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300'); return res.status(200).json({ ok: true, blogs }); }
     catch (e) { res.setHeader('Cache-Control', 'no-store'); return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
