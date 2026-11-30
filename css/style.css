@@ -937,3 +937,20 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 @media (prefers-reduced-motion: reduce) { .okp .done-i { animation: none; } }
 .rich p { margin: 0 0 .6rem; } .rich ul { margin: 0 0 .6rem 1.2rem; padding: 0; list-style: disc; } .rich li { margin: .15rem 0; } .rich { overflow-wrap: anywhere; }
 .pr-from .pr-lbl, .pr-from .pr-per { color: var(--mute); font-size: .78rem; font-weight: 500; }
+
+/* ---------- a teacher's public profile: their own qualifications, experience and interests ---------- */
+.tp-tag { margin: .2rem 0 .4rem; font-size: 1.05rem; opacity: .95; }
+.tl-w li { padding-bottom: 1rem; }
+.tl-w li b { display: block; font-size: 1.02rem; }
+.tl-w li span { display: block; color: var(--mute); }
+.tl-w li em { display: block; font-style: normal; font-size: .85rem; color: var(--p); font-weight: 600; margin-top: .1rem; }
+.tl-w li p { margin: .35rem 0 0; color: var(--mute); font-size: .92rem; }
+.tags-lg { display: flex; flex-wrap: wrap; gap: .5rem; }
+.tags-lg .tag { display: inline-flex; align-items: center; gap: .35rem; padding: .45rem .9rem; border-radius: 999px; background: var(--pl); color: var(--pd); font-weight: 500; font-size: .92rem; }
+.tags-lg .tag .ic { width: 15px; height: 15px; }
+.cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .8rem; }
+.ccert { display: flex; gap: .7rem; align-items: flex-start; border: 1.5px solid var(--line); border-radius: 14px; padding: .8rem .9rem; background: #fff; }
+.ccert .ic { color: var(--p); flex: none; margin-top: .15rem; }
+.ccert b { display: block; line-height: 1.35; }
+.ccert small { display: block; color: var(--mute); font-size: .85rem; }
+.ccert em { display: block; font-style: normal; color: var(--p); font-size: .82rem; font-weight: 600; margin-top: .15rem; }

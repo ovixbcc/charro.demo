@@ -827,6 +827,7 @@
       <div><nav class="crumbs"><a href="#home">${t('nav_home')}</a><span>/</span><a href="#teachers">${t('nav_teachers')}</a></nav>
         <h1>${esc(L(tc.n))}</h1>
         <p class="tp-inst">${esc(L(tc.inst))} · ${esc(L(tc.dept))} · ${esc(L(tc.yr))}</p>
+        ${tc.web && tc.web.tagline ? `<p class="tp-tag">${esc(tc.web.tagline)}</p>` : ''}
         ${tc.feat ? `<span class="featinst">${ic('check')}${t('featured_inst')}: <b>${esc(L(tc.feat))}</b></span>` : ''}
         <ul class="meta meta-w"><li>${rate(tc.rating)}</li><li>${ic('users')}${num(tc.stu)} ${t('students')}</li><li>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</li><li>${ic('book')}${num(cs.length)} ${t('courses_n')}</li></ul>
         <div class="vbadges vb-w">${verBadges(tc)}</div>${window.PXB ? PXB.strip(tc) : ''}</div>
@@ -836,12 +837,7 @@
         ${tc.video && ytId(tc.video) ? `<section class="blk"><h2>${t('intro2')}</h2>${player(tc.video, '', L(tc.n))}</section>` : `<section class="blk"><div class="video"><span class="vplay">${ic('play')}</span><div><b>${t('intro2')}</b><small>${t('video_note_t')}</small></div></div></section>`}
         <section class="blk"><h2>${t('about_teacher')}</h2><p>${esc(L(tc.bio))}</p>
           <div class="tags">${tc.subs.map(s => `<span class="tag">${esc(L(byId(SUBJECTS, s)))}</span>`).join('')}</div></section>
-        <section class="blk"><h2>${t('education')}</h2><ol class="tl">
-          <li><b>${esc(L(tc.inst))}</b><span>${esc(L(tc.dept))} · ${esc(L(tc.yr))}</span><em>${t('uni')}</em></li>
-          <li><b>${t('hsc')}</b><span>${esc(L(tc.hsc))}</span></li>
-          <li><b>${t('ssc')}</b><span>${esc(L(tc.ssc))}</span></li></ol></section>
-        <section class="blk"><h2>${t('certs')}</h2><ul class="outs">${tc.certs.map(x => `<li>${ic('award')}${esc(L(x))}</li>`).join('')}</ul></section>
-        <section class="blk"><h2>${t('cocur')}</h2><ul class="outs">${tc.co.map(x => `<li>${ic('check')}${esc(L(x))}</li>`).join('')}</ul></section>
+        ${tpBlocks(tc)}
         <section class="blk"><h2>${t('batches')}</h2><div class="bt">${cs.map(c => `<a href="#course-${c.id}"><span><b>${esc(L(c.title))}</b><small>${esc(schedule(c))}</small></span><span class="bt-r"><small>${t('upcoming')}</small><b>${fdate(c.start)}</b></span></a>`).join('')}</div></section>
         <section class="blk"><h2>${t('t_courses')}</h2><div class="grid grid-c2">${cs.map(courseCard).join('')}</div></section>
         ${revs.length ? `<section class="blk"><h2>${t('reviews')}</h2><div class="grid grid-r2">${revs.map(reviewCard).join('')}</div></section>` : ''}
@@ -850,6 +846,31 @@
         <a class="btn btn-p btn-block" href="#course-${cs[0].id}">${t('see_course')}${ic('arrow')}</a>
         <ul class="facts"><li><small>${t('feat_pending')}</small></li></ul></div></aside>
     </div>`;
+  }
+
+  /* ---------- a teacher's public profile blocks ----------
+     Everything the teacher writes about themselves in their portal. A block is drawn only when it has something
+     in it, so an empty profile simply shows fewer sections instead of empty headings. */
+  function tpBlocks(tc) {
+    const w = tc.web || {};
+    const rows = v => (Array.isArray(v) ? v : []).filter(x => x && x.t);
+    const words = v => (Array.isArray(v) ? v : []).filter(Boolean);
+    const line = x => `<li><b>${esc(x.t)}</b>${x.o ? `<span>${esc(x.o)}</span>` : ''}${x.y ? `<em>${esc(x.y)}</em>` : ''}${x.d ? `<p>${esc(x.d)}</p>` : ''}</li>`;
+    const timeline = (key, list) => !list.length ? '' : `<section class="blk"><h2>${t(key)}</h2><ol class="tl tl-w">${list.map(line).join('')}</ol></section>`;
+    const chips = (key, list, icn) => !list.length ? '' : `<section class="blk"><h2>${t(key)}</h2><div class="tags tags-lg">${list.map(x => `<span class="tag">${icn ? ic(icn) : ''}${esc(x)}</span>`).join('')}</div></section>`;
+    const edu = rows(w.edu), work = rows(w.work), teach = rows(w.teach), certs = rows(w.certs);
+    const co = words(w.co), interests = words(w.interests), hobbies = words(w.hobbies), special = words(w.special);
+    /* no entries of their own: fall back to the institution on the approved application, so the page is never bare */
+    const eduBlock = edu.length ? timeline('education', edu)
+      : (L(tc.inst) ? `<section class="blk"><h2>${t('education')}</h2><ol class="tl tl-w"><li><b>${esc(L(tc.inst))}</b>${L(tc.dept) ? `<span>${esc(L(tc.dept))}</span>` : ''}${L(tc.yr) ? `<em>${esc(L(tc.yr))}</em>` : ''}</li></ol></section>` : '');
+    return chips('tp_special', special, 'award')
+      + eduBlock
+      + timeline('tp_teach', teach)
+      + timeline('tp_work', work)
+      + (certs.length ? `<section class="blk"><h2>${t('certs')}</h2><div class="cgrid">${certs.map(x => `<div class="ccert">${ic('award')}<div><b>${esc(x.t)}</b>${x.o ? `<small>${esc(x.o)}</small>` : ''}${x.y ? `<em>${esc(x.y)}</em>` : ''}</div></div>`).join('')}</div></section>` : '')
+      + (co.length ? `<section class="blk"><h2>${t('cocur')}</h2><ul class="outs">${co.map(x => `<li>${ic('check')}${esc(x)}</li>`).join('')}</ul></section>` : '')
+      + chips('tp_interest', interests)
+      + chips('tp_hobby', hobbies);
   }
 
   /* ---------- forms ---------- */

@@ -45,12 +45,22 @@ const publicTeachers = async (ids, courses) => {
   const want = [...new Set(ids.filter(x => UUID.test(x || '')))], out = {};
   if (!want.length) return out;
   const list = want.join(',');
-  const [pr, ap] = await Promise.all([
+  const [pr, ap, web] = await Promise.all([
     SB.rest('profiles?id=in.(' + list + ')&select=id,full_name'),
     SB.rest('teacher_applications?user_id=in.(' + list + ')&review_status=eq.approved&select=user_id,institution,dept,year,subjects,experience_years,bio,video_url,files,created_at&order=created_at.desc'),
+    /* what each teacher writes about themselves in their portal (qualifications, experience, interests…) */
+    SB.rest('admin_records?collection=eq.teacher_web&deleted_at=is.null&id=in.(' + list + ')&select=id,data'),
   ]);
+  const webOf = {}; (Array.isArray(web) ? web : []).forEach(x => { webOf[x.id] = x.data || {}; });
   if (pr === null || ap === null) throw fail(503, 'DB_ERROR', 'The catalog could not be read');
   const two = s => { const v = String(s == null ? '' : s).slice(0, 2000); return { bn: v, en: v }; };
+  /* the teacher's own profile entries, cleaned down to what the public page shows */
+  const wtxt = (v, n) => String(v == null ? '' : v).slice(0, n);
+  const wrows = (v, max) => (Array.isArray(v) ? v : []).slice(0, max).map(x => ({ t: wtxt(x && x.t, 160), o: wtxt(x && x.o, 160), y: wtxt(x && x.y, 60), d: wtxt(x && x.d, 400) })).filter(x => x.t);
+  const wwords = (v, n, max) => (Array.isArray(v) ? v : []).slice(0, max).map(x => wtxt(x, n)).filter(Boolean);
+  const webRow = w => ({ tagline: wtxt(w && w.tagline, 160), edu: wrows(w && w.edu, 20), work: wrows(w && w.work, 20), teach: wrows(w && w.teach, 20),
+    certs: wrows(w && w.certs, 30), co: wwords(w && w.co, 160, 30), interests: wwords(w && w.interests, 80, 30),
+    hobbies: wwords(w && w.hobbies, 80, 30), special: wwords(w && w.special, 120, 30) });
   /* the teacher's public intro video: only a real YouTube link is passed through (the site shows its thumbnail and plays it) */
   const ytOk = u => (typeof u === 'string' && /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(u.trim()) ? u.trim().slice(0, 300) : '');
   pr.forEach(p => {
@@ -60,7 +70,8 @@ const publicTeachers = async (ids, courses) => {
       id: p.id, n: two(p.full_name || 'Teacher'), inst: two(a.institution), dept: two(a.dept), yr: two(a.year),
       subs: Array.isArray(a.subjects) ? a.subjects.slice(0, 10) : [], exp: +a.experience_years || 0, bio: two(a.bio),
       rating: rev ? Math.round(mine.reduce((s, c) => s + (+c.rating || 0) * (+c.reviews || 0), 0) / rev * 10) / 10 : 0, stu,
-      hsc: two(''), ssc: two(''), certs: [], co: [], badges: { id: true, pay: true, doc: true }, color: '#8C52FF', video: ytOk(a.video_url),
+      badges: { id: true, pay: true, doc: true }, color: '#8C52FF', video: ytOk(a.video_url),
+      web: webRow(webOf[p.id]),
       photo: (Array.isArray(a.files) && a.files.some(f => f && f.key === 'photo' && f.path)) ? '/api/public?tphoto=' + p.id : '',
     };
   });

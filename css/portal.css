@@ -498,3 +498,12 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .rm-up input[name=title] { flex: 1 1 240px; min-width: 0; }
 .rm-up input[type=file] { flex: 1 1 200px; min-width: 0; }
 .rm-up .soft { flex-basis: 100%; }
+
+/* the teacher's web-profile editor: rows they add one after another */
+.wb { display: grid; gap: .6rem; margin: .3rem 0 .5rem; }
+.wb-row { display: grid; grid-template-columns: 1fr 1fr 150px 32px; gap: .45rem; align-items: start; border: 1.5px solid var(--line); border-radius: 12px; padding: .6rem; background: #faf8ff; }
+.wb-row input, .wb-row textarea { padding: .45rem .7rem; border: 1.5px solid var(--line); border-radius: 9px; font: inherit; min-width: 0; width: 100%; }
+.wb-row .wb-d { grid-column: 1 / 4; resize: vertical; }
+.wb-row .wb-x { grid-row: 1; grid-column: 4; }
+.wb-add { margin-top: .1rem; }
+@media (max-width: 720px) { .wb-row { grid-template-columns: 1fr 32px; } .wb-row .wb-d { grid-column: 1 / 2; } .wb-row .wb-o, .wb-row .wb-y { grid-column: 1; } .wb-row .wb-x { grid-row: 1; grid-column: 2; } }

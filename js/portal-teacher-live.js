@@ -215,6 +215,45 @@
      year, district, subjects, experience — are read-only here. */
   let profEdit = false;
   const kv = (label, val, note) => `<div><dt>${label}</dt><dd>${val || '—'}${note ? ` <small class="mute">${note}</small>` : ''}</dd></div>`;
+  /* ---------- the teacher's own public profile ("web profile") ----------
+     Two tabs on the profile page: KYC & information (read-only, straight from the approved application) and
+     Web profile (what the website shows, editable whenever they like). Qualifications, work and teaching
+     experience and certifications are rows the teacher adds one after another, as many as they want. */
+  const WB = [
+    ['edu', T('শিক্ষাগত যোগ্যতা', 'Educational qualifications'), T('যেমন: বিএসসি (গণিত)', 'e.g. BSc in Mathematics'), T('প্রতিষ্ঠান', 'Institution'), 1],
+    ['teach', T('শিক্ষকতার অভিজ্ঞতা', 'Teaching experience'), T('যেমন: সিনিয়র শিক্ষক', 'e.g. Senior teacher'), T('প্রতিষ্ঠান', 'Institution'), 1],
+    ['work', T('কর্ম অভিজ্ঞতা', 'Work experience'), T('পদের নাম', 'Job title'), T('প্রতিষ্ঠান', 'Organisation'), 1],
+    ['certs', T('সনদ ও অর্জন', 'Certifications & achievements'), T('সনদের নাম', 'Certificate name'), T('যে প্রতিষ্ঠান দিয়েছে', 'Issued by'), 0],
+  ];
+  const WORDS = [
+    ['special', T('যে বিষয়ে দক্ষ', 'Specialities'), T('প্রতি লাইনে একটি — যেমন: অলিম্পিয়াড প্রস্তুতি', 'One per line — e.g. Olympiad coaching')],
+    ['co', T('সহশিক্ষা কার্যক্রম', 'Co-curricular activities'), T('প্রতি লাইনে একটি — যেমন: বিতর্ক ক্লাবের মডারেটর', 'One per line — e.g. Debate club moderator')],
+    ['interests', T('আগ্রহের বিষয়', 'Interests'), T('প্রতি লাইনে একটি', 'One per line')],
+    ['hobbies', T('শখ', 'Hobbies'), T('প্রতি লাইনে একটি', 'One per line')],
+  ];
+  const wbRow = (k, x, withD) => `<div class="wb-row" data-row="1">
+    <input class="wb-t" value="${esc((x && x.t) || '')}" maxlength="160" placeholder="${esc(WB.find(w => w[0] === k)[2])}" aria-label="${esc(WB.find(w => w[0] === k)[2])}">
+    <input class="wb-o" value="${esc((x && x.o) || '')}" maxlength="160" placeholder="${esc(WB.find(w => w[0] === k)[3])}" aria-label="${esc(WB.find(w => w[0] === k)[3])}">
+    <input class="wb-y" value="${esc((x && x.y) || '')}" maxlength="60" placeholder="${T('সময়কাল — যেমন ২০১৮–২০২২', 'Period — e.g. 2018–2022')}" aria-label="${T('সময়কাল', 'Period')}">
+    ${withD ? `<textarea class="wb-d" rows="2" maxlength="400" placeholder="${T('বিস্তারিত (ঐচ্ছিক)', 'Details (optional)')}">${esc((x && x.d) || '')}</textarea>` : ''}
+    <button type="button" class="cc-ib cc-x wb-x" data-tl="wbdel" aria-label="${T('সরান', 'Remove')}">×</button></div>`;
+  const wbBox = (k, label, rows, withD) => `<div class="fld full"><label>${label}</label>
+    <div class="wb" data-wb="${k}" data-d="${withD ? 1 : ''}">${(rows || []).map(x => wbRow(k, x, withD)).join('')}</div>
+    <button type="button" class="btn btn-o btn-sm wb-add" data-tl="wbadd" data-k="${k}">${PX.ic('plus')} ${T('আরেকটি যোগ করুন', 'Add another')}</button></div>`;
+  const webForm = w => {
+    w = w || {};
+    const prev = w.video && window.CH && CH.ytId(w.video) ? `<div class="ytp" style="margin:.4rem 0">${CH.player(w.video, '', '')}</div>` : '';
+    return UI.card(T('ওয়েব প্রোফাইল (ওয়েবসাইটে যা দেখায়)', 'Web profile (what the website shows)'),
+      `<p class="soft">${T('এই অংশটুকু আপনি যেকোনো সময় বদলাতে পারবেন। সেভ করার সঙ্গে সঙ্গেই আপনার পাবলিক প্রোফাইলে দেখাবে।', 'You can change this whenever you like. It shows on your public profile as soon as you save.')}</p>
+      <form data-tlweb="1" class="fgrid">${prev}`
+      + UI.fi({ name: 'tagline', label: T('এক লাইনের পরিচয় (নামের নিচে দেখাবে)', 'One-line headline (shown under your name)'), val: w.tagline || '', ph: T('যেমন: ১০ বছরের অভিজ্ঞ গণিত শিক্ষক', 'e.g. Maths teacher with 10 years of experience') })
+      + UI.fi({ name: 'video', label: T('পরিচিতি ভিডিও (ইউটিউব লিংক)', 'Intro video (YouTube link)'), val: w.video || '', ph: 'https://youtu.be/…' })
+      + UI.fi({ name: 'bio', label: T('পরিচিতি (বায়ো)', 'About you (bio)'), rows: 4, val: w.bio || '' })
+      + WB.map(x => wbBox(x[0], x[1], w[x[0]], x[4])).join('')
+      + WORDS.map(x => `<div class="fld full"><label for="pf-${x[0]}">${x[1]}</label><textarea id="pf-${x[0]}" name="${x[0]}" rows="3" placeholder="${esc(x[2])}">${esc((Array.isArray(w[x[0]]) ? w[x[0]] : []).join('\n'))}</textarea></div>`).join('')
+      + `<div class="fld full"><small class="err" data-tlwebe role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('সংরক্ষণ করুন', 'Save')}</button></div></form>`);
+  };
+
   const profileView = () => {
     const r = need(); if (r.html) return r.html;
     const p = r.d.profile || { video: '', bio: '' };
@@ -234,7 +273,7 @@
       + kv(T('মোবাইল নম্বর', 'Mobile number'), u.phone ? esc(u.phone) : `<b class="err">${T('দেওয়া হয়নি', 'Not provided')}</b>`)
       + kv(T('ভূমিকা', 'Role'), isPending() ? T('টিচার আবেদনকারী (অনুমোদনের অপেক্ষায়)', 'Teacher applicant (under approval)') : T('টিচার (অ্যাডমিন অনুমোদিত)', 'Teacher (admin approved)'))
       + (joined ? kv(T('যোগদান', 'Joined'), joined) : '')
-      + `</dl>${profEdit || isPending() ? '' : `<div class="fld"><button class="btn btn-p btn-sm" type="button" data-tlped="1">${T('এডিট করুন', 'Edit')}</button></div>`}`);
+      + '</dl>');
 
     const verified = UI.card(T('যাচাই করা তথ্য (অনুমোদিত আবেদন থেকে)', 'Verified details (from your approved application)'),
       `<dl class="adm-kv">${kv(T('প্রতিষ্ঠান', 'Institution'), esc(p.institution || ''))}`
@@ -279,20 +318,12 @@
     const docs = UI.card(T('জমা দেওয়া ডকুমেন্ট', 'Submitted documents'), (p.files || []).length
       ? `<dl class="adm-kv">${p.files.map(f => kv(esc(DOCN[f.key] || f.key), esc(f.name || '') + ' ' + UI.chip(T('জমা হয়েছে', 'Submitted'), 'ok'))).join('')}</dl><p class="mute">${T('ডকুমেন্ট বদলাতে হলে সাপোর্টে জানান।', 'Contact Support to replace a document.')}</p>`
       : UI.empty(T('কোনো ডকুমেন্ট পাওয়া যায়নি।', 'No documents on file.')));
-    if (!profEdit) {
-      return account + verified + docs
-        + UI.card(T('পরিচিতি ভিডিও ও বায়ো (পাবলিক প্রোফাইলে দেখায়)', 'Intro video & bio (shown on your public profile)'),
-          prev + `<dl class="adm-kv">${kv(T('ইউটিউব ভিডিও লিংক', 'YouTube video link'), esc(p.video || ''))}${kv(T('পরিচিতি (বায়ো)', 'About you (bio)'), p.bio ? `<span style="white-space:pre-wrap">${esc(p.bio)}</span>` : '')}</dl>`) + (PX.switchBlock ? PX.switchBlock() : '');
-    }
-    return account
-      + UI.card(T('প্রোফাইল এডিট', 'Edit profile'),
-        `<form data-tlp="1" class="fgrid">${prev}`
-        + UI.fi({ name: 'name', label: T('নাম', 'Name'), half: 1, val: u.name || '' })
-        + UI.fi({ name: 'phone', label: T('মোবাইল নম্বর', 'Mobile number'), half: 1, val: u.phone || '', ph: '01XXXXXXXXX' })
-        + UI.fi({ name: 'video', label: T('ইউটিউব ভিডিও লিংক', 'YouTube video link'), val: p.video, ph: 'https://youtu.be/…' })
-        + UI.fi({ name: 'bio', label: T('পরিচিতি (বায়ো)', 'About you (bio)'), rows: 4, val: p.bio })
-        + `<div class="fld full"><small class="err" data-tlpe role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('সংরক্ষণ', 'Save')}</button> <button class="btn btn-o btn-sm" type="button" data-tlped="0">${T('বাতিল', 'Cancel')}</button></div></form>`)
-      + verified + docs;
+    /* two tabs: the facts the admin verified (read-only) and the profile the teacher writes themselves */
+    const tk = 'tprof', tab = (PX.S.tab && PX.S.tab[tk]) || 'kyc';
+    const tabs = UI.tabs(tk, [['kyc', T('কেওয়াইসি ও তথ্য', 'KYC & information')], ['web', T('ওয়েব প্রোফাইল', 'Web profile')]], tab);
+    if (tab === 'web') return tabs + webForm(Object.assign({ video: p.video, bio: p.bio }, r.d.web || {})) + (PX.switchBlock ? PX.switchBlock() : '');
+    const locked = `<div class="alert info"><div><p><b>${T('এই তথ্যগুলো এখান থেকে বদলানো যায় না।', 'These details cannot be changed here.')}</b> ${T('নাম, ইমেইল, মোবাইল নম্বর, পরিচয়পত্র ও ডকুমেন্ট যাচাই করে আপনার আবেদন অনুমোদন করা হয়েছে। কিছু বদলাতে হলে সাপোর্টে যোগাযোগ করুন।', 'Your name, e-mail, mobile number, ID and documents were checked when your application was approved. To change anything, please contact Support.')} <a href="#t-support">${T('সাপোর্ট', 'Support')}</a></p></div></div>`;
+    return tabs + account + locked + verified + docs + (PX.switchBlock ? PX.switchBlock() : '');
   };
 
   /* Refer & Earn card (shared by the teacher coupons tab and the student referral tab via PX.referCard) */
@@ -817,6 +848,8 @@
     const a = b.dataset.tl;
     if (a === 'schday') { SCH.day = b.dataset.d; PX.refresh(); return; }
     if (a === 'blretry') { BL.err = ''; blogLoad(); return; }
+    if (a === 'wbadd') { const box = b.closest('.fld').querySelector('.wb'); if (box) { const d = document.createElement('div'); d.innerHTML = wbRow(box.dataset.wb, null, !!box.dataset.d); box.appendChild(d.firstChild); const inp = box.lastElementChild.querySelector('input'); if (inp) inp.focus(); } return; }
+    if (a === 'wbdel') { const row = b.closest('.wb-row'); if (row) row.remove(); return; }
     if (a === 'retry') { S.data = null; S.err = ''; PX.refresh(); }
     else if (a === 'wd') confirmAct('withdraw', b.dataset.id, b.dataset.ver);
     else if (a === 'del') confirmAct('delete', b.dataset.id, b.dataset.ver);
@@ -839,6 +872,38 @@
     if (r.status === 200 && r.j && r.j.ok) { A.notify(T('নোটিশ মুছে ফেলা হয়েছে।', 'Notice deleted.'), false); S.data = null; PX.refresh(); }
     else A.notify(T('মুছে ফেলা যায়নি। আবার চেষ্টা করুন।', 'Could not delete. Please try again.'), true);
   }
+
+  /* save the teacher's own public profile (the "Web profile" tab) */
+  document.addEventListener('submit', async e => {
+    if (!(A.user && A.role === 'teacher' && /^#t-profile/.test(location.hash))) return;
+    const f = e.target.closest && e.target.closest('form[data-tlweb]'); if (!f) return;
+    e.preventDefault();
+    const er = f.querySelector('[data-tlwebe]'), btn = f.querySelector('button[type=submit]');
+    if (er) er.textContent = '';
+    const rowsOf = k => { const box = f.querySelector('.wb[data-wb="' + k + '"]'); if (!box) return [];
+      return Array.prototype.map.call(box.querySelectorAll('.wb-row'), x => ({
+        t: (x.querySelector('.wb-t') || {}).value || '', o: (x.querySelector('.wb-o') || {}).value || '',
+        y: (x.querySelector('.wb-y') || {}).value || '', d: (x.querySelector('.wb-d') || {}).value || '',
+      })).filter(x => String(x.t).trim()); };
+    const linesOf = k => String((f.elements[k] && f.elements[k].value) || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 30);
+    const g = k => String((f.elements[k] && f.elements[k].value) || '').trim();
+    const ye = PX.ytCheck ? PX.ytCheck(g('video')) : ''; if (ye) { if (er) er.textContent = ye; return; }
+    const data = { tagline: g('tagline'), edu: rowsOf('edu'), teach: rowsOf('teach'), work: rowsOf('work'), certs: rowsOf('certs'),
+      special: linesOf('special'), co: linesOf('co'), interests: linesOf('interests'), hobbies: linesOf('hobbies') };
+    if (btn) btn.disabled = true;
+    /* the intro video and the bio live with the application, so they are saved the usual way alongside this */
+    const [rw, rp] = await Promise.all([
+      api('/api/teacher', { op: 'web', data }),
+      api('/api/teacher', { op: 'profile', data: { video: g('video'), bio: g('bio') } }),
+    ]);
+    if (btn) btn.disabled = false;
+    if (rw.status === 200 && rw.j && rw.j.ok) {
+      S.data = null;
+      OK(T('আপনার ওয়েব প্রোফাইল সেভ হয়েছে — এখনই পাবলিক প্রোফাইলে দেখাবে।', 'Your web profile is saved — it shows on your public profile now.'), { title: T('প্রোফাইল সেভ হয়েছে', 'Profile saved') });
+      if (!(rp.status === 200 && rp.j && rp.j.ok) && er) er.textContent = T('বাকি সব সেভ হয়েছে, কিন্তু ভিডিও ও বায়ো সেভ করা যায়নি।', 'Everything else was saved, but the video and bio could not be.');
+      if (PX.refresh) PX.refresh();
+    } else { const c = rw.j && rw.j.code; if (er) er.textContent = c === 'BAD_DATA' ? T('তথ্য ঠিকভাবে পূরণ করুন (HTML বা বিশেষ চিহ্ন বাদ দিন)।', 'Please check the fields (no HTML or odd characters).') : c === 'CONFLICT' ? T('এটি এর মধ্যে বদলে গেছে। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।', 'This changed in the meantime. Refresh and try again.') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'); }
+  });
 
   /* publish a course notice (teacher's own course) */
   document.addEventListener('submit', async e => {

@@ -101,6 +101,21 @@ const C = {
   announcements: { read: CONTENT_R, write: DEV, canDelete: true, shape: obj({ id, title: str(200, 1), body: str(2000, 1), aud: one(['all', 'student', 'teacher']), active: bool, date }) },
   featured: { read: CONTENT_R, write: DEV, canDelete: false, shape: obj({ id: one(['home']), courses: arr(id, 0, 200) }) },
   reviews: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, by: one(['a', 's']), name: two(120), from: two(160), course: str(80), teacher: id, rating: int(1, 5), text: two(3000), date, photo: opt(image) }) },
+  /* A teacher's own public profile: what the website shows about them beyond the application. The teacher edits
+     this freely from their portal (server/teacher.js), unlike the KYC facts, which come from the approved
+     application and can never be changed from the browser. id = the teacher's account id. */
+  teacher_web: { read: CONTENT_R, write: ACADEMIC, canDelete: false, shape: obj({
+    id,
+    tagline: opt(str(160)),
+    edu: opt(arr(obj({ t: str(160, 1), o: opt(str(160)), y: opt(str(60)), d: opt(str(400)) }), 0, 20)),
+    work: opt(arr(obj({ t: str(160, 1), o: opt(str(160)), y: opt(str(60)), d: opt(str(400)) }), 0, 20)),
+    teach: opt(arr(obj({ t: str(160, 1), o: opt(str(160)), y: opt(str(60)), d: opt(str(400)) }), 0, 20)),
+    certs: opt(arr(obj({ t: str(160, 1), o: opt(str(160)), y: opt(str(60)) }), 0, 30)),
+    co: opt(arr(str(160, 1), 0, 30)),
+    interests: opt(arr(str(80, 1), 0, 30)),
+    hobbies: opt(arr(str(80, 1), 0, 30)),
+    special: opt(arr(str(120, 1), 0, 30)),
+  }) },
   blog_posts: { read: CONTENT_R, write: DEV, canDelete: true, shape: obj({ id, by: one(['a', 's', 't']), uid: opt(id), author: str(120), status: one(['pending', 'published', 'rejected', 'draft', 'withdrawn']), date, title: str(140, 1), topic: str(200, 1), cat: id, cover: opt(image), note: opt(str(1000)), postId: opt(str(80)), blocks: arr(block, 0, 30) }) },
   site: { read: DEV, write: DEV, canDelete: false, shape: sitePart },
   policies: { read: DEV, write: DEV, canDelete: true, shape: orRemoved({ id, title: str(200, 1), body: str(20000, 1), aud: arr(one(['student', 'teacher']), 1, 2), date }) },

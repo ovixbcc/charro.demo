@@ -234,6 +234,45 @@ const createPayoutReq = async (tid, tname, raw, opts) => {
   return { id, status: 'pending' };
 };
 
+/* ---------- the teacher's own public profile ("web profile") ----------
+   Everything the website shows about a teacher beyond their approved application: qualifications, work and
+   teaching experience, certifications, co-curricular activities, interests, hobbies and specialities. The teacher
+   edits this freely. The KYC facts (name on file, photo, ID, phone, e-mail, institution) are NOT here: they come
+   from the approved application and cannot be changed from the browser. Stored in admin_records as "teacher_web",
+   one record per teacher, so no database change is needed. */
+const WKEY = tid => 'admin_records?collection=eq.teacher_web&id=eq.' + encodeURIComponent(tid);
+const EMPTY_WEB = { tagline: '', edu: [], work: [], teach: [], certs: [], co: [], interests: [], hobbies: [], special: [] };
+const myWeb = async tid => {
+  const r = await SB.rest(WKEY(tid) + '&deleted_at=is.null&select=data,version');
+  if (r === null) return Object.assign({ version: 0 }, EMPTY_WEB);   /* never block the profile page on this */
+  if (!r.length) return Object.assign({ version: 0 }, EMPTY_WEB);
+  return Object.assign({}, EMPTY_WEB, r[0].data, { version: r[0].version });
+};
+const saveWeb = async (tid, raw) => {
+  const txt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, n);
+  const rows = (v, withDetail) => (Array.isArray(v) ? v : []).slice(0, 20)
+    .map(x => { const o = { t: txt(x && x.t, 160), o: txt(x && x.o, 160), y: txt(x && x.y, 60) }; if (withDetail) o.d = txt(x && x.d, 400); return o; })
+    .filter(x => x.t);
+  const words = (v, n, max) => (Array.isArray(v) ? v : []).slice(0, max).map(x => txt(x, n)).filter(Boolean);
+  const data = { id: tid, tagline: txt(raw && raw.tagline, 160),
+    edu: rows(raw && raw.edu, true), work: rows(raw && raw.work, true), teach: rows(raw && raw.teach, true),
+    certs: (Array.isArray(raw && raw.certs) ? raw.certs : []).slice(0, 30).map(x => ({ t: txt(x && x.t, 160), o: txt(x && x.o, 160), y: txt(x && x.y, 60) })).filter(x => x.t),
+    co: words(raw && raw.co, 160, 30), interests: words(raw && raw.interests, 80, 30),
+    hobbies: words(raw && raw.hobbies, 80, 30), special: words(raw && raw.special, 120, 30) };
+  const v = check('teacher_web', data); if (!v.ok) throw fail(400, 'BAD_DATA');
+  const cur = await SB.rest(WKEY(tid) + '&select=id,version,deleted_at');
+  if (cur === null) throw fail(503, 'DB_ERROR');
+  if (cur.length) {
+    const w = await SB.write('PATCH', WKEY(tid) + '&version=eq.' + cur[0].version + '&select=version', Object.assign({ data: v.data, deleted_at: null, version: cur[0].version + 1 }, stamp(tid)));
+    if (!w.ok) throw fail(503, 'DB_ERROR');
+    if (!w.rows.length) throw fail(409, 'CONFLICT');
+    return { saved: true, version: w.rows[0].version };
+  }
+  const w = await SB.write('POST', 'admin_records?select=version', Object.assign({ collection: 'teacher_web', id: tid, data: v.data }, stamp(tid)));
+  if (!w.ok || !w.rows.length) throw fail(w.status === 409 ? 409 : 503, w.status === 409 ? 'CONFLICT' : 'DB_ERROR');
+  return { saved: true, version: w.rows[0].version };
+};
+
 /* ---------- course notices (a teacher publishes a notice for one of their courses) ----------
    Stored in admin_records collection "course_notices". Enrolled students receive them through the catalog's
    "mine" payload (server/catalog.js ownView), so only a student who paid for the course sees its notices. */
@@ -298,4 +337,4 @@ const myStats = async (tid, courses) => {
   return out;
 };
 
-module.exports = { payableNow, myStats, myRequests, myCourses, myProfile, updateProfile, myCoupons, createCoupon, createOne, updateOne, withdrawOne, deleteOne, myPayout, savePayout, myPayoutReqs, myPayouts, createPayoutReq, myNotices, createNotice, deleteNotice, fail };
+module.exports = { myWeb, saveWeb, payableNow, myStats, myRequests, myCourses, myProfile, updateProfile, myCoupons, createCoupon, createOne, updateOne, withdrawOne, deleteOne, myPayout, savePayout, myPayoutReqs, myPayouts, createPayoutReq, myNotices, createNotice, deleteNotice, fail };
