@@ -27,6 +27,9 @@ const records = async name => {
 const site = () => records('site');
 const holidays = () => records('holidays');
 
+/* the blog posts the admin has published (and only those), with only the fields the website shows */
+const blogs = async () => (await records('blog_posts')).filter(p => p && p.status === 'published' && p.title).map(p => ({ id: p.id, date: p.date || '', title: p.title, topic: p.topic || '', cat: p.cat || 'other', cover: p.cover || '', author: p.author || '', by: p.by || 'a', blocks: Array.isArray(p.blocks) ? p.blocks : [] })).reverse();
+
 /* everything the public endpoint serves in one shot (cached briefly upstream) */
 const publicContent = async () => {
   const [siteRows, holRows] = await Promise.all([site(), holidays()]);
@@ -44,4 +47,4 @@ const teacherPhotoUrl = async tid => {
   return await SB.signDownload('form-files', ph.path, 600);
 };
 
-module.exports = { publicContent, records, teacherPhotoUrl, fail };
+module.exports = { blogs, publicContent, records, teacherPhotoUrl, fail };

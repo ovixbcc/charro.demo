@@ -12,6 +12,7 @@ const SB = require('./_sb');
 const SUP = require('../server/support');
 const REF = require('../server/referral');
 const ROOM = require('../server/course');
+const BLOGS = require('../server/blog');
 const CLS = require('../server/_classes');
 
 const enc = encodeURIComponent;
@@ -105,6 +106,9 @@ module.exports = async (req, res) => {
         subjects: a.subjects || [], subjectsOther: a.subjects_other || '', programs: a.programs || [], formats: a.formats || [], versions: a.versions || [],
         experience: a.experience_years == null ? null : Number(a.experience_years), video: a.video_url || '', bio: a.bio || '', review: a.review_status || 'pending', at: a.created_at,
         files: (Array.isArray(a.files) ? a.files : []).map(f => ({ key: String((f && f.key) || ''), name: String((f && f.name) || ''), size: Number(f && f.size) || 0 })) } });
+    }
+    if (view === 'blogs') {   /* the user's own blog posts, whatever their status */
+      try { return res.status(200).json({ ok: true, blogs: await BLOGS.mine(w.user.id) }); } catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
     }
     if (view === 'courses' || view === 'payments' || view === 'policies' || view === 'notices') {
       const id = enc(w.user.id);
@@ -222,6 +226,13 @@ module.exports = async (req, res) => {
     return res.status(200).json({ ok: true });
   }
 
+  /* the user's own blog posts: send one to the admin for approval, take it back, or delete it */
+  if (op === 'blog' || op === 'blogwd' || op === 'blogdel') {
+    try {
+      const r = op === 'blog' ? await BLOGS.save(w, w.role === 'teacher' ? 't' : 's', (b && b.data) || {}) : op === 'blogwd' ? await BLOGS.withdraw(w.user.id, b && b.id) : await BLOGS.remove(w.user.id, b && b.id);
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    } catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
+  }
   /* the course room: files, group messages and attendance of the courses this user paid for */
   if (op === 'room') {
     try { const r = await ROOM.handle(w, b, 's', await enrolledCids(w.user.id)); return res.status(200).json(Object.assign({ ok: true }, r)); }

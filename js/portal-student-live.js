@@ -284,6 +284,43 @@
   if (PX.room) PX.room.use('s', b => api('/api/me', Object.assign({ op: 'room' }, b)));
   ov('messages', () => { if (!PX.room) return soonCard(T('মেসেজ', 'Messages'), T('মেসেজ লোড করা যায়নি।', 'Messages could not be loaded.')); const w = svNeed('courses', T('মেসেজ', 'Messages')); if (w) return w; return PX.room.inbox((SV.courses.d || []).map(c => ({ cid: c.cid, title: esc(myTitle(c)) }))); });
 
+  /* ---- blog: a real student's post is saved on the server and waits for the admin's approval ---- */
+  const BL = { loaded: false, loading: false, err: '' };
+  const blogLoad = async () => {
+    if (BL.loading) return; BL.loading = true; BL.err = '';
+    const r = await api('/api/me?view=blogs'); BL.loading = false;
+    if (r.status === 200 && r.j && r.j.ok) { const all = PX.DB.blogReq, keep = all.filter(x => x.by !== 's'); all.length = 0; (r.j.blogs || []).forEach(x => all.push(Object.assign({ note: '', blocks: [], cover: '' }, x, { by: 's' }))); keep.forEach(x => all.push(x)); BL.loaded = true; }
+    else BL.err = r.status === 401 ? 'login' : 'load';
+    if (/^#s-blog/.test(location.hash) && PX.refresh) PX.refresh();
+  };
+  const origBlog = PX.sec.s.blog;
+  if (origBlog) PX.sec.s.blog = (...a) => {
+    if (!isLive()) return origBlog(...a);
+    if (!BL.loaded && !BL.err && !BL.loading) setTimeout(blogLoad, 0);
+    if (BL.err) return errCard(T('ব্লগ', 'Blog'), BL.err, 'blretry');
+    if (!BL.loaded) return UI.card(T('ব্লগ', 'Blog'), `<p class="soft">${T('লোড হচ্ছে…', 'Loading…')}</p>`);
+    return origBlog(...a);
+  };
+  const blogDone = (r, okMsg, title) => {
+    if (r.status === 200 && r.j && r.j.ok) { BL.loaded = false; if (PX.S.blog) PX.S.blog.mode = 'list'; if (okMsg) OK(okMsg, { title }); if (PX.refresh) PX.refresh(); return true; }
+    const c = r.j && r.j.code; if (PX.toast) PX.toast(c === 'PUBLISHED' ? T('প্রকাশিত লেখা আর বদলানো যায় না।', 'A published post can no longer be changed.') : c === 'BAD_DATA' ? T('লেখাটি সেভ করা যায়নি — শিরোনাম, টপিক ও লেখা দেখে নিন (ছবি খুব বড় হলে ছোট ছবি দিন)।', 'Could not save — check the title, topic and text (use a smaller picture if it is very large).') : T('করা যায়নি। আবার চেষ্টা করুন।', 'Could not do this. Please try again.'));
+    return false;
+  };
+  const origBlogSave = PX.FORMS.blogsave;
+  if (origBlogSave) PX.FORMS.blogsave = function (f, d) {
+    if (!(isLive() && PX.S.role === 's')) return origBlogSave.call(this, f, d);
+    const er = f.querySelector('#bl-err');
+    const blocks = Array.from(f.querySelectorAll('.bl-sec')).map(x => ({ h: x.querySelector('[data-k=h]').value.trim(), sub: x.querySelector('[data-k=sub]').value.trim(), p: x.querySelector('[data-k=p]').value.trim(), img: x.querySelector('.bl-img input[type=hidden]').value })).filter(b => b.h || b.sub || b.p || b.img);
+    if (!(d.title || '').trim() || !(d.topic || '').trim()) { er.textContent = T('শিরোনাম ও টপিক লিখুন', 'Enter a title and a topic'); return; }
+    if (!blocks.some(b => b.p)) { er.textContent = T('অন্তত একটি সেকশনে লেখা দিন', 'Add text to at least one section'); return; }
+    const btn = f.querySelector('button[name=go]'); if (btn) btn.disabled = true;
+    api('/api/me', { op: 'blog', data: { id: d.id || '', title: d.title.trim(), topic: d.topic.trim(), cat: d.cat, cover: (f.querySelector('input[name=cover]') || {}).value || '', blocks } }).then(r => { if (btn) btn.disabled = false; blogDone(r, T('আপনার লেখাটি অ্যাডমিনের কাছে পাঠানো হয়েছে। অনুমোদন হলে সাইটের ব্লগে প্রকাশ হবে।', 'Your post has been sent to the admin. Once approved it appears on the site blog.'), T('লেখা জমা হয়েছে', 'Post submitted')); });
+  };
+  ['blgwd', 'blgrm'].forEach(k => { const o = PX.ACT[k]; if (!o) return; PX.ACT[k] = function (a) {
+    if (!(isLive() && PX.S.role === 's')) return o.call(this, a);
+    api('/api/me', { op: k === 'blgwd' ? 'blogwd' : 'blogdel', id: a.dataset.id }).then(r => { if (blogDone(r) && PX.toast) PX.toast(k === 'blgwd' ? T('রিকোয়েস্ট প্রত্যাহার হয়েছে', 'Request withdrawn') : T('মুছে ফেলা হয়েছে', 'Deleted')); });
+  }; });
+
   /* save the student's own name + phone */
   document.addEventListener('submit', async e => {
     if (!(isLive() && /^#s-profile/.test(location.hash))) return;
@@ -313,6 +350,7 @@
     if (dy) { SC.day = dy.dataset.d; if (PX.refresh) PX.refresh(); return; }
     if (e.target.closest && e.target.closest('[data-sl="retry"]')) { S.data = null; S.err = ''; load(); }
     else if (e.target.closest && e.target.closest('[data-sl="schretry"]')) { SC.loaded = false; SC.err = ''; loadSched(); }
+    else if (e.target.closest && e.target.closest('[data-sl="blretry"]')) { BL.err = ''; blogLoad(); }
     else { const sv = e.target.closest && e.target.closest('[data-sl^="sv-"]'); if (sv) { const k = sv.dataset.sl.slice(3); if (SV[k]) { SV[k].d = null; SV[k].e = ''; svLoad(k); } } }
   });
   /* submit a class review (unlocks the next class) */
