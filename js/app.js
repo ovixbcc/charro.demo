@@ -402,10 +402,12 @@
   }
 
   /* ---------- views ---------- */
+  /* pic = the picture that ships with the site; the admin panel can still put its own on top of it.
+     go  = a plain link for the button; without it the button filters the course list instead. */
   const SLIDES_ALL = [
-    { k: 's1', cls: 'sl-1', href: '#courses' },
-    { k: 's2', cls: 'sl-2', href: '#courses', pick: 'crash' },
-    { k: 's3', cls: 'sl-3', href: '#courses', prog: 'cadet' },
+    { k: 's1', cls: 'sl-1', pic: 'img/slide-s1.webp' },
+    { k: 's2', cls: 'sl-2', pic: 'img/slide-s2.webp', go: '#become-teacher' },
+    { k: 's3', cls: 'sl-3', pic: 'img/slide-s3.webp' },
   ];
   const SLIDES = { get length() { return SLIDES_ALL.filter(x => !(SITE.data.slides[x.k] || {}).off).length || SLIDES_ALL.length; }, filter: f => SLIDES_ALL.filter(f), map: f => SLIDES_ALL.map(f), find: f => SLIDES_ALL.find(f) };
   let slide = 0, timer = null;
@@ -535,8 +537,9 @@
       <div class="slides" role="region" aria-roledescription="carousel" aria-label="${t('banner_label')}">
         ${(SLIDES_ALL.filter(s => !(SITE.data.slides[s.k] || {}).off).length ? SLIDES_ALL.filter(s => !(SITE.data.slides[s.k] || {}).off) : SLIDES_ALL).map((s, i) => `<div class="slide ${s.cls}" data-i="${i}" aria-hidden="${i !== 0}" ${i === 0 ? 'data-on="1"' : ''}>
           <div class="sl-txt"><span class="sl-eyebrow">${t(s.k + '_e')}</span><h1>${t(s.k + '_t')}</h1><p>${t(s.k + '_d')}</p>
-          <div class="sl-cta"><button class="btn btn-w" data-go-filter="${s.pick || ''}" data-prog="${s.prog || ''}">${t(s.k + '_c')}${ic('arrow')}</button></div></div>
-          <div class="sl-art" aria-hidden="true">${(SITE.data.slides[s.k] || {}).img ? `<img class="sl-img" src="${SITE.data.slides[s.k].img}" alt="">` : slideArt(s.k)}</div></div>`).join('')}
+          <div class="sl-cta">${s.go ? `<a class="btn btn-w" href="${s.go}">${t(s.k + '_c')}${ic('arrow')}</a>`
+            : `<button class="btn btn-w" data-go-filter="${s.pick || ''}" data-prog="${s.prog || ''}">${t(s.k + '_c')}${ic('arrow')}</button>`}</div></div>
+          <div class="sl-art" aria-hidden="true">${(SITE.data.slides[s.k] || {}).img ? `<img class="sl-img" src="${SITE.data.slides[s.k].img}" alt="">` : s.pic ? `<img class="sl-img" src="${s.pic}" alt="" loading="lazy">` : slideArt(s.k)}</div></div>`).join('')}
         <div class="sl-ctl"><button data-act="prev" aria-label="${t('prev')}">${ic('left')}</button>
           <div class="dots">${Array.from({ length: SLIDES.length }, (_, i) => i).map(i => `<button data-act="dot" data-i="${i}" aria-label="${num(i + 1)}" aria-current="${i === 0}"></button>`).join('')}</div>
           <button data-act="next" aria-label="${t('next')}">${ic('right')}</button></div>
@@ -985,17 +988,11 @@
       <div class="btns"><button class="btn btn-p btn-lg" type="button" data-google>${gIcon}${lang === 'bn' ? 'Google দিয়ে লগইন করুন' : 'Log in with Google'}</button></div>
       <p class="mute sm">${lang === 'bn' ? 'লগইনের পর আবার এই পেজে (“টিচার হন”) ফিরে এলে আবেদন ফর্মটি দেখতে পাবেন।' : 'After logging in, come back to this page (“Become a teacher”) and the application form will appear.'}</p>
     </div></div>`;
-    return `
-    <div class="phead phead-bt"><div class="wrap bt-hero">
-      <div><nav class="crumbs"><a href="#home">${t('nav_home')}</a><span>/</span><span>${t('nav_become')}</span></nav>
-        <h1>${t('bt_t')}</h1><p>${t('bt_d')}</p>
-        <button class="btn btn-w btn-lg" data-act="scroll-form">${t('bt_cta')}${ic('arrow')}</button></div>
-      <ul class="bt-points"><li>${ic('users')}<span><b>${t('bt_p1t')}</b>${t('bt_p1d')}</span></li><li>${ic('calendar')}<span><b>${t('bt_p2t')}</b>${t('bt_p2d')}</span></li><li>${ic('shield')}<span><b>${t('bt_p3t')}</b>${t('bt_p3d')}</span></li></ul>
-    </div></div>
-
-    ${sec('', sechead(t('bt_steps_t'), t('bt_steps_d')), `<ol class="steps">${[1, 2, 3, 4, 5].map(i => `<li><span class="sn">${num(i)}</span><b>${t('bt_s' + i + 't')}</b><p>${t('bt_s' + i + 'd')}</p></li>`).join('')}</ol>`)}
-
-    ${sec('sec-soft', '', `<div class="bt-wrap" id="apply">
+    /* Someone who is not signed in cannot fill the form, so the Google login comes FIRST: the hero button logs
+       them in straight away, and the application block (with the login panel in it) sits right under the hero,
+       above the "how it works" steps. Once signed in, the page reads in its normal order. */
+    const stepsSec = `${sec('', sechead(t('bt_steps_t'), t('bt_steps_d')), `<ol class="steps">${[1, 2, 3, 4, 5].map(i => `<li><span class="sn">${num(i)}</span><b>${t('bt_s' + i + 't')}</b><p>${t('bt_s' + i + 'd')}</p></li>`).join('')}</ol>`)}`;
+    const applySec = `    ${sec('sec-soft', '', `<div class="bt-wrap" id="apply">
       <div class="bt-side"><h2>${t('bt_form_t')}</h2><p>${t('bt_form_d')}</p>
         <h4>${t('bt_need')}</h4><ul class="outs"><li>${ic('file')}${t('bt_n1')}</li><li>${ic('file')}${t('bt_n2')}</li><li>${ic('file')}${t('bt_n3')}</li><li>${ic('file')}${t('bt_n4')}</li></ul>
         <p class="mute sm">${t('bt_note')}</p></div>
@@ -1030,6 +1027,16 @@
         <small class="err" id="e-agree" role="alert"></small>
         <button class="btn btn-p btn-lg btn-block" type="submit">${t('submit_app')}${ic('arrow')}</button>
       </form>` : gate}</div></div>`)}`;
+    return `
+    <div class="phead phead-bt"><div class="wrap bt-hero">
+      <div><nav class="crumbs"><a href="#home">${t('nav_home')}</a><span>/</span><span>${t('nav_become')}</span></nav>
+        <h1>${t('bt_t')}</h1><p>${t('bt_d')}</p>
+        ${authUser() ? `<button class="btn btn-w btn-lg" data-act="scroll-form">${t('bt_cta')}${ic('arrow')}</button>`
+          : `<button class="btn btn-w btn-lg" type="button" data-google>${gIcon}${lang === 'bn' ? 'Google দিয়ে লগইন করে শুরু করুন' : 'Log in with Google to start'}</button>`}</div>
+      <ul class="bt-points"><li>${ic('users')}<span><b>${t('bt_p1t')}</b>${t('bt_p1d')}</span></li><li>${ic('calendar')}<span><b>${t('bt_p2t')}</b>${t('bt_p2d')}</span></li><li>${ic('shield')}<span><b>${t('bt_p3t')}</b>${t('bt_p3d')}</span></li></ul>
+    </div></div>
+
+    ${authUser() ? stepsSec + applySec : applySec + stepsSec}`;
   }
 
   /* ---------- save public forms (/api/forms) ---------- */
