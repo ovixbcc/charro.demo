@@ -4,9 +4,10 @@
   'use strict';
   const HINT = 'chaatro_auth_hint';            // display-only (name/email) so the header does not flash "Log in" on reload
   const RET = 'chaatro_return';                // where to send the user back after a Google sign-in (e.g. the course they were buying)
-  const A = window.CHAUTH = { user: null, provisional: false, error: '', ready: null, callback: false, settled: false, role: null, level: null, roleLoaded: false, roleError: false, needProfile: false };
+  const A = window.CHAUTH = { user: null, provisional: false, error: '', ready: null, callback: false, settled: false, role: null, level: null, roleLoaded: false, roleError: false, needProfile: false, teacherPending: false, teacherStatus: null };
   const RL = { student: 's', teacher: 't', admin: 'a', institution: 'i' };
-  A.letter = () => (A.roleLoaded ? RL[A.role] || 's' : null);   /* portal letter of the signed-in user (null until the role is known) */
+  /* portal letter: a teacher-applicant who is not yet approved is sent to the teacher portal (pending mode), not the student one */
+  A.letter = () => (A.roleLoaded ? ((A.role !== 'teacher' && A.teacherPending) ? 't' : (RL[A.role] || 's')) : null);
   A.home = () => '#' + (A.letter() || 's') + '-home';
   const bn = () => { try { return window.CH && CH.lang() === 'bn'; } catch (e) { return false; } };
   const tx = (b, e) => (bn() ? b : e);
@@ -54,7 +55,7 @@
         const tk = await A.token();
         const r = tk ? await fetch('/api/me', { headers: { Authorization: 'Bearer ' + tk }, cache: 'no-store' }) : null;
         const j = r && r.ok ? await r.json() : null;
-        if (j && j.ok) { role = j.role; level = j.level || null; name = j.name || ''; phone = j.phone || ''; } else err = true;
+        if (j && j.ok) { role = j.role; level = j.level || null; name = j.name || ''; phone = j.phone || ''; A.teacherPending = !!j.teacherPending; A.teacherStatus = j.teacherStatus || null; } else err = true;
       } catch (e) { err = true; }
       if (!A.user || A.user.id !== u.id) return;
       A.role = role; A.level = level; A.roleError = err; A.roleLoaded = true;
@@ -79,6 +80,9 @@
       return { ok: false, code: (j && j.code) || 'ERR' };
     } catch (e) { return { ok: false, code: 'NET' }; }
   };
+
+  /* force a fresh role/pending lookup (e.g. right after submitting a teacher application) and re-render */
+  A.recheck = async () => { if (!A.user) return; A._rid = null; try { await A.loadRole(); } catch (e) {} };
 
   let client = null, loading = null;
   const load = () => loading || (loading = (async () => {

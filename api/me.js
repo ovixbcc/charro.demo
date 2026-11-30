@@ -114,7 +114,13 @@ module.exports = async (req, res) => {
       const courses = cids.map(cid => { const c = cmap[cid] || {}, o = meta[cid] || {}; return { cid, title: titleOf(c.title) || o.product || cid, teacher: tmap[c.teacher] || '', fmt: o.fmt || '', plan: o.plan || '', kind: o.kind || '', days: c.days || [], time: c.time || '', at: o.created_at }; });
       return res.status(200).json({ ok: true, courses });
     }
-    return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level, name: w.name || '', phone: w.phone || '' });
+    /* a signed-in user who has applied to teach but is not yet an approved teacher: show them the teacher portal in a pending state */
+    let teacherPending = false, teacherStatus = null;
+    if (w.role !== 'teacher') {
+      const ta = await SB.rest('teacher_applications?user_id=eq.' + enc(w.user.id) + '&select=review_status,created_at&order=created_at.desc&limit=1');
+      if (Array.isArray(ta) && ta[0]) { teacherStatus = ta[0].review_status || 'pending'; teacherPending = teacherStatus !== 'approved'; }
+    }
+    return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level, name: w.name || '', phone: w.phone || '', teacherPending, teacherStatus });
   }
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
