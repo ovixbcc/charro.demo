@@ -168,7 +168,8 @@
     const joined = u.joined ? fd(String(u.joined).slice(0, 10)) : '';
     if (!profEdit) {
       return UI.card(T('আমার প্রোফাইল', 'My profile'),
-        `<dl class="adm-kv">${kv(T('নাম', 'Name'), esc(u.name || ''))}`
+        (PX.photoBlock ? PX.photoBlock() : '')
+        + `<dl class="adm-kv">${kv(T('নাম', 'Name'), esc(u.name || ''))}`
         + kv(T('ইমেইল', 'Email'), esc(u.email || ''), T('(পরিবর্তন করা যায় না)', '(cannot be changed)'))
         + kv(T('মোবাইল নম্বর', 'Mobile number'), u.phone ? esc(u.phone) : `<b class="err">${T('দেওয়া হয়নি', 'Not provided')}</b>`)
         + (joined ? kv(T('যোগদান', 'Joined'), joined) : '')

@@ -891,3 +891,10 @@ img, video, iframe, svg, canvas, table { max-width: 100%; }
 .mp-pop .ck:hover { background: rgba(140, 82, 255, .08); }
 .lockv { margin: 0; padding: .62rem .75rem; border: 1px dashed var(--bd, #e3e3ea); border-radius: 10px; background: #faf9ff; font-size: .95rem; word-break: break-all; }
 .lockv small { color: var(--mu, #6b6b7b); }
+img.av-img { object-fit: cover; background: #ece7fb; }
+
+/* profile picture on the student / teacher profile page */
+.pfoto { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: .9rem; }
+.pfoto .av { flex: none; }
+.pfoto-b { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.pfoto-n { display: block; width: 100%; margin-top: .3rem; color: var(--mu, #6b6b7b); font-size: .8rem; }

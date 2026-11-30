@@ -247,8 +247,10 @@
       const full = String(name || email || '').trim();
       const first = full.split(' ')[0] || (lang === 'bn' ? 'অ্যাকাউন্ট' : 'Account');
       const ltr = (full || 'U').charAt(0).toUpperCase();
+      const pic = (window.CHAUTH && CHAUTH.photo && CHAUTH.photo()) || '';
+      const face = pic ? `<img class="av av-img" style="--s:${+size || 32}px" src="${esc(pic)}" alt="" referrerpolicy="no-referrer">` : `<span class="av" style="--s:${+size || 32}px;--c:#8C52FF">${esc(ltr)}</span>`;
       return `<div class="umw" data-n="${esc(full)}" data-e="${esc(email || '')}" data-s="${+size || 32}">
-        <button type="button" class="um-btn" data-act="umenu" aria-haspopup="true" aria-expanded="${userMenu}" title="${esc(email || '')}"><span class="av" style="--s:${+size || 32}px;--c:#8C52FF">${esc(ltr)}</span><b>${esc(first)}</b></button>
+        <button type="button" class="um-btn" data-act="umenu" aria-haspopup="true" aria-expanded="${userMenu}" title="${esc(email || '')}">${face}<b>${esc(first)}</b></button>
         ${userMenu ? `<div class="um-pop" role="menu">
           <div class="um-head"><b>${esc(full)}</b>${email ? `<small>${esc(email)}</small>` : ''}</div>
           ${umLinks().map(([h, l, i]) => `<a href="${h}" role="menuitem">${ic(i)}<span>${l}</span></a>`).join('')}

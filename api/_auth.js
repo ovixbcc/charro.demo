@@ -10,7 +10,11 @@ const bearer = req => { const m = /^Bearer\s+(\S+)/.exec(String((req.headers && 
 async function identify(req) {
   const tk = bearer(req); if (!tk) return { ok: false, status: 401, code: 'AUTH_REQUIRED' };
   const user = await SB.verifyUser(tk); if (!user) return { ok: false, status: 401, code: 'AUTH_INVALID' };
-  const rows = await SB.rest('profiles?id=eq.' + encodeURIComponent(user.id) + '&select=role,admin_level,full_name,phone,created_at');
+  const base = 'profiles?id=eq.' + encodeURIComponent(user.id) + '&select=role,admin_level,full_name,phone,created_at';
+  /* the avatar column arrives with a later migration: ask for it, and fall back if that SQL is not applied yet,
+     so every signed-in request keeps working in between */
+  let rows = await SB.rest(base + ',avatar');
+  if (rows === null) rows = await SB.rest(base);
   if (rows === null) return { ok: false, status: 503, code: 'ROLE_LOOKUP_FAILED' };   /* never guess a higher role when the lookup fails */
   const p = Array.isArray(rows) && rows[0] ? rows[0] : {};
   const role = ROLES.includes(p.role) ? p.role : 'student';
@@ -18,8 +22,9 @@ async function identify(req) {
   /* display name + phone: the saved profile wins over the Google token name (the user may have corrected it) */
   const name = (p.full_name && String(p.full_name).trim()) || user.name || '';
   const phone = (p.phone && String(p.phone).trim()) || '';
-  const joined = p.created_at || '';   /* when the account was created — shown on the user's own profile page */
-  return { ok: true, user, role, level, name, phone, joined };
+  const joined = p.created_at || '';   /* when the account was created, shown on the user's own profile page */
+  const photo = (p.avatar && String(p.avatar).trim()) || '';   /* empty means: show the Google account picture */
+  return { ok: true, user, role, level, name, phone, joined, photo };
 }
 
 /* Use at the top of any endpoint that changes or reveals protected data:

@@ -182,7 +182,8 @@
     const vlist = a => (Array.isArray(a) && a.length ? esc(a.map(k => (VRS[k] ? T(VRS[k][0], VRS[k][1]) : k)).join(', ')) : '');
 
     const account = UI.card(T('আমার প্রোফাইল', 'My profile'),
-      `<dl class="adm-kv">${kv(T('নাম', 'Name'), esc(u.name || ''))}`
+      (PX.photoBlock ? PX.photoBlock() : '')
+      + `<dl class="adm-kv">${kv(T('নাম', 'Name'), esc(u.name || ''))}`
       + kv(T('ইমেইল', 'Email'), esc(u.email || ''), T('(পরিবর্তন করা যায় না)', '(cannot be changed)'))
       + kv(T('মোবাইল নম্বর', 'Mobile number'), u.phone ? esc(u.phone) : `<b class="err">${T('দেওয়া হয়নি', 'Not provided')}</b>`)
       + kv(T('ভূমিকা', 'Role'), T('টিচার (অ্যাডমিন অনুমোদিত)', 'Teacher (admin approved)'))
