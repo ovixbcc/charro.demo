@@ -174,7 +174,9 @@
   const ckImg = c => (c.thumb ? `<img class="cc-thumb" src="${c.thumb}" alt="">` : courseArt(c.program));
   function courseCard(c) {
     const tc = teacherOf(c), pr = pricingFor(c), prog = byId(PROGRAMS, c.program), sub = byId(SUBJECTS, c.subject);
-    const gf = c.formats.find(f => f !== 'one'), g = gf ? pr[gf] : null, one = c.formats.includes('one') ? pr.one : null;
+    /* a course is taught one way — 1-to-1 or in a batch — so the card shows that one price.
+       (An old course saved with both types shows its first, the one it was created as.) */
+    const f0 = c.formats[0], gf = f0 !== 'one' ? f0 : null, g = gf ? pr[gf] : null, one = f0 === 'one' ? pr.one : null;
     const seats = g ? Math.max(0, c.seats) : null;
     return `<article class="cc" style="--cc:${progColor(c.program)}">
       <a class="cc-top" href="#course-${c.id}" aria-label="${esc(L(c.title))}">
@@ -363,7 +365,6 @@
       <div class="ft-top"><a class="logo" href="#home" aria-label="${esc(sname())}"><img src="${BR().logoFooter || BR().logo || 'img/logo-footer.png'}" alt="${esc(sname())}" width="800" height="240"></a><p>${t('ft_short')}</p></div>
       <nav class="ft-links" aria-label="footer">${lk('about', 'nav_about')}${lk('how-it-works', 'nav_how')}${lk('blog', 'nav_blog')}${lk('faq', 'nav_faq')}${lk('become-teacher', 'nav_become')}<a href="#institution-onboard">${lang === 'bn' ? 'ইনস্টিটিউশন হিসেবে অনবোর্ড হন' : 'Onboard as an institution'}</a>${lk('contact', 'nav_contact')}</nav>
       <nav class="ft-pol" aria-label="policies">${polOrder().map(s => `<a href="#policy-${s}">${esc(polTitle(s))}</a>`).join('')}</nav>
-      <div class="ft-pay"><picture><source srcset="img/pay-eps.webp" type="image/webp"><img src="img/pay-eps.png" alt="${lang === 'bn' ? 'ভিসা, মাস্টারকার্ড, বিকাশ-সহ সব মাধ্যমে পেমেন্ট করুন — EPS দ্বারা যাচাইকৃত' : 'Pay with Visa, Mastercard, mobile wallets and more. Verified by EPS (Easy Payment System)'}" width="1600" height="284" loading="lazy"></picture></div>
       <div class="ft-contact">
         <h3>${t('ft_reach')}</h3>
         <ul>
@@ -372,6 +373,12 @@
           <li>${ic('pin')}<span><b>${esc(t('ft_addr_t'))}:</b> ${esc(t('ft_addr'))}</span></li>
         </ul>
       </div>
+      <div class="ft-pay"><picture>
+        <source media="(min-width: 900px)" srcset="img/pay-eps-dark.webp" type="image/webp">
+        <source media="(min-width: 900px)" srcset="img/pay-eps-dark.png">
+        <source srcset="img/pay-eps-dark-m.webp" type="image/webp">
+        <img src="img/pay-eps-dark-m.png" alt="${lang === 'bn' ? 'ভিসা, মাস্টারকার্ড, বিকাশ-সহ সব মাধ্যমে পেমেন্ট করুন — EPS দ্বারা যাচাইকৃত' : 'Pay with Visa, Mastercard, mobile wallets and more. Verified by EPS.'}" width="1100" height="190" loading="lazy" decoding="async">
+      </picture></div>
       <nav class="ft-eps" aria-label="payment policies">${(window.EPS_POLICIES || []).map(s => `<a href="#policy-${s}">${esc(polTitle(s))}</a>`).join('')}${lk('faq', 'nav_faq')}${lk('contact', 'nav_contact')}</nav>
       <div class="ft-bot"><span>${BR().copyright ? esc(BR().copyright) : `© ${num(2026)} ${esc(sname())} · ${t('ft_rights')}`}</span></div>
     </div>`;
@@ -912,6 +919,8 @@
     const tc = byId(TEACHERS, id); if (!tc || tc.off) return view404();
     const cs = liveCourses().filter(c => c.teacher === tc.id); if (!cs.length) return view404();
     const revs = REVIEWS.filter(r => cs.some(c => c.id === r.course) || r.teacher === tc.id);
+    /* what this teacher has written and an admin has published */
+    const posts = BLOG.filter(b => b.tid && b.tid === tc.id);
     return `
     <div class="phead phead-t"><div class="wrap tp-h">
       <div class="tp-av">${avatar(tc, 176)}</div>
@@ -932,6 +941,7 @@
         <section class="blk"><h2>${t('batches')}</h2><div class="bt">${cs.map(c => `<a href="#course-${c.id}"><span><b>${esc(L(c.title))}</b><small>${esc(schedule(c))}</small></span><span class="bt-r"><small>${t('upcoming')}</small><b>${fdate(c.start)}</b></span></a>`).join('')}</div></section>
         <section class="blk"><h2>${t('t_courses')}</h2><div class="grid grid-c2">${cs.map(courseCard).join('')}</div></section>
         ${revs.length ? `<section class="blk"><h2>${t('reviews')}</h2><div class="grid grid-r2">${revs.map(reviewCard).join('')}</div></section>` : ''}
+        ${posts.length ? `<section class="blk tp-blog"><h2>${t('tp_blog')}</h2><div class="grid grid-c2">${posts.map(blogCard).join('')}</div></section>` : ''}
       </div>
       <aside class="tp-side"><div class="checkout"><h3>${t('start_learning')}</h3><p class="mute sm">${t('start_learning_d')}</p>
         <a class="btn btn-p btn-block" href="#course-${cs[0].id}">${t('see_course')}${ic('arrow')}</a>
