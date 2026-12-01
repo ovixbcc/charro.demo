@@ -174,7 +174,9 @@
   const ckImg = c => (c.thumb ? `<img class="cc-thumb" src="${c.thumb}" alt="">` : courseArt(c.program));
   function courseCard(c) {
     const tc = teacherOf(c), pr = pricingFor(c), prog = byId(PROGRAMS, c.program), sub = byId(SUBJECTS, c.subject);
-    const gf = c.formats.find(f => f !== 'one'), g = gf ? pr[gf] : null, one = c.formats.includes('one') ? pr.one : null;
+    /* a course is taught one way — 1-to-1 or in a batch — so the card shows that one price.
+       (An old course saved with both types shows its first, the one it was created as.) */
+    const f0 = c.formats[0], gf = f0 !== 'one' ? f0 : null, g = gf ? pr[gf] : null, one = f0 === 'one' ? pr.one : null;
     const seats = g ? Math.max(0, c.seats) : null;
     return `<article class="cc" style="--cc:${progColor(c.program)}">
       <a class="cc-top" href="#course-${c.id}" aria-label="${esc(L(c.title))}">
@@ -917,6 +919,8 @@
     const tc = byId(TEACHERS, id); if (!tc || tc.off) return view404();
     const cs = liveCourses().filter(c => c.teacher === tc.id); if (!cs.length) return view404();
     const revs = REVIEWS.filter(r => cs.some(c => c.id === r.course) || r.teacher === tc.id);
+    /* what this teacher has written and an admin has published */
+    const posts = BLOG.filter(b => b.tid && b.tid === tc.id);
     return `
     <div class="phead phead-t"><div class="wrap tp-h">
       <div class="tp-av">${avatar(tc, 176)}</div>
@@ -937,6 +941,7 @@
         <section class="blk"><h2>${t('batches')}</h2><div class="bt">${cs.map(c => `<a href="#course-${c.id}"><span><b>${esc(L(c.title))}</b><small>${esc(schedule(c))}</small></span><span class="bt-r"><small>${t('upcoming')}</small><b>${fdate(c.start)}</b></span></a>`).join('')}</div></section>
         <section class="blk"><h2>${t('t_courses')}</h2><div class="grid grid-c2">${cs.map(courseCard).join('')}</div></section>
         ${revs.length ? `<section class="blk"><h2>${t('reviews')}</h2><div class="grid grid-r2">${revs.map(reviewCard).join('')}</div></section>` : ''}
+        ${posts.length ? `<section class="blk tp-blog"><h2>${t('tp_blog')}</h2><div class="grid grid-c2">${posts.map(blogCard).join('')}</div></section>` : ''}
       </div>
       <aside class="tp-side"><div class="checkout"><h3>${t('start_learning')}</h3><p class="mute sm">${t('start_learning_d')}</p>
         <a class="btn btn-p btn-block" href="#course-${cs[0].id}">${t('see_course')}${ic('arrow')}</a>

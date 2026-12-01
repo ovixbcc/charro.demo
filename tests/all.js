@@ -26,6 +26,7 @@ const SUITES = [
   ['find.js', 'searching the admin lists: by id, phone, e-mail, transaction, a date range, rows a page'],
   ['findui.js', 'the bar above each admin table, in a real DOM: search, dates, rows a page, page numbers'],
   ['homestrip.js', 'the home banner strip: 1:1 vs 1:7 and the payment banner, turning over every 5 seconds'],
+  ['tblog.js', "a teacher's profile shows their published posts; one price a card; English by default"],
 ];
 
 /* 2) every page of every portal, opened in a real DOM, must draw without a single error */

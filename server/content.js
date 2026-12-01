@@ -28,7 +28,7 @@ const site = () => records('site');
 const holidays = () => records('holidays');
 
 /* the blog posts the admin has published (and only those), with only the fields the website shows */
-const blogs = async () => (await records('blog_posts')).filter(p => p && p.status === 'published' && p.title).map(p => ({ id: p.id, date: p.date || '', title: p.title, topic: p.topic || '', cat: p.cat || 'other', cover: p.cover || '', author: p.author || '', by: p.by || 'a', blocks: Array.isArray(p.blocks) ? p.blocks : [] })).reverse();
+const blogs = async () => (await records('blog_posts')).filter(p => p && p.status === 'published' && p.title).map(p => ({ id: p.id, date: p.date || '', title: p.title, topic: p.topic || '', cat: p.cat || 'other', cover: p.cover || '', author: p.author || '', by: p.by || 'a', tid: p.by === 't' && typeof p.uid === 'string' ? p.uid : '', blocks: Array.isArray(p.blocks) ? p.blocks : [] })).reverse();
 
 /* The newest student reviews worth showing on the home page: a real student's star rating and comment for a class
    they attended (table session_reviews), with the course and the teacher it belongs to. Only reviews that carry a
