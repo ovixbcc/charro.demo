@@ -7,7 +7,7 @@ begin;
 -- 1) notes the admin panel saved about retired programs (a picture, a hidden flag)
 delete from public.admin_records
  where collection = 'programs'
-   and id in ('c1-3', 'c4-5', 'c6-8', 'c9-10', 'c11-12', 'cadet', 'du-ka', 'du-kha', 'du-ga', 'du-gha', 'gst-eng', 'issb', 'bcs');
+   and id in ('c1-3', 'c4-5', 'c6-8', 'c9-10', 'c11-12', 'du-ka', 'du-kha', 'du-ga', 'du-gha', 'gst-eng', 'issb', 'bcs');
 
 -- 2) courses made under a retired program move to the nearest new one
 update public.admin_records
@@ -18,7 +18,6 @@ update public.admin_records
         when 'c6-8' then 'jsc'
         when 'c9-10' then 'ssc'
         when 'c11-12' then 'hsc'
-        when 'cadet' then 'secondary'
         when 'du-ka' then 'du'
         when 'du-kha' then 'du'
         when 'du-ga' then 'du'
@@ -28,7 +27,7 @@ update public.admin_records
         when 'bcs' then 'skill'
       end))
  where collection in ('courses', 'course_requests')
-   and data ->> 'program' in ('c1-3', 'c4-5', 'c6-8', 'c9-10', 'c11-12', 'cadet', 'du-ka', 'du-kha', 'du-ga', 'du-gha', 'gst-eng', 'issb', 'bcs');
+   and data ->> 'program' in ('c1-3', 'c4-5', 'c6-8', 'c9-10', 'c11-12', 'du-ka', 'du-kha', 'du-ga', 'du-gha', 'gst-eng', 'issb', 'bcs');
 
 -- 3) teacher applications that named a retired program
 update public.teacher_applications a
@@ -39,7 +38,6 @@ update public.teacher_applications a
         when 'c6-8' then 'jsc'
         when 'c9-10' then 'ssc'
         when 'c11-12' then 'hsc'
-        when 'cadet' then 'secondary'
         when 'du-ka' then 'du'
         when 'du-kha' then 'du'
         when 'du-ga' then 'du'
@@ -49,7 +47,7 @@ update public.teacher_applications a
         when 'bcs' then 'skill'
         else p end)
        from unnest(a.programs) as p)
- where a.programs && array['c1-3', 'c4-5', 'c6-8', 'c9-10', 'c11-12', 'cadet', 'du-ka', 'du-kha', 'du-ga', 'du-gha', 'gst-eng', 'issb', 'bcs']::text[];
+ where a.programs && array['c1-3', 'c4-5', 'c6-8', 'c9-10', 'c11-12', 'du-ka', 'du-kha', 'du-ga', 'du-gha', 'gst-eng', 'issb', 'bcs']::text[];
 
 commit;
 
