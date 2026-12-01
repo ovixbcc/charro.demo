@@ -1,0 +1,50 @@
+/* Runs every check in this folder and says, in one line, whether the site is still sound.
+   node tests/all.js   (or: npm test, from inside tests/)
+   Exit code 0 = everything passed, 1 = something broke. */
+const { execFileSync } = require('child_process');
+const path = require('path');
+
+/* 1) the server suites: each one prints "N passed, M failed" and exits non-zero on a failure */
+const SUITES = [
+  ['room.js', 'course room: files, messages, attendance, who may see what'],
+  ['rec.js', 'class schedule: a class added by hand is kept only while it matches the course'],
+  ['ord.js', 'payments left hanging are settled with the gateway'],
+  ['buy.js', 'who may buy a course (an admin, a teacher, and the course owner may not)'],
+  ['apply.js', 'who may apply to teach (an admin may not)'],
+];
+
+/* 2) every page of every portal, opened in a real DOM, must draw without a single error */
+const PAGES = {
+  visitor: '#home,#teachers,#courses,#become-teacher,#blog,#faq,#how-it-works,#about,#contact',
+  student: '#s-home,#s-courses,#s-schedule,#s-attendance,#s-messages,#s-blog,#s-profile,#s-refer,#s-pay,#s-support,#s-notices,#s-policies',
+  pending: '#t-home,#t-courses,#t-new,#t-schedule,#t-students,#t-notices,#t-earnings,#t-coupons,#t-reviews,#t-support,#t-policies,#t-profile,#t-files,#t-messages,#t-blog',
+  teacher: '#t-home,#t-courses,#t-new,#t-schedule,#t-students,#t-notices,#t-earnings,#t-coupons,#t-reviews,#t-support,#t-policies,#t-profile,#t-files,#t-messages,#t-blog',
+};
+
+const run = (file, env) => {
+  try { return { ok: true, out: execFileSync(process.execPath, [path.join(__dirname, file)], { encoding: 'utf8', env: Object.assign({}, process.env, env || {}), timeout: 180000 }) }; }
+  catch (e) { return { ok: false, out: (e.stdout || '') + (e.stderr || '') + (e.message || '') }; }
+};
+
+let broke = 0;
+console.log('--- server checks ---');
+SUITES.forEach(([f, what]) => {
+  const r = run(f);
+  const line = (r.out.trim().split('\n').pop() || '').trim();
+  if (!r.ok || /[1-9]\d* failed/.test(line)) { broke++; console.log('BROKEN  ' + f + '  (' + what + ')\n' + r.out); }
+  else console.log('ok      ' + f.padEnd(10) + line + '   — ' + what);
+});
+
+console.log('\n--- every page draws cleanly ---');
+Object.keys(PAGES).forEach(mode => {
+  const r = run('run.js', { TEST_MODE: mode, TEST_HASHES: PAGES[mode], BOUGHT: '1' });
+  let bad = [], count = 0;
+  try { const j = JSON.parse(r.out); count = (j.pages || []).length;
+    bad = (j.pages || []).filter(p => (p.newErrors || []).length || p.len < 20).map(p => p.hash).concat(j.errors || []); }
+  catch (e) { bad = ['could not read the result: ' + r.out.slice(0, 300)]; }
+  if (!r.ok || bad.length) { broke++; console.log('BROKEN  ' + mode + ': ' + JSON.stringify(bad)); }
+  else console.log('ok      ' + mode.padEnd(10) + count + ' pages, no errors');
+});
+
+console.log('\n' + (broke ? broke + ' CHECK(S) BROKEN — do not deploy' : 'Everything passed.'));
+process.exit(broke ? 1 : 0);

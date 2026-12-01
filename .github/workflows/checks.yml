@@ -1,0 +1,24 @@
+# Runs the automated checks on every push and every pull request.
+# If something breaks, GitHub marks the commit with a red cross and e-mails the author,
+# so a broken change is caught before anyone merges it to main.
+name: checks
+
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install the test dependency
+        working-directory: tests
+        run: npm install --no-audit --no-fund
+      - name: Run every check
+        working-directory: tests
+        run: npm test

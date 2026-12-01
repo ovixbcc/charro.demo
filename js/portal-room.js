@@ -64,6 +64,8 @@
     return UI.card(title, form + list);
   };
   /* the group messages of one course */
+  /* `courses` here is [{ cid, title }] with PLAIN titles: this file escapes them when it draws them, so a caller
+     must NOT pre-escape (that would show &amp;lt; on the page). */
   const chatCard = cid => {
     const title = T('কোর্সের মেসেজ (গ্রুপ)', 'Course messages (group)'), w = wait(title, cid); if (w) return w;
     markSeen(cid);
@@ -79,12 +81,12 @@
   const inbox = courses => {
     const title = T('মেসেজ', 'Messages'), cur = PX.S.tab && PX.S.tab.rmopen;
     if (!courses.length) return UI.card(title, UI.empty(letter() === 't' ? T('আপনার কোনো লাইভ কোর্স নেই।', 'You have no live course yet.') : T('আপনি এখনো কোনো কোর্সে এনরোল করেননি।', 'You have not enrolled in any course yet.')));
-    if (cur && courses.some(c => c.cid === cur)) { const c = courses.find(x => x.cid === cur); return `<button type="button" class="lnk back" data-rm="back">${T('← সব কোর্স', '← All courses')}</button><h3 class="rm-h">${c.title}</h3>` + chatCard(cur); }
+    if (cur && courses.some(c => c.cid === cur)) { const c = courses.find(x => x.cid === cur); return `<button type="button" class="lnk back" data-rm="back">${T('← সব কোর্স', '← All courses')}</button><h3 class="rm-h">${esc(c.title)}</h3>` + chatCard(cur); }
     if (!C.d && !C.e && !C.l) setTimeout(loadCounts, 0);
     if (C.e) return UI.card(title, `<div class="alert bad"><div><p>${T('লোড করা যায়নি।', 'Could not load.')} <button class="btn btn-o btn-sm" type="button" data-rm="cretry">${T('আবার চেষ্টা', 'Retry')}</button></p></div></div>`);
     if (!C.d) return UI.card(title, `<p class="soft">${T('লোড হচ্ছে…', 'Loading…')}</p>`);
     return UI.card(title, `<p class="soft">${T('প্রতিটি কোর্সের আলাদা মেসেজ গ্রুপ আছে। কোর্সে ক্লিক করে মেসেজ দেখুন ও লিখুন।', 'Each course has its own message group. Click a course to read and write.')}</p>`
-      + courses.map(c => { const k = C.d[c.cid] || { total: 0, fresh: 0, last: '' }; return `<button type="button" class="srow rm-row" data-rm="open" data-cid="${esc(c.cid)}"><span class="srow-m"><b>${c.title}</b><small>${k.total ? n(k.total) + ' ' + T('টি মেসেজ', k.total === 1 ? 'message' : 'messages') + (k.last ? ' · ' + T('সর্বশেষ ', 'last ') + when(k.last) : '') : T('এখনো কোনো মেসেজ নেই', 'No messages yet')}</small></span><span class="srow-a">${k.fresh ? UI.chip(n(k.fresh) + ' ' + T('নতুন', 'new'), 'warn') : ''}${UI.chip(n(k.total), 'info')}</span></button>`; }).join(''));
+      + courses.map(c => { const k = C.d[c.cid] || { total: 0, fresh: 0, last: '' }; return `<button type="button" class="srow rm-row" data-rm="open" data-cid="${esc(c.cid)}"><span class="srow-m"><b>${esc(c.title)}</b><small>${k.total ? n(k.total) + ' ' + T('টি মেসেজ', k.total === 1 ? 'message' : 'messages') + (k.last ? ' · ' + T('সর্বশেষ ', 'last ') + when(k.last) : '') : T('এখনো কোনো মেসেজ নেই', 'No messages yet')}</small></span><span class="srow-a">${k.fresh ? UI.chip(n(k.fresh) + ' ' + T('নতুন', 'new'), 'warn') : ''}${UI.chip(n(k.total), 'info')}</span></button>`; }).join(''));
   };
 
   /* upload one file for a course: ask the server for a one-time link, then send the file straight to storage */

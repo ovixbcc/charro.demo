@@ -490,7 +490,7 @@
   const messagesView = () => {
     const r = need(); if (r.html) return r.html;
     if (isPending() || !PX.room) return UI.card(T('মেসেজ', 'Messages'), UI.empty(T('এখনো কোনো ডেটা নেই।', 'There is no data yet.')));
-    return PX.room.inbox(liveCs(r.d).map(c => ({ cid: c.id, title: L(c.title) })));
+    return PX.room.inbox(liveCs(r.d).map(c => ({ cid: c.id, title: CH.L(c.title) })));
   };
 
   /* Blog: a teacher writes a post; it is saved on the server and waits for the admin's approval, exactly like a student's.

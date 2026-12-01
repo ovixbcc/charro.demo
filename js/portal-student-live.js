@@ -282,7 +282,7 @@
   };
   ov('attendance', attView);
   if (PX.room) PX.room.use('s', b => api('/api/me', Object.assign({ op: 'room' }, b)));
-  ov('messages', () => { if (!PX.room) return soonCard(T('মেসেজ', 'Messages'), T('মেসেজ লোড করা যায়নি।', 'Messages could not be loaded.')); const w = svNeed('courses', T('মেসেজ', 'Messages')); if (w) return w; return PX.room.inbox((SV.courses.d || []).map(c => ({ cid: c.cid, title: esc(myTitle(c)) }))); });
+  ov('messages', () => { if (!PX.room) return soonCard(T('মেসেজ', 'Messages'), T('মেসেজ লোড করা যায়নি।', 'Messages could not be loaded.')); const w = svNeed('courses', T('মেসেজ', 'Messages')); if (w) return w; return PX.room.inbox((SV.courses.d || []).map(c => ({ cid: c.cid, title: myTitle(c) }))); });
 
   /* ---- blog: a real student's post is saved on the server and waits for the admin's approval ---- */
   const BL = { loaded: false, loading: false, err: '' };
