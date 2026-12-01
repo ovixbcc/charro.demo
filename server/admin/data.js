@@ -1,4 +1,5 @@
-/* Admin panel storage (table admin_records). Admins only; each collection lists the admin levels that may read and write it (see _collections.js).
+/* Admin panel storage (table admin_records). Served at /api/admin/data through api/admin/[op].js.
+   Admins only; each collection lists the admin levels that may read and write it (see _collections.js).
    GET  /api/admin/data?c=courses&from=0           -> { ok, rows:[{id,data,version}], total, next }
    POST /api/admin/data { ops:[{op:'create'|'update'|'delete', c, id, data, version, reason}] }
         -> { ok:true, done:[{c,id,version}] }  |  { ok:false, code:'CONFLICT'|'BAD_DATA'|..., done:[...] }   (stops at the first failure)
@@ -6,9 +7,9 @@
    GET  /api/admin/data?history=1   -> the decision log: the latest changes (who, when, what, why), without the saved data itself.
         Only levels that may open the settings, and only for collections they may read.
    GET  /api/admin/data?inbox=messages|institutions  -> messages and organisation applications sent through the website forms. */
-const SB = require('./../_sb');
-const { requireRole } = require('./../_auth');
-const { C, check, has, ID } = require('./_collections');
+const SB = require('../../api/_sb');
+const { requireRole } = require('../../api/_auth');
+const { C, check, has, ID } = require('../../api/admin/_collections');
 const PAGE = 20, PAGE_BYTES = 3000000, MAX_OPS = 25, ALL = ['super', 'accounts', 'academic', 'dev'];
 const int = (v, d) => { const n = parseInt(v, 10); return isFinite(n) && n >= 0 ? n : d; };
 const key = (c, id) => 'admin_records?collection=eq.' + c + '&id=eq.' + id;
