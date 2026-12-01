@@ -97,6 +97,10 @@ const deleteOne = async (userId, id, version) => {
 };
 
 /* the teacher's own public profile bits (intro video + bio), kept on their approved teacher_applications row */
+/* The company's share of a course sale, as a percentage, used when the admin has saved no number and set
+   no rate for the teacher. A teacher therefore keeps 100 - DEFAULT_SHARE. Having a default here is what stops
+   a payout request from failing with NO_SHARE on a fresh install. */
+const DEFAULT_SHARE = 35;
 const YT = /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i;
 const myProfile = async userId => {
   const COLS = 'video_url,bio,created_at,institution,dept,year,district,status,subjects,programs,formats,experience_years,ref,files';
@@ -210,7 +214,7 @@ const myPayouts = async tid => {
 const payableNow = async tid => {
   const courses = await myCourses(tid);
   const st = await myStats(tid, courses);
-  if (st.earned == null) throw fail(409, 'NO_SHARE');   /* the admin has not saved the revenue share yet: no balance can be worked out */
+  if (st.earned == null) throw fail(409, 'NO_SHARE');   /* only if the sales themselves could not be read */
   const reqs = await myPayoutReqs(tid);
   const waiting = reqs.filter(x => x && x.status === 'pending' && !(typeof x.note === 'string' && x.note.indexOf('[REF]') === 0)).reduce((a, x) => a + (+x.amount || 0), 0);
   return Math.max(0, Math.round(st.earned - st.paid - waiting));
@@ -310,16 +314,29 @@ const deleteNotice = async (tid, id) => {
 
 /* ---------- the teacher's own numbers for the dashboard ----------
    Sales = successful payments for the teacher's own courses (the live site never counts a sandbox payment).
-   The teacher's share is what is left after the company share the admin saved in Settings; when no share has been
-   saved yet it is reported as unknown rather than guessed. Paid = payouts the admin has recorded (not voided). */
+   The teacher's share is what is left after the company share: a rate set for this teacher wins, then the rate
+   saved in admin Settings, then DEFAULT_SHARE. Paid = payouts the admin has recorded (not voided). */
 const myStats = async (tid, courses) => {
   const live = String(process.env.VERCEL_ENV || '').trim() === 'production';
+  if (!Array.isArray(courses)) courses = await myCourses(tid);
   const ids = courses.map(c => c.id).filter(x => ID.test(x || ''));
   const out = { courses: courses.length, liveCourses: courses.filter(c => c.data && c.data.state !== 'off').length, students: 0, enrolments: 0, sales: 0, salesMonth: 0, orders: 0, sharePct: null, earned: null, paid: 0, due: null, requested: 0, perCourse: [] };
-  const [payouts, preqs, st] = await Promise.all([myPayouts(tid), myPayoutReqs(tid), SB.rest('admin_records?collection=eq.settings&id=eq.general&deleted_at=is.null&select=data&limit=1')]);
+  const [payouts, preqs, st, tf] = await Promise.all([myPayouts(tid), myPayoutReqs(tid),
+    SB.rest('admin_records?collection=eq.settings&id=eq.general&deleted_at=is.null&select=data&limit=1'),
+    SB.rest('admin_records?collection=eq.teacher_flags&id=eq.' + encodeURIComponent(tid) + '&deleted_at=is.null&select=data&limit=1')]);
   out.paid = payouts.filter(x => x && !x.voided).reduce((a, x) => a + (+x.amount || 0), 0);
   out.requested = preqs.filter(x => x && x.status === 'pending').reduce((a, x) => a + (+x.amount || 0), 0);
-  if (Array.isArray(st) && st[0] && st[0].data && isFinite(+st[0].data.share)) out.sharePct = +st[0].data.share;
+  /* The company's share of a sale. Three steps, in order:
+       1. a rate the admin set for THIS teacher (Teachers CRM) — it used to be saved and then ignored,
+          so the admin panel promised a custom rate that never reached the teacher's own earnings;
+       2. the rate saved in admin Settings;
+       3. DEFAULT_SHARE, so a payout is never blocked just because nobody has saved a number yet.
+     out.shareFrom says which of the three applies, and the portal shows it. */
+  out.shareFrom = 'default';
+  if (Array.isArray(st) && st[0] && st[0].data && isFinite(+st[0].data.share)) { out.sharePct = +st[0].data.share; out.shareFrom = 'settings'; }
+  const own = Array.isArray(tf) && tf[0] && tf[0].data ? tf[0].data.share : null;
+  if (own != null && isFinite(+own) && +own >= 0 && +own <= 100) { out.sharePct = +own; out.shareFrom = 'teacher'; }
+  if (out.sharePct == null) out.sharePct = DEFAULT_SHARE;
   if (ids.length) {
     const rows = await SB.rest('orders?status=eq.SUCCESS' + (live ? '&sandbox=eq.false' : '') + '&cid=in.(' + ids.map(encodeURIComponent).join(',') + ')&select=cid,amount,user_id,created_at&limit=5000');
     if (rows === null) throw fail(503, 'DB_ERROR');

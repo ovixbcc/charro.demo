@@ -59,7 +59,7 @@
       { id: 'ap4', name: 'Shahriar Nafiz', inst: 'Other', dept: 'Commerce', year: 'Graduate', subjects: ['gk'], phone: '01744000444', email: 'shahriar@example.com', district: 'Chattogram', date: '2026-11-05', status: 'rejected', badges: { id: false, pay: false, doc: false }, docs: [['CV', 'cv.pdf', '150 KB']], note: 'ID document not submitted.' },
     ],
     banned: {}, payouts: [{ id: 'po1', tid: 't01', amount: 6000, date: '2026-11-10', note: 'October payout' }, { id: 'po2', tid: 't05', amount: 5000, date: '2026-11-10', note: 'October payout' }],
-    settings: { share: 30, shareTid: {}, channels: { ssl: false, bkash: false, cash: true }, refS: { type: 'pct', v: 5 }, refT: { type: 'fixed', v: 500 }, refDisc: { type: 'pct', v: 10 }, reminderDay: 'last' },
+    settings: { share: 35, shareTid: {}, channels: { ssl: false, bkash: false, cash: true }, refS: { type: 'pct', v: 5 }, refT: { type: 'fixed', v: 500 }, refDisc: { type: 'pct', v: 10 }, reminderDay: 'last' },
     classTypes: CTYPES,
     coupons: [],
     refS: [{ name: 'Imran Khan', date: '2026-11-05', status: 'enrolled', bonus: 200 }, { name: 'Lamia Haque', date: '2026-11-11', status: 'enrolled', bonus: 200 }, { name: 'Sakib Hasan', date: '2026-11-16', status: 'joined', bonus: 0 }],
