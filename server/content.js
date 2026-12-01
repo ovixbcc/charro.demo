@@ -34,11 +34,18 @@ const blogs = async () => (await records('blog_posts')).filter(p => p && p.statu
    they attended (table session_reviews), with the course and the teacher it belongs to. Only reviews that carry a
    written comment and 4 or 5 stars are shown, newest first. Nothing identifying is sent: the student appears by
    first name only, never their full name, e-mail, phone or account id. */
+/* The home page's review row, under the teachers.
+   Three rules, all enforced here on the server rather than in the browser:
+     - an admin has approved it.  If the review_status column is not there yet (the SQL has not been run),
+       nothing is shown at all — an unapproved review must never slip out;
+     - it is a five-star review.  The home page is where someone decides whether to trust us, so it carries
+       the best of what students actually wrote.  Every rating still shows on the teacher and course pages,
+       so nothing is hidden, only ordered;
+     - it is one of the newest, and one per student per course, so a single happy student cannot fill the row.
+   If there are fewer than the row wants, fewer are shown; the section hides itself when there are none. */
 const publicReviews = async (limit) => {
   const take = Math.min(80, Math.max(1, limit || 60));
-  /* only what an admin has approved is ever shown in public. If the review_status column is not there yet
-     (the SQL has not been run), nothing is shown — an unapproved review must never slip out. */
-  const rv = await SB.rest('session_reviews?review_status=eq.approved&text=not.is.null&select=session_id,student_id,rating,text,created_at&order=created_at.desc&limit=200');
+  const rv = await SB.rest('session_reviews?review_status=eq.approved&rating=eq.5&text=not.is.null&select=session_id,student_id,rating,text,created_at&order=created_at.desc&limit=300');
   if (!Array.isArray(rv) || !rv.length) return [];
   const withText = rv.filter(r => String(r.text || '').trim().length > 2);
   if (!withText.length) return [];
@@ -60,7 +67,7 @@ const publicReviews = async (limit) => {
     if (!c || c.state === 'off') continue;
     if (seen.has(r.student_id + '|' + cid)) continue;   /* one review per student per course on the home page */
     seen.add(r.student_id + '|' + cid);
-    out.push({ rating: Math.round(+r.rating) || 5, text: String(r.text).trim().slice(0, 400), name: names[r.student_id] || '', course: cid, teacher: c.teacher || '', date: String(r.created_at || '').slice(0, 10) });
+    out.push({ rating: 5, text: String(r.text).trim().slice(0, 400), name: names[r.student_id] || '', course: cid, teacher: c.teacher || '', date: String(r.created_at || '').slice(0, 10) });
     if (out.length >= take) break;
   }
   return out;
