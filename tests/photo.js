@@ -6,7 +6,7 @@ let pass = 0, fail = 0;
 const ok = (n, c, got) => { if (c) { pass++; console.log('PASS ' + n); } else { fail++; console.log('FAIL ' + n + '  got: ' + JSON.stringify(got)); } };
 
 const T1 = '11111111-1111-4111-8111-111111111111';
-const COURSE = { id: 'c1', teacher: T1, state: 'live', subject: 'math', program: 'c9-10', kind: 'regular',
+const COURSE = { id: 'c1', teacher: T1, state: 'live', subject: 'math', program: 'ssc', kind: 'regular',
   formats: ['group'], base: 1000, months: 3, cpw: 2, weeks: 12, start: '2026-01-01', seats: 7, days: ['sat'],
   time: { bn: '৭টা', en: '7:00 PM' }, title: { bn: 'গণিত', en: 'Math' }, short: { bn: 'বিবরণ', en: 'About' },
   rating: 5, reviews: 1, enrolled: 1, topics: [] };

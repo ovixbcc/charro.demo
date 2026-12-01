@@ -7,7 +7,7 @@ const ok = (n, c, got) => { if (c) { pass++; console.log('PASS ' + n); } else { 
 
 const TID = '11111111-1111-4111-8111-111111111111';
 const CAT = {
-  courses: [{ id: 'c1', teacher: TID, state: 'live', subject: 'math', program: 'c9-10', kind: 'regular', medium: 'em', formats: ['one', 'group'], base: 3000, months: 3, cpw: 2, weeks: 12, start: '2027-01-10', seats: 7, days: ['sat'], time: { bn: '৭টা', en: '7:00 PM' }, title: { bn: 'গণিত', en: 'Maths' }, short: { bn: 'ব', en: 'a' }, rating: 5, reviews: 2, enrolled: 3, featured: false, thumb: '', topics: [], plans: { group: [{ key: 'full', m: 0, actual: 3000, disc: 2700 }] } }],
+  courses: [{ id: 'c1', teacher: TID, state: 'live', subject: 'math', program: 'ssc', kind: 'regular', medium: 'em', formats: ['one', 'group'], base: 3000, months: 3, cpw: 2, weeks: 12, start: '2027-01-10', seats: 7, days: ['sat'], time: { bn: '৭টা', en: '7:00 PM' }, title: { bn: 'গণিত', en: 'Maths' }, short: { bn: 'ব', en: 'a' }, rating: 5, reviews: 2, enrolled: 3, featured: false, thumb: '', topics: [], plans: { group: [{ key: 'full', m: 0, actual: 3000, disc: 2700 }] } }],
   teachers: [{ id: TID, n: { bn: 'করিম', en: 'Karim' }, inst: { bn: 'ঢাবি', en: 'DU' }, inst2: { bn: '', en: '' }, dept: { bn: 'গণিত', en: 'Maths' }, yr: { bn: '', en: '' }, subs: ['math'], exp: 3, bio: { bn: 'ব', en: 'bio' }, rating: 5, reviews: 2, students: 9, badges: [], feat: {}, certs: [], co: [], web: {} }],
 };
 const page = (probe, lang, timeout) => {

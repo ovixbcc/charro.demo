@@ -29,11 +29,16 @@
   };
   const fdate = iso => { const [y, m, d] = iso.split('-').map(Number); return num(d) + ' ' + MON[lang][m - 1] + (lang === 'bn' ? ' ' : ', ') + num(y); };
   const byId = (arr, id) => arr.find(x => x.id === id);
+  /* a course whose program has since been retired still draws: it simply carries no program label */
+  const NOPROG = { id: '', code: '', bn: '', en: '', s: { bn: '', en: '' }, d: { bn: '', en: '' } };
+  const progOf = c => byId(PROGRAMS, c && c.program) || NOPROG;
   /* a live course should always come with its teacher; if one is ever missing, the card still draws */
   const NOTEACH = { id: '', n: { bn: '—', en: '—' }, inst: { bn: '', en: '' }, inst2: { bn: '', en: '' }, dept: { bn: '', en: '' }, yr: { bn: '', en: '' }, feat: {}, subs: [], exp: 0, bio: { bn: '', en: '' }, rating: 0, reviews: 0, students: 0, badges: [], certs: [], co: [], web: {}, photo: '' };
   const teacherOf = c => byId(TEACHERS, c && c.teacher) || NOTEACH;
   const pubTeachers = () => TEACHERS.filter(x => !x.off);   /* a teacher kept only for a student's paid course is never listed */
-  const PCOLOR = { cadet: '#8C52FF', 'du-ka': '#0E0B16', 'du-kha': '#241545', 'du-ga': '#4A2BA8', 'du-gha': '#6B34E0', bup: '#7A3FF0', buet: '#17102B' };
+  /* every program gets one of the theme's own shades, in the order the list is kept */
+  const PSHADES = ['#8C52FF', '#0E0B16', '#4A2BA8', '#241545', '#6B34E0', '#17102B', '#7A3FF0'];
+  const PCOLOR = {}; PROGRAMS.forEach((p, i) => { PCOLOR[p.id] = PSHADES[i % PSHADES.length]; });
   const tx = (bn, en) => lang === 'bn' ? bn : en;
   const ctName = f => L(ctype(f)), isOneF = f => f === 'one';
   const fmtDesc = f => isOneF(f) ? t('one_fmt_d') : tx(`ব্যাচে সর্বোচ্চ ${num(ctSeats(f))} জন`, `Batch of up to ${ctSeats(f)}`);
@@ -134,7 +139,7 @@
 
   function matchesQ(c, q) {
     if (!q) return true; q = q.toLowerCase().trim();
-    const tc = teacherOf(c), p = byId(PROGRAMS, c.program), s = byId(SUBJECTS, c.subject);
+    const tc = teacherOf(c), p = progOf(c), s = byId(SUBJECTS, c.subject);
     return [c.title.bn, c.title.en, tc.n.bn, tc.n.en, p.bn, p.en, p.s.bn, p.s.en, s.bn, s.en].join(' ').toLowerCase().includes(q);
   }
   function filtered() {
@@ -165,7 +170,7 @@
   const mediumLabel = c => { const m = MEDIUMS[c.medium || 'bangla'] || MEDIUMS.bangla; return lang === 'bn' ? m[0] : m[1]; };
   const mediumTag = c => `<span class="tag tag-med">${esc(mediumLabel(c))}</span>`;
   /* program/subject display name: a teacher's custom "Other" text when they chose Others, else the catalog name */
-  const progName = c => (c.program === 'other' && c.programOther) ? c.programOther : L(byId(PROGRAMS, c.program) || { bn: '', en: '' });
+  const progName = c => (c.program === 'other' && c.programOther) ? c.programOther : L(progOf(c));
   const subName = c => (c.subject === 'other' && c.subjectOther) ? c.subjectOther : L(byId(SUBJECTS, c.subject) || { bn: '', en: '' });
   const schedule = c => c.days.map(d => L(DAYS[d])).join(' · ') + ' · ' + L(c.time);
 
@@ -173,7 +178,7 @@
   /* order summary picture: the course's own thumbnail, otherwise the same artwork the course card uses */
   const ckImg = c => (c.thumb ? `<img class="cc-thumb" src="${c.thumb}" alt="">` : courseArt(c.program));
   function courseCard(c) {
-    const tc = teacherOf(c), pr = pricingFor(c), prog = byId(PROGRAMS, c.program), sub = byId(SUBJECTS, c.subject);
+    const tc = teacherOf(c), pr = pricingFor(c), prog = progOf(c), sub = byId(SUBJECTS, c.subject);
     /* a course is taught one way — 1-to-1 or in a batch — so the card shows that one price.
        (An old course saved with both types shows its first, the one it was created as.) */
     const f0 = c.formats[0], gf = f0 !== 'one' ? f0 : null, g = gf ? pr[gf] : null, one = f0 === 'one' ? pr.one : null;
@@ -490,7 +495,8 @@
     bup: () => `<defs><linearGradient id="pg-bup" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2B1B73"/><stop offset="1" stop-color="#7A3FF0"/></linearGradient></defs><rect width="320" height="260" fill="url(#pg-bup)"/><g fill="#fff" opacity=".8"><circle cx="50" cy="44" r="2"/><circle cx="120" cy="30" r="1.6"/><circle cx="270" cy="60" r="2"/><circle cx="220" cy="24" r="1.6"/></g><rect y="230" width="320" height="30" fill="#17102B"/><rect x="70" y="86" width="110" height="146" fill="#CFE0FF"/><rect x="180" y="126" width="80" height="106" fill="#A9C4F5"/><g stroke="#4A6FB5" stroke-width="2">${[0, 1, 2, 3, 4].map(i => `<path d="M70 ${112 + i * 24} H180"/>`).join('')}${[0, 1, 2].map(i => `<path d="M${97 + i * 27} 86 V232"/>`).join('')}${[0, 1, 2].map(i => `<path d="M180 ${150 + i * 26} H260"/>`).join('')}</g><path d="M125 86 L125 60" stroke="#fff" stroke-width="3"/><path d="M125 60 h28 l-6 8 l6 8 h-28z" fill="#FFC53D"/><circle cx="262" cy="70" r="26" fill="#FFC53D"/><path d="M262 54 l22 10 l-22 10 l-22 -10z" fill="#17102B"/><path d="M250 74 v10 q12 8 24 0 v-10" fill="none" stroke="#17102B" stroke-width="3"/>`,
     buet: () => `<defs><linearGradient id="pg-buet" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0E2A6B"/><stop offset="1" stop-color="#2F5BE0"/></linearGradient></defs><rect width="320" height="260" fill="url(#pg-buet)"/><g stroke="#fff" opacity=".12">${Array.from({ length: 9 }, (_, i) => `<path d="M${i * 40} 0 V260"/>`).join('')}${Array.from({ length: 7 }, (_, i) => `<path d="M0 ${i * 40} H320"/>`).join('')}</g><g transform="translate(220 90)"><circle r="46" fill="none" stroke="#9CC0FF" stroke-width="16" stroke-dasharray="14 9.2"/><circle r="34" fill="#2F5BE0" stroke="#9CC0FF" stroke-width="5"/><circle r="12" fill="#9CC0FF"/></g><g transform="translate(120 160)"><circle r="30" fill="none" stroke="#FFC53D" stroke-width="12" stroke-dasharray="10 6.8"/><circle r="22" fill="#0E2A6B" stroke="#FFC53D" stroke-width="4"/><circle r="7" fill="#FFC53D"/></g><path d="M40 200 h50 l14 -24 l18 40 l16 -22 h60" fill="none" stroke="#7CFFB2" stroke-width="3"/><circle cx="40" cy="200" r="5" fill="#7CFFB2"/><path d="M60 40 L84 110" stroke="#fff" stroke-width="4"/><path d="M60 40 L36 110" stroke="#fff" stroke-width="4"/><circle cx="60" cy="38" r="7" fill="#fff"/><path d="M42 98 a26 26 0 0 0 36 0" fill="none" stroke="#FFC53D" stroke-width="3"/>`,
   };
-  const progArt = id => `<svg class="pc-art" viewBox="0 0 320 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${id === 'cadet' ? PSCENE.cadet() : id === 'bup' ? PSCENE.bup() : id === 'buet' ? PSCENE.buet() : PSCENE.du(...(({ 'du-ka': ['#3B2A9C', '#9C7BFF', '#F2D9B8'], 'du-kha': ['#0F6B6B', '#7FE0CF', '#F4E3C3'], 'du-ga': ['#9C2F6B', '#FF9CC4', '#F6DDC8'], 'du-gha': ['#B26A00', '#FFD27A', '#F8E7C6'] })[id] || ['#5B3AC8', '#B794FF', '#F2E6D0']))}</svg>`;
+  const PSKY = [['#3B2A9C', '#9C7BFF', '#F2D9B8'], ['#0F6B6B', '#7FE0CF', '#F4E3C3'], ['#9C2F6B', '#FF9CC4', '#F6DDC8'], ['#B26A00', '#FFD27A', '#F8E7C6'], ['#5B3AC8', '#B794FF', '#F2E6D0'], ['#1F4FA8', '#8FB8FF', '#E9E2F7']];
+  const progArt = id => `<svg class="pc-art" viewBox="0 0 320 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${id === 'cadet' ? PSCENE.cadet() : id === 'bup' ? PSCENE.bup() : id === 'buet' ? PSCENE.buet() : PSCENE.du(...PSKY[Math.max(0, PROGRAMS.findIndex(p => p.id === id)) % PSKY.length])}</svg>`;
 
   const courseArt = id => progArt(id).replace('viewBox="0 0 320 260"', 'viewBox="0 40 320 170"').replace('class="pc-art"', 'class="cc-art"');
 
@@ -783,7 +789,7 @@
 
   function viewCourse(id) {
     const c = byId(COURSES, id); if (!c || c.off || !progOn(c.program)) return view404();
-    const tc = teacherOf(c), prog = byId(PROGRAMS, c.program), sub = byId(SUBJECTS, c.subject);
+    const tc = teacherOf(c), prog = progOf(c), sub = byId(SUBJECTS, c.subject);
     if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false, ref: '', refInput: '', refCfg: null, refErr: false, wallet: 0 };
     const topics = TOPICS[c.kind === 'crash' ? 'crash' : c.subject] || TOPICS.combined;
     const revs = REVIEWS.filter(r => r.course === c.id);
@@ -1481,7 +1487,7 @@
         <div id="pay-note" aria-live="polite">${payNote()}</div>
       </form>` : ''}${authUser() && buyBlock(c) ? blockGate(buyBlock(c)) : !authUser() ? buyGate() : ''}
       <aside class="checkout"><h3>${t('ck_summary')}</h3>
-        <div class="cc-top ck-thumb" style="--cc:${progColor(c.program)}">${ckImg(c)}<span class="cc-shade"></span><span class="cc-code">${esc(byId(PROGRAMS, c.program).code)}</span><span class="cc-emb">${subjArt(c.subject)}</span></div>
+        <div class="cc-top ck-thumb" style="--cc:${progColor(c.program)}">${ckImg(c)}<span class="cc-shade"></span><span class="cc-code">${esc(progOf(c).code)}</span><span class="cc-emb">${subjArt(c.subject)}</span></div>
         <div class="ck-c" style="--cc:${progColor(c.program)}"><span><b>${esc(L(c.title))}</b><small>${avatar(tc, 20)} ${esc(L(tc.n))}${instOf(tc) ? ' · ' + esc(instOf(tc)) : ''}</small></span></div>
         <ul class="ck-l"><li><span>${t('co_fmt')}</span><b>${esc(ctName(CO.fmt))}</b></li><li><span>${t('co_plan')}</span><b>${planLabel(k.opt)}</b></li><li><span>${t('starts')}</span><b>${fdate(c.start)}</b></li>${CO.fmt === 'one' ? `<li><span>${t('pref_time')}</span><b>${esc(CO.pref || t('pref_none'))}</b></li>` : `<li><span>${t('batch_l')}</span><b>${t('batch_v')}</b></li>`}</ul>
         <dl class="sum"><div><dt>${t('sum_price')}</dt><dd>${money(k.disc)}</dd></div>${k.cut ? `<div class="ok"><dt>${t('sum_cp')}</dt><dd>− ${money(k.cut)}</dd></div>` : ''}<div class="tot"><dt>${t('sum_total')}</dt><dd>${money(k.total)}</dd></div>${rc ? `<div class="ok"><dt>${t('sum_ref')}</dt><dd>− ${money(rc)}</dd></div>` : ''}${wApp ? `<div class="ok"><dt>${t('sum_wallet')}</dt><dd>− ${money(wApp)}</dd></div>` : ''}<div class="now"><dt>${k.one ? t('sum_now') : t('sum_first')}</dt><dd>${money(payNow)}</dd></div></dl>

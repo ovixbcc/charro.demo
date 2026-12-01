@@ -15,7 +15,7 @@ const B = {};
   Object.assign(B, ctx.__x); }
 
 /* a 12-month course billed every month, ৳500 an instalment */
-const COURSE = { id: 'zz1', teacher: 'tt', title: { en: 'Math' }, program: 'c9-10', subject: 'math',
+const COURSE = { id: 'zz1', teacher: 'tt', title: { en: 'Math' }, program: 'ssc', subject: 'math',
   formats: ['group'], state: 'live', days: ['sat'], time: { en: '7:00 PM' }, weeks: 48, cpw: 2, months: 12,
   start: '2027-01-10', price: 6000, medium: 'em', kind: 'regular',
   plans: { group: [{ key: 'full', m: 0, actual: 6000, disc: 5500 }, { key: 'month', m: 1, actual: 550, disc: 500 }] } };
