@@ -37,7 +37,7 @@ const API = {
   '/api/public': { ok: true, site: [], holidays: (() => { const t = new Date(Date.now() + 6 * 3600000); const d = n => { const x = new Date(t); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }; const m = t.toISOString().slice(0, 8); return [{ id: 'h1', name: 'Victory Day', date: m + '16' }, { id: 'h2', name: 'ঈদুল ফিতর', date: m + '17' }]; })() },
   '/api/catalog?coupon': { ok: true, valid: true, code: 'SAVE10', type: 'pct', v: 10, bn: '১০% ছাড়', en: '10% off' },
   '/api/catalog': { ok: true, courses: MANY ? manyCat(MANY).courses : (process.env.CAT ? JSON.parse(process.env.CAT).courses : []), teachers: MANY ? manyCat(MANY).teachers : (process.env.CAT ? JSON.parse(process.env.CAT).teachers : []), bundles: [], programs: [], ctypes: [], subjects: [], coupons: [], mine: { courses: [], teachers: [] } },
-  '/api/me': { ok: true, id: UID, email: 'stu@example.com', role, level: null, name: 'Test User', phone: PHONE, joined: '2026-11-30T00:00:00Z', photo: '', guardianName: '', guardianPhone: '', teacherPending: mode === 'pending', teacherStatus: mode === 'pending' ? 'pending' : null, bought: process.env.BOUGHT === '1' },
+  '/api/me': { ok: true, id: UID, email: 'stu@example.com', role, level: role === 'admin' ? (process.env.LEVEL || 'super') : null, name: 'Test User', phone: PHONE, joined: '2026-11-30T00:00:00Z', photo: '', guardianName: '', guardianPhone: '', teacherPending: mode === 'pending', teacherStatus: mode === 'pending' ? 'pending' : null, bought: process.env.BOUGHT === '1' },
   '/api/me?inbox=tickets': { ok: true, tickets: [{ id: 'tk1', subject: 'Help', cat: 'Other', status: 'open', date: '2026-11-30', msgs: [{ from: 'u', text: 'hi', at: '2026-11-30 10:00' }] }] },
   '/api/me?inbox=refcode': { ok: true, refcode: 'CHT-ABCDE' }, '/api/me?inbox=wallet': { ok: true, wallet: +(process.env.WALLET || 0), earned: 0, spent: 0, paidout: 0 },
   '/api/me?sessions': (() => { const td = new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10); const ad = n => { const t = new Date(td + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
@@ -70,6 +70,21 @@ w.fetch = async (u, o) => {
       attend: { ok: true }, upload: { ok: true, url: 'https://x.supabase.co/storage/v1/up', file: { name: 'a.pdf', size: 10, path: 'course/c1/qqqqqqqq11.pdf' } }, download: { ok: true, url: 'https://x.supabase.co/dl' }, addfile: { ok: true, id: 'f2' }, delfile: { ok: true }, send: { ok: true, id: 'm3' } };
     const h2 = R[bd.act] || { __status: 400, ok: false }; const st2 = h2.__status || 200; return { ok: st2 === 200, status: st2, json: async () => h2, text: async () => '' }; }
   let hit = API[u]; if (!hit) { const k = Object.keys(API).filter(k => u.startsWith(k)).sort((a, b) => b.length - a.length)[0]; hit = k && API[k]; }
+  /* the admin panel reads its records through /api/admin/data; empty lists are enough to draw every page */
+  if (!hit && /^\/api\/admin\/data/.test(u)) hit = { ok: true, rows: [], total: 0 };
+  if (!hit && /^\/api\/admin\//.test(u)) {
+    /* every admin endpoint, answered empty but in the shape each page expects */
+    const paged = { total: 0, rows: [] };
+    hit = { ok: true, page: 1, size: 20, total: 0, rows: [], q: '',
+      applications: paged, teachers: paged, students: [], orders: [], sessions: [], reviews: [],
+      summary: {}, analytics: {}, series: [], checked: 0, paid: 0, failed: 0, mismatched: 0,
+      level: 'super', range: { from: '2026-11-01', to: '2026-12-01', span: 30 },
+      students: { new: 0, prevNew: 0, paying: 0, repeat: 0, enrolments: 0, installments: 0 },
+      payments: { success: 0, failed: 0, pending: 0, gross: 0, prevGross: 0, refunds: 0 },
+      ops: { pendingReqs: 0, openTickets: 0 },
+      money: { gross: 0, partial: 0, pending: 0, recent: [], company: 0, teachers: 0, paidOut: 0, due: 0, dueTotal: 0 },
+      courses: { total: 0, rows: [] }, teachersStat: { total: 0, approved: 0, pending: 0 } };
+  }
   if (!hit && /^\/api\/admin\/sessions/.test(u)) hit = mode === 'teacher' ? { ok: true, sessions: (() => { const td = new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10); const ad = n => { const t = new Date(td + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }; return [-2, 0, 2, 5, 9, 16].map((n, i) => ({ id: 'x' + i, course_id: 'c1', date: ad(n), start_time: '19:00', duration_min: 60, status: 'scheduled', join_url: 'https://meet.google.com/abc', join_source: 'manual' })); })(), zoom: { configured: false }, rows: [], policies: [] } : { __status: 403, ok: false, code: 'FORBIDDEN' };
   if (!hit) { hit = { __status: 404, ok: false }; }
   const st = hit.__status || 200; return { ok: st === 200, status: st, json: async () => hit, text: async () => JSON.stringify(hit), headers: { get: () => null } };

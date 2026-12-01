@@ -361,6 +361,14 @@
       <nav class="ft-links" aria-label="footer">${lk('about', 'nav_about')}${lk('how-it-works', 'nav_how')}${lk('blog', 'nav_blog')}${lk('faq', 'nav_faq')}${lk('become-teacher', 'nav_become')}<a href="#institution-onboard">${lang === 'bn' ? 'ইনস্টিটিউশন হিসেবে অনবোর্ড হন' : 'Onboard as an institution'}</a>${lk('contact', 'nav_contact')}</nav>
       <nav class="ft-pol" aria-label="policies">${polOrder().map(s => `<a href="#policy-${s}">${esc(polTitle(s))}</a>`).join('')}</nav>
       <div class="ft-pay"><picture><source srcset="img/pay-eps.webp" type="image/webp"><img src="img/pay-eps.png" alt="${lang === 'bn' ? 'ভিসা, মাস্টারকার্ড, বিকাশ-সহ সব মাধ্যমে পেমেন্ট করুন — EPS দ্বারা যাচাইকৃত' : 'Pay with Visa, Mastercard, mobile wallets and more. Verified by EPS (Easy Payment System)'}" width="1600" height="284" loading="lazy"></picture></div>
+      <div class="ft-contact">
+        <h3>${t('ft_reach')}</h3>
+        <ul>
+          <li>${ic('mail')}<a href="mailto:${esc(t('ft_email'))}">${esc(t('ft_email'))}</a></li>
+          <li>${ic('phone')}<a href="tel:${esc(String(t('ft_phone')).replace(/[^0-9+]/g, ''))}">${esc(t('ft_phone'))}</a></li>
+          <li>${ic('pin')}<span><b>${esc(t('ft_addr_t'))}:</b> ${esc(t('ft_addr'))}</span></li>
+        </ul>
+      </div>
       <nav class="ft-eps" aria-label="payment policies">${(window.EPS_POLICIES || []).map(s => `<a href="#policy-${s}">${esc(polTitle(s))}</a>`).join('')}${lk('faq', 'nav_faq')}${lk('contact', 'nav_contact')}</nav>
       <div class="ft-bot"><span>${BR().copyright ? esc(BR().copyright) : `© ${num(2026)} ${esc(sname())} · ${t('ft_rights')}`}</span></div>
     </div>`;

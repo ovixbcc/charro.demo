@@ -214,18 +214,35 @@
     const secs = PX.sec[role], nav = PX.nav[role]();
     const fn = secs[sec];
     const body = fn ? fn(arg) : UI.card('', UI.empty(T('পেজটি পাওয়া যায়নি', 'Page not found')));
-    const cur = nav.find(x => x.k === sec || (x.also || []).includes(sec));
+    /* a nav entry is either a page or a collapsible group of pages */
+    const isHere = x => x.k === sec || (x.also || []).includes(sec);
+    const cur = nav.find(x => !x.group && isHere(x)) || [].concat(...nav.filter(x => x.group).map(x => x.items)).find(isHere);
+    const openGroups = PX.S.navOpen || (PX.S.navOpen = {});
+    const link = x => `<a href="#${role}-${x.k}" ${x === cur ? 'aria-current="page"' : ''}>${ic(x.i)}<span>${x.l}</span>${x.badge ? `<em>${x.badge}</em>` : ''}</a>`;
+    const navHtml = nav.map(x => {
+      if (!x.group) return link(x);
+      /* open when the admin opened it, or when the page they are on lives inside it */
+      const inside = x.items.some(isHere);
+      const open = inside || openGroups[x.group] === true;
+      return `<div class="pt-grp ${open ? 'open' : ''}">
+        <button type="button" class="pt-grp-h" data-pgrp="${x.group}" aria-expanded="${open ? 'true' : 'false'}">
+          ${ic(x.i)}<span>${x.l}</span>${ic('right')}
+        </button>
+        <div class="pt-grp-i" ${open ? '' : 'hidden'}>${x.items.map(link).join('')}</div>
+      </div>`;
+    }).join('');
     PX.S.title = cur ? cur.l : '';
     const user = role === 's' ? { n: DB.me.name, av: '' } : role === 't' ? { n: TEACH('t01').n.bn, av: CH.avatar(TEACH('t01'), 32) } : role === 'i' ? { n: PX.instName ? PX.instName() : '', av: '' } : { n: T('অ্যাডমিন', 'Admin'), av: '' };
     const lvSel = role === 'a' ? `<label class="lvsel"><span>${T('অ্যাক্সেস লেভেল (ডেমো)', 'Access level (demo)')}</span><select data-pc="level">${Object.keys(DB.levels).map(k => `<option value="${k}" ${PX.S.level === k ? 'selected' : ''}>${DB.levels[k].label}</option>`).join('')}</select></label>` : '';
     return `<div class="pt pt-${role} ${PX.S.collapsed ? 'pt-collapsed' : ''}"><aside class="pt-side ${PX.S.side ? 'open' : ''}" id="pt-side">
       <a class="pt-logo" href="#home"><img src="img/logo.png" alt="Chaatro.com" width="400" height="120"></a>
       <div class="pt-role">${T(ROLE[role].bn, ROLE[role].en)}</div>
-      <nav aria-label="portal">${nav.map(x => `<a href="#${role}-${x.k}" ${x === cur ? 'aria-current="page"' : ''}>${ic(x.i)}<span>${x.l}</span>${x.badge ? `<em>${x.badge}</em>` : ''}</a>`).join('')}</nav>
+      <nav aria-label="portal">${navHtml}</nav>
       <div class="pt-foot"><a href="#portal">${T('পোর্টাল বদলান', 'Switch portal')}</a><a href="#home">${T('সাইটে ফিরুন', 'Back to site')}</a>${window.CHAUTH && CHAUTH.user ? `<a href="#home" data-act="logout">${T('লগআউট', 'Log out')}</a>` : ''}</div></aside>
       <div class="pt-main"><header class="pt-top"><button class="burger pt-burger" data-pa="side" aria-label="menu">${ic('menu')}</button><h1>${esc(PX.S.title)}</h1><div class="pt-tools"><label class="tsrch">${ic('search')}<input type="search" data-rs placeholder="${T('খুঁজুন…', 'Search…')}" autocomplete="off" aria-label="${T('এই পেজের টেবিলে খুঁজুন', 'Search this page')}"></label>${lvSel}<button class="lang" data-act="lang">${ic('globe')}<span>${CH.lang() === 'bn' ? 'EN' : 'বাংলা'}</span></button>${window.CHAUTH && CHAUTH.user && window.CHUM ? CHUM.html(CHAUTH.user.name || user.n, CHAUTH.user.email, 32) : `<span class="pt-user">${user.av || `<span class="av" style="--s:32px;--c:#8C52FF">${esc(user.n.slice(0, 1))}</span>`}<b>${esc(user.n)}</b></span>`}</div></header>
       <div class="pt-body">${body}</div></div>${PX.S.side ? '<div class="pt-scrim" data-pa="side"></div>' : ''}</div>`;
   };
+  try { const sv = JSON.parse(localStorage.getItem('chaatro_nav_open') || '{}'); if (sv && typeof sv === 'object') PX.S.navOpen = sv; } catch (e) { /* defaults are fine */ }
   PX.title = () => PX.S.title || '';
   PX.after = () => {
     const log = document.querySelector('.chat-log'); if (log) log.scrollTop = log.scrollHeight;
@@ -245,6 +262,16 @@
     return o;
   };
   PX.fdata = fdata;
+  /* open or close a sidebar group. Remembered per browser, so it stays as the admin left it. */
+  document.addEventListener('click', e => {
+    const g = e.target.closest && e.target.closest('[data-pgrp]'); if (!g) return;
+    e.preventDefault();
+    const k = g.getAttribute('data-pgrp'), open = PX.S.navOpen || (PX.S.navOpen = {});
+    open[k] = !open[k];
+    try { localStorage.setItem('chaatro_nav_open', JSON.stringify(open)); } catch (x) {}
+    PX.refresh();
+  });
+
   document.addEventListener('click', e => {
     const a = e.target.closest('[data-pa]'); if (!a) return;
     const fn = PX.ACT[a.dataset.pa];

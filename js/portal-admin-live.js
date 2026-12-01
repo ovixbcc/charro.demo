@@ -251,7 +251,9 @@
     sec = sec || 'home';
     const nav = A.level ? PX.nav.a() : [];
     const has = x => x.k === sec || (x.also || []).includes(sec);
-    const cur = nav.find(has);
+    /* a nav entry is either a page or a collapsible group of pages (the configuration ones) */
+    const flat = [].concat(...nav.map(x => (x.group ? x.items : [x])));
+    const cur = flat.find(has);
     const SY = PX.adminSync, synced = !!(SY && SY.handles(sec));
     if (synced && sec !== last && !SY.handles(last)) SY.enter();   /* coming from another part: load fresh */
     if (sec !== last) { last = sec; const src = { home: 'summary', applications: 'teachers', students: 'students', payments: 'payments' }[sec]; if (src && !S[src].loading) reset(src); }
@@ -267,7 +269,18 @@
     return `<div class="pt pt-a ${PX.S.collapsed ? 'pt-collapsed' : ''}"><aside class="pt-side ${PX.S.side ? 'open' : ''}" id="pt-side">
       <a class="pt-logo" href="#home"><img src="img/logo.png" alt="Chaatro.com" width="400" height="120"></a>
       <div class="pt-role">${T('অ্যাডমিন প্যানেল', 'Admin panel')}${lv ? ' · ' + esc(lv) : ''}</div>
-      <nav aria-label="admin">${nav.map(x => `<a href="#a-${x.k}" ${x === cur ? 'aria-current="page"' : ''}>${CH.ic(x.i)}<span>${x.l}</span>${soon(x)}</a>`).join('')}</nav>
+      <nav aria-label="admin">${nav.map(x => {
+        const link = y => `<a href="#a-${y.k}" ${y === cur ? 'aria-current="page"' : ''}>${CH.ic(y.i)}<span>${y.l}</span>${soon(y)}</a>`;
+        if (!x.group) return link(x);
+        /* open when the admin opened it, or when the page they are on lives inside it */
+        const open = x.items.some(has) || (PX.S.navOpen || {})[x.group] === true;
+        return `<div class="pt-grp ${open ? 'open' : ''}">
+          <button type="button" class="pt-grp-h" data-pgrp="${x.group}" aria-expanded="${open ? 'true' : 'false'}">
+            ${CH.ic(x.i)}<span>${x.l}</span>${CH.ic('right')}
+          </button>
+          <div class="pt-grp-i" ${open ? '' : 'hidden'}>${x.items.map(link).join('')}</div>
+        </div>`;
+      }).join('')}</nav>
       <div class="pt-foot"><a href="#home">${T('সাইটে ফিরুন', 'Back to site')}</a><a href="#home" data-act="logout">${T('লগআউট', 'Log out')}</a></div></aside>
       <div class="pt-main"><header class="pt-top"><button class="burger pt-burger" data-pa="side" aria-label="menu">${CH.ic('menu')}</button><h1>${title}</h1><div class="pt-tools"><button class="lang" data-act="lang">${CH.ic('globe')}<span>${bn() ? 'EN' : 'বাংলা'}</span></button>${window.CHUM ? CHUM.html(A.user.name, A.user.email, 32) : `<span class="pt-user"><span class="av" style="--s:32px;--c:#8C52FF">${esc(String(A.user.name || 'A').charAt(0).toUpperCase())}</span><b title="${esc(A.user.email || '')}">${esc(A.user.name || A.user.email || '')}</b></span>`}</div></header>
       <div class="pt-body">${body}</div></div>${PX.S.side ? '<div class="pt-scrim" data-pa="side"></div>' : ''}</div>`;

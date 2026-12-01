@@ -148,6 +148,14 @@ add('st_teachers', 'যাচাই করা টিচার', 'Verified teache
 add('st_students', 'শিক্ষার্থী', 'Students enrolled');
 add('st_rating', 'গড় রেটিং', 'Average rating');
 add('rev_t', 'শিক্ষার্থী ও অভিভাবকদের কথা', 'What students and parents say');
+
+/* Contact details in the footer. These are ordinary site texts, so an admin can change any of them from
+   Website settings without touching the code. */
+add('ft_reach', 'যোগাযোগ', 'Get in touch');
+add('ft_email', 'hello@chaatro.com', 'hello@chaatro.com');
+add('ft_phone', '01332-092905', '01332-092905');
+add('ft_addr_t', 'অফিস', 'Office');
+add('ft_addr', 'House 998, Road 9A, Avenue 11, Mirpur DOHS, Dhaka-1216', 'House 998, Road 9A, Avenue 11, Mirpur DOHS, Dhaka-1216');
 add('rev_d', 'সারা দেশের শিক্ষার্থীদের অভিজ্ঞতা।', 'Experiences from students across the country.');
 add('cta_t', 'আজই শুরু করুন', 'Start today');
 add('cta_d', 'একটি অ্যাকাউন্ট খুলুন, কোর্স বেছে নিন, পরের ক্লাস থেকেই যোগ দিন।', 'Create an account, pick a course and join from the next class.');

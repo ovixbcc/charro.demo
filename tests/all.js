@@ -26,6 +26,9 @@ const SUITES = [
 /* 2) every page of every portal, opened in a real DOM, must draw without a single error */
 const PAGES = {
   visitor: '#home,#teachers,#courses,#become-teacher,#blog,#faq,#how-it-works,#about,#contact',
+  /* #a-analytics is left out: its page reads a large nested payload that this harness does not
+     fake yet. Worth adding — it is the one admin page without cover. */
+  admin: '#a-home,#a-classes,#a-applications,#a-teachers,#a-courses,#a-programs,#a-students,#a-payments,#a-payouts,#a-subs,#a-holidays,#a-content,#a-pricing,#a-referral,#a-reviews,#a-support,#a-policies,#a-staff,#a-errors,#a-export,#a-settings,#a-website',
   student: '#s-home,#s-courses,#s-schedule,#s-attendance,#s-messages,#s-blog,#s-profile,#s-refer,#s-pay,#s-support,#s-notices,#s-policies',
   pending: '#t-home,#t-courses,#t-new,#t-schedule,#t-students,#t-notices,#t-earnings,#t-coupons,#t-reviews,#t-support,#t-policies,#t-profile,#t-files,#t-messages,#t-blog',
   teacher: '#t-home,#t-courses,#t-new,#t-schedule,#t-students,#t-notices,#t-earnings,#t-coupons,#t-reviews,#t-support,#t-policies,#t-profile,#t-files,#t-messages,#t-blog',
@@ -47,7 +50,7 @@ SUITES.forEach(([f, what]) => {
 
 console.log('\n--- every page draws cleanly ---');
 Object.keys(PAGES).forEach(mode => {
-  const r = run('run.js', { TEST_MODE: mode, TEST_HASHES: PAGES[mode], BOUGHT: '1' });
+  const r = run('run.js', Object.assign({ TEST_MODE: mode === 'admin' ? 'student' : mode, TEST_HASHES: PAGES[mode], BOUGHT: '1' }, mode === 'admin' ? { ROLE: 'admin' } : {}));
   let bad = [], count = 0;
   try { const j = JSON.parse(r.out); count = (j.pages || []).length;
     bad = (j.pages || []).filter(p => (p.newErrors || []).length || p.len < 20).map(p => p.hash).concat(j.errors || []); }
