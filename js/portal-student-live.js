@@ -53,7 +53,7 @@
     if (!R.code) { const r = await api('/api/me?inbox=refcode'); if (r.status === 200 && r.j && r.j.ok) R.code = r.j.refcode || ''; }
     const w = await api('/api/me?inbox=wallet'); if (w.status === 200 && w.j && w.j.ok) R.wallet = Math.round(+w.j.wallet || 0);
     R.loading = false;
-    if (/^#s-refer/.test(location.hash) && PX.refresh) PX.refresh();
+    if (/^#s-(refer|paysub)/.test(location.hash) && PX.refresh) PX.refresh();
   };
   const walletCard = () => UI.card(T('আমার রেফারেল ওয়ালেট', 'My referral wallet'),
     `<div class="refbox"><div class="wbal">${money(R.wallet || 0)}</div></div>
@@ -97,6 +97,7 @@
       const when = fd(s.date) + (s.start_time ? ' · ' + (PX.t24to12(s.start_time) || s.start_time) : '');
       let right;
       if (s.status === 'cancelled') right = UI.chip(T('বাতিল', 'Cancelled'), 'bad');
+      else if (s.payLocked) right = UI.chip('🔒 ' + T('কিস্তি বাকি', 'Instalment due'), 'bad') + ' <a class="lnk" href="#s-paysub-' + esc(s.course_id) + '">' + T('পরিশোধ করুন', 'Pay now') + '</a>';
       else if (s.locked) right = UI.chip('🔒 ' + T('আগের ক্লাসের রিভিউ দিন', 'Review the previous class'), 'warn');
       else if (s.needsReview && !s.canJoin) right = `<form data-slrev="1" data-id="${esc(s.id)}" class="srev"><select name="rating" aria-label="${T('রেটিং', 'Rating')}">${[5, 4, 3, 2, 1].map(i => `<option value="${i}">${i} ★</option>`).join('')}</select><input name="text" placeholder="${T('মন্তব্য (ঐচ্ছিক)', 'Comment (optional)')}" autocomplete="off"><button class="btn btn-p btn-sm" type="submit">${T('রিভিউ দিন', 'Review')}</button></form>`;
       else if (s.canJoin) right = `<a class="btn btn-p btn-sm" data-sl="join" data-id="${esc(s.id)}" href="${esc(s.join_url)}" target="_blank" rel="noopener">${T('ক্লাসে যোগ দিন', 'Join class')}</a>`;
@@ -140,7 +141,8 @@
     const items = up.map(s => {
       const when = fd(s.date) + (s.start_time ? ' · ' + (PX.t24to12(s.start_time) || s.start_time) : '');
       let act;
-      if (s.locked) act = UI.chip('🔒 ' + T('আগের ক্লাসের রিভিউ দিন', 'Review the previous class'), 'warn');
+      if (s.payLocked) act = UI.chip('🔒 ' + T('কিস্তি বাকি', 'Instalment due'), 'bad') + ' <a class="lnk" href="#s-paysub-' + esc(s.course_id) + '">' + T('পরিশোধ করুন', 'Pay now') + '</a>';
+      else if (s.locked) act = UI.chip('🔒 ' + T('আগের ক্লাসের রিভিউ দিন', 'Review the previous class'), 'warn');
       else if (s.canJoin) act = `<a class="btn btn-p btn-sm" data-sl="join" data-id="${esc(s.id)}" href="${esc(s.join_url)}" target="_blank" rel="noopener">${T('যোগ দিন', 'Join')}</a>`;
       else act = waitTxt(s);
       return `<div class="srow"><div class="srow-m"><b>${cname(s.course_id)}</b>${s.title ? ` — ${esc(s.title)}` : ''}<small>${when}</small></div><div class="srow-a">${act}</div></div>`;
@@ -159,6 +161,7 @@
     const today = todayBD(), when = fd(s2.date) + (s2.start_time ? ' · ' + (PX.t24to12(s2.start_time) || s2.start_time) : '');
     let right;
     if (s2.status === 'cancelled') right = UI.chip(T('বাতিল', 'Cancelled'), 'bad');
+    else if (s2.payLocked) right = UI.chip('🔒 ' + T('কিস্তি বাকি', 'Instalment due'), 'bad') + ' <a class="lnk" href="#s-paysub-' + esc(s2.course_id) + '">' + T('পরিশোধ করুন', 'Pay now') + '</a>';
     else if (s2.locked) right = UI.chip('🔒 ' + T('আগের ক্লাসের রিভিউ দিন', 'Review the previous class'), 'warn');
     else if (s2.needsReview && !s2.canJoin) right = `<form data-slrev="1" data-id="${esc(s2.id)}" class="srev"><select name="rating" aria-label="${T('রেটিং', 'Rating')}">${[5, 4, 3, 2, 1].map(i => `<option value="${i}">${i} ★</option>`).join('')}</select><input name="text" placeholder="${T('মন্তব্য (ঐচ্ছিক)', 'Comment (optional)')}" autocomplete="off"><button class="btn btn-p btn-sm" type="submit">${T('রিভিউ দিন', 'Review')}</button></form>`;
     else if (s2.canJoin) right = `<a class="btn btn-p btn-sm" data-sl="join" data-id="${esc(s2.id)}" href="${esc(s2.join_url)}" target="_blank" rel="noopener">${T('ক্লাসে যোগ দিন', 'Join class')}</a>`;
@@ -182,17 +185,17 @@
   const myTags = c => [c.fmt && fmtName(c.fmt), c.courseKind === 'crash' && T('ক্র্যাশ কোর্স', 'Crash course'), c.medium && MED[c.medium] && T(MED[c.medium][0], MED[c.medium][1]), progName(c), subjName(c)].filter(Boolean).map(x => `<span class="tag">${esc(x)}</span>`).join('');
   const myArt = c => (c.thumb && /^(data:image\/|https:\/\/)/.test(c.thumb)) ? `<img src="${esc(c.thumb)}" alt="" loading="lazy">` : `<span class="myc-ph">${esc((subjName(c) || myTitle(c)).trim().charAt(0).toUpperCase())}</span>`;
   const courseCardMini = c => `<a class="myc" href="#s-course-${esc(c.cid)}"><span class="myc-top">${myArt(c)}${c.off ? `<em class="myc-off">${T('নতুন ভর্তি বন্ধ', 'Closed to new students')}</em>` : ''}</span>
-    <span class="myc-body"><span class="tags">${myTags(c)}</span><b class="myc-t">${esc(myTitle(c))}</b>${c.teacher ? `<small class="myc-tr">${CH.ic('user')}<span>${esc(c.teacher)}${c.teacherInst ? `<i class="myc-inst">${esc(c.teacherInst)}</i>` : ''}</span></small>` : ''}${whenTxt(c) ? `<small class="myc-w">${CH.ic('calendar')}${esc(whenTxt(c))}</small>` : ''}</span></a>`;
+    <span class="myc-body"><span class="tags">${myTags(c)}</span><b class="myc-t">${esc(myTitle(c))}</b>${c.teacher ? `<small class="myc-tr">${CH.ic('user')}<span>${esc(c.teacher)}${c.teacherInst ? `<i class="myc-inst">${esc(c.teacherInst)}</i>` : ''}</span></small>` : ''}${whenTxt(c) ? `<small class="myc-w">${CH.ic('calendar')}${esc(whenTxt(c))}</small>` : ''}${c.sub && !c.sub.done && subLine(c) ? `<small class="myc-sub">${subLine(c)}</small>` : ''}</span></a>`;
   const soonCard = (title, msg) => UI.card(title, UI.empty(msg));
 
   const liveHome = () => {
-    const parts = [upcomingCard()];
+    const parts = [subBanner(), upcomingCard()];
     const w = svNeed('courses', T('আমার কোর্স', 'My courses'));
     if (w) parts.push(w);
     else { const cs = SV.courses.d || []; parts.push(UI.card(T('আমার কোর্স', 'My courses') + (cs.length ? ' (' + n(cs.length) + ')' : ''), cs.length ? `<div class="mc-g">${cs.map(courseCardMini).join('')}</div>` : UI.empty(T('আপনি এখনো কোনো কোর্সে এনরোল করেননি।', 'You have not enrolled in any course yet.')), cs.length ? `<a class="lnk" href="#s-courses">${T('সব দেখুন', 'View all')}</a>` : '')); }
     return parts.join('');
   };
-  const coursesView = () => { const w = svNeed('courses', T('আমার কোর্স', 'My courses')); if (w) return w; const cs = SV.courses.d || []; return UI.card(T('আমার কোর্স', 'My courses'), cs.length ? `<div class="mc-g">${cs.map(courseCardMini).join('')}</div>` : UI.empty(T('আপনি এখনো কোনো কোর্সে এনরোল করেননি। ', 'You have not enrolled in any course yet. ') + `<a href="#courses">${T('কোর্স দেখুন', 'Browse courses')}</a>`)); };
+  const coursesView = () => { const w = svNeed('courses', T('আমার কোর্স', 'My courses')); if (w) return w; const cs = SV.courses.d || []; return subBanner() + UI.card(T('আমার কোর্স', 'My courses'), cs.length ? `<div class="mc-g">${cs.map(courseCardMini).join('')}</div>` : UI.empty(T('আপনি এখনো কোনো কোর্সে এনরোল করেননি। ', 'You have not enrolled in any course yet. ') + `<a href="#courses">${T('কোর্স দেখুন', 'Browse courses')}</a>`)); };
   const courseDetail = cid => {
     if (!SC.loaded && !SC.err && !SC.loading) setTimeout(loadSched, 0);
     const c = (SV.courses.d || []).find(x => x.cid === cid);
@@ -254,6 +257,118 @@
       + `<div class="fld full"><small class="err" data-slprofe role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('সেভ করুন', 'Save')}</button> <button class="btn btn-o btn-sm" type="button" data-slprofed="0">${T('বাতিল', 'Cancel')}</button></div></form>`);
   };
   const exploreView = () => UI.card(T('আরও কোর্স', 'Explore courses'), `<p class="soft">${T('সব কোর্স দেখতে ', 'To browse all courses ')}<a href="#courses">${T('এখানে ক্লিক করুন', 'click here')}</a>।</p>`);
+
+
+  /* ================= instalments (monthly courses) =================
+     A course bought on a monthly plan is paid one instalment at a time. The server (server/subs.js) decides when
+     the next one is due and closes that course when it is late; here we tell the student, and take the payment.
+     The amount is fixed by the plan and worked out on the server — the browser never sends a price. A coupon and
+     the student's referral wallet are the only things that can bring it down. */
+  const subsOf = () => (SV.courses.d || []).filter(c => c.sub && !c.sub.done);
+  const dueSoon = x => !!(x.sub.nextDue && !x.sub.overdue && !x.sub.blocked && daysTo(x.sub.nextDue) <= 7);
+  const daysTo = d => Math.round((new Date(String(d).slice(0, 10) + 'T00:00:00Z') - new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z')) / 86400000);
+  const needPay = () => subsOf().filter(c => c.sub.locked || dueSoon(c));
+
+  /* the line on a course card and in the banner */
+  const subLine = c => {
+    const x = c.sub;
+    if (x.blocked) return `<em class="sub-bad">${CH.ic('close')}${T('এই কোর্সটি আপাতত বন্ধ রাখা হয়েছে — সাপোর্টে যোগাযোগ করুন।', 'This course has been put on hold — please contact Support.')}</em>`;
+    if (x.overdue) return `<em class="sub-bad">${CH.ic('clock')}${T('কিস্তির সময় পার হয়েছে' + (x.daysLate ? ' (' + n(x.daysLate) + ' দিন)' : '') + ' — পরিশোধ না করা পর্যন্ত এই কোর্সের ক্লাস বন্ধ।', 'Instalment overdue' + (x.daysLate ? ' by ' + x.daysLate + ' day(s)' : '') + ' — this course is closed until it is paid.')}</em>`;
+    if (x.graceTo && daysTo(x.graceTo) >= 0) return `<em class="sub-warn">${CH.ic('clock')}${T('অ্যাডমিন ' + fd(x.graceTo) + ' পর্যন্ত সময় দিয়েছেন।', 'The admin has given you until ' + fd(x.graceTo) + '.')}</em>`;
+    if (dueSoon(c)) return `<em class="sub-warn">${CH.ic('clock')}${T('পরের কিস্তি ' + fd(x.nextDue) + '-এ', 'Next instalment on ' + fd(x.nextDue))}</em>`;
+    return '';
+  };
+
+  /* the notice at the top of the dashboard and My courses */
+  const subBanner = () => {
+    const list = needPay(); if (!list.length) return '';
+    const late = list.filter(c => c.sub.locked);
+    const title = late.length
+      ? T('কিস্তি বাকি — ক্লাস বন্ধ আছে', 'Instalment due — classes are closed')
+      : T('কিস্তির সময় হচ্ছে', 'An instalment is coming up');
+    return UI.card(title, `<p class="soft">${late.length
+      ? T('নিচের কোর্সের কিস্তি পরিশোধ করলে সাথে সাথেই ওই কোর্সের ক্লাস, ফাইল ও মেসেজ আবার খুলে যাবে। আপনার অন্য কোর্সগুলো স্বাভাবিকভাবেই চলছে।', 'Pay the instalment below and that course’s classes, files and messages open again straight away. Your other courses are running normally.')
+      : T('সময়মতো পরিশোধ করলে ক্লাস বন্ধ হবে না।', 'Pay on time and your classes will not be interrupted.')}</p>
+      <div class="sub-rows">${list.map(c => `<div class="sub-row"><span><b>${esc(myTitle(c))}</b>${subLine(c)}</span>
+        <span class="sub-act"><b class="sub-amt">${mny(c.sub.amount)}</b><a class="btn btn-p btn-sm" href="#s-paysub-${esc(c.cid)}">${T('কিস্তি পরিশোধ করুন', 'Pay instalment')}</a></span></div>`).join('')}</div>`);
+  };
+
+  /* ---- the payment screen ---- */
+  const PS = { cid: '', code: '', codeOk: null, codeErr: false, useWallet: false, err: '', busy: false };
+  const payPanel = cid => {
+    const c = (SV.courses.d || []).find(x => x.cid === cid);
+    const back = `<a class="lnk back" href="#s-courses">${T('← আমার কোর্স', '← My courses')}</a>`;
+    if (!c || !c.sub) { const w = svNeed('courses', T('কিস্তি পরিশোধ', 'Pay instalment')); if (w) return back + w;
+      return back + UI.card(T('কিস্তি পরিশোধ', 'Pay instalment'), UI.empty(T('এই কোর্সটি কিস্তিতে কেনা নয়।', 'This course is not paid in instalments.'))); }
+    if (c.sub.done) return back + UI.card(T('কিস্তি পরিশোধ', 'Pay instalment'), UI.empty(T('এই কোর্সের সব কিস্তি পরিশোধ করা হয়ে গেছে।', 'Every instalment of this course is already paid.')));
+    if (PS.cid !== cid) { PS.cid = cid; PS.code = ''; PS.codeOk = null; PS.codeErr = false; PS.useWallet = false; PS.err = ''; }
+    if (R.wallet === null && !R.loading) setTimeout(loadRef, 0);
+
+    const base = Math.max(0, Math.round(c.sub.amount));
+    const cpCut = PS.codeOk ? (PS.codeOk.type === 'pct' ? Math.round(base * PS.codeOk.v / 100) : Math.min(PS.codeOk.v, base)) : 0;
+    const afterCp = Math.max(0, base - cpCut);
+    const bal = Math.max(0, Math.round(R.wallet || 0));
+    const canUse = bal > 0 ? Math.min(bal, Math.max(0, afterCp - 1)) : 0;   /* always leave at least ৳1 to charge */
+    const used = PS.useWallet ? canUse : 0;
+    const pay = Math.max(0, afterCp - used);
+
+    return back + UI.card(T('কিস্তি পরিশোধ', 'Pay instalment'), `
+      <div class="sub-pay">
+        <p class="soft">${esc(myTitle(c))} — ${T('কিস্তি', 'instalment')} ${n(c.sub.paid + 1)} / ${n(c.sub.total)}${c.sub.nextDue ? ' · ' + T('সময়', 'due') + ' ' + fd(c.sub.nextDue) : ''}</p>
+        <dl class="sum">
+          <div><dt>${T('কিস্তির নির্ধারিত টাকা', 'Fixed instalment amount')}</dt><dd>${mny(base)}</dd></div>
+          ${cpCut ? `<div class="ok"><dt>${T('কুপন', 'Coupon')} (${esc(PS.codeOk.code)})</dt><dd>− ${mny(cpCut)}</dd></div>` : ''}
+          ${used ? `<div class="ok"><dt>${T('ওয়ালেট থেকে', 'From your wallet')}</dt><dd>− ${mny(used)}</dd></div>` : ''}
+          <div class="tot"><dt>${T('এখন দিতে হবে', 'To pay now')}</dt><dd>${mny(pay)}</dd></div>
+        </dl>
+        <div class="coupon"><label for="sub-cp">${T('কুপন কোড (থাকলে)', 'Coupon code (if you have one)')}</label>
+          <div class="cp-row"><input id="sub-cp" type="text" value="${esc(PS.code)}" placeholder="" autocomplete="off" autocapitalize="characters" data-subcp="in">
+            <button class="btn btn-o btn-sm" type="button" data-subcp="go">${T('যোগ করুন', 'Apply')}</button></div>
+          <small class="${PS.codeOk ? 'okm' : PS.codeErr ? 'err' : 'hint'}" role="status">${PS.codeOk ? '✓ ' + esc(CH.L(PS.codeOk) || PS.codeOk.code) : PS.codeErr ? T('কুপনটি এই কোর্সে চলবে না।', 'That coupon does not apply to this course.') : T('কুপন না থাকলে ফাঁকা রাখুন।', 'Leave it empty if you have none.')}</small></div>
+        ${bal > 0 ? `<label class="wallet-opt"><input type="checkbox" data-subw="1" ${PS.useWallet ? 'checked' : ''}><span>${T('রেফারেল ওয়ালেট ব্যবহার করুন', 'Use my referral wallet')} <b>${mny(bal)}</b>${canUse < bal ? ` <small class="mute">${T('(এই কিস্তিতে সর্বোচ্চ ' + mny(canUse) + ')', '(up to ' + mny(canUse) + ' here)')}</small>` : ''}</span></label>`
+          : `<p class="soft">${T('আপনার ওয়ালেটে এখন কোনো ব্যালেন্স নেই। বন্ধুদের রেফার করে বোনাস জমালে পরের কিস্তিতে কাজে লাগবে।', 'Your wallet is empty right now. Refer a friend and the bonus can go towards a future instalment.')} <a href="#s-refer">${T('রেফার করুন', 'Refer a friend')}</a></p>`}
+        <p class="soft sub-fix">${T('কিস্তির টাকা নির্ধারিত — এটি বদলানো যায় না। শুধু কুপন ও ওয়ালেটের ব্যালেন্স দিয়ে কমানো যায়।', 'The instalment amount is fixed and cannot be changed. Only a coupon and your wallet balance can bring it down.')}</p>
+        <small class="err" data-sube role="alert">${esc(PS.err)}</small>
+        <button class="btn btn-p btn-lg btn-block" type="button" data-subpay="${esc(cid)}" ${PS.busy ? 'disabled' : ''}>${PS.busy ? T('নেওয়া হচ্ছে…', 'Redirecting…') : T('পেমেন্ট করুন', 'Pay now')}${CH.ic('arrow')}</button>
+      </div>`);
+  };
+  PX.sec.s.paysub = cid => (isLive() ? payPanel(String(cid || '')) : '');
+
+  /* coupon, wallet tick and the payment itself */
+  document.addEventListener('click', async e => {
+    const cp = e.target.closest('[data-subcp="go"]');
+    if (cp) {
+      const box = cp.closest('.sub-pay'), inp = box && box.querySelector('[data-subcp="in"]');
+      PS.code = inp ? inp.value.trim().toUpperCase() : '';
+      PS.codeOk = null; PS.codeErr = false;
+      if (PS.code && window.CHCAT && CHCAT.checkCoupon) { const r = await CHCAT.checkCoupon(PS.code, { cid: PS.cid }); PS.codeOk = r || null; PS.codeErr = !r; }
+      PX.refresh(); return;
+    }
+    const wk = e.target.closest('[data-subw]');
+    if (wk) { PS.useWallet = !!wk.checked; PX.refresh(); return; }
+    const go = e.target.closest('[data-subpay]');
+    if (!go) return;
+    const cid = go.getAttribute('data-subpay'), c = (SV.courses.d || []).find(x => x.cid === cid);
+    if (!c || !c.sub || PS.busy) return;
+    PS.err = ''; PS.busy = true; PX.refresh();
+    try {
+      const u = A.user || {}, oid = 'SUB-' + String(100000 + Math.floor(Math.random() * 899999));
+      const base = Math.max(0, Math.round(c.sub.amount));
+      const cpCut = PS.codeOk ? (PS.codeOk.type === 'pct' ? Math.round(base * PS.codeOk.v / 100) : Math.min(PS.codeOk.v, base)) : 0;
+      const canUse = Math.max(0, Math.min(Math.round(R.wallet || 0), Math.max(0, base - cpCut - 1)));
+      const body = { kind: 'sub', cid, fmt: c.fmt, plan: c.plan, orderId: oid, name: u.name || '', phone: u.phone || '',
+        code: PS.codeOk ? PS.codeOk.code : '', wallet: PS.useWallet ? canUse : 0,
+        product: myTitle(c) + ' — ' + T('কিস্তি', 'instalment') + ' ' + (c.sub.paid + 1) + '/' + c.sub.total };
+      const h = await (window.CHEPS ? CHEPS.headers() : { 'Content-Type': 'application/json' });
+      const r = await fetch('/api/eps/init', { method: 'POST', headers: h, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => null);
+      if (!j || !j.ok) throw new Error((j && j.error) || T('পেমেন্ট শুরু করা গেল না।', 'The payment could not be started.'));
+      if (j.free) { PS.busy = false; SV.courses.d = null; svLoad('courses'); SC.loaded = false;
+        OK(T('কিস্তিটি নিশ্চিত হয়েছে — কোর্সটি আবার খুলে গেছে।', 'The instalment is confirmed — the course is open again.'), { title: T('পরিশোধ সম্পন্ন', 'Paid') }); PX.refresh(); return; }
+      try { localStorage.setItem('chaatro_eps_pending', JSON.stringify({ kind: 'sub', txn: j.txn, cid, oid, at: Date.now() })); } catch (x) {}
+      location.href = j.redirectUrl;
+    } catch (x) { PS.busy = false; PS.err = x.message || String(x); PX.refresh(); }
+  });
 
   const ov = (k, fn) => { const o = PX.sec.s[k]; PX.sec.s[k] = (...a) => isLive() ? fn(...a) : (o ? o(...a) : ''); };
   ov('home', liveHome);

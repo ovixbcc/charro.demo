@@ -10,6 +10,8 @@ const catPath = require.resolve(path.join(ROOT, 'server/catalog.js'));
 const COURSE = { id: 'zz1', teacher: TCH, title: { en: 'Math' }, program: 'c9-10', subject: 'math', formats: ['group', 'one'],
   state: 'live', days: ['sat'], time: { en: '7:00 PM' }, weeks: 12, cpw: 2, months: 6, start: '2027-01-10', price: 5000, medium: 'em', kind: 'regular' };
 const BUNDLE = { id: 'bz1', active: true, title: { en: 'Pack' }, courses: ['zz1'], disc: 10 };
+COURSE.months = 12;
+COURSE.plans = { group: [{ key: 'full', m: 0, actual: 6000, disc: 5500 }, { key: 'month', m: 1, actual: 550, disc: 500 }], one: [{ key: 'full', m: 0, actual: 9000, disc: 8500 }, { key: 'month', m: 1, actual: 800, disc: 750 }] };
 require.cache[catPath] = { id: catPath, filename: catPath, loaded: true, exports: {
   load: async () => { const B = require(path.join(ROOT, 'js/data.js')) || {}; return null; },
   todayDhaka: () => '2026-12-01' } };
@@ -22,7 +24,7 @@ const B = {};
   vm.createContext(ctx); vm.runInContext(src + '\n;this.__x={COURSES,BUNDLES,CTYPES,COUPONS,pricingFor,planTotal,bundleCalc,bundleCourses};', ctx);
   Object.assign(B, ctx.__x);
 })();
-require.cache[catPath].exports.load = async () => ({ B, courses: [COURSE], bundles: [BUNDLE], ctypes: [{ id: 'one', seats: 1, on: true, base: true }, { id: 'group', seats: 7, on: true, base: true }], coupons: {}, programs: [], subjects: [] });
+require.cache[catPath].exports.load = async () => ({ B, courses: [COURSE], bundles: [BUNDLE], ctypes: [{ id: 'one', seats: 1, on: true, base: true }, { id: 'group', seats: 7, on: true, base: true }], coupons: { SAVE100: { code: 'SAVE100', type: 'flat', v: 100, active: true, status: 'approved' }, OTHERC: { code: 'OTHERC', type: 'pct', v: 50, active: true, status: 'approved', scope: 'some-other-course' } }, programs: [], subjects: [] });
 
 const P = require(path.join(ROOT, 'api/_price.js'));
 (async () => {
@@ -36,6 +38,20 @@ const P = require(path.join(ROOT, 'api/_price.js'));
 
   e = null; try { await P.price({ kind: 'sub', cid: 'zz1', fmt: 'group', plan: 'month' }, TCH); } catch (x) { e = x; }
   ok('the course owner is refused (monthly instalment)', e && e.code === 'OWN_COURSE', e && e.code);
+
+  /* one instalment: the price is the plan's own figure, and a coupon may reduce it */
+  e = null; r = null; try { r = await P.price({ kind: 'sub', cid: 'zz1', fmt: 'group', plan: 'month' }, STU); } catch (x) { e = x; }
+  ok('an instalment costs the plan price, not the full course', !e && r && r.amount === 500, e ? e.code : r);
+  e = null; r = null; try { r = await P.price({ kind: 'sub', cid: 'zz1', fmt: 'one', plan: 'month' }, STU); } catch (x) { e = x; }
+  ok('the 1-to-1 instalment has its own price', !e && r && r.amount === 750, e ? e.code : r);
+  e = null; r = null; try { r = await P.price({ kind: 'sub', cid: 'zz1', fmt: 'group', plan: 'full' }, STU); } catch (x) { e = x; }
+  ok('a pay-once plan cannot be paid as an instalment', e && e.code === 'NOT_INSTALMENT', e ? e.code : r);
+  e = null; r = null; try { r = await P.price({ kind: 'sub', cid: 'zz1', fmt: 'group', plan: 'month', code: 'SAVE100' }, STU); } catch (x) { e = x; }
+  ok('a coupon reduces an instalment', !e && r && r.amount === 400 && r.coupon === 'SAVE100', e ? e.code : r);
+  e = null; r = null; try { r = await P.price({ kind: 'sub', cid: 'zz1', fmt: 'group', plan: 'month', code: 'OTHERC' }, STU); } catch (x) { e = x; }
+  ok('a coupon for another course is ignored', !e && r && r.amount === 500 && !r.coupon, e ? e.code : r);
+  e = null; r = null; try { r = await P.price({ kind: 'sub', cid: 'zz1', fmt: 'group', plan: 'month', code: 'NOPE' }, STU); } catch (x) { e = x; }
+  ok('a made-up coupon changes nothing', !e && r && r.amount === 500, e ? e.code : r);
 
   e = null; try { await P.price({ kind: 'bundle', bid: 'bz1' }, TCH); } catch (x) { e = x; }
   ok('a bundle holding their own course is refused', e && e.code === 'OWN_COURSE', e && (e.code||e.message));

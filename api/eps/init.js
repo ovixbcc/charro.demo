@@ -3,6 +3,7 @@ const SB = require('../_sb');
 const P = require('../_price');
 const REF = require('../../server/referral');
 const { identify } = require('../_auth');
+const SUBS = require('../../server/subs');
 const clean = v => String(v || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20) || null;
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -46,6 +47,14 @@ module.exports = async (req, res) => {
     const live0 = String(process.env.VERCEL_ENV || '') === 'production';
     const had = await SB.rest('orders?user_id=eq.' + encodeURIComponent(user.id) + '&status=eq.SUCCESS&cid=eq.' + encodeURIComponent(pr.course.id) + (live0 ? '&sandbox=eq.false' : '') + '&select=txn&limit=1');
     if (Array.isArray(had) && had.length) { res.status(409).json({ ok: false, code: 'ALREADY_ENROLLED', error: 'You are already enrolled in this course.' }); return; }
+  }
+  /* paying an instalment of a course that is already fully paid would take money for nothing */
+  if (String(b.kind || '') === 'sub' && pr.course && pr.course.id) {
+    try {
+      const d = await SUBS.dueFor(user.id, pr.course.id);
+      if (!d) { res.status(409).json({ ok: false, code: 'NOT_INSTALMENT', error: 'This course is not paid in instalments.' }); return; }
+      if (d.payable === false) { res.status(409).json({ ok: false, code: 'PAID_IN_FULL', error: 'Every instalment of this course is already paid.' }); return; }
+    } catch (e) { /* if this cannot be checked, let the payment through rather than refusing a paying student */ }
   }
   /* a student cannot enrol in two courses whose classes fall at the same time (shared weekday + overlapping time).
      Fail-open: any lookup problem never blocks a purchase. */

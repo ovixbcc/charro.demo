@@ -12,6 +12,7 @@ const SUITES = [
   ['buy.js', 'who may buy a course (an admin, a teacher, and the course owner may not)'],
   ['apply.js', 'who may apply to teach (an admin may not)'],
   ['subs.js', 'instalment courses: what is due, when, extensions, waivers, who is locked out'],
+  ['subpay.js', "the student's instalment notice, the locked class, and the payment screen"],
 ];
 
 /* 2) every page of every portal, opened in a real DOM, must draw without a single error */

@@ -39,10 +39,16 @@ const price = async (b, uid) => {
     return { amount: Math.max(0, f - Math.round(cu * f / Math.max(1, tt.d))), course: c, coupon: ok && cu > 0 ? String(b.code) : '' };
   }
   if (kind === 'sub') {
+    /* one instalment of a course already started. The price is the plan's own per-instalment figure — never a
+       number from the browser — and a coupon scoped to this course, this teacher or this programme may reduce it. */
     const c = C.COURSES.find(x => x.id === String(b.cid || '')); if (!c) throw bad('Unknown course');
     if (uid && c.teacher === uid) throw forbid(ownCourse, 'OWN_COURSE');
     const fmt = c.formats.includes(b.fmt) ? b.fmt : c.formats[0], opts = planOptions(C, c, fmt), o = opts.find(x => x.key === b.plan) || opts[0];
-    return { amount: o.disc, course: c };
+    if (!(o && o.m > 0)) throw bad('This course is not paid in instalments', 'NOT_INSTALMENT');
+    const base = Math.max(0, Math.round(Number(o.disc) || 0));
+    const cp = C.COUPONS[String(b.code || '')], ok = cp && cp.active !== false && (!cp.scope || cp.scope === c.id || cp.scope === 't:' + c.teacher || cp.scope === c.id.split('-')[0]);
+    const cu = ok ? cut(cp, base) : 0;
+    return { amount: Math.max(0, base - cu), course: c, coupon: ok && cu > 0 ? String(b.code) : '' };
   }
   if (kind === 'bundle') {
     const bd = C.BUNDLES.find(x => x.id === String(b.bid || '')); if (!bd || !bd.active) throw bad('Unknown bundle');

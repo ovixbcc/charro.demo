@@ -954,3 +954,24 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .ccert b { display: block; line-height: 1.35; }
 .ccert small { display: block; color: var(--mute); font-size: .85rem; }
 .ccert em { display: block; font-style: normal; color: var(--p); font-size: .82rem; font-weight: 600; margin-top: .15rem; }
+
+/* ---------- instalments (a course paid monthly) ---------- */
+.sub-rows { display: grid; gap: 10px; margin-top: 12px; }
+.sub-row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between;
+  padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.sub-row > span:first-child { display: grid; gap: 4px; min-width: 0; }
+.sub-act { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.sub-amt { font-size: 1.05rem; }
+.sub-bad, .sub-warn, .myc-sub .sub-bad, .myc-sub .sub-warn {
+  display: inline-flex; align-items: center; gap: 6px; font-style: normal; font-size: .84rem; line-height: 1.35; }
+.sub-bad { color: #b02a1b; }
+.sub-warn { color: #8a5a00; }
+.sub-bad svg, .sub-warn svg { width: 15px; height: 15px; flex-shrink: 0; }
+.myc-sub { display: block; margin-top: 4px; }
+.sub-pay { display: grid; gap: 14px; max-width: 520px; }
+.sub-pay .sum { margin: 0; }
+.sub-fix { font-size: .84rem; }
+@media (max-width: 560px) {
+  .sub-row { flex-direction: column; align-items: stretch; }
+  .sub-act { justify-content: space-between; }
+}
