@@ -177,7 +177,17 @@ module.exports = async (req, res) => {
       const ta = await SB.rest('teacher_applications?user_id=eq.' + enc(w.user.id) + '&select=review_status,created_at&order=created_at.desc&limit=1');
       if (Array.isArray(ta) && ta[0]) { teacherStatus = ta[0].review_status || 'pending'; teacherPending = teacherStatus !== 'approved'; }
     }
-    return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level, name: w.name || '', phone: w.phone || '', joined: w.joined || '', photo: w.photo || '', guardianName: w.guardianName || '', guardianPhone: w.guardianPhone || '', teacherPending, teacherStatus, bought });
+    /* A teacher gave a name and phone number on the application form. If the account has no phone of its own yet,
+       use that one (and keep it on the account) instead of asking for it again with the "your name and phone" popup. */
+    let myPhone = w.phone || '';
+    if (!myPhone && w.role !== 'admin') {
+      try {
+        const ap = await SB.rest('teacher_applications?user_id=eq.' + enc(w.user.id) + '&select=phone&order=created_at.desc&limit=1');
+        const ph = Array.isArray(ap) && ap[0] && String(ap[0].phone || '').trim();
+        if (ph) { myPhone = ph; await SB.patchRows('profiles?id=eq.' + enc(w.user.id), { phone: ph }); }
+      } catch (e) { /* the popup simply asks, as before */ }
+    }
+    return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level, name: w.name || '', phone: myPhone, joined: w.joined || '', photo: w.photo || '', guardianName: w.guardianName || '', guardianPhone: w.guardianPhone || '', teacherPending, teacherStatus, bought });
   }
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
