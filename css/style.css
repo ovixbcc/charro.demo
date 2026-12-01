@@ -1072,10 +1072,16 @@ img.av-img { object-fit: cover; background: #ece7fb; }
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); font-size: .86rem; }
 .phead-bt .bt-points li .ic { width: 22px; height: 22px; margin: 0; }
 @media (max-width: 900px) {
-  /* ফোনে লেখা পুরো প্রস্থ নেয়, তাই শেডটা উপর থেকে নিচে আর একটু গাঢ় */
-  .phead-bt { min-height: 0; padding: 1.8rem 0 2rem; background-position: 72% center;
-    background-image: image-set(url(../img/bt-hero-m.webp) type("image/webp"), url(../img/bt-hero.jpg) type("image/jpeg")); }
-  .phead-bt::before { background: linear-gradient(180deg, rgba(30, 12, 78, .9) 0%, rgba(62, 30, 150, .84) 55%, rgba(40, 18, 100, .9) 100%); }
+  /* ফোনে: উপরে ছবিটা পরিষ্কার, শিরোনাম ছবির নিচের অংশের উপর, বাকি লেখা বেগুনির উপর */
+  .phead-bt { display: block; min-height: 0; padding: 0 0 2rem; background: #3A1D96; }
+  .phead-bt::before { position: absolute; z-index: 0; inset: 0 0 auto 0; height: 78vw; max-height: 400px;
+    background: linear-gradient(180deg, rgba(20, 8, 60, .25) 0%, rgba(20, 8, 60, 0) 30%, rgba(40, 18, 110, .75) 72%, #3A1D96 100%),
+      url(../img/bt-hero.jpg) 62% 20% / cover no-repeat;
+    background-image: linear-gradient(180deg, rgba(20, 8, 60, .25) 0%, rgba(20, 8, 60, 0) 30%, rgba(40, 18, 110, .75) 72%, #3A1D96 100%),
+      image-set(url(../img/bt-hero-m.webp) type("image/webp"), url(../img/bt-hero.jpg) type("image/jpeg")); }
+  .phead-bt > .wrap { position: relative; padding-top: calc(min(78vw, 400px) - 8.2rem); }
+  .phead-bt .crumbs { position: absolute; top: 1rem; left: 20px; text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
+  .phead-bt h1 { text-shadow: 0 2px 14px rgba(15, 5, 45, .85); }
   .phead-bt .bt-points { grid-template-columns: 1fr; }
   .phead-bt .bt-points li { flex-direction: row; }
 }
