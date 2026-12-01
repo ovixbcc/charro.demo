@@ -17,6 +17,7 @@ const SUITES = [
   ['throttle.js', 'guessing coupon codes is rationed, without blocking a real person'],
   ['errors.js', 'a broken page reports itself, carrying nothing identifying'],
   ['share.js', "the company's share of a sale: the default, Settings, and a rate set for one teacher"],
+  ['photo.js', "a teacher's picture: the verified one first, a picture on this site next, nothing else ever"],
 ];
 
 /* 2) every page of every portal, opened in a real DOM, must draw without a single error */
