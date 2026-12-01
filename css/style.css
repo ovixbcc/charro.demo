@@ -608,17 +608,11 @@ button, input[type="submit"], input[type="button"], input[type="reset"] { font-w
 .ft-pol a { font-size: .8rem; opacity: .75; }
 .ft-pol a:hover { opacity: 1; }
 .ft-bot { margin-top: 1.2rem; padding-top: .9rem; font-size: .78rem; opacity: .75; }
-/* payment methods banner: right side on desktop, just above the copyright line on mobile (white panel inside the dark footer) */
-.ft-pay { margin-top: 1.1rem; background: #fff; border-radius: 12px; padding: .5rem .7rem; }
+/* payment methods banner: one full-width row — the long thin artwork on a desktop,
+   the taller two-row one on a phone (both come dark, with their own rounded corners) */
+.ft-pay { margin-top: 1.4rem; }
 .ft-pay img { display: block; width: 100%; height: auto; }
-@media (min-width: 900px) {
-  /* ডান কলামের মাপ ঠিক ব্যানারের মাপ, তাই ব্যানারের ডান ধার আর নিচের লাইনগুলোর
-     ডান ধার একই জায়গায় শেষ হয়; ব্যানারের উপরের ধার লোগোর সাথে এক লেভেলে বসে */
-  .ft > .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 440px; column-gap: 2.5rem; align-items: start; }
-  .ft > .wrap > .ft-top, .ft > .wrap > .ft-links, .ft > .wrap > .ft-pol, .ft > .wrap > .ft-contact { grid-column: 1; }
-  .ft > .wrap > .ft-pay { grid-column: 2; grid-row: 1 / span 4; width: 100%; margin-top: 0; align-self: start; }
-  .ft > .wrap > .ft-eps, .ft > .wrap > .ft-bot { grid-column: 1 / -1; }
-}
+
 
 @media (max-width: 1020px) { .ck-wrap { grid-template-columns: 1fr; } .ck-wrap .checkout { position: static; } }
 @media (max-width: 720px) {
