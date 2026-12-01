@@ -103,7 +103,8 @@ const load = async () => {
   const star = new Set([].concat(...featured.map(f => (Array.isArray(f.courses) ? f.courses : []))));
   /* a saved item replaces the built-in one with the same id; new ones are added */
   const merge = (built, saved) => { const m = new Map(); built.forEach(x => m.set(x.id, x)); saved.forEach(x => m.set(x.id, Object.assign({}, m.get(x.id) || {}, x))); return [...m.values()]; };
-  const progAll = merge(B.PROGRAMS, programs), typeAll = merge(B.CTYPES, ctypes), subAll = merge(B.SUBJECTS, subjects);
+  /* a saved note about a program that is no longer on the list (a picture, a hidden flag) is not a program */
+  const progAll = merge(B.PROGRAMS, programs).filter(p => p && (p.en || p.bn)), typeAll = merge(B.CTYPES, ctypes), subAll = merge(B.SUBJECTS, subjects);
   const progOk = new Map(progAll.map(p => [p.id, p])), subOk = new Set(subAll.map(s => s.id));
   const okTeachers = await teacherIds(courses.filter(c => c.state === 'live').map(c => c.teacher));
   const sale = courses.map(c => Object.assign({}, c, { featured: star.has(c.id) })).filter(c => c.state === 'live' && okTeachers.has(c.teacher) && progOk.has(c.program) && !progOk.get(c.program).hidden && subOk.has(c.subject) && Array.isArray(c.formats) && c.formats.length >= 1);

@@ -7,7 +7,7 @@ const ok = (n, c, got) => { if (c) { pass++; console.log('PASS ' + n); } else { 
 
 /* ---- 1. api/_price.js : OWN_COURSE ---- */
 const catPath = require.resolve(path.join(ROOT, 'server/catalog.js'));
-const COURSE = { id: 'zz1', teacher: TCH, title: { en: 'Math' }, program: 'c9-10', subject: 'math', formats: ['group', 'one'],
+const COURSE = { id: 'zz1', teacher: TCH, title: { en: 'Math' }, program: 'ssc', subject: 'math', formats: ['group', 'one'],
   state: 'live', days: ['sat'], time: { en: '7:00 PM' }, weeks: 12, cpw: 2, months: 6, start: '2027-01-10', price: 5000, medium: 'em', kind: 'regular' };
 const BUNDLE = { id: 'bz1', active: true, title: { en: 'Pack' }, courses: ['zz1'], disc: 10 };
 COURSE.months = 12;

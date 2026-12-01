@@ -14,7 +14,7 @@
   const apply = quiet => {
     if (!pub) return;
     if (!quiet && window.CHAUTH && CHAUTH.role === 'admin') return;   /* the admin panel is using these lists for its own data */
-    overlay(PROGRAMS, pub.programs); overlay(CTYPES, pub.ctypes); if (typeof SUBJECTS !== 'undefined') overlay(SUBJECTS, pub.subjects);
+    overlay(PROGRAMS, pub.programs); for (let i = PROGRAMS.length - 1; i >= 0; i--) if (!(PROGRAMS[i].en || PROGRAMS[i].bn)) PROGRAMS.splice(i, 1); overlay(CTYPES, pub.ctypes); if (typeof SUBJECTS !== 'undefined') overlay(SUBJECTS, pub.subjects);
     const have = new Set(pub.courses.map(c => c.id)), extraC = mine.courses.filter(c => !have.has(c.id));
     const seen = new Set(pub.teachers.map(t => t.id)), extraT = mine.teachers.filter(t => !seen.has(t.id)).map(t => Object.assign({}, t, { off: true }));
     fill(TEACHERS, pub.teachers.concat(extraT)); fill(COURSES, pub.courses.concat(extraC)); fill(BUNDLES, pub.bundles);

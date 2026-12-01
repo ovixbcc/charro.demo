@@ -125,7 +125,7 @@
   /* ---------- কোর্স তৈরি/সম্পাদনা ফর্ম ---------- */
   const TEN = [[0, () => T('একবারে (পুরো কোর্স)', 'One-time (full course)')], [1, () => T('প্রতি ১ মাসে', 'Every 1 month')], [3, () => T('প্রতি ৩ মাসে', 'Every 3 months')], [6, () => T('প্রতি ৬ মাসে', 'Every 6 months')], [12, () => T('প্রতি ১২ মাসে', 'Every 12 months')]];
   PX.courseForm = (c, admin) => {
-    c = c || { program: 'cadet', subject: 'math', kind: 'regular', medium: 'bangla', weeks: 12, cpw: 2, days: [], time: '', formats: ['group'], plans: {}, tid: TID, title: '', desc: '', video: '' };
+    c = c || { program: 'ssc', subject: 'math', kind: 'regular', medium: 'bangla', weeks: 12, cpw: 2, days: [], time: '', formats: ['group'], plans: {}, tid: TID, title: '', desc: '', video: '' };
     const pl = (f, m) => (c.plans[f] || []).find(x => x.m === m) || null;
     const cur = (c.formats && c.formats[0]) || 'group';
     const topicsText = (c.topics || []).map(x => x.t + (x.subs && x.subs.length ? ' : ' + x.subs.join(', ') : '')).join('\n');

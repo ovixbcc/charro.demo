@@ -21,7 +21,7 @@ require.cache[sbPath] = { id: sbPath, filename: sbPath, loaded: true, exports: {
 
 const forms = require(path.join(ROOT, 'api/forms.js'));
 const DATA = { fullName: 'Test Teacher', phone: '01711111111', district: 'Dhaka', institution: 'BUET', dept: 'CSE',
-  status: 'student', year: '3rd', subjects: ['math'], programs: ['c9-10'], formats: ['group'], versions: ['bangla'],
+  status: 'student', year: '3rd', subjects: ['math'], programs: ['ssc'], formats: ['group'], versions: ['bangla'],
   experience_years: 2, video: '', bio: 'A biography that is comfortably longer than the thirty character minimum.' };
 const call = async () => { let code = 0, body = null;
   const res = { setHeader() {}, status(c) { code = c; return this; }, json(b) { body = b; return this; } };
