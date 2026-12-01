@@ -253,6 +253,14 @@ button, input[type="submit"], input[type="button"], input[type="reset"] { font-w
 .stats > div { padding: 1.3rem; border-radius: var(--r); background: var(--pxl); border: 1.5px solid var(--line); display: grid; gap: .15rem; }
 .stats b { font: 600 2.3rem/1.1 var(--f-d); color: var(--pd); }
 .stats span { color: var(--mute); }
+/* ফোনে চারটা সংখ্যা একটার নিচে একটা পড়লে সেকশনটা অনেক লম্বা হয়ে যায়:
+   এক সারিতে চারটা চারকোনা টাইল হলে এক নজরেই পুরোটা দেখা যায় */
+@media (max-width: 720px) {
+  .stats { grid-template-columns: repeat(4, 1fr); gap: .5rem; }
+  .stats > div { aspect-ratio: 1; padding: .5rem .3rem; border-radius: 14px; place-content: center; justify-items: center; text-align: center; gap: .25rem; }
+  .stats b { font-size: clamp(1.1rem, 5.6vw, 1.5rem); line-height: 1; }
+  .stats span { font-size: clamp(.6rem, 2.7vw, .72rem); line-height: 1.25; }
+}
 .rv { margin: 0; background: #fff; border: 1.5px solid var(--line); border-radius: var(--r); padding: 1.2rem; display: grid; gap: .7rem; align-content: start; }
 .rv-s { display: flex; gap: 2px; }
 .rv-s span { color: var(--line); }
@@ -1000,8 +1008,17 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 
 .hw-g { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: clamp(.6rem, 2vw, 1.2rem); }
 .hw-c { display: grid; grid-template-columns: minmax(0, 36%) minmax(0, 1fr); align-items: center; gap: clamp(.6rem, 2vw, 1.4rem);
-  background: var(--pxl); border: 1px solid var(--line); border-radius: 22px; padding: clamp(1rem, 2.6vw, 1.7rem); }
-.hw-hi { background: #F3EDFF; }
+  border: 1px solid var(--line); border-radius: 22px; padding: clamp(1rem, 2.6vw, 1.7rem);
+  /* কোণা থেকে নরম বেগুনি আলো, মাঝখানটা পরিষ্কার — তাই লেখা পড়তে কোনো অসুবিধা হয় না */
+  background:
+    radial-gradient(62% 72% at 6% 4%, rgba(140, 82, 255, .17), rgba(140, 82, 255, 0) 66%),
+    radial-gradient(58% 66% at 100% 100%, rgba(140, 82, 255, .13), rgba(140, 82, 255, 0) 68%),
+    linear-gradient(142deg, #FCFAFF 0%, #F5F0FF 100%); }
+.hw-hi {
+  background:
+    radial-gradient(62% 72% at 6% 4%, rgba(140, 82, 255, .24), rgba(140, 82, 255, 0) 66%),
+    radial-gradient(58% 66% at 100% 100%, rgba(107, 52, 224, .16), rgba(107, 52, 224, 0) 68%),
+    linear-gradient(142deg, #F8F4FF 0%, #EFE8FF 100%); }
 .hw-l { min-width: 0; }
 .hw-n { display: block; font: 800 clamp(2.2rem, 6vw, 3.6rem)/1 var(--f-d); color: var(--p); letter-spacing: -.03em; }
 .hw-tk { font-size: clamp(2.6rem, 7vw, 4.2rem); line-height: .9; }
