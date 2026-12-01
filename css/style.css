@@ -1052,3 +1052,7 @@ img.av-img { object-fit: cover; background: #ece7fb; }
   .hw-art svg { max-width: 160px; }
   .hw-logos { max-width: 100%; grid-template-columns: repeat(4, 1fr); }
 }
+
+/* কোর্স কার্ডে টিচারের ছবি: গোল নয়, কোণা-গোল চারকোনা — আর একটু বড় (৩০ → ৪০) */
+.cc-teacher .av { --s: 40px !important; border-radius: 10px; }
+.cc-teacher .av-photo img, .cc-teacher .av-img svg { border-radius: 10px; }
