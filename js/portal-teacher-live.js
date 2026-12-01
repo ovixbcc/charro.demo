@@ -15,6 +15,7 @@
   const L = o => esc(CH.L(o));
   const n = x => (window.CH ? CH.num(x) : String(x));
   const money = x => (window.CH ? CH.money(x) : '৳' + x);
+  const mny = x => '৳' + n(Math.round(+x || 0));   /* whole taka, for money shown in tables and sums */
   const fd = s => (PX.fd ? PX.fd(s) : esc(s));
   /* a finished submit / save: the shared done-popup (falls back to the small notice) */
   const OK = (m, o) => (window.CHOK ? window.CHOK(m, o) : A.notify(m, false));
@@ -144,7 +145,7 @@
     const alerts = (review ? `<div class="alert warn">${PX.ic('clock')}<div><b>${T('অ্যাডমিন রিভিউয়ের অপেক্ষায়', 'Awaiting admin review')}</b><p>${T(n(review) + 'টি কোর্স অনুমোদনের অপেক্ষায় আছে।', n(review) + ' course request(s) pending approval.')}</p></div><a class="btn btn-o btn-sm" href="#t-courses">${T('দেখুন', 'View')}</a></div>` : '')
       + (rej ? `<div class="alert bad">${PX.ic('close')}<div><b>${T('বাতিল হওয়া কোর্স', 'Rejected course requests')}</b><p>${T(n(rej) + 'টি কোর্স বাতিল হয়েছে — কারণ দেখে সম্পাদনা করে আবার জমা দিন।', n(rej) + ' request(s) were rejected — see the reason, edit and resubmit.')}</p></div><a class="btn btn-o btn-sm" href="#t-courses">${T('দেখুন', 'View')}</a></div>` : '');
     /* the teacher's own numbers (server-computed from real payments and payouts) */
-    const st = d.stats, mny = v => '৳' + n(Math.round(+v || 0));
+    const st = d.stats;
     const money = !st ? '' : `<div class="kpis">`
       + UI.kpi(T('মোট এনরোলড স্টুডেন্ট', 'Students enrolled'), n(st.students), T(n(st.liveCourses) + 'টি চলমান কোর্স/ব্যাচে', 'across ' + n(st.liveCourses) + ' running course(s) / batch(es)'))
       + UI.kpi(T('মোট কোর্স বিক্রি', 'Total course sales'), mny(st.sales), T(n(st.orders) + 'টি পেমেন্ট', n(st.orders) + ' payment(s)'))
@@ -399,9 +400,12 @@
           ${UI.fi({ name: 'walletNo', label: T('ওয়ালেট নম্বর (মোবাইল)', 'Wallet number (mobile)'), half: 1, val: p ? p.walletNo : '', ph: '01XXXXXXXXX' })}
         </div></div>
         <div class="fld"><small class="err" data-tlpae role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('অ্যাকাউন্ট সংরক্ষণ', 'Save account')}</button></div></form>`);
+    /* the ceiling, worked out the same way the server does, so the figure on screen matches the rule */
+    const canTake = Math.max(0, ((d.stats || {}).earned || 0) - ((d.stats || {}).paid || 0) - ((d.stats || {}).requested || 0));
     const reqForm = p
       ? UI.card(T('পে-আউট রিকোয়েস্ট পাঠান', 'Request a payout'),
-          `<form data-tlpr="1" class="fgrid">${UI.fi({ name: 'amount', label: T('পরিমাণ ৳', 'Amount ৳'), type: 'number', half: 1, min: 1 })}${UI.fi({ name: 'note', label: T('নোট (ঐচ্ছিক)', 'Note (optional)'), half: 1 })}<div class="fld"><small class="err" data-tlpre role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('রিকোয়েস্ট পাঠান', 'Send request')}</button></div></form><p class="soft">${T('অ্যাডমিন অনুমোদন দিলে আপনার সেভ করা অ্যাকাউন্টে টাকা পাঠিয়ে রেফারেন্সসহ রেকর্ড করবে।', 'Once an admin approves, the money is sent to your saved account and recorded with a reference.')}</p>`)
+          `<p class="soft">${T('এখন তুলতে পারবেন সর্বোচ্চ ', 'You can withdraw up to ')}<b>${mny(canTake)}</b>${T('। এর বেশি লিখলে রিকোয়েস্ট যাবে না।', '. A larger request will not be accepted.')}</p>`
+          + `<form data-tlpr="1" class="fgrid">${UI.fi({ name: 'amount', label: T('পরিমাণ ৳', 'Amount ৳'), type: 'number', half: 1, min: 1, max: canTake || undefined })}${UI.fi({ name: 'note', label: T('নোট (ঐচ্ছিক)', 'Note (optional)'), half: 1 })}<div class="fld"><small class="err" data-tlpre role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('রিকোয়েস্ট পাঠান', 'Send request')}</button></div></form><p class="soft">${T('অ্যাডমিন অনুমোদন দিলে আপনার সেভ করা অ্যাকাউন্টে টাকা পাঠিয়ে রেফারেন্সসহ রেকর্ড করবে।', 'Once an admin approves, the money is sent to your saved account and recorded with a reference.')}</p>`)
       : '';
     const stChip = s => s === 'paid' ? UI.chip(T('পরিশোধিত', 'Paid'), 'ok') : s === 'approved' ? UI.chip(T('অনুমোদিত', 'Approved'), 'ok') : s === 'rejected' ? UI.chip(T('বাতিল', 'Rejected'), 'bad') : UI.chip(T('অপেক্ষমাণ', 'Pending'), 'warn');
     const hist = reqs.length
@@ -412,7 +416,65 @@
     const paidHist = paid.length
       ? UI.tbl([T('তারিখ', 'Date'), T('পরিমাণ', 'Amount'), T('মেথড', 'Method'), T('রেফারেন্স', 'Reference'), T('নোট', 'Note'), T('অবস্থা', 'Status')], paid.map(x => [fd(x.date), '৳' + n(x.amount), esc(x.method || '—'), esc(x.ref || '—'), esc(x.note || ''), x.voided ? UI.chip(T('বাতিল', 'Cancelled'), 'bad') : UI.chip(T('পরিশোধিত', 'Paid'), 'ok')]))
       : UI.empty(T('এখনো কোনো পরিশোধ হয়নি।', 'No payouts yet.'));
-    return accForm + reqForm + UI.card(T('আমার পে-আউট রিকোয়েস্ট', 'My payout requests'), hist) + UI.card(T('আমার পরিশোধিত পে-আউট', 'My payouts (paid)'), paidHist);
+    const st = d.stats || {};
+    const fmtTxt = f => f === 'one' ? T('১-টু-১', '1-to-1') : T('গ্রুপ', 'Group');
+    const planTxt = p => p === 'month' ? T('মাসিক কিস্তি', 'Monthly instalment') : T('একবারে পুরো', 'Paid in full');
+
+    /* 1) the rate that applies to this teacher, and where it comes from */
+    const rateCard = st.sharePct == null ? '' : UI.card(T('আপনার কমিশন হার', 'Your commission rate'),
+      `<div class="kpis">
+        ${UI.kpi(T('আপনি পান', 'You keep'), n(100 - st.sharePct) + '%', st.shareFrom === 'teacher' ? T('আপনার জন্য নির্ধারিত', 'set for you') : T('সবার জন্য প্রযোজ্য হার', 'the standard rate'), 'ok')}
+        ${UI.kpi(T('প্ল্যাটফর্ম পায়', 'The platform keeps'), n(st.sharePct) + '%', '', '')}
+      </div>
+      <p class="soft">${st.shareFrom === 'teacher'
+        ? T('এই হারটি অ্যাডমিন আপনার জন্য আলাদা করে ঠিক করে দিয়েছেন।', 'An admin has set this rate for you specifically.')
+        : T('এটি সবার জন্য প্রযোজ্য হার। আপনার জন্য আলাদা হার ঠিক করা হলে এখানেই দেখতে পাবেন।', 'This is the standard rate. If a rate is set just for you, it appears here.')}</p>`);
+
+    /* 2) the whole split, in one place, so it adds up on screen */
+    const totals = st.earned == null ? '' : UI.card(T('মোট হিসাব', 'The totals'),
+      `<dl class="sum">
+        <div><dt>${T('মোট বিক্রি (স্টুডেন্টরা যা দিয়েছে)', 'Total sales (what students paid)')}</dt><dd>${mny(st.sales)}</dd></div>
+        <div><dt>${T('প্ল্যাটফর্মের অংশ', "The platform's share")} (${n(st.sharePct)}%)</dt><dd>− ${mny(st.company)}</dd></div>
+        <div class="tot"><dt>${T('আপনার মোট আয়', 'Your total earnings')} (${n(100 - st.sharePct)}%)</dt><dd>${mny(st.earned)}</dd></div>
+        <div><dt>${T('ইতিমধ্যে পরিশোধিত', 'Already paid to you')}</dt><dd>− ${mny(st.paid || 0)}</dd></div>
+        ${st.requested ? `<div><dt>${T('অপেক্ষমাণ রিকোয়েস্ট', 'Requests waiting')}</dt><dd>− ${mny(st.requested)}</dd></div>` : ''}
+        <div class="tot"><dt>${T('এখন তুলতে পারবেন', 'You can withdraw now')}</dt><dd>${mny(Math.max(0, (st.earned || 0) - (st.paid || 0) - (st.requested || 0)))}</dd></div>
+      </dl>
+      <p class="soft">${T('এই শেষ সংখ্যার বেশি পে-আউট রিকোয়েস্ট করা যাবে না — সার্ভারেই আটকানো আছে।', 'A payout request cannot exceed that last figure; the server refuses anything higher.')}</p>`);
+
+    /* 3) course by course */
+    const pc = (st.perCourse || []).filter(x => x.sales > 0 || x.students > 0);
+    const byCourse = UI.card(T('কোর্স অনুযায়ী আয়', 'Earnings by course'), pc.length
+      ? UI.tbl([T('কোর্স', 'Course'), T('স্টুডেন্ট', 'Students'), T('বিক্রি', 'Sales'), T('প্ল্যাটফর্ম', 'Platform'), T('আপনার আয়', 'You earn')],
+          pc.map(x => [`<b class="nm">${esc(L(x.title) || x.cid)}</b>${x.state === 'off' ? ' ' + UI.chip(T('বন্ধ', 'Off'), 'warn') : ''}`,
+            n(x.students), mny(x.sales), x.company == null ? '—' : mny(x.company), x.earned == null ? '—' : `<b>${mny(x.earned)}</b>`]))
+      : UI.empty(T('এখনো কোনো বিক্রি হয়নি।', 'No sales yet.')));
+
+    /* 4) students who must pay to keep their classes — the teacher sees the names */
+    const risk = st.atRisk || [];
+    const late = risk.filter(x => x.locked);
+    const riskCard = !risk.length ? '' : UI.card(
+      late.length ? T('যাদের ক্লাস বন্ধ হয়ে আছে', 'Students whose classes are closed') : T('যাদের কিস্তির সময় হচ্ছে', 'Students with an instalment coming up'),
+      `<p class="soft">${T('মাসিক কিস্তিতে পড়া শিক্ষার্থী। কিস্তি না দিলে ওই কোর্সের ক্লাস বন্ধ থাকে, কিস্তি দিলেই সাথে সাথে খুলে যায়। আপনি এখান থেকে কিছু বদলাতে পারবেন না — সময় বাড়ানো বা মাফ করা অ্যাডমিনের কাজ।', 'Students paying monthly. While an instalment is unpaid that course is closed to them, and it opens again the moment they pay. You cannot change anything here — extending or forgiving is an admin decision.')}</p>`
+      + UI.tbl([T('শিক্ষার্থী', 'Student'), T('কোর্স', 'Course'), T('কিস্তি', 'Instalments'), T('পরের কিস্তি', 'Next due'), T('টাকা', 'Amount'), T('অবস্থা', 'State')],
+          risk.map(x => [esc(x.name || '—'), esc(L(x.course) || x.cid), n(x.paid) + ' / ' + n(x.total),
+            x.nextDue ? fd(x.nextDue) : '—', mny(x.amount),
+            x.blocked ? UI.chip(T('হাতে বন্ধ', 'Closed by hand'), 'bad')
+              : x.locked ? UI.chip(T('ক্লাস বন্ধ', 'Classes closed') + (x.daysLate ? ' · ' + n(x.daysLate) + T(' দিন', 'd') : ''), 'bad')
+              : x.graceTo ? UI.chip(T(fd(x.graceTo) + ' পর্যন্ত সময়', 'Extended to ' + fd(x.graceTo)), 'warn')
+              : UI.chip(T('চালু', 'Open'), 'ok')])));
+
+    /* 5) every payment, so "who paid what, on what basis" is answerable */
+    const pays = st.payments || [];
+    const payCard = UI.card(T('স্টুডেন্টদের পেমেন্ট', 'Student payments'), pays.length
+      ? `<p class="soft">${T('সর্বশেষ ' + n(pays.length) + 'টি পেমেন্ট। শিক্ষার্থীর শুধু প্রথম নাম দেখানো হয়।', 'The latest ' + pays.length + ' payments. Only a student\'s first name is shown.')}</p>`
+        + UI.tbl([T('তারিখ', 'Date'), T('শিক্ষার্থী', 'Student'), T('কোর্স', 'Course'), T('কী ভিত্তিতে', 'Basis'), T('টাকা', 'Amount')],
+            pays.map(x => [fd(x.at), esc(x.name || '—'), esc(L(x.course) || x.cid),
+              fmtTxt(x.fmt) + ' · ' + planTxt(x.plan), mny(x.amount)]))
+      : UI.empty(T('এখনো কোনো পেমেন্ট আসেনি।', 'No payments yet.')));
+
+    return rateCard + totals + byCourse + riskCard + payCard + accForm + reqForm
+      + UI.card(T('আমার পে-আউট রিকোয়েস্ট', 'My payout requests'), hist) + UI.card(T('আমার পরিশোধিত পে-আউট', 'My payouts (paid)'), paidHist);
   };
 
   /* Course notices: a teacher publishes a notice for one of their courses; enrolled students see it on the course page */
@@ -1067,6 +1129,13 @@
     const er = f.querySelector('[data-tlpre]'), btn = f.querySelector('button[type=submit]');
     const amount = +(f.elements.amount && f.elements.amount.value) || 0;
     if (!(amount > 0)) { if (er) er.textContent = T('সঠিক পরিমাণ দিন।', 'Enter a valid amount.'); return; }
+    /* say so before the round trip. The server is still the real gate: it works the ceiling out again
+       from the orders and refuses anything above it, whatever the browser sends. */
+    const mx = +(f.elements.amount && f.elements.amount.getAttribute('max')) || 0;
+    if (mx > 0 && amount > mx) {
+      if (er) er.textContent = T('আপনি এখন সর্বোচ্চ ' + mny(mx) + ' তুলতে পারবেন।', 'You can withdraw at most ' + mny(mx) + ' right now.');
+      return;
+    }
     const data = { amount, note: (f.elements.note && f.elements.note.value) || '' };
     if (btn) btn.disabled = true;
     const r = await api('/api/teacher', { op: 'payoutreq', data });
