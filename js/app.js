@@ -1766,7 +1766,7 @@
     else if (act === 'logout') { Promise.resolve(window.CHAUTH && CHAUTH.signOut()).then(() => { if (route().name === 'portal') location.hash = '#home'; else render(true); }); }
     else if (act === 'menu') { menuOpen = !menuOpen; $('#hd').innerHTML = header(route()); }
     else if (act === 'umenu') { userMenu = !userMenu; CHUM.paint(a); }
-    else if (act === 'switchacct') { if (window.CHAUTH && CHAUTH.switchView) { CHAUTH.switchView(); const to = CHAUTH.home(); if (location.hash === to) render(false); else location.hash = to; } }
+    else if (act === 'switchacct') { e.preventDefault(); if (window.CHAUTH && CHAUTH.switchView) { CHAUTH.switchView(); const to = CHAUTH.home(); if (location.hash === to) render(false); else location.hash = to; } }
     else if (act === 'reset') { F = Object.assign({}, F0); const keepScroll = window.scrollY; render(true); window.scrollTo(0, keepScroll); }
     else if (act === 'next') { showSlide(slide + 1); stopSlides(); }
     else if (act === 'prev') { showSlide(slide - 1); stopSlides(); }
