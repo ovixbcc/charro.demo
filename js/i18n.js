@@ -320,7 +320,7 @@ add('fs_personal', 'ব্যক্তিগত তথ্য', 'Personal details
 add('f_email', 'ইমেইল', 'Email');
 add('f_district', 'জেলা', 'District');
 add('fs_edu', 'শিক্ষা ও প্রতিষ্ঠান', 'Education and institution');
-add('f_inst', 'বর্তমান প্রতিষ্ঠান', 'Current institution');
+add('f_inst', 'সর্বশেষ প্রতিষ্ঠান', 'Latest institution');
 add('f_dept', 'বিভাগ', 'Department');
 add('f_status', 'আপনি', 'You are');
 add('st_student', 'শিক্ষার্থী', 'A student');

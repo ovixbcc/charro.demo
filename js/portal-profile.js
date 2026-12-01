@@ -173,7 +173,7 @@
       const cur = PX.S.tab.pe || 'p', r = rec(id, { name: t.n.bn, phone: t.phone, email: id + '@chaatro.com', district: '', inst: L(t.inst) });
       return UI.card(T('প্রোফাইল এডিট — টিচার', 'Edit profile — Teacher'), `<div class="prof"><div class="ph-prev ph-lg">${r.photo ? `<img src="${r.photo}" alt="">` : `<span>${esc((r.name || '?').trim().charAt(0))}</span>`}</div><div><h3>${esc(r.name)}</h3><p>${esc(L(t.inst))}</p></div></div>`, back) +
         UI.tabs('pe', [['p', T('পার্সোনাল প্রোফাইল', 'Personal profile')], ['w', T('ওয়েব প্রোফাইল', 'Web profile')]], cur) +
-        (cur === 'w' ? pubForm(t) : form(id, 'at', {}, T('বর্তমান প্রতিষ্ঠান / বিশ্ববিদ্যালয়', 'Current institution / university')));
+        (cur === 'w' ? pubForm(t) : form(id, 'at', {}, T('সর্বশেষ প্রতিষ্ঠান / বিশ্ববিদ্যালয়', 'Latest institution / university')));
     }
     const u = DB.crm.find(x => x.id === id); if (!u) return UI.card('', UI.empty(T('স্টুডেন্ট পাওয়া যায়নি', 'Student not found')));
     const r = rec(id, { name: u.name, phone: u.phone, email: u.email, district: u.district, inst: '' });
