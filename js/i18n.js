@@ -550,3 +550,27 @@ add('ft_prog_l', 'প্রোগ্রাম', 'Programs');
 
 add('soon_t', 'কোর্স শিগগিরই আসছে', 'Courses coming soon');
 add('soon_d', 'আমরা টিচার ও কোর্স যুক্ত করছি। কিছুদিন পর আবার দেখুন।', 'We are adding teachers and courses. Please check back soon.');
+
+/* হোম পেজের ব্যানার স্ট্রিপ (কোর্স সেকশনের ঠিক আগে) — *তারা* দেওয়া অংশটুকু হাইলাইট হয়ে দেখায় */
+add('hw_label', 'কেন ছাত্র.com', 'Why Chaatro.com');
+add('hw_or', 'অথবা', 'or');
+add('hw1_t', 'দুইভাবে শেখা যায়। ', 'Two ways to learn. ');
+add('hw1_t2', 'আপনারটা বেছে নিন।', 'Choose yours.');
+add('hw1_a_s', 'একজন টিচার,<br>একজন শিক্ষার্থী', 'One teacher,<br>one student');
+add('hw1_a_1', '*পুরোপুরি ইন্টারঅ্যাকটিভ* লাইভ ক্লাস', '*Fully interactive* live classes');
+add('hw1_a_2', '*নিবিড় যত্ন* আর পুরো মনোযোগ', '*Intensive care* and full attention');
+add('hw1_a_3', 'শিখুন *নিজের গতিতে*', 'Learn at *your own pace*');
+add('hw1_b_s', 'একজন টিচার,<br>সর্বোচ্চ ৭ জন শিক্ষার্থী', 'One teacher,<br>up to 7 students');
+add('hw1_b_1', 'এক ব্যাচে *সর্বোচ্চ ৭ জন*', '*Maximum 7 students* in a batch');
+add('hw1_b_2', 'বিভিন্ন স্কুলের মধ্যে *সুস্থ প্রতিযোগিতা*', '*Healthy competition* across schools');
+add('hw1_b_3', 'গ্রুপ স্টাডির জন্য একটা *টিম*', 'A *team* for group study');
+add('hw2_t', 'পেমেন্ট আপনার সুবিধামতো। ', 'Pay the way that suits you. ');
+add('hw2_t2', 'অনলাইনে, নিরাপদে।', 'Online and secure.');
+add('hw2_a_s', 'যেভাবে খুশি,<br>সেভাবেই দিন', 'Choose the plan<br>that fits you');
+add('hw2_a_1', '*একবারে পুরো* টাকা', '*One-time* full payment');
+add('hw2_a_2', '*মাসিক* কিস্তি', '*Monthly* instalments');
+add('hw2_a_3', '*৩ বা ৬ মাসের* প্ল্যান', '*3-month and 6-month* plans');
+add('hw2_b_s', 'যেকোনো কার্ড<br>বা মোবাইল ওয়ালেটে', 'Any card or<br>mobile wallet');
+add('hw2_b_1', '*ভিসা* ও *মাস্টারকার্ড*', '*Visa* and *Mastercard*');
+add('hw2_b_2', '*বিকাশ* ও *নগদ*', '*bKash* and *Nagad*');
+add('hw2_b_3', '*নিরাপদ* পেমেন্ট গেটওয়ে', '*Secure* payment gateway');

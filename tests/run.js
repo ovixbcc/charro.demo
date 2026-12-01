@@ -100,6 +100,8 @@ w.fetch = async (u, o) => {
   if (!hit) { hit = { __status: 404, ok: false }; }
   const st = hit.__status || 200; return { ok: st === 200, status: st, json: async () => hit, text: async () => JSON.stringify(hit), headers: { get: () => null } };
 };
+/* LANG=en|bn picks the language the site starts in, the same way a visitor's own choice would */
+if (process.env.LANG === 'en' || process.env.LANG === 'bn') { try { w.localStorage.setItem('chaatro-lang', process.env.LANG); } catch (e) {} }
 const srcs = [...html.matchAll(/<script[^>]*src="(js\/[^"]+)"/g)].map(m => m[1].split('?')[0]);
 for (const s of srcs) {
   let code = fs.readFileSync(path.join(ROOT, s), 'utf8');
