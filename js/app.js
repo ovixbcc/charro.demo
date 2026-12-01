@@ -404,14 +404,37 @@
     </div>
     <div class="rhead" aria-live="polite"><b id="rcount"></b></div>`;
   }
+  /* The home page shows at most HOME_ROWS rows of courses, whatever the screen fits in a row: on a phone that
+     is one card a row, so about six courses; on a laptop three or four a row, so eighteen to twenty-four. The
+     column count is read from the grid itself rather than guessed from the width, so it stays right whatever
+     the CSS does at any size. Below the grid, "Browse more courses" leads to the full list. */
+  const HOME_ROWS = 6;
+  const gridCols = box => {
+    try {
+      const v = getComputedStyle(box).gridTemplateColumns;
+      const n = String(v || '').trim().split(/\s+(?![^(]*\))/).filter(x => x && x !== 'none').length;
+      if (n >= 1 && n <= 12) return n;
+    } catch (e) { /* fall through */ }
+    return 1;                      /* unknown: show the fewest, never a wall of cards */
+  };
   function results() {
     const list = filtered();
     const rc = $('#rcount'); if (rc) rc.textContent = num(list.length) + ' ' + t('found');
     const box = $('#results'); if (!box) return;
-    const shown = route().name === 'home' ? list.slice(0, 9) : list;
+    const home = route().name === 'home';
+    const cap = home ? HOME_ROWS * gridCols(box) : list.length;
+    const shown = list.slice(0, cap);
     box.innerHTML = list.length ? shown.map(courseCard).join('') :
       `<div class="empty"><h3>${t('empty_t')}</h3><p>${t('empty_d')}</p><button class="btn btn-p" data-act="reset">${t('f_reset')}</button></div>`;
+    /* the link to the full list is only worth showing when there is more to see */
+    const more = $('#rmore'); if (more) more.hidden = !(home && list.length > shown.length);
   }
+  /* the number of columns changes when the window is resized or the phone is turned */
+  let rsz = null;
+  window.addEventListener('resize', () => {
+    if (route().name !== 'home') return;
+    clearTimeout(rsz); rsz = setTimeout(() => { if (route().name === 'home') results(); }, 150);
+  });
 
   /* ---------- views ---------- */
   /* pic = the picture that ships with the site; the admin panel can still put its own on top of it.
@@ -566,7 +589,7 @@
     }).join(''), 'programs'))}
 
     ${none ? '' : sec('sec-filter', sechead(t('home_find_t'), t('home_find_d')), `${filterBar(true)}<div class="grid grid-c" id="results"></div>
-      <div class="more"><a class="btn btn-o" href="#courses">${t('see_all_courses')}${ic('arrow')}</a></div>`)}
+      <div class="more" id="rmore" hidden><a class="btn btn-o" href="#courses">${t('see_all_courses')}${ic('arrow')}</a></div>`)}
 
     ${none ? '' : sec('sec-soft', sechead(t('brt_t'), t('brt_d'), `<a class="btn btn-o" href="#teachers">${t('all_teachers')}${ic('arrow')}</a>`), scroller(pubTeachers().map(x => `<div class="scr-i scr-t1">${teacherCard(x)}</div>`).join(''), 'teachers'))}
 

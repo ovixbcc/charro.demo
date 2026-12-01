@@ -19,6 +19,7 @@ const SUITES = [
   ['share.js', "the company's share of a sale: the default, Settings, and a rate set for one teacher"],
   ['photo.js', "a teacher's picture: the verified one first, a picture on this site next, nothing else ever"],
   ['homereviews.js', 'the home page review row: approved, five-star, newest first, one per student per course'],
+  ['homegrid.js', 'the home course grid stops at six rows, whatever fits in a row'],
 ];
 
 /* 2) every page of every portal, opened in a real DOM, must draw without a single error */

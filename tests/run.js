@@ -14,11 +14,29 @@ if (!w.TextEncoder) { const u = require('util'); w.TextEncoder = u.TextEncoder; 
 if (!w.structuredClone) w.structuredClone = o => JSON.parse(JSON.stringify(o));
 const UID = '11111111-1111-4111-8111-111111111111';
 const role = process.env.ROLE || (mode === 'teacher' ? 'teacher' : 'student'); const PHONE = mode === 'nophone' ? '' : '01711111111';
+/* MANYCOURSES=<n> builds a catalogue of n live courses by one teacher, for the home grid checks */
+const MANY = +(process.env.MANYCOURSES || 0);
+const manyCat = n => {
+  const tid = '11111111-1111-4111-8111-111111111111';
+  return {
+    courses: Array.from({ length: n }, (_, i) => ({
+      id: 'mc' + (i + 1), teacher: tid, state: 'live', subject: 'math', program: 'c9-10', kind: 'regular',
+      medium: 'em', formats: ['group'], base: 3000, months: 3, cpw: 2, weeks: 12, start: '2027-01-10',
+      seats: 7, days: ['sat'], time: { bn: '৭টা', en: '7:00 PM' },
+      title: { bn: 'কোর্স ' + (i + 1), en: 'Course ' + (i + 1) }, short: { bn: 'বিবরণ', en: 'About' },
+      rating: 5, reviews: 2, enrolled: 3, featured: false, thumb: '', topics: [],
+      plans: { group: [{ key: 'full', m: 0, actual: 3000, disc: 2700 }] } })),
+    teachers: [{ id: tid, n: { bn: 'করিম', en: 'Karim' }, inst: { bn: 'ঢাবি', en: 'BUET' }, inst2: { bn: '', en: '' },
+      dept: { bn: 'সিএসই', en: 'CSE' }, yr: { bn: '', en: '' }, subs: ['math'], exp: 3,
+      bio: { bn: 'বিবরণ', en: 'bio' }, rating: 5, reviews: 2, students: 10, badges: [], feat: {}, certs: [], co: [], web: {} }],
+  };
+};
+
 const API = {
   '/api/config': { ok: false },
   '/api/public': { ok: true, site: [], holidays: (() => { const t = new Date(Date.now() + 6 * 3600000); const d = n => { const x = new Date(t); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }; const m = t.toISOString().slice(0, 8); return [{ id: 'h1', name: 'Victory Day', date: m + '16' }, { id: 'h2', name: 'ঈদুল ফিতর', date: m + '17' }]; })() },
   '/api/catalog?coupon': { ok: true, valid: true, code: 'SAVE10', type: 'pct', v: 10, bn: '১০% ছাড়', en: '10% off' },
-  '/api/catalog': { ok: true, courses: process.env.CAT ? JSON.parse(process.env.CAT).courses : [], teachers: process.env.CAT ? JSON.parse(process.env.CAT).teachers : [], bundles: [], programs: [], ctypes: [], subjects: [], coupons: [], mine: { courses: [], teachers: [] } },
+  '/api/catalog': { ok: true, courses: MANY ? manyCat(MANY).courses : (process.env.CAT ? JSON.parse(process.env.CAT).courses : []), teachers: MANY ? manyCat(MANY).teachers : (process.env.CAT ? JSON.parse(process.env.CAT).teachers : []), bundles: [], programs: [], ctypes: [], subjects: [], coupons: [], mine: { courses: [], teachers: [] } },
   '/api/me': { ok: true, id: UID, email: 'stu@example.com', role, level: null, name: 'Test User', phone: PHONE, joined: '2026-11-30T00:00:00Z', photo: '', guardianName: '', guardianPhone: '', teacherPending: mode === 'pending', teacherStatus: mode === 'pending' ? 'pending' : null, bought: process.env.BOUGHT === '1' },
   '/api/me?inbox=tickets': { ok: true, tickets: [{ id: 'tk1', subject: 'Help', cat: 'Other', status: 'open', date: '2026-11-30', msgs: [{ from: 'u', text: 'hi', at: '2026-11-30 10:00' }] }] },
   '/api/me?inbox=refcode': { ok: true, refcode: 'CHT-ABCDE' }, '/api/me?inbox=wallet': { ok: true, wallet: +(process.env.WALLET || 0), earned: 0, spent: 0, paidout: 0 },
