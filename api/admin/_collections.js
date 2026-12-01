@@ -155,6 +155,13 @@ const C = {
   course_notices: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, cid: id, tid: id, title: str(200, 1), body: str(5000, 1), date, file: opt(obj({ name: str(120, 1), size: int(0, 5242880), path: str(200, 1) })) }) },
   /* a blocked day (government holiday etc.): one row per day. No class happens or can be scheduled on these dates. */
   holidays: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, name: str(160, 1), date }) },
+  /* An error a visitor's browser hit, reported by js/errors.js through /api/forms. Written by the server,
+     never by the admin panel: an admin only reads these and clears them. Nothing identifying is kept. */
+  js_errors: { read: DEV, write: DEV, canDelete: true, shape: obj({
+    id, msg: str(300), src: opt(str(200)), line: opt(int(0, 999999)), stack: opt(str(1200)),
+    page: opt(str(200)), hash: opt(str(60)), ua: opt(str(200)), role: opt(str(20)),
+    at: opt(str(30)), first: opt(str(30)), count: opt(int(0, 99999)),
+  }) },
   /* a two-way support ticket a teacher opens from their portal; admins (support) see it, reply and set status */
   support_tickets: { read: HELP, write: HELP, canDelete: false, shape: obj({ id, tid: id, by: opt(one(['t', 's'])), name: str(200), subject: str(200, 1), cat: str(40), status: one(['open', 'progress', 'closed']), date, msgs: arr(obj({ from: one(['u', 'a']), text: str(3000, 1), at: str(30) }), 1, 100) }) },
   /* a user's own referral code (id = the code). Every student and teacher gets one to share. */

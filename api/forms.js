@@ -4,6 +4,7 @@
    Needs SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (already set for payments) and supabase/forms.sql applied. */
 const SB = require('./_sb');
 const { identify } = require('./_auth');
+const TH = require('./_throttle');
 const BUCKET = 'form-files';
 const MAXB = 5 * 1048576;
 const PHONE = /^(?:\+?88)?01[3-9]\d{8}$/, EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -53,6 +54,38 @@ module.exports = async (req, res) => {
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
   if (!b || typeof b !== 'object') return bad(res, 400, 'BAD_BODY');
   const type = b.type, d = b.data && typeof b.data === 'object' ? b.data : {};
+
+  /* A page that breaks in a student's browser used to be invisible to us: they simply left. The site now
+     reports the error here. No login is needed (a broken home page is the case that matters most) and
+     nothing identifying is kept — no account id, no e-mail, and the address is stored without its query
+     string, which can carry a token. Identical errors are counted on one record instead of piling up. */
+  if (type === 'jserror') {
+    const t = TH.check(req, 'jserror', { per: 10, all: 300, every: 600000 });
+    if (t) return res.status(200).json({ ok: true, skipped: t });   /* never argue with a broken page */
+    const clip = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, n);
+    const msg = clip(d.msg, 300); if (msg.length < 3) return res.status(200).json({ ok: true });
+    const page = clip(String(d.url || '').split('?')[0], 200);
+    const rec = { msg, src: clip(d.src, 200), line: Math.max(0, Math.min(999999, parseInt(d.line, 10) || 0)),
+      stack: clip(d.stack, 1200), page, hash: clip(d.hash, 60), ua: clip(d.ua, 200),
+      role: ['visitor', 'student', 'teacher', 'admin'].includes(d.role) ? d.role : 'visitor',
+      at: new Date().toISOString() };
+    /* one record per distinct error, with a count — so a storm cannot fill the table */
+    let a1 = 2166136261; const kk = rec.msg + '|' + rec.src + '|' + rec.line + '|' + rec.hash;
+    for (let i = 0; i < kk.length; i++) a1 = Math.imul(a1 ^ kk.charCodeAt(i), 16777619) >>> 0;
+    const id = 'e' + a1.toString(36);
+    try {
+      const have = await SB.rest('admin_records?collection=eq.js_errors&id=eq.' + enc(id) + '&select=id,data,version&limit=1');
+      if (Array.isArray(have) && have[0]) {
+        const old = have[0].data || {};
+        await SB.patchRows('admin_records?collection=eq.js_errors&id=eq.' + enc(id),
+          { data: Object.assign({}, old, rec, { id, first: old.first || rec.at, count: Math.min(99999, (+old.count || 1) + 1) }) });
+      } else {
+        await SB.insertRow('admin_records', { collection: 'js_errors', id, data: Object.assign({ id, first: rec.at, count: 1 }, rec) });
+      }
+    } catch (e) { /* losing one report must never break the page that sent it */ }
+    return res.status(200).json({ ok: true });
+  }
+
   if (!FILE_RULES[type]) return bad(res, 400, 'BAD_TYPE');
   if (d.website) return res.status(200).json({ ok: true, ref: 'CHT-X-00000', uploads: [] }); /* honeypot: bots fill the hidden field; pretend success, save nothing */
 

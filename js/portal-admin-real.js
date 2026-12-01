@@ -270,6 +270,26 @@
       `<h4 class="sub">${T('রিমার্ক লগ', 'Remark log')}</h4>${remarks}`);
   };
 
+  /* ================= site errors: what broke in a visitor's browser ================= */
+  page('errors', () => {
+    const rows = (DB.jsErrors || []).slice().sort((x, y) => (+y.count || 1) - (+x.count || 1) || String(y.at).localeCompare(String(x.at)));
+    const WHO = { visitor: T('ভিজিটর', 'Visitor'), student: T('স্টুডেন্ট', 'Student'), teacher: T('টিচার', 'Teacher'), admin: T('অ্যাডমিন', 'Admin') };
+    const where = e => [e.page, e.hash].filter(Boolean).join(' ') || '—';
+    const src = e => (e.src ? String(e.src).split('/').pop() + (e.line ? ':' + n(e.line) : '') : '—');
+    const body = rows.length ? UI.tbl(
+      [T('কতবার', 'Times'), T('এরর', 'Error'), T('কোন পেজে', 'Where'), T('কোন ফাইলে', 'File'), T('কে দেখেছে', 'Seen by'), T('প্রথম', 'First'), T('শেষ', 'Last'), ''],
+      rows.map(e => [n(+e.count || 1), `<b class="nm">${esc(String(e.msg || '').slice(0, 140))}</b>${e.stack ? small(String(e.stack).split('\n')[0].slice(0, 120)) : ''}`,
+        esc(where(e)), esc(src(e)), esc(WHO[e.role] || e.role || '—'), date(String(e.first || '').slice(0, 10)), date(String(e.at || '').slice(0, 10)),
+        may('js_errors') ? btn('jserrdel', T('মুছুন', 'Clear'), `data-id="${esc(e.id)}"`) : ''])) : UI.empty(T('এখনো কোনো এরর আসেনি — এটাই ভালো খবর।', 'No errors have come in — which is the good news.'));
+    return UI.card(T('সাইটের এরর', 'Site errors'), `<p class="soft">${T('কোনো ভিজিটরের ব্রাউজারে পেজ ভেঙে গেলে তা এখানে জমা হয়। একই এরর বারবার হলে একটি সারিতেই গণনা হয়। স্টুডেন্টের নাম, ইমেইল বা অ্যাকাউন্ট কিছুই রাখা হয় না।', 'When a page breaks in a visitor’s browser it is collected here. The same error is counted on one row. No name, e-mail or account is kept.')}</p>` + body);
+  });
+  A.jserrdel = writer('js_errors', a => {
+    const e = (DB.jsErrors || []).find(x => x.id === a.dataset.id); if (!e) return;
+    PX.confirm('del', String(e.msg || '').slice(0, 120), () => {
+      const i = DB.jsErrors.indexOf(e); if (i >= 0) DB.jsErrors.splice(i, 1); done(T('মুছে ফেলা হয়েছে', 'Cleared'));
+    });
+  });
+
   /* ================= subscriptions: made from successful payments ================= */
   /* months between payments for an order's plan; 0 = paid once */
   const months = o => { if (o.plan === 'month') return 1; const c = course(o.cid), opts = c && c.plans && c.plans[o.fmt], p = opts && opts.find(x => x.key === o.plan); return p ? p.m : o.kind === 'sub' ? 1 : 0; };

@@ -15,6 +15,7 @@ const SUITES = [
   ['subpay.js', "the student's instalment notice, the locked class, and the payment screen"],
   ['timeout.js', 'no call to Supabase, the gateway or Zoom may hang without a deadline'],
   ['throttle.js', 'guessing coupon codes is rationed, without blocking a real person'],
+  ['errors.js', 'a broken page reports itself, carrying nothing identifying'],
 ];
 
 /* 2) every page of every portal, opened in a real DOM, must draw without a single error */

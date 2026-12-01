@@ -16,9 +16,9 @@
   /* batch 4 lists (the built-in sample entries are removed for a real admin, so these start empty) */
   const emptyLists = () => {
     ['payouts', 'tickets', 'inst', 'resched', 'tgroups', 'manualPays', 'subOrders', 'payoutReqs', 'holidays', 'stickets'].forEach(k => { if (DB[k]) DB[k].length = 0; else DB[k] = []; });
-    DB.subFlags = {}; DB.stuNotes = {}; DB.tflags = {}; DB.tpayAcc = {};
+    DB.subFlags = {}; DB.stuNotes = {}; DB.tflags = {}; DB.tpayAcc = {}; DB.jsErrors = [];
   };
-  DB.manualPays = []; DB.subOrders = []; DB.subFlags = {}; DB.stuNotes = {}; DB.tflags = {};
+  DB.manualPays = []; DB.subOrders = []; DB.subFlags = {}; DB.stuNotes = {}; DB.tflags = {}; DB.jsErrors = [];
   /* text typed by the public may contain "<": swap the look-alike in, so saving a record that quotes it is not refused */
   const plain = (v, max) => String(v == null ? '' : v).replace(/<(?=[a-zA-Z/!?])/g, '‹').slice(0, max);
   const day = iso => { const t = Date.parse(iso); return isFinite(t) ? new Date(t + 6 * 3600000).toISOString().slice(0, 10) : ''; };   /* Dhaka date */
@@ -121,6 +121,7 @@
     teacher_payouts: { list: () => values(DB.tpayAcc), put: rows => { DB.tpayAcc = byKey(rows); } },
     payout_requests: { list: () => DB.payoutReqs, put: rows => fill(DB.payoutReqs, newestFirst(rows)), canDelete: true },
     holidays: { list: () => DB.holidays, put: rows => fill(DB.holidays, copies(rows)), canDelete: true },
+    js_errors: { list: () => DB.jsErrors, put: rows => fill(DB.jsErrors, newestFirst(rows)), canDelete: true },
     support_tickets: { list: () => DB.stickets, put: rows => fill(DB.stickets, newestFirst(rows)) },
     student_notes: { list: () => values(DB.stuNotes), put: rows => { DB.stuNotes = byKey(rows); } },
     /* src: read-only rows from elsewhere that the page shows next to what is saved */
@@ -159,7 +160,7 @@
     programs: { r: ACADEMIC, w: ACADEMIC }, course_types: { r: ACADEMIC, w: ACADEMIC }, subjects: { r: ACADEMIC, w: ACADEMIC }, courses: { r: CONTENT_R, w: ACADEMIC }, course_requests: { r: ACADEMIC, w: ACADEMIC }, bundles: { r: ACADEMIC, w: ACADEMIC },
     announcements: { r: CONTENT_R, w: DEV }, featured: { r: CONTENT_R, w: DEV }, reviews: { r: ACADEMIC, w: ACADEMIC }, blog_posts: { r: CONTENT_R, w: DEV }, site: { r: DEV, w: DEV },
     policies: { r: DEV, w: DEV }, badges: { r: DEV, w: DEV }, coupons: { r: PRICE_R, w: SUPER }, referral: { r: PRICE_R, w: SUPER }, settings: { r: DEV, w: DEV }, gateway: { r: DEV, w: DEV }, staff: { r: SUPER, w: SUPER }, history: { r: DEV, w: [] },
-    payouts: { r: MONEY, w: MONEY }, manual_payments: { r: MONEY, w: MONEY }, sub_flags: { r: MONEY, w: MONEY }, reschedules: { r: ACADEMIC, w: ACADEMIC }, tickets: { r: HELP, w: ACADEMIC },
+    payouts: { r: MONEY, w: MONEY }, manual_payments: { r: MONEY, w: MONEY }, sub_flags: { r: MONEY, w: MONEY }, js_errors: { r: DEV, w: DEV }, reschedules: { r: ACADEMIC, w: ACADEMIC }, tickets: { r: HELP, w: ACADEMIC },
     institutions: { r: ACADEMIC, w: ACADEMIC }, student_notes: { r: HELP, w: SUPER }, teacher_groups: { r: ACADEMIC, w: ACADEMIC }, teacher_flags: { r: ACADEMIC, w: ACADEMIC },
     teacher_payouts: { r: MONEY, w: MONEY }, payout_requests: { r: MONEY, w: MONEY }, holidays: { r: ACADEMIC, w: ACADEMIC }, support_tickets: { r: HELP, w: HELP },
   };
@@ -175,6 +176,7 @@
     policies: { who: DEV, cols: ['policies'] }, staff: { who: SUPER, cols: ['staff'] },
     pricing: { who: PRICE_R, cols: ['courses', 'bundles', 'coupons'], teachers: true }, referral: { who: PRICE_R, cols: ['referral'] },
     teachers: { who: ACADEMIC, cols: ['courses', 'settings', 'teacher_groups', 'teacher_flags'], teachers: true },
+    errors: { who: DEV, cols: ['js_errors'] },
     students: { who: HELP, cols: ['student_notes'] }, payments: { who: MONEY, cols: ['courses', 'manual_payments'] },
     payouts: { who: MONEY, cols: ['payouts', 'teacher_payouts', 'payout_requests', 'teacher_flags'], teachers: true }, subs: { who: MONEY, cols: ['sub_flags'] },
     schedule: { who: ACADEMIC, cols: ['courses', 'reschedules'], teachers: true }, support: { who: HELP, cols: ['tickets', 'support_tickets'] },

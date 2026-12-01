@@ -28,6 +28,7 @@
     ['support', 'সাপোর্ট', 'Support', 'phone', 'support'],
     ['policies', 'পলিসি ম্যানেজার', 'Policies', 'shield', 'policies'],
     ['staff', 'কর্মী ও অ্যাক্সেস', 'Staff & access', 'users', 'staff'],
+    ['errors', 'সাইটের এরর', 'Site errors', 'shield', 'settings'],
     ['export', 'ডাটা ডাউনলোড', 'Data export', 'download', null],
     ['settings', 'সেটিংস', 'Settings', 'menu', 'settings'],
     ['website', 'ওয়েবসাইট সেটিংস', 'Website settings', 'globe', 'settings'],
@@ -226,6 +227,11 @@
     DB.payouts.unshift({ id: 'po' + (DB.payouts.length + 1), tid, amount: amt, charge, method: poName(d.method), ref: d.ref.trim(), mode: 'manual', date: d.date, note: (d.note || '').trim() });
     PX.closeModal(); PX.toast(T('ম্যানুয়াল পেআউট রেকর্ড হয়েছে', 'Manual payout recorded')); PX.refresh();
   };
+
+  /* ---------- সাইটের এরর ---------- */
+  def.errors = ['settings', () => UI.card(T('সাইটের এরর', 'Site errors'),
+    UI.empty(T('কোনো ভিজিটরের ব্রাউজারে পেজ ভেঙে গেলে তা এখানে জমা হয়। লাইভ সাইটে আসল তালিকা দেখা যাবে।',
+      'When a page breaks in a visitor’s browser it is collected here. The real list appears on the live site.')))];
 
   /* ---------- সাবস্ক্রিপশন ---------- */
   def.subs = ['subs', () => {
