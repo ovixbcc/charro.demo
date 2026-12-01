@@ -2,7 +2,7 @@
    এটি ডেমো: সব তথ্য ব্রাউজারের মেমরিতে থাকে, রিফ্রেশ করলে প্রথম অবস্থায় ফিরে যায়। */
 (function () {
   'use strict';
-  const PX = window.PX = { ACT: {}, FORMS: {}, CHG: {}, sec: { s: {}, t: {}, a: {}, i: {} }, nav: {}, S: { tab: {}, level: 'super', side: false, cal: { y: 2026, mo: 10 } } };
+  const PX = window.PX = { ACT: {}, FORMS: {}, CHG: {}, sec: { s: {}, t: {}, a: {}, i: {} }, nav: {}, S: { tab: {}, find: {}, level: 'super', side: false, cal: { y: 2026, mo: 10 } } };
   const T = (bn, en) => (CH.lang() === 'bn' ? bn : en);
   const n = x => CH.num(x), mny = x => CH.money(x), esc = x => CH.esc(x), fd = d => CH.fdate(d), ic = (a, b) => CH.ic(a, b);
   const H = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
@@ -136,6 +136,21 @@
   UI.chip = (txt, kind = '') => `<span class="pchip ${kind}">${txt}</span>`;
   UI.empty = m => `<p class="pempty">${m}</p>`;
   UI.tbl = (heads, rows) => { const ac = heads.length > 1 && heads[heads.length - 1] === '' ? heads.length - 1 : -1; return `<div class="tbl-w"><table class="ptbl"><thead><tr>${heads.map((h, k) => `<th${k === ac ? ' class="act"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.map(r => `<tr>${r.map((c, k) => `<td${k === ac ? ' class="act"' : ''}>${c}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${heads.length}">${UI.empty(T('কিছু নেই', 'Nothing here'))}</td></tr>`}</tbody></table></div>`; };
+  /* the bar above a table: a search box, a date range, and how many rows a page.
+     It only draws; who refetches and who filters in place is up to the page that uses it. */
+  UI.SIZES = [10, 50, 100, 500, 1000, 2000];
+  UI.findOf = k => { const f = PX.S.find[k] || (PX.S.find[k] = { q: '', from: '', to: '', size: 10, page: 1 }); return f; };
+  UI.filterBar = o => {
+    const f = o.f || {}, act = o.act || 'cfind';
+    const dates = o.dates === false ? '' : `<label class="fb-d"><span>${T('তারিখ থেকে', 'From')}</span><input type="date" name="from" value="${esc(f.from || '')}" max="${esc(o.max || '')}"></label><label class="fb-d"><span>${T('পর্যন্ত', 'To')}</span><input type="date" name="to" value="${esc(f.to || '')}" max="${esc(o.max || '')}"></label>`;
+    const sizes = `<label class="fb-n"><span>${T('প্রতি পাতায়', 'Rows')}</span><select name="size">${UI.SIZES.map(x => `<option value="${x}"${+f.size === x ? ' selected' : ''}>${n(x)}</option>`).join('')}</select></label>`;
+    const dirty = !!(f.q || f.from || f.to);
+    return `<form class="adm-bar fbar" data-ad="${act}" data-k="${esc(o.k)}" role="search">
+      <input type="search" name="q" value="${esc(f.q || '')}" placeholder="${esc(o.ph || T('খুঁজুন', 'Search'))}" maxlength="80" aria-label="${esc(o.ph || T('খুঁজুন', 'Search'))}">
+      ${dates}${sizes}<button class="btn btn-p btn-sm" type="submit">${T('খুঁজুন', 'Search')}</button>
+      ${dirty ? `<button class="btn btn-o btn-sm" type="button" data-ad="${act}clr" data-k="${esc(o.k)}">${T('মুছুন', 'Clear')}</button>` : ''}
+      ${o.count != null ? `<span class="adm-count">${esc(o.countLabel || T('মোট', 'Total'))}: <b>${n(o.count)}</b></span>` : ''}</form>`;
+  };
   UI.tabs = (key, list, cur) => `<div class="ptabs" role="tablist">${list.map(x => `<button role="tab" aria-selected="${x[0] === cur}" data-pa="tab" data-k="${key}" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
   UI.btn = (txt, act, attrs = '', cls = 'btn-o btn-sm') => `<button class="btn ${cls}" data-pa="${act}" ${attrs}>${txt}</button>`;
   UI.fi = o => {

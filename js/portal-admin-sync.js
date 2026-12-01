@@ -245,7 +245,7 @@
 
   /* real teachers first, then a placeholder for any course whose teacher is not in that list */
   const teacherList = () => {
-    fill(TEACHERS, (S.tch || []).slice().reverse().map((t, i) => teacher(t.id, t.name || t.email, 1001 + i, t)));
+    fill(TEACHERS, (S.tch || []).slice().reverse().map((t, i) => teacher(t.id, t.name || t.email, t.sid || 1001 + i, t)));
     COURSES.concat(DB.offList || []).map(c => c.teacher).concat((DB.newCourses || []).map(c => c.tid)).forEach(id => { if (id && !TEACHERS.some(t => t.id === id)) TEACHERS.push(teacher(id, T('(টিচার পাওয়া যায়নি)', '(teacher not found)'), 0)); });
   };
   const load = async sec => {

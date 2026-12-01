@@ -29,13 +29,32 @@
   const PGSZ = 5, PGSZ2 = 10;
   const pgNum = (key, pages) => { const v = parseInt(PX.S.tab[key], 10); return Math.min(Math.max(1, pages), isFinite(v) && v > 0 ? v : 1); };
   const pgWin = (cur, pages) => { const a = []; if (pages <= 9) { for (let i = 1; i <= pages; i++) a.push(i); return a; } let e = Math.min(pages, Math.max(1, cur - 3) + 6), st = Math.max(1, e - 6); if (st > 1) a.push(1, 0); for (let i = st; i <= e; i++) a.push(i); if (e < pages) a.push(0, pages); return a; };
-  const pager = (key, cur, pages, total) => {
+  /* mode 'find' pages a table filtered in the browser (PX.S.find), anything else pages one kept in PX.S.tab */
+  const pager = (key, cur, pages, total, mode) => {
     const count = `<span class="pgr-c">${pages > 1 ? T(`মোট ${n(total)}টির মধ্যে পাতা ${n(cur)}/${n(pages)}`, `Page ${cur} of ${pages} · ${total} rows`) : T(`মোট ${n(total)}টি`, `${total} in total`)}</span>`;
     if (pages <= 1) return total ? `<div class="pgr">${count}</div>` : '';
-    const b = p => p === 0 ? '<span class="pgr-g">…</span>' : `<button type="button" role="tab" class="pgr-b" aria-selected="${p === cur}" aria-label="${T('পাতা ', 'Page ')}${n(p)}" data-pa="tab" data-k="${key}" data-v="${p}">${n(p)}</button>`;
-    const arrow = (to, lab, sym) => `<button type="button" class="pgr-b" aria-label="${lab}" data-pa="tab" data-k="${key}" data-v="${to}">${sym}</button>`;
+    const at = p => (mode === 'find' ? `data-ad="cpage" data-k="${key}" data-p="${p}"` : `data-pa="tab" data-k="${key}" data-v="${p}"`);
+    const b = p => p === 0 ? '<span class="pgr-g">…</span>' : `<button type="button" role="tab" class="pgr-b" aria-selected="${p === cur}" aria-label="${T('পাতা ', 'Page ')}${n(p)}" ${at(p)}>${n(p)}</button>`;
+    const arrow = (to, lab, sym) => `<button type="button" class="pgr-b" aria-label="${lab}" ${at(to)}>${sym}</button>`;
     return `<div class="pgr" role="tablist">${cur > 1 ? arrow(cur - 1, T('আগের পাতা', 'Previous page'), '‹') : ''}${pgWin(cur, pages).map(b).join('')}${cur < pages ? arrow(cur + 1, T('পরের পাতা', 'Next page'), '›') : ''}${count}</div>`;
   };
+  /* one list, filtered by what was typed in its own bar and cut to the page being looked at */
+  const findRows = (k, list, keyOf, dateOf) => {
+    const f = UI.findOf(k), q = String(f.q || '').trim().toLowerCase();
+    const all = list.filter(x => {
+      if (q && !String(keyOf(x) || '').toLowerCase().includes(q)) return false;
+      const d = dateOf ? String(dateOf(x) || '').slice(0, 10) : '';
+      if (f.from && (!d || d < f.from)) return false;
+      if (f.to && (!d || d > f.to)) return false;
+      return true;
+    });
+    const size = UI.SIZES.includes(+f.size) ? +f.size : 10;
+    const pages = Math.max(1, Math.ceil(all.length / size));
+    const page = Math.min(Math.max(1, +f.page || 1), pages);
+    return { all, rows: all.slice((page - 1) * size, page * size), page, pages, size, total: all.length, q: f.q, f };
+  };
+  const findBar = (k, ph, count, dates) => UI.filterBar({ k, ph, f: UI.findOf(k), count, dates: dates !== false, max: today(), countLabel: T('মিলেছে', 'Found') });
+  const findPager = (k, r) => pager(k, r.page, r.pages, r.total, 'find');
   const submit = text => `<div class="fld"><small class="err" role="alert"></small><button class="btn btn-p">${text}</button></div>`;
   const bad = (f, msg) => { const e = f.querySelector('.err'); if (e) e.textContent = msg; };
   /* replace a page only for a real admin */
@@ -192,10 +211,14 @@
   const mpChip = p => (p.status === 'voided' ? voidChip(p.voidReason) : p.status === 'confirmed' ? UI.chip(T('নিশ্চিত', 'Confirmed'), 'ok') : UI.chip(T('অপেক্ষমাণ', 'Pending'), 'warn'));
   const manualCard = () => {
     const l = DB.manualPays, ok = l.filter(p => p.status === 'confirmed');
-    const rows = l.map(p => [date(p.date), `<b class="nm">${esc(p.name)}</b>${small(p.contact)}`, esc(p.course), mny(p.amount) + (p.discount ? small(T('ছাড় ', 'Discount ') + mny(p.discount)) : ''), esc(method(p.method)) + small(p.ref) + small(p.note), mpChip(p),
+    /* searched on the student's name, contact (phone or e-mail), course and reference, within a date range */
+    const r = findRows('manual', l, p => [p.name, p.contact, p.course, p.ref, p.note].filter(Boolean).join(' '), p => p.date);
+    const rows = r.rows.map(p => [date(p.date), `<b class="nm">${esc(p.name)}</b>${small(p.contact)}`, esc(p.course), mny(p.amount) + (p.discount ? small(T('ছাড় ', 'Discount ') + mny(p.discount)) : ''), esc(method(p.method)) + small(p.ref) + small(p.note), mpChip(p),
       may('manual_payments') && p.status !== 'voided' ? (p.status === 'pending' ? btn('rmpok', T('নিশ্চিত করুন', 'Confirm'), `data-id="${esc(p.id)}"`, 'btn-p') + ' ' : '') + btn('rmpvoid', T('বাতিল', 'Cancel'), `data-id="${esc(p.id)}"`) : '']);
     return UI.card(T('ম্যানুয়াল পেমেন্ট (গেটওয়ের বাইরে)', 'Manual payments (outside the gateway)'), `<div class="bar-t"><span class="soft">${T('নিশ্চিত মোট', 'Confirmed total')}: <b>${mny(ok.reduce((a, p) => a + p.amount, 0))}</b></span><span class="bar-b">${may('manual_payments') ? btn('rmpform', ic('plus') + ' ' + T('নতুন এন্ট্রি', 'New entry'), '', 'btn-p') : ''} ${PX.exportBtns('a', 'manual')}</span></div>` +
-      table([T('তারিখ', 'Date'), T('স্টুডেন্ট', 'Student'), T('কোর্স / পণ্য', 'Course / item'), T('পরিমাণ', 'Amount'), T('মাধ্যম ও রেফারেন্স', 'Method and reference'), T('অবস্থা', 'Status'), ''], rows, T('এখনো কোনো ম্যানুয়াল এন্ট্রি নেই', 'No manual entry yet')));
+      findBar('manual', T('স্টুডেন্টের নাম, ফোন, ইমেইল বা রেফারেন্স', 'Student name, phone, e-mail or reference'), r.total) +
+      table([T('তারিখ', 'Date'), T('স্টুডেন্ট', 'Student'), T('কোর্স / পণ্য', 'Course / item'), T('পরিমাণ', 'Amount'), T('মাধ্যম ও রেফারেন্স', 'Method and reference'), T('অবস্থা', 'Status'), ''], rows,
+        r.q || r.f.from || r.f.to ? T('এই খোঁজে কিছু মেলেনি', 'Nothing matches that search') : T('এখনো কোনো ম্যানুয়াল এন্ট্রি নেই', 'No manual entry yet')) + findPager('manual', r));
   };
   A.rmpform = writer('manual_payments', () => PX.modal(T('ম্যানুয়াল পেমেন্ট এন্ট্রি', 'Manual payment entry'), `<form data-pf="rmp" class="fgrid">
     ${UI.fi({ name: 'name', label: T('স্টুডেন্টের নাম', 'Student name'), req: 1, half: 1 })}
@@ -267,13 +290,18 @@
   page('teachers', orig => {
     const tab = PX.S.tab.tg || 'list';
     if (tab === 'groups') return orig();
-    const rows = realTeachers().map(t => {
+    /* searched on the teacher id, name or e-mail, within the dates they joined */
+    const r = findRows('tch', realTeachers(), t => [t.pid, L(t.n), t.n && t.n.en, t.email].filter(Boolean).join(' '), t => day(t.joined));
+    const rows = r.rows.map(t => {
       const x = DB.tflags[t.id] || {}, g = groupOf(t.id), custom = typeof x.share === 'number';
       return [PX.idc(t.pid), `<b class="nm">${esc(L(t.n))}</b>`, esc(t.email || '—'), t.joined ? date(day(t.joined)) : '—', custom ? UI.chip(T('কাস্টম ', 'Custom ') + n(x.share) + '%', 'warn') : g ? UI.chip(esc(g.name), 'info') : `<small class="soft">${T('ডিফল্ট', 'Default')}</small>`,
         n(COURSES.filter(c => c.teacher === t.id).length), (x.banned ? UI.chip(T('ব্যান চিহ্ন', 'Ban mark'), 'bad') : UI.chip(T('সক্রিয়', 'Active'), 'ok')) + small(x.note), btn('tchview', T('ভিউ', 'View'), `data-id="${esc(t.id)}"`)];
     });
     return roCard('teacher_flags') + UI.tabs('tg', [['list', T('সব টিচার', 'All teachers')], ['groups', T('গ্রুপ ও পেমেন্ট টার্ম', 'Groups & payment terms')]], tab) +
-      UI.card(T('অনুমোদিত টিচার', 'Approved teachers') + ` (${n(rows.length)})`, PX.exportTop('a', 'teachers') + table([T('আইডি', 'ID'), T('নাম', 'Name'), T('ইমেইল', 'Email'), T('যোগ দিয়েছেন', 'Joined'), T('পেমেন্ট টার্ম', 'Payment term'), T('কোর্স', 'Courses'), T('অবস্থা', 'Status'), ''], rows, T('এখনো কোনো অনুমোদিত টিচার নেই। "টিচার আবেদন" পেজে অনুমোদন করলে এখানে আসবে।', 'No approved teacher yet. Approve one on the "Teacher applications" page.')));
+      UI.card(T('অনুমোদিত টিচার', 'Approved teachers'), PX.exportTop('a', 'teachers') +
+        findBar('tch', T('টিচার আইডি, নাম বা ইমেইল', 'Teacher id, name or e-mail'), r.total) +
+        table([T('আইডি', 'ID'), T('নাম', 'Name'), T('ইমেইল', 'Email'), T('যোগ দিয়েছেন', 'Joined'), T('পেমেন্ট টার্ম', 'Payment term'), T('কোর্স', 'Courses'), T('অবস্থা', 'Status'), ''], rows,
+          r.q || r.f.from || r.f.to ? T('এই খোঁজে কোনো টিচার মেলেনি', 'No teacher matches that search') : T('এখনো কোনো অনুমোদিত টিচার নেই। "টিচার আবেদন" পেজে অনুমোদন করলে এখানে আসবে।', 'No approved teacher yet. Approve one on the "Teacher applications" page.')) + findPager('tch', r));
   });
   A.rtfform = writer('teacher_flags', a => {
     const t = teach(a.dataset.id); if (!t) return; const x = DB.tflags[t.id] || {};
@@ -363,13 +391,19 @@
     const closedNow = subsList.filter(x => { const f = DB.subFlags[x.id] || {}; const waived = Math.max(0, +f.waived || 0); const nextReal = waived && x.last ? addMonths(x.next, waived * x.m) : x.next; return f.blocked || (nextReal && nextReal <= today() && !(f.graceTo && f.graceTo >= today())); }).length;
     const tabs = UI.tabs('spf', [['all', T('সব প্যাকেজ', 'All packages') + ' (' + n(orders.length) + ')']].concat(ms.map(m => ['m' + m, planLab(m) + ' (' + n(orders.filter(o => months(o) === m).length) + ')'])), cur);
 
-    const payRows = orders.filter(mine).slice(0, 200).map(o => [date(day(o.at)), `<b class="nm">${esc(o.name || '—')}</b>${small([o.phone, o.email].filter(Boolean).join(' · '))}`,
-      esc(o.product || o.cid || '—'), planLab(months(o)), fmtLab(o.fmt), mny(o.amount), PX.idc(String(o.orderId || '—')), o.sandbox ? UI.chip(T('পরীক্ষা', 'Test'), 'warn') : UI.chip(T('লাইভ', 'Live'), 'ok')]);
+    /* searched on the payer's name, phone, e-mail, account id, order id or transaction id, within a date range */
+    const pk = o => [o.name, o.phone, o.email, o.uid, o.orderId, o.txn, o.product, o.cid].filter(Boolean).join(' ');
+    const pr = findRows('subpay', orders.filter(mine), pk, o => day(o.at));
+    const payRows = pr.rows.map(o => [date(day(o.at)), `<b class="nm">${esc(o.name || '—')}</b>${small([o.phone, o.email].filter(Boolean).join(' · '))}`,
+      esc(o.product || o.cid || '—'), planLab(months(o)), fmtLab(o.fmt), mny(o.amount), PX.idc(String(o.orderId || '—')) + small(o.txn), o.sandbox ? UI.chip(T('পরীক্ষা', 'Test'), 'warn') : UI.chip(T('লাইভ', 'Live'), 'ok')]);
     const payCard = UI.card(T('প্যাকেজ অনুযায়ী পেমেন্ট', 'Payments by package'), tabs +
-      table([T('তারিখ', 'Date'), T('স্টুডেন্ট', 'Student'), T('কোর্স', 'Course'), T('প্যাকেজ', 'Package'), T('ফরম্যাট', 'Format'), T('পরিমাণ', 'Amount'), T('অর্ডার আইডি', 'Order ID'), T('ধরন', 'Mode')], payRows, T('এই প্যাকেজে এখনো কোনো পেমেন্ট নেই', 'No payment in this package yet')) +
-      `<p class="soft">${T('শুধু সফল (পেইড) পেমেন্ট দেখানো হয়, নতুনগুলো আগে — সর্বোচ্চ ২০০টি।', 'Only successful (paid) payments are listed, newest first — up to 200.')}</p>`);
+      findBar('subpay', T('স্টুডেন্ট আইডি, ফোন, ইমেইল, অর্ডার বা ট্রানজেকশন আইডি', 'Student id, phone, e-mail, order or transaction id'), pr.total) +
+      table([T('তারিখ', 'Date'), T('স্টুডেন্ট', 'Student'), T('কোর্স', 'Course'), T('প্যাকেজ', 'Package'), T('ফরম্যাট', 'Format'), T('পরিমাণ', 'Amount'), T('অর্ডার / ট্রানজেকশন', 'Order / transaction'), T('ধরন', 'Mode')], payRows,
+        pr.q || pr.f.from || pr.f.to ? T('এই খোঁজে কিছু মেলেনি', 'Nothing matches that search') : T('এই প্যাকেজে এখনো কোনো পেমেন্ট নেই', 'No payment in this package yet')) + findPager('subpay', pr));
 
-    const rows = subsList.filter(x => sel === null || x.m === sel).map(x => {
+    const sk = x => [x.name, x.phone, x.email, x.uid, x.course, x.cid].filter(Boolean).join(' ');
+    const sr = findRows('subs', subsList.filter(x => sel === null || x.m === sel), sk, x => x.last);
+    const rows = sr.rows.map(x => {
       const f = DB.subFlags[x.id] || {};
       /* an instalment forgiven by an admin counts as paid, so the real next due date moves with it */
       const waived = Math.max(0, +f.waived || 0);
@@ -385,7 +419,9 @@
         small(f.note) + (may('sub_flags') ? btn('rsfform', T('সিদ্ধান্ত নিন', 'Decide'), `data-id="${esc(x.id)}"`) : '')];
     });
     const subCard = sel === 0 ? '' : UI.card(T('সাবস্ক্রিপশন ও ক্লাসের অবস্থা', 'Subscriptions & class status'),
-      table([T('স্টুডেন্ট', 'Student'), T('কোর্স', 'Course'), T('প্যাকেজ', 'Package'), T('পেমেন্ট', 'Payments'), T('শেষ পেমেন্ট', 'Last payment'), T('পরের ডিউ (আনুমানিক)', 'Next due (estimate)'), T('ধরন', 'Mode'), T('নোট', 'Note')], rows, T('এই প্যাকেজে এখনো কোনো কিস্তির পেমেন্ট নেই', 'No instalment payment in this package yet')));
+      findBar('subs', T('স্টুডেন্ট আইডি, নাম, ফোন, ইমেইল বা কোর্স', 'Student id, name, phone, e-mail or course'), sr.total) +
+      table([T('স্টুডেন্ট', 'Student'), T('কোর্স', 'Course'), T('প্যাকেজ', 'Package'), T('পেমেন্ট', 'Payments'), T('শেষ পেমেন্ট', 'Last payment'), T('পরের ডিউ (আনুমানিক)', 'Next due (estimate)'), T('ধরন', 'Mode'), T('নোট', 'Note')], rows,
+        sr.q || sr.f.from || sr.f.to ? T('এই খোঁজে কিছু মেলেনি', 'Nothing matches that search') : T('এই প্যাকেজে এখনো কোনো কিস্তির পেমেন্ট নেই', 'No instalment payment in this package yet')) + findPager('subs', sr));
 
     return roCard('sub_flags') +
       `<div class="kpis">${UI.kpi(T('প্যাকেজ', 'Packages'), n(ms.length))}${UI.kpi(T('সফল পেমেন্ট', 'Paid payments'), n(orders.length))}${UI.kpi(T('চলমান সাবস্ক্রিপশন', 'Active subscriptions'), n(subsList.length))}${UI.kpi(T('ক্লাস বন্ধ আছে', 'Classes closed'), n(closedNow), '', closedNow ? 'bad' : '')}</div>` +
@@ -628,6 +664,26 @@
   A.anretry = () => { AN.data = null; AN.err = ''; anLoad(); };
   F.ancustom = (f, d) => { if (d.from && d.to) { AN.key = 'custom'; AN.from = d.from; AN.to = d.to; AN.data = null; anLoad(); } else bad(f, T('দুটো তারিখ দিন', 'Pick both dates')); };
   window.addEventListener('chauth', () => { AN.data = null; AN.err = ''; });
+
+  /* the bars that filter a table in the browser: search, date range, rows a page, and its page numbers */
+  document.addEventListener('submit', e => {
+    const f = e.target.closest('form[data-ad=cfind]'); if (!f) return;
+    e.preventDefault(); e.stopPropagation();
+    const k = f.dataset.k, st = UI.findOf(k), el = f.elements;
+    const day = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '');
+    st.q = String((el.q && el.q.value) || '').trim().slice(0, 80);
+    st.from = day(el.from && el.from.value); st.to = day(el.to && el.to.value);
+    if (st.from && st.to && st.from > st.to) { const x = st.from; st.from = st.to; st.to = x; }
+    const sz = parseInt((el.size && el.size.value) || '', 10); st.size = UI.SIZES.includes(sz) ? sz : 10;
+    st.page = 1; PX.refresh();
+  }, true);
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-ad=cfindclr],[data-ad=cpage]'); if (!b) return;
+    const st = UI.findOf(b.dataset.k);
+    if (b.dataset.ad === 'cfindclr') { st.q = ''; st.from = ''; st.to = ''; st.page = 1; }
+    else { const p = parseInt(b.dataset.p, 10); if (!(p >= 1)) return; st.page = p; }
+    PX.refresh();
+  }, true);
 
   /* live teacher-wise filter on the Payout total table (by name or Teacher ID) */
   document.addEventListener('input', e => {

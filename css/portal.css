@@ -537,3 +537,12 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .pgr-g { padding: 0 .2rem; color: var(--mute); }
 .pgr-c { margin-left: auto; font-size: .82rem; color: var(--mute); }
 .po-q { max-width: 420px; margin: .6rem 0 .2rem; }
+
+/* টেবিলের উপরের সার্চ বার: খোঁজা, তারিখ, প্রতি পাতায় কতগুলো */
+.fbar { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .5rem; margin: .2rem 0 .7rem; }
+.fbar input[type="search"] { flex: 1 1 240px; min-width: 180px; padding: .45rem .7rem; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; }
+.fbar label { display: flex; flex-direction: column; gap: .15rem; flex: none; }
+.fbar label > span { font-size: .72rem; color: var(--mute); }
+.fbar input[type="date"], .fbar select { padding: .4rem .5rem; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; background: var(--bg); color: var(--ink); }
+.fbar .adm-count { margin-left: auto; align-self: center; font-size: .85rem; color: var(--mute); }
+@media (max-width: 560px) { .fbar input[type="search"] { flex: 1 1 100%; } .fbar .fb-d, .fbar .fb-n { flex: 1 1 30%; } .fbar .fb-d input, .fbar .fb-n select { width: 100%; } }
