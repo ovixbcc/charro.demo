@@ -273,10 +273,11 @@
         const link = y => `<a href="#a-${y.k}" ${y === cur ? 'aria-current="page"' : ''}>${CH.ic(y.i)}<span>${y.l}</span>${soon(y)}</a>`;
         if (!x.group) return link(x);
         /* open when the admin opened it, or when the page they are on lives inside it */
-        const open = x.items.some(has) || (PX.S.navOpen || {})[x.group] === true;
-        return `<div class="pt-grp ${open ? 'open' : ''}">
+        const inside = x.items.some(has);        /* one of its pages is the page we are on */
+        const open = inside || (PX.S.navOpen || {})[x.group] === true;
+        return `<div class="pt-grp ${open ? 'open' : ''} ${inside ? 'here' : ''}">
           <button type="button" class="pt-grp-h" data-pgrp="${x.group}" aria-expanded="${open ? 'true' : 'false'}">
-            ${CH.ic(x.i)}<span>${x.l}</span>${CH.ic('right')}
+            ${CH.ic(x.i)}<span>${x.l}</span><span class="ic-caret">${CH.ic('right')}</span>
           </button>
           <div class="pt-grp-i" ${open ? '' : 'hidden'}>${x.items.map(link).join('')}</div>
         </div>`;

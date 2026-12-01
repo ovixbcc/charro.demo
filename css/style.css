@@ -986,17 +986,3 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .ft-contact a:hover, .ft-contact a:focus-visible { text-decoration: underline; }
 @media (max-width: 640px) { .ft-contact ul { flex-direction: column; gap: 10px; } }
 
-/* ---------- a collapsible group in the portal sidebar ---------- */
-.pt-grp { display: block; }
-.pt-grp-h { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; border: 0;
-  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
-.pt-grp-h:hover, .pt-grp-h:focus-visible { background: rgba(255, 255, 255, .08); }
-.pt-grp-h > span { flex: 1; min-width: 0; }
-.pt-grp-h > svg:first-child { width: 18px; height: 18px; flex-shrink: 0; }
-.pt-grp-h > svg:last-child { width: 15px; height: 15px; flex-shrink: 0; opacity: .7; transition: transform .18s ease; }
-.pt-grp.open > .pt-grp-h > svg:last-child { transform: rotate(90deg); }
-.pt-grp-i { display: grid; }
-.pt-grp-i > a { padding-left: 34px; font-size: .93rem; }
-.pt-grp-i[hidden] { display: none; }
-.pt-collapsed .pt-grp-h > span, .pt-collapsed .pt-grp-h > svg:last-child { display: none; }
-.pt-collapsed .pt-grp-i > a { padding-left: 14px; }

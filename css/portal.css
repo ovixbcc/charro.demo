@@ -10,6 +10,27 @@ body.in-portal { background: #F6F3FC; }
 .pt-side nav a:hover { background: var(--pxl); }
 .pt-side nav a[aria-current="page"] { background: var(--p); color: #fff; }
 .pt-side nav a[aria-current="page"] .ic { color: #fff; }
+
+/* a collapsible group of pages in the sidebar (the settings).  The heading looks and behaves like the
+   other links; it just opens the list under it instead of going anywhere. */
+.pt-grp { display: block; }
+.pt-grp-h { display: flex; align-items: center; gap: .5rem; width: 100%; padding: .55rem .6rem; border: 0;
+  background: none; border-radius: 12px; color: var(--ink); font-weight: 500; font-size: .95rem;
+  font-family: inherit; text-align: left; cursor: pointer; }
+.pt-grp-h .ic { width: 18px; height: 18px; color: var(--mute); flex: none; }
+.pt-grp-h > span { flex: 1; min-width: 0; }
+.pt-grp-h:hover { background: var(--pxl); }
+.pt-grp-h .ic-caret { margin-left: auto; width: 15px; height: 15px; transition: transform .18s ease; }
+.pt-grp.open > .pt-grp-h .ic-caret { transform: rotate(90deg); }
+/* the heading is highlighted while one of its pages is open, the same as an active link */
+.pt-grp.here > .pt-grp-h { background: var(--p); color: #fff; }
+.pt-grp.here > .pt-grp-h .ic { color: #fff; }
+.pt-grp-i { display: grid; gap: .15rem; margin: .15rem 0 .25rem; }
+.pt-grp-i > a { padding-left: 2rem; font-size: .9rem; }
+.pt-grp-i[hidden] { display: none; }
+.pt-collapsed .pt-grp-h > span, .pt-collapsed .pt-grp-h .ic-caret { display: none; }
+.pt-collapsed .pt-grp-i > a { padding-left: .6rem; }
+
 .pt-side nav em { margin-left: auto; font-style: normal; font-size: .75rem; background: var(--bad); color: #fff; border-radius: 99px; padding: 0 .45rem; min-width: 1.3rem; text-align: center; }
 .pt-foot { margin-top: auto; display: grid; gap: .3rem; font-size: .88rem; }
 .pt-foot a { color: var(--mute); font-weight: 500; }

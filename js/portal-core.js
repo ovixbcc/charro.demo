@@ -222,11 +222,11 @@
     const navHtml = nav.map(x => {
       if (!x.group) return link(x);
       /* open when the admin opened it, or when the page they are on lives inside it */
-      const inside = x.items.some(isHere);
+      const inside = x.items.some(isHere);        /* one of its pages is the page we are on */
       const open = inside || openGroups[x.group] === true;
-      return `<div class="pt-grp ${open ? 'open' : ''}">
+      return `<div class="pt-grp ${open ? 'open' : ''} ${inside ? 'here' : ''}">
         <button type="button" class="pt-grp-h" data-pgrp="${x.group}" aria-expanded="${open ? 'true' : 'false'}">
-          ${ic(x.i)}<span>${x.l}</span>${ic('right')}
+          ${ic(x.i)}<span>${x.l}</span><span class="ic-caret">${ic('right')}</span>
         </button>
         <div class="pt-grp-i" ${open ? '' : 'hidden'}>${x.items.map(link).join('')}</div>
       </div>`;

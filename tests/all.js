@@ -21,6 +21,7 @@ const SUITES = [
   ['homereviews.js', 'the home page review row: approved, five-star, newest first, one per student per course'],
   ['homegrid.js', 'the home course grid stops at six rows, whatever fits in a row'],
   ['earnings.js', "the teacher's earnings: their rate, who paid what, course by course, the split, who is behind"],
+  ['adminnav.js', 'the admin sidebar: one Settings heading that opens its pages underneath'],
 ];
 
 /* 2) every page of every portal, opened in a real DOM, must draw without a single error */

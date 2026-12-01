@@ -30,18 +30,10 @@
     ['staff', 'কর্মী ও অ্যাক্সেস', 'Staff & access', 'users', 'staff'],
     ['errors', 'সাইটের এরর', 'Site errors', 'shield', 'settings'],
     ['export', 'ডাটা ডাউনলোড', 'Data export', 'download', null],
-    ['settings', 'পেমেন্ট চ্যানেল', 'Payment channels', 'award', 'settings'],
+    ['settings', 'সেটিংস', 'Settings', 'menu', 'settings'],
     ['website', 'ওয়েবসাইট সেটিংস', 'Website settings', 'globe', 'settings'],
   ];
   const ALSO = { courses: ['newcourse', 'coursedit'] };
-  /* The configuration pages live under one collapsible "Settings" heading in the sidebar instead of each
-     taking a row of their own. The heading is not a page: clicking it opens the list underneath, in the
-     sidebar, so an admin can see every setting at once and still work with the page they came from. */
-  const GROUPS = [{
-    k: 'settings', bn: 'সেটিংস', en: 'Settings', i: 'menu',
-    items: ['website', 'settings', 'programs', 'pricing', 'referral', 'policies', 'staff', 'errors', 'export'],
-  }];
-  const GROUPED = new Set([].concat(...GROUPS.map(g => g.items)));
   const badge = {
     applications: () => DB.apps.filter(a => a.status === 'pending').length,
     courses: () => DB.newCourses.filter(c => c.status === 'review').length,
@@ -49,17 +41,7 @@
     payments: () => DB.pays.filter(p => p.status === 'pending').length,
     support: () => DB.tickets.filter(t => t.status === 'open').length,
   };
-  const navItem = x => ({ k: x[0], l: T(x[1], x[2]), i: x[3], also: ALSO[x[0]] || [], badge: badge[x[0]] && badge[x[0]]() ? n(badge[x[0]]()) : '' });
-  PX.nav.a = () => {
-    const allowed = NAV.filter(x => !x[4] || perms()[x[4]]);
-    const out = allowed.filter(x => !GROUPED.has(x[0])).map(navItem);
-    GROUPS.forEach(g => {
-      /* only the pages this admin may actually open; an empty group is not shown at all */
-      const items = g.items.map(k => allowed.find(x => x[0] === k)).filter(Boolean).map(navItem);
-      if (items.length) out.push({ group: g.k, l: T(g.bn, g.en), i: g.i, items });
-    });
-    return out;
-  };
+  PX.nav.a = () => NAV.filter(x => !x[4] || perms()[x[4]]).map(x => ({ k: x[0], l: T(x[1], x[2]), i: x[3], also: ALSO[x[0]] || [], badge: badge[x[0]] && badge[x[0]]() ? n(badge[x[0]]()) : '' }));
   // অ্যাক্সেস গার্ড
   Object.keys(S).length;
   const guard = (k, fn) => (...a) => (!k || perms()[k] ? fn(...a) : UI.card('', `<div class="alert bad">${ic('shield')}<div><b>${T('এই লেভেলে অ্যাক্সেস নেই', 'No access at this level')}</b><p>${T('সুপার অ্যাডমিনের কাছ থেকে অনুমতি নিন।', 'Ask a super admin for permission.')}</p></div></div>`));
