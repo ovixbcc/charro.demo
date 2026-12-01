@@ -1,0 +1,5 @@
+# Not part of the website: the automated checks and their dependencies.
+tests
+.github
+*.md
+!README.md

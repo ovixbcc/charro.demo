@@ -10,6 +10,27 @@ body.in-portal { background: #F6F3FC; }
 .pt-side nav a:hover { background: var(--pxl); }
 .pt-side nav a[aria-current="page"] { background: var(--p); color: #fff; }
 .pt-side nav a[aria-current="page"] .ic { color: #fff; }
+
+/* a collapsible group of pages in the sidebar (the settings).  The heading looks and behaves like the
+   other links; it just opens the list under it instead of going anywhere. */
+.pt-grp { display: block; }
+.pt-grp-h { display: flex; align-items: center; gap: .5rem; width: 100%; padding: .55rem .6rem; border: 0;
+  background: none; border-radius: 12px; color: var(--ink); font-weight: 500; font-size: .95rem;
+  font-family: inherit; text-align: left; cursor: pointer; }
+.pt-grp-h .ic { width: 18px; height: 18px; color: var(--mute); flex: none; }
+.pt-grp-h > span { flex: 1; min-width: 0; }
+.pt-grp-h:hover { background: var(--pxl); }
+.pt-grp-h .ic-caret { margin-left: auto; width: 15px; height: 15px; transition: transform .18s ease; }
+.pt-grp.open > .pt-grp-h .ic-caret { transform: rotate(90deg); }
+/* the heading is highlighted while one of its pages is open, the same as an active link */
+.pt-grp.here > .pt-grp-h { background: var(--p); color: #fff; }
+.pt-grp.here > .pt-grp-h .ic { color: #fff; }
+.pt-grp-i { display: grid; gap: .15rem; margin: .15rem 0 .25rem; }
+.pt-grp-i > a { padding-left: 2rem; font-size: .9rem; }
+.pt-grp-i[hidden] { display: none; }
+.pt-collapsed .pt-grp-h > span, .pt-collapsed .pt-grp-h .ic-caret { display: none; }
+.pt-collapsed .pt-grp-i > a { padding-left: .6rem; }
+
 .pt-side nav em { margin-left: auto; font-style: normal; font-size: .75rem; background: var(--bad); color: #fff; border-radius: 99px; padding: 0 .45rem; min-width: 1.3rem; text-align: center; }
 .pt-foot { margin-top: auto; display: grid; gap: .3rem; font-size: .88rem; }
 .pt-foot a { color: var(--mute); font-weight: 500; }
@@ -507,3 +528,21 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .wb-row .wb-x { grid-row: 1; grid-column: 4; }
 .wb-add { margin-top: .1rem; }
 @media (max-width: 720px) { .wb-row { grid-template-columns: 1fr 32px; } .wb-row .wb-d { grid-column: 1 / 2; } .wb-row .wb-o, .wb-row .wb-y { grid-column: 1; } .wb-row .wb-x { grid-row: 1; grid-column: 2; } }
+
+/* পাতা নম্বর (পেআউট ডিউ / ডান) ও টিচার সার্চ */
+.pgr { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; margin: .7rem 0 .2rem; }
+.pgr-b { flex: none; min-width: 2.1rem; padding: .3rem .6rem; border-radius: 8px; border: 1.5px solid var(--line); background: var(--bg); color: var(--ink); font: 600 .9rem inherit; cursor: pointer; }
+.pgr-b:hover { border-color: var(--p); }
+.pgr-b[aria-selected="true"] { background: var(--p); color: #fff; border-color: var(--p); }
+.pgr-g { padding: 0 .2rem; color: var(--mute); }
+.pgr-c { margin-left: auto; font-size: .82rem; color: var(--mute); }
+.po-q { max-width: 420px; margin: .6rem 0 .2rem; }
+
+/* টেবিলের উপরের সার্চ বার: খোঁজা, তারিখ, প্রতি পাতায় কতগুলো */
+.fbar { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .5rem; margin: .2rem 0 .7rem; }
+.fbar input[type="search"] { flex: 1 1 240px; min-width: 180px; padding: .45rem .7rem; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; }
+.fbar label { display: flex; flex-direction: column; gap: .15rem; flex: none; }
+.fbar label > span { font-size: .72rem; color: var(--mute); }
+.fbar input[type="date"], .fbar select { padding: .4rem .5rem; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; background: var(--bg); color: var(--ink); }
+.fbar .adm-count { margin-left: auto; align-self: center; font-size: .85rem; color: var(--mute); }
+@media (max-width: 560px) { .fbar input[type="search"] { flex: 1 1 100%; } .fbar .fb-d, .fbar .fb-n { flex: 1 1 30%; } .fbar .fb-d input, .fbar .fb-n select { width: 100%; } }

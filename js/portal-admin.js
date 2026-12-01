@@ -28,6 +28,7 @@
     ['support', 'সাপোর্ট', 'Support', 'phone', 'support'],
     ['policies', 'পলিসি ম্যানেজার', 'Policies', 'shield', 'policies'],
     ['staff', 'কর্মী ও অ্যাক্সেস', 'Staff & access', 'users', 'staff'],
+    ['errors', 'সাইটের এরর', 'Site errors', 'shield', 'settings'],
     ['export', 'ডাটা ডাউনলোড', 'Data export', 'download', null],
     ['settings', 'সেটিংস', 'Settings', 'menu', 'settings'],
     ['website', 'ওয়েবসাইট সেটিংস', 'Website settings', 'globe', 'settings'],
@@ -77,7 +78,7 @@
   def.teachers = ['teachers', () => {
     const rows = TEACHERS.map(t => { const e = PX.teacherEarn(t.id), bd = DB.banned[t.id]; return [idc(t.pid), `<b class="nm">${esc(t.n.bn)}</b>`, esc(L(t.inst)), esc(t.phone || '—'), groupChip(t.id), n(COURSES.filter(c => c.teacher === t.id).length), n(new Set(COURSES.filter(c => c.teacher === t.id).flatMap(c => PX.roster(c.id).map(u => u.id))).size), mny(e.gross), `<input class="sh" type="number" min="0" max="100" value="${e.share}" data-pc="share" data-tid="${t.id}"> %`, bd ? UI.chip(T('ব্যান', 'Banned'), 'bad') : UI.chip(T('সক্রিয়', 'Active'), 'ok'), `<button class="btn btn-p btn-sm" data-pa="profview" data-kind="t" data-id="${t.id}">${T('খুলুন', 'Open')}</button> ${PX.editBtn('t', t.id)} <button class="btn btn-o btn-sm" data-pa="msgto" data-kind="t" data-id="${t.id}" title="${T('মেইল / মেসেজ', 'Mail / message')}">${ic('chat')}</button> <button class="btn btn-o btn-sm" data-pa="ban" data-tid="${t.id}">${bd ? T('আনব্যান', 'Unban') : T('ব্যান', 'Ban')}</button>`]; });
     const ap = DB.apps.filter(a => a.status === 'approved').map(a => ['—', `<b class="nm">${esc(a.name)}</b>`, esc(a.inst), esc(a.phone || '—'), '—', '0', '0', mny(0), '—', UI.chip(T('নতুন', 'New'), 'info'), '']);
-    return UI.card(T('সব টিচার', 'All teachers'), PX.exportTop('a', 'teachers') + UI.tbl([T('আইডি', 'ID'), T('নাম', 'Name'), T('প্রতিষ্ঠান', 'Institution'), T('ফোন', 'Phone'), T('গ্রুপ', 'Group'), T('কোর্স', 'Courses'), T('স্টুডেন্ট', 'Students'), T('কালেকশন', 'Gross'), T('কোম্পানি শেয়ার', 'Company share'), T('অবস্থা', 'Status'), ''], rows.concat(ap))) + `<p class="soft">${T('“কোম্পানি শেয়ার” টিচারের গ্রুপের পেমেন্ট টার্ম অনুযায়ী হিসাব হয়। এখানে সংখ্যা বদলালে ওই টিচারের জন্য আলাদা ফিক্সড % চালু হয় (গ্রুপের নিয়ম বাদ দিয়ে)।', 'Company share follows the teacher\'s group payment terms. Typing a number here sets a custom fixed % for that teacher and overrides the group rule.')}</p>`;
+    return UI.card(T('সব টিচার', 'All teachers'), PX.exportTop('a', 'teachers') + UI.tbl([T('আইডি', 'ID'), T('নাম', 'Name'), T('প্রতিষ্ঠান', 'Institution'), T('ফোন', 'Phone'), T('গ্রুপ', 'Group'), T('কোর্স', 'Courses'), T('স্টুডেন্ট', 'Students'), T('কালেকশন', 'Gross'), T('কোম্পানি শেয়ার', 'Company share'), T('অবস্থা', 'Status'), ''], rows.concat(ap))) + `<p class="soft">${T('“কোম্পানি শেয়ার” ডিফল্টে সেটিংসের হার (৩৫%)। এখানে সংখ্যা বসালে ওই টিচারের জন্য সেটিই চলবে — তার আয়ের হিসাব ও টাকা তোলার পরিমাণ দুটোতেই।', 'Company share follows the rate in Settings (35%) by default. Typing a number here applies it to that teacher — in both their earnings and what they may withdraw.')}</p>`;
   }];
   A.ban = a => { DB.banned[a.dataset.tid] = !DB.banned[a.dataset.tid]; PX.refresh(); };
   PX.CHG.share = el => { const v = Math.max(0, Math.min(100, +el.value || 0)); DB.settings.shareTid[el.dataset.tid] = v; PX.toast(T('শেয়ার হার হালনাগাদ', 'Share updated')); PX.refresh(); };
@@ -227,6 +228,11 @@
     PX.closeModal(); PX.toast(T('ম্যানুয়াল পেআউট রেকর্ড হয়েছে', 'Manual payout recorded')); PX.refresh();
   };
 
+  /* ---------- সাইটের এরর ---------- */
+  def.errors = ['settings', () => UI.card(T('সাইটের এরর', 'Site errors'),
+    UI.empty(T('কোনো ভিজিটরের ব্রাউজারে পেজ ভেঙে গেলে তা এখানে জমা হয়। লাইভ সাইটে আসল তালিকা দেখা যাবে।',
+      'When a page breaks in a visitor’s browser it is collected here. The real list appears on the live site.')))];
+
   /* ---------- সাবস্ক্রিপশন ---------- */
   def.subs = ['subs', () => {
     const rows = [];
@@ -364,7 +370,7 @@
   PX.CHG.perm = el => { DB.levels[el.dataset.k].perms[el.dataset.p] = el.checked ? 1 : 0; PX.refresh(); };
 
   /* ---------- সেটিংস ---------- */
-  def.settings = ['settings', () => { const s = DB.settings; return UI.card(T('পেমেন্ট চ্যানেল', 'Payment channels'), `<form data-pf="setf" class="fgrid"><label class="ck"><input type="checkbox" name="cash" ${s.channels.cash ? 'checked' : ''}><span>${T('ক্যাশ পেমেন্ট', 'Cash')}</span></label><label class="ck"><input type="checkbox" name="bkash" ${s.channels.bkash ? 'checked' : ''}><span>${T('বিকাশ (সরাসরি)', 'bKash (direct)')}</span></label><label class="ck"><input type="checkbox" name="ssl" ${s.channels.ssl ? 'checked' : ''}><span>${T('কার্ড / অন্য গেটওয়ে', 'Card / other gateway')}</span></label>${UI.fi({ name: 'share', label: T('ডিফল্ট কোম্পানি শেয়ার %', 'Default company share %'), type: 'number', min: 0, val: s.share, half: 1 })}<div class="fld"><button class="btn btn-p btn-sm">${T('সংরক্ষণ', 'Save')}</button></div></form><p class="soft">${T('কোম্পানি শেয়ারের হার নমুনা (৩০%); চূড়ান্ত হার BRD অনুযায়ী বসবে।', 'Company share is a sample (30%); final value per BRD.')}</p>`); }];
+  def.settings = ['settings', () => { const s = DB.settings; return UI.card(T('পেমেন্ট চ্যানেল', 'Payment channels'), `<form data-pf="setf" class="fgrid"><label class="ck"><input type="checkbox" name="cash" ${s.channels.cash ? 'checked' : ''}><span>${T('ক্যাশ পেমেন্ট', 'Cash')}</span></label><label class="ck"><input type="checkbox" name="bkash" ${s.channels.bkash ? 'checked' : ''}><span>${T('বিকাশ (সরাসরি)', 'bKash (direct)')}</span></label><label class="ck"><input type="checkbox" name="ssl" ${s.channels.ssl ? 'checked' : ''}><span>${T('কার্ড / অন্য গেটওয়ে', 'Card / other gateway')}</span></label>${UI.fi({ name: 'share', label: T('ডিফল্ট কোম্পানি শেয়ার %', 'Default company share %'), type: 'number', min: 0, val: s.share, half: 1 })}<div class="fld"><button class="btn btn-p btn-sm">${T('সংরক্ষণ', 'Save')}</button></div></form><p class="soft">${T('কোম্পানির শেয়ার ডিফল্ট ৩৫% — টিচার পান ৬৫%। এখানে অন্য সংখ্যা সেভ করলে সেটিই সবার জন্য চলবে। কোনো একজন টিচারের হার আলাদা করতে হলে টিচার CRM থেকে করুন, সেটি এই ডিফল্টের চেয়ে অগ্রাধিকার পাবে।', 'The company share defaults to 35% — a teacher keeps 65%. Saving a different number here applies it to everyone. To give one teacher a different rate, set it in Teachers CRM; that takes precedence over this default.')}</p>`); }];
   F.setf = (f, d) => { const s = DB.settings; s.channels = { cash: !!d.cash, bkash: !!d.bkash, ssl: !!d.ssl }; s.share = Math.max(0, Math.min(100, +d.share || 0)); PX.toast(T('সেটিংস সংরক্ষিত', 'Saved')); PX.refresh(); };
 
 

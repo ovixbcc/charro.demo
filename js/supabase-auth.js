@@ -5,14 +5,17 @@
   const HINT = 'chaatro_auth_hint';            // display-only (name/email) so the header does not flash "Log in" on reload
   const RET = 'chaatro_return';                // where to send the user back after a Google sign-in (e.g. the course they were buying)
   const GOFORM = 'chaatro_goform';             // set when that sign-in started on the teacher-application page
-  const A = window.CHAUTH = { user: null, provisional: false, error: '', ready: null, callback: false, settled: false, role: null, level: null, roleLoaded: false, roleError: false, needProfile: false, teacherPending: false, teacherStatus: null };
+  const A = window.CHAUTH = { user: null, provisional: false, error: '', ready: null, callback: false, settled: false, role: null, level: null, roleLoaded: false, roleError: false, needProfile: false, teacherPending: false, teacherStatus: null, bought: false };
   const RL = { student: 's', teacher: 't', admin: 'a', institution: 'i' };
   /* portal letter: a teacher-applicant who is not yet approved is sent to the teacher portal (pending mode), not the student one */
-  /* One account can have two sides: a teacher (or someone whose teacher application is on file) is also a student.
-     canSwitch says whether both sides exist; the chosen side is remembered per account on this device.
+  /* A teacher, and anyone whose teacher application is on file, belongs in the teacher portal. They get a student
+     side ONLY if they have actually paid for a course at some point (A.bought, from /api/me) — so a teacher who was
+     a student first keeps the courses they bought, while a plain teacher account has no student portal at all.
+     The chosen side is remembered per account on this device.
      Default side: a teacher, or an applicant still under review, opens the teacher portal; everyone else the student one. */
   const SW = 'chaatro_view:';
-  A.canSwitch = () => !!(A.user && A.roleLoaded && (A.role === 'teacher' || (A.role === 'student' && !!A.teacherStatus)));
+  const teacherSide = () => !!(A.role === 'teacher' || (A.role === 'student' && !!A.teacherStatus));
+  A.canSwitch = () => !!(A.user && A.roleLoaded && teacherSide() && A.bought);
   A.letter = () => {
     if (!A.roleLoaded) return null;
     const base = (A.role === 'student' && A.teacherPending && A.teacherStatus !== 'rejected') ? 't' : (RL[A.role] || 's');
@@ -67,7 +70,7 @@
         const tk = await A.token();
         const r = tk ? await fetch('/api/me', { headers: { Authorization: 'Bearer ' + tk }, cache: 'no-store' }) : null;
         const j = r && r.ok ? await r.json() : null;
-        if (j && j.ok) { role = j.role; level = j.level || null; name = j.name || ''; phone = j.phone || ''; joined = j.joined || ''; photo = j.photo || ''; A._g = { n: j.guardianName || '', p: j.guardianPhone || '' }; A.teacherPending = !!j.teacherPending; A.teacherStatus = j.teacherStatus || null; } else err = true;
+        if (j && j.ok) { role = j.role; level = j.level || null; name = j.name || ''; phone = j.phone || ''; joined = j.joined || ''; photo = j.photo || ''; A._g = { n: j.guardianName || '', p: j.guardianPhone || '' }; A.teacherPending = !!j.teacherPending; A.teacherStatus = j.teacherStatus || null; A.bought = !!j.bought; } else err = true;
       } catch (e) { err = true; }
       if (!A.user || A.user.id !== u.id) return;
       A.role = role; A.level = level; A.roleError = err; A.roleLoaded = true;

@@ -10,6 +10,7 @@
 const SB = require('../api/_sb');
 const K = require('./catalog');
 const { check, ID } = require('../api/admin/_collections');
+const SUBS = require('./subs');
 
 const fail = (status, code) => Object.assign(new Error(code), { status, code });
 const key = id => 'admin_records?collection=eq.course_requests&id=eq.' + id;
@@ -97,6 +98,10 @@ const deleteOne = async (userId, id, version) => {
 };
 
 /* the teacher's own public profile bits (intro video + bio), kept on their approved teacher_applications row */
+/* The company's share of a course sale, as a percentage, used when the admin has saved no number and set
+   no rate for the teacher. A teacher therefore keeps 100 - DEFAULT_SHARE. Having a default here is what stops
+   a payout request from failing with NO_SHARE on a fresh install. */
+const DEFAULT_SHARE = 35;
 const YT = /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i;
 const myProfile = async userId => {
   const COLS = 'video_url,bio,created_at,institution,dept,year,district,status,subjects,programs,formats,experience_years,ref,files';
@@ -210,7 +215,7 @@ const myPayouts = async tid => {
 const payableNow = async tid => {
   const courses = await myCourses(tid);
   const st = await myStats(tid, courses);
-  if (st.earned == null) throw fail(409, 'NO_SHARE');   /* the admin has not saved the revenue share yet: no balance can be worked out */
+  if (st.earned == null) throw fail(409, 'NO_SHARE');   /* only if the sales themselves could not be read */
   const reqs = await myPayoutReqs(tid);
   const waiting = reqs.filter(x => x && x.status === 'pending' && !(typeof x.note === 'string' && x.note.indexOf('[REF]') === 0)).reduce((a, x) => a + (+x.amount || 0), 0);
   return Math.max(0, Math.round(st.earned - st.paid - waiting));
@@ -310,18 +315,31 @@ const deleteNotice = async (tid, id) => {
 
 /* ---------- the teacher's own numbers for the dashboard ----------
    Sales = successful payments for the teacher's own courses (the live site never counts a sandbox payment).
-   The teacher's share is what is left after the company share the admin saved in Settings; when no share has been
-   saved yet it is reported as unknown rather than guessed. Paid = payouts the admin has recorded (not voided). */
+   The teacher's share is what is left after the company share: a rate set for this teacher wins, then the rate
+   saved in admin Settings, then DEFAULT_SHARE. Paid = payouts the admin has recorded (not voided). */
 const myStats = async (tid, courses) => {
   const live = String(process.env.VERCEL_ENV || '').trim() === 'production';
+  if (!Array.isArray(courses)) courses = await myCourses(tid);
   const ids = courses.map(c => c.id).filter(x => ID.test(x || ''));
   const out = { courses: courses.length, liveCourses: courses.filter(c => c.data && c.data.state !== 'off').length, students: 0, enrolments: 0, sales: 0, salesMonth: 0, orders: 0, sharePct: null, earned: null, paid: 0, due: null, requested: 0, perCourse: [] };
-  const [payouts, preqs, st] = await Promise.all([myPayouts(tid), myPayoutReqs(tid), SB.rest('admin_records?collection=eq.settings&id=eq.general&deleted_at=is.null&select=data&limit=1')]);
+  const [payouts, preqs, st, tf] = await Promise.all([myPayouts(tid), myPayoutReqs(tid),
+    SB.rest('admin_records?collection=eq.settings&id=eq.general&deleted_at=is.null&select=data&limit=1'),
+    SB.rest('admin_records?collection=eq.teacher_flags&id=eq.' + encodeURIComponent(tid) + '&deleted_at=is.null&select=data&limit=1')]);
   out.paid = payouts.filter(x => x && !x.voided).reduce((a, x) => a + (+x.amount || 0), 0);
   out.requested = preqs.filter(x => x && x.status === 'pending').reduce((a, x) => a + (+x.amount || 0), 0);
-  if (Array.isArray(st) && st[0] && st[0].data && isFinite(+st[0].data.share)) out.sharePct = +st[0].data.share;
+  /* The company's share of a sale. Three steps, in order:
+       1. a rate the admin set for THIS teacher (Teachers CRM) — it used to be saved and then ignored,
+          so the admin panel promised a custom rate that never reached the teacher's own earnings;
+       2. the rate saved in admin Settings;
+       3. DEFAULT_SHARE, so a payout is never blocked just because nobody has saved a number yet.
+     out.shareFrom says which of the three applies, and the portal shows it. */
+  out.shareFrom = 'default';
+  if (Array.isArray(st) && st[0] && st[0].data && isFinite(+st[0].data.share)) { out.sharePct = +st[0].data.share; out.shareFrom = 'settings'; }
+  const own = Array.isArray(tf) && tf[0] && tf[0].data ? tf[0].data.share : null;
+  if (own != null && isFinite(+own) && +own >= 0 && +own <= 100) { out.sharePct = +own; out.shareFrom = 'teacher'; }
+  if (out.sharePct == null) out.sharePct = DEFAULT_SHARE;
   if (ids.length) {
-    const rows = await SB.rest('orders?status=eq.SUCCESS' + (live ? '&sandbox=eq.false' : '') + '&cid=in.(' + ids.map(encodeURIComponent).join(',') + ')&select=cid,amount,user_id,created_at&limit=5000');
+    const rows = await SB.rest('orders?status=eq.SUCCESS' + (live ? '&sandbox=eq.false' : '') + '&cid=in.(' + ids.map(encodeURIComponent).join(',') + ')&select=cid,amount,user_id,created_at,kind,plan,fmt,order_id&limit=5000');
     if (rows === null) throw fail(503, 'DB_ERROR');
     const month = K.todayDhaka().slice(0, 7), stu = new Set(), per = {};
     rows.forEach(o => {
@@ -333,9 +351,52 @@ const myStats = async (tid, courses) => {
     out.students = stu.size;
     out.perCourse = courses.map(c => { const pc = per[c.id]; return { cid: c.id, title: c.data.title || '', state: c.data.state || 'live', students: pc ? pc.students.size : 0, sales: pc ? Math.round(pc.sales) : 0 }; });
     out.enrolments = out.perCourse.reduce((a, x) => a + x.students, 0);
+
+    /* Every payment, so the teacher can see who paid for what, on which basis, and how much. First names
+       only — a teacher has no business with a student's full name, e-mail or phone number. */
+    const uids = [...new Set(rows.map(o => o.user_id).filter(Boolean))].slice(0, 400);
+    const nm = {};
+    for (let i = 0; i < uids.length; i += 100) {
+      const pr = await SB.rest('profiles?id=in.(' + uids.slice(i, i + 100).map(encodeURIComponent).join(',') + ')&select=id,full_name');
+      (Array.isArray(pr) ? pr : []).forEach(x => { nm[x.id] = String(x.full_name || '').trim().split(/\s+/)[0] || ''; });
+    }
+    const tt = {}; courses.forEach(c => { tt[c.id] = (c.data && c.data.title) || ''; });
+    out.payments = rows.slice().sort((x, y) => String(y.created_at).localeCompare(String(x.created_at))).slice(0, 300)
+      .map(o => ({ at: String(o.created_at || '').slice(0, 10), cid: o.cid, course: tt[o.cid] || o.cid,
+        name: nm[o.user_id] || '',
+        /* the basis they bought on: one-to-one or group, paid in full or by instalment */
+        fmt: o.fmt === 'one' ? 'one' : 'group', plan: (o.kind === 'sub' || o.plan === 'month') ? 'month' : 'full',
+        amount: Math.round(Number(o.amount) || 0), ref: String(o.order_id || '') }));
   }
   out.sales = Math.round(out.sales); out.salesMonth = Math.round(out.salesMonth);
-  if (out.sharePct != null) { out.earned = Math.round(out.sales * (100 - out.sharePct) / 100); out.due = Math.max(0, out.earned - out.paid); }
+  out.company = null;
+  if (out.sharePct != null) {
+    out.earned = Math.round(out.sales * (100 - out.sharePct) / 100);
+    out.company = out.sales - out.earned;                /* the platform's share, so the split adds up exactly */
+    out.due = Math.max(0, out.earned - out.paid);
+    /* the same split on each course, from that course's own sales */
+    out.perCourse = out.perCourse.map(x => { const e = Math.round(x.sales * (100 - out.sharePct) / 100); return Object.assign({}, x, { earned: e, company: x.sales - e }); });
+  }
+
+  /* Students paying monthly whose classes stop unless they pay. Worked out by the same rule as the student's
+     own lock (server/subs.js oneState), so the teacher's page and the lock can never disagree. */
+  out.atRisk = [];
+  try {
+    const st2 = await SUBS.stateForCourses(courses.map(c => c.id));
+    const uid2 = [...new Set(st2.map(x => x.student_id))].slice(0, 300);
+    const nm2 = {};
+    for (let i = 0; i < uid2.length; i += 100) {
+      const pr = await SB.rest('profiles?id=in.(' + uid2.slice(i, i + 100).map(encodeURIComponent).join(',') + ')&select=id,full_name');
+      (Array.isArray(pr) ? pr : []).forEach(x => { nm2[x.id] = String(x.full_name || '').trim().split(/\s+/)[0] || ''; });
+    }
+    const tt2 = {}; courses.forEach(c => { tt2[c.id] = (c.data && c.data.title) || ''; });
+    out.atRisk = st2.filter(x => !x.done && (x.locked || x.nextDue))
+      .map(x => ({ name: nm2[x.student_id] || '', cid: x.cid, course: tt2[x.cid] || x.cid,
+        paid: x.paid, total: x.total, amount: x.amount, nextDue: x.nextDue, graceTo: x.graceTo,
+        daysLate: x.daysLate, locked: !!x.locked, blocked: !!x.blocked }))
+      .sort((a, b) => (b.locked - a.locked) || String(a.nextDue).localeCompare(String(b.nextDue)))
+      .slice(0, 100);
+  } catch (e) { /* the earnings page still works without it */ }
   return out;
 };
 

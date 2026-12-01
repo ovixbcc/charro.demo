@@ -2,7 +2,7 @@
    এটি ডেমো: সব তথ্য ব্রাউজারের মেমরিতে থাকে, রিফ্রেশ করলে প্রথম অবস্থায় ফিরে যায়। */
 (function () {
   'use strict';
-  const PX = window.PX = { ACT: {}, FORMS: {}, CHG: {}, sec: { s: {}, t: {}, a: {}, i: {} }, nav: {}, S: { tab: {}, level: 'super', side: false, cal: { y: 2026, mo: 10 } } };
+  const PX = window.PX = { ACT: {}, FORMS: {}, CHG: {}, sec: { s: {}, t: {}, a: {}, i: {} }, nav: {}, S: { tab: {}, find: {}, level: 'super', side: false, cal: { y: 2026, mo: 10 } } };
   const T = (bn, en) => (CH.lang() === 'bn' ? bn : en);
   const n = x => CH.num(x), mny = x => CH.money(x), esc = x => CH.esc(x), fd = d => CH.fdate(d), ic = (a, b) => CH.ic(a, b);
   const H = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
@@ -59,7 +59,7 @@
       { id: 'ap4', name: 'Shahriar Nafiz', inst: 'Other', dept: 'Commerce', year: 'Graduate', subjects: ['gk'], phone: '01744000444', email: 'shahriar@example.com', district: 'Chattogram', date: '2026-11-05', status: 'rejected', badges: { id: false, pay: false, doc: false }, docs: [['CV', 'cv.pdf', '150 KB']], note: 'ID document not submitted.' },
     ],
     banned: {}, payouts: [{ id: 'po1', tid: 't01', amount: 6000, date: '2026-11-10', note: 'October payout' }, { id: 'po2', tid: 't05', amount: 5000, date: '2026-11-10', note: 'October payout' }],
-    settings: { share: 30, shareTid: {}, channels: { ssl: false, bkash: false, cash: true }, refS: { type: 'pct', v: 5 }, refT: { type: 'fixed', v: 500 }, refDisc: { type: 'pct', v: 10 }, reminderDay: 'last' },
+    settings: { share: 35, shareTid: {}, channels: { ssl: false, bkash: false, cash: true }, refS: { type: 'pct', v: 5 }, refT: { type: 'fixed', v: 500 }, refDisc: { type: 'pct', v: 10 }, reminderDay: 'last' },
     classTypes: CTYPES,
     coupons: [],
     refS: [{ name: 'Imran Khan', date: '2026-11-05', status: 'enrolled', bonus: 200 }, { name: 'Lamia Haque', date: '2026-11-11', status: 'enrolled', bonus: 200 }, { name: 'Sakib Hasan', date: '2026-11-16', status: 'joined', bonus: 0 }],
@@ -136,6 +136,21 @@
   UI.chip = (txt, kind = '') => `<span class="pchip ${kind}">${txt}</span>`;
   UI.empty = m => `<p class="pempty">${m}</p>`;
   UI.tbl = (heads, rows) => { const ac = heads.length > 1 && heads[heads.length - 1] === '' ? heads.length - 1 : -1; return `<div class="tbl-w"><table class="ptbl"><thead><tr>${heads.map((h, k) => `<th${k === ac ? ' class="act"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.map(r => `<tr>${r.map((c, k) => `<td${k === ac ? ' class="act"' : ''}>${c}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${heads.length}">${UI.empty(T('কিছু নেই', 'Nothing here'))}</td></tr>`}</tbody></table></div>`; };
+  /* the bar above a table: a search box, a date range, and how many rows a page.
+     It only draws; who refetches and who filters in place is up to the page that uses it. */
+  UI.SIZES = [10, 50, 100, 500, 1000, 2000];
+  UI.findOf = k => { const f = PX.S.find[k] || (PX.S.find[k] = { q: '', from: '', to: '', size: 10, page: 1 }); return f; };
+  UI.filterBar = o => {
+    const f = o.f || {}, act = o.act || 'cfind';
+    const dates = o.dates === false ? '' : `<label class="fb-d"><span>${T('তারিখ থেকে', 'From')}</span><input type="date" name="from" value="${esc(f.from || '')}" max="${esc(o.max || '')}"></label><label class="fb-d"><span>${T('পর্যন্ত', 'To')}</span><input type="date" name="to" value="${esc(f.to || '')}" max="${esc(o.max || '')}"></label>`;
+    const sizes = `<label class="fb-n"><span>${T('প্রতি পাতায়', 'Rows')}</span><select name="size">${UI.SIZES.map(x => `<option value="${x}"${+f.size === x ? ' selected' : ''}>${n(x)}</option>`).join('')}</select></label>`;
+    const dirty = !!(f.q || f.from || f.to);
+    return `<form class="adm-bar fbar" data-ad="${act}" data-k="${esc(o.k)}" role="search">
+      <input type="search" name="q" value="${esc(f.q || '')}" placeholder="${esc(o.ph || T('খুঁজুন', 'Search'))}" maxlength="80" aria-label="${esc(o.ph || T('খুঁজুন', 'Search'))}">
+      ${dates}${sizes}<button class="btn btn-p btn-sm" type="submit">${T('খুঁজুন', 'Search')}</button>
+      ${dirty ? `<button class="btn btn-o btn-sm" type="button" data-ad="${act}clr" data-k="${esc(o.k)}">${T('মুছুন', 'Clear')}</button>` : ''}
+      ${o.count != null ? `<span class="adm-count">${esc(o.countLabel || T('মোট', 'Total'))}: <b>${n(o.count)}</b></span>` : ''}</form>`;
+  };
   UI.tabs = (key, list, cur) => `<div class="ptabs" role="tablist">${list.map(x => `<button role="tab" aria-selected="${x[0] === cur}" data-pa="tab" data-k="${key}" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
   UI.btn = (txt, act, attrs = '', cls = 'btn-o btn-sm') => `<button class="btn ${cls}" data-pa="${act}" ${attrs}>${txt}</button>`;
   UI.fi = o => {
@@ -143,8 +158,8 @@
     let inp;
     if (o.opts) inp = `<select id="${id}" name="${o.name}" ${req}>${o.opts.map(x => `<option value="${x[0]}"${String(x[0]) === String(o.val == null ? '' : o.val) ? ' selected' : ''}>${esc(x[1])}</option>`).join('')}</select>`;
     else if (o.rows) inp = `<textarea id="${id}" name="${o.name}" rows="${o.rows}" ${req} placeholder="${esc(o.ph || '')}">${esc(o.val || '')}</textarea>`;
-    else inp = `<input id="${id}" name="${o.name}" type="${o.type || 'text'}" ${req} value="${esc(o.val == null ? '' : o.val)}" placeholder="${esc(o.ph || '')}" ${o.min != null ? `min="${o.min}"` : ''} autocomplete="off">`;
-    return `<div class="fld ${o.half ? 'half' : ''}">${lab}${inp}${o.hint ? `<small class="hint">${o.hint}</small>` : ''}</div>`;
+    else inp = `<input id="${id}" name="${o.name}" type="${o.type || 'text'}" ${req} value="${esc(o.val == null ? '' : o.val)}" placeholder="${esc(o.ph || '')}" ${o.min != null ? `min="${o.min}"` : ''} ${o.max != null ? `max="${o.max}"` : ''} autocomplete="off">`;
+    return `<div class="fld ${o.half ? 'half' : ''}${o.full ? ' full' : ''}">${lab}${inp}${o.hint ? `<small class="hint">${o.hint}</small>` : ''}</div>`;
   };
   UI.checks = (name, items, sel = [], label = '') => `<fieldset class="fld cks"><legend>${label}</legend><div class="ck-g">${items.map(x => `<label class="ck"><input type="checkbox" name="${name}" value="${x[0]}" ${sel.includes(x[0]) ? 'checked' : ''}><span>${esc(x[1])}</span></label>`).join('')}</div></fieldset>`;
   /* time helpers: a time picker gives "HH:MM" (24h); we show/store a friendly "h:MM AM/PM" string */
@@ -214,18 +229,35 @@
     const secs = PX.sec[role], nav = PX.nav[role]();
     const fn = secs[sec];
     const body = fn ? fn(arg) : UI.card('', UI.empty(T('পেজটি পাওয়া যায়নি', 'Page not found')));
-    const cur = nav.find(x => x.k === sec || (x.also || []).includes(sec));
+    /* a nav entry is either a page or a collapsible group of pages */
+    const isHere = x => x.k === sec || (x.also || []).includes(sec);
+    const cur = nav.find(x => !x.group && isHere(x)) || [].concat(...nav.filter(x => x.group).map(x => x.items)).find(isHere);
+    const openGroups = PX.S.navOpen || (PX.S.navOpen = {});
+    const link = x => `<a href="#${role}-${x.k}" ${x === cur ? 'aria-current="page"' : ''}>${ic(x.i)}<span>${x.l}</span>${x.badge ? `<em>${x.badge}</em>` : ''}</a>`;
+    const navHtml = nav.map(x => {
+      if (!x.group) return link(x);
+      /* open when the admin opened it, or when the page they are on lives inside it */
+      const inside = x.items.some(isHere);        /* one of its pages is the page we are on */
+      const open = inside || openGroups[x.group] === true;
+      return `<div class="pt-grp ${open ? 'open' : ''} ${inside ? 'here' : ''}">
+        <button type="button" class="pt-grp-h" data-pgrp="${x.group}" aria-expanded="${open ? 'true' : 'false'}">
+          ${ic(x.i)}<span>${x.l}</span><span class="ic-caret">${ic('right')}</span>
+        </button>
+        <div class="pt-grp-i" ${open ? '' : 'hidden'}>${x.items.map(link).join('')}</div>
+      </div>`;
+    }).join('');
     PX.S.title = cur ? cur.l : '';
     const user = role === 's' ? { n: DB.me.name, av: '' } : role === 't' ? { n: TEACH('t01').n.bn, av: CH.avatar(TEACH('t01'), 32) } : role === 'i' ? { n: PX.instName ? PX.instName() : '', av: '' } : { n: T('অ্যাডমিন', 'Admin'), av: '' };
     const lvSel = role === 'a' ? `<label class="lvsel"><span>${T('অ্যাক্সেস লেভেল (ডেমো)', 'Access level (demo)')}</span><select data-pc="level">${Object.keys(DB.levels).map(k => `<option value="${k}" ${PX.S.level === k ? 'selected' : ''}>${DB.levels[k].label}</option>`).join('')}</select></label>` : '';
     return `<div class="pt pt-${role} ${PX.S.collapsed ? 'pt-collapsed' : ''}"><aside class="pt-side ${PX.S.side ? 'open' : ''}" id="pt-side">
       <a class="pt-logo" href="#home"><img src="img/logo.png" alt="Chaatro.com" width="400" height="120"></a>
       <div class="pt-role">${T(ROLE[role].bn, ROLE[role].en)}</div>
-      <nav aria-label="portal">${nav.map(x => `<a href="#${role}-${x.k}" ${x === cur ? 'aria-current="page"' : ''}>${ic(x.i)}<span>${x.l}</span>${x.badge ? `<em>${x.badge}</em>` : ''}</a>`).join('')}</nav>
+      <nav aria-label="portal">${navHtml}</nav>
       <div class="pt-foot"><a href="#portal">${T('পোর্টাল বদলান', 'Switch portal')}</a><a href="#home">${T('সাইটে ফিরুন', 'Back to site')}</a>${window.CHAUTH && CHAUTH.user ? `<a href="#home" data-act="logout">${T('লগআউট', 'Log out')}</a>` : ''}</div></aside>
       <div class="pt-main"><header class="pt-top"><button class="burger pt-burger" data-pa="side" aria-label="menu">${ic('menu')}</button><h1>${esc(PX.S.title)}</h1><div class="pt-tools"><label class="tsrch">${ic('search')}<input type="search" data-rs placeholder="${T('খুঁজুন…', 'Search…')}" autocomplete="off" aria-label="${T('এই পেজের টেবিলে খুঁজুন', 'Search this page')}"></label>${lvSel}<button class="lang" data-act="lang">${ic('globe')}<span>${CH.lang() === 'bn' ? 'EN' : 'বাংলা'}</span></button>${window.CHAUTH && CHAUTH.user && window.CHUM ? CHUM.html(CHAUTH.user.name || user.n, CHAUTH.user.email, 32) : `<span class="pt-user">${user.av || `<span class="av" style="--s:32px;--c:#8C52FF">${esc(user.n.slice(0, 1))}</span>`}<b>${esc(user.n)}</b></span>`}</div></header>
       <div class="pt-body">${body}</div></div>${PX.S.side ? '<div class="pt-scrim" data-pa="side"></div>' : ''}</div>`;
   };
+  try { const sv = JSON.parse(localStorage.getItem('chaatro_nav_open') || '{}'); if (sv && typeof sv === 'object') PX.S.navOpen = sv; } catch (e) { /* defaults are fine */ }
   PX.title = () => PX.S.title || '';
   PX.after = () => {
     const log = document.querySelector('.chat-log'); if (log) log.scrollTop = log.scrollHeight;
@@ -245,6 +277,16 @@
     return o;
   };
   PX.fdata = fdata;
+  /* open or close a sidebar group. Remembered per browser, so it stays as the admin left it. */
+  document.addEventListener('click', e => {
+    const g = e.target.closest && e.target.closest('[data-pgrp]'); if (!g) return;
+    e.preventDefault();
+    const k = g.getAttribute('data-pgrp'), open = PX.S.navOpen || (PX.S.navOpen = {});
+    open[k] = !open[k];
+    try { localStorage.setItem('chaatro_nav_open', JSON.stringify(open)); } catch (x) {}
+    PX.refresh();
+  });
+
   document.addEventListener('click', e => {
     const a = e.target.closest('[data-pa]'); if (!a) return;
     const fn = PX.ACT[a.dataset.pa];

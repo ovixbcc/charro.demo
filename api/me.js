@@ -14,6 +14,7 @@ const REF = require('../server/referral');
 const ROOM = require('../server/course');
 const BLOGS = require('../server/blog');
 const ORD = require('../server/_orders');
+const SUBS = require('../server/subs');
 const CLS = require('../server/_classes');
 
 const enc = encodeURIComponent;
@@ -68,6 +69,8 @@ module.exports = async (req, res) => {
       const reviewed = new Set(rv.map(r => r.session_id));
       const today = todayBD();
       let att = new Set(); try { att = new Set((await ROOM.myAttendance(w)).map(x => x.session_id)); } catch (e) { /* attendance is extra */ }
+      /* a course whose instalment is overdue is closed until it is paid: no link, whatever the date */
+      let payDue = new Set(); try { payDue = await SUBS.lockedSet(w.user.id); } catch (e) { /* never lock on a failure */ }
       /* per course: the earliest past, non-cancelled, unreviewed class blocks everything dated after it */
       const blockFrom = {};
       rows.forEach(s => {
@@ -76,7 +79,8 @@ module.exports = async (req, res) => {
         }
       });
       const out = rows.map(s => {
-        const locked = !!blockFrom[s.course_id] && s.date > blockFrom[s.course_id] && s.status !== 'cancelled';
+        const payLocked = payDue.has(s.course_id) && s.status !== 'cancelled';
+        const locked = payLocked || (!!blockFrom[s.course_id] && s.date > blockFrom[s.course_id] && s.status !== 'cancelled');
         /* the link opens 5 minutes before the class starts (and closes 30 minutes after it ends) */
         const isToday = s.status === 'scheduled' && s.date === today;
         const canJoin = !locked && isToday && !!s.join_url && CLS.linkOpen(s, today);
@@ -86,7 +90,7 @@ module.exports = async (req, res) => {
           id: s.id, course_id: s.course_id, title: s.title || '', date: s.date,
           start_time: s.start_time || '', duration_min: s.duration_min || null,
           status: s.status, join_source: s.join_source,
-          reviewed: reviewed.has(s.id), needsReview, locked, canJoin,
+          reviewed: reviewed.has(s.id), needsReview, locked, payLocked, canJoin,
           attended: att.has(s.id), ended: CLS.ended(s, today),
           today: isToday, hasLink: !!s.join_url, opensAt: isToday && !locked && s.join_url && !canJoin ? CLS.opensAt(s) : '',
           join_url: canJoin ? s.join_url : null,   /* link is only ever sent for a class you may join right now */
@@ -147,22 +151,33 @@ module.exports = async (req, res) => {
         let ap = await SB.rest('teacher_applications?user_id=in.(' + tids.map(enc).join(',') + ')&review_status=eq.approved&select=user_id,institution,institution2,created_at&order=created_at.desc');
         if (ap === null) ap = await SB.rest('teacher_applications?user_id=in.(' + tids.map(enc).join(',') + ')&review_status=eq.approved&select=user_id,institution,created_at&order=created_at.desc');   /* before the institution2 column exists */
         (Array.isArray(ap) ? ap : []).forEach(x => { if (x.user_id && !(x.user_id in imap)) imap[x.user_id] = [x.institution, x.institution2].filter(Boolean).join(' · '); }); }
+      /* where each instalment course stands, so a card can say "instalment due" and open the payment screen */
+      let subs = []; try { subs = await SUBS.stateOf(w.user.id); } catch (e) { /* the list still works */ }
+      const subOf = {}; subs.forEach(x => { subOf[x.cid] = x; });
       const courses = cids.map(cid => { const c = cmap[cid] || {}, o = meta[cid] || {}; const tt = c.title && typeof c.title === 'object' ? c.title : null;
         return { cid, title: titleOf(c.title) || o.product || cid, titleBn: (tt && tt.bn) || '', titleEn: (tt && tt.en) || '', teacher: tmap[c.teacher] || '', teacherInst: imap[c.teacher] || '', fmt: o.fmt || '', plan: o.plan || '', kind: o.kind || '', days: c.days || [], time: c.time || '', at: o.created_at,
           /* what the public course card shows, so "My courses" can look the same */
-          thumb: typeof c.thumb === 'string' ? c.thumb : '', medium: c.medium || '', subject: c.subject || '', subjectOther: c.subjectOther || '', program: c.program || '', programOther: c.programOther || '', courseKind: c.kind || '', weeks: c.weeks || null, cpw: c.cpw || null, off: c.state === 'off' }; });
+          thumb: typeof c.thumb === 'string' ? c.thumb : '', medium: c.medium || '', subject: c.subject || '', subjectOther: c.subjectOther || '', program: c.program || '', programOther: c.programOther || '', courseKind: c.kind || '', weeks: c.weeks || null, cpw: c.cpw || null, off: c.state === 'off',
+          /* null for a course paid once and in full */
+          sub: subOf[cid] ? { m: subOf[cid].m, total: subOf[cid].total, paid: subOf[cid].paid, amount: subOf[cid].amount,
+            nextDue: subOf[cid].nextDue, graceTo: subOf[cid].graceTo, daysLate: subOf[cid].daysLate,
+            done: subOf[cid].done, overdue: subOf[cid].overdue, blocked: subOf[cid].blocked, locked: subOf[cid].locked } : null }; });
       return res.status(200).json({ ok: true, courses });
     }
     /* A payment the student made but never came back from (tab closed, network died) is still PENDING: ask the
        gateway again now, so the course they paid for shows up by itself the next time they open the site. */
     try { await ORD.reconcilePending(w.user.id, 5); } catch (e) { /* the portal opens either way */ }
     /* a signed-in user who has applied to teach but is not yet an approved teacher: show them the teacher portal in a pending state */
+    /* Has this account ever paid for a course? A teacher (or an applicant) only keeps a student side when the
+       answer is yes, so nobody loses a course they bought before they started teaching. */
+    let bought = false;
+    try { const bo = await SB.rest('orders?user_id=eq.' + enc(w.user.id) + '&status=eq.SUCCESS&cid=not.is.null&select=cid&limit=1'); bought = Array.isArray(bo) && bo.length > 0; } catch (e) { /* no student side is assumed */ }
     let teacherPending = false, teacherStatus = null;
     if (w.role === 'student') {   /* only a student account waits in the teacher portal; an admin or institution keeps its own panel */
       const ta = await SB.rest('teacher_applications?user_id=eq.' + enc(w.user.id) + '&select=review_status,created_at&order=created_at.desc&limit=1');
       if (Array.isArray(ta) && ta[0]) { teacherStatus = ta[0].review_status || 'pending'; teacherPending = teacherStatus !== 'approved'; }
     }
-    return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level, name: w.name || '', phone: w.phone || '', joined: w.joined || '', photo: w.photo || '', guardianName: w.guardianName || '', guardianPhone: w.guardianPhone || '', teacherPending, teacherStatus });
+    return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level, name: w.name || '', phone: w.phone || '', joined: w.joined || '', photo: w.photo || '', guardianName: w.guardianName || '', guardianPhone: w.guardianPhone || '', teacherPending, teacherStatus, bought });
   }
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }

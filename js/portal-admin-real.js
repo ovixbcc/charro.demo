@@ -25,6 +25,36 @@
   const small = x => (x ? `<small class="adm-sm">${esc(x)}</small>` : '');
   const btn = (act, text, attrs, kind) => `<button type="button" class="btn ${kind || 'btn-o'} btn-sm" data-pa="${act}" ${attrs || ''}>${text}</button>`;
   const table = (head, rows, empty) => (rows.length ? UI.tbl(head, rows) : UI.empty(empty));
+  /* পাতা নম্বর (১ ২ ৩ ৪…): কোন পাতা দেখা হচ্ছে তা PX.S.tab[key]-এ থাকে */
+  const PGSZ = 5, PGSZ2 = 10;
+  const pgNum = (key, pages) => { const v = parseInt(PX.S.tab[key], 10); return Math.min(Math.max(1, pages), isFinite(v) && v > 0 ? v : 1); };
+  const pgWin = (cur, pages) => { const a = []; if (pages <= 9) { for (let i = 1; i <= pages; i++) a.push(i); return a; } let e = Math.min(pages, Math.max(1, cur - 3) + 6), st = Math.max(1, e - 6); if (st > 1) a.push(1, 0); for (let i = st; i <= e; i++) a.push(i); if (e < pages) a.push(0, pages); return a; };
+  /* mode 'find' pages a table filtered in the browser (PX.S.find), anything else pages one kept in PX.S.tab */
+  const pager = (key, cur, pages, total, mode) => {
+    const count = `<span class="pgr-c">${pages > 1 ? T(`মোট ${n(total)}টির মধ্যে পাতা ${n(cur)}/${n(pages)}`, `Page ${cur} of ${pages} · ${total} rows`) : T(`মোট ${n(total)}টি`, `${total} in total`)}</span>`;
+    if (pages <= 1) return total ? `<div class="pgr">${count}</div>` : '';
+    const at = p => (mode === 'find' ? `data-ad="cpage" data-k="${key}" data-p="${p}"` : `data-pa="tab" data-k="${key}" data-v="${p}"`);
+    const b = p => p === 0 ? '<span class="pgr-g">…</span>' : `<button type="button" role="tab" class="pgr-b" aria-selected="${p === cur}" aria-label="${T('পাতা ', 'Page ')}${n(p)}" ${at(p)}>${n(p)}</button>`;
+    const arrow = (to, lab, sym) => `<button type="button" class="pgr-b" aria-label="${lab}" ${at(to)}>${sym}</button>`;
+    return `<div class="pgr" role="tablist">${cur > 1 ? arrow(cur - 1, T('আগের পাতা', 'Previous page'), '‹') : ''}${pgWin(cur, pages).map(b).join('')}${cur < pages ? arrow(cur + 1, T('পরের পাতা', 'Next page'), '›') : ''}${count}</div>`;
+  };
+  /* one list, filtered by what was typed in its own bar and cut to the page being looked at */
+  const findRows = (k, list, keyOf, dateOf) => {
+    const f = UI.findOf(k), q = String(f.q || '').trim().toLowerCase();
+    const all = list.filter(x => {
+      if (q && !String(keyOf(x) || '').toLowerCase().includes(q)) return false;
+      const d = dateOf ? String(dateOf(x) || '').slice(0, 10) : '';
+      if (f.from && (!d || d < f.from)) return false;
+      if (f.to && (!d || d > f.to)) return false;
+      return true;
+    });
+    const size = UI.SIZES.includes(+f.size) ? +f.size : 10;
+    const pages = Math.max(1, Math.ceil(all.length / size));
+    const page = Math.min(Math.max(1, +f.page || 1), pages);
+    return { all, rows: all.slice((page - 1) * size, page * size), page, pages, size, total: all.length, q: f.q, f };
+  };
+  const findBar = (k, ph, count, dates) => UI.filterBar({ k, ph, f: UI.findOf(k), count, dates: dates !== false, max: today(), countLabel: T('মিলেছে', 'Found') });
+  const findPager = (k, r) => pager(k, r.page, r.pages, r.total, 'find');
   const submit = text => `<div class="fld"><small class="err" role="alert"></small><button class="btn btn-p">${text}</button></div>`;
   const bad = (f, msg) => { const e = f.querySelector('.err'); if (e) e.textContent = msg; };
   /* replace a page only for a real admin */
@@ -75,18 +105,48 @@
     Object.keys(DB.tpayAcc || {}).forEach(id => { if (!ids.includes(id)) ids.push(id); });
     /* pending-first payout requests */
     const reqs = (DB.payoutReqs || []).slice().sort((a, b) => (a.status === 'pending' ? -1 : 0) - (b.status === 'pending' ? -1 : 0));
+    const pend = reqs.filter(r => r.status === 'pending');
+    const reqOf = id => pend.filter(r => r.tid === id).reduce((a, r) => a + (+r.amount || 0), 0);
+    const nameCell = id => { const t = teach(id); return `<b class="nm">${esc(nameOf(id))}</b>` + (t && t.pid ? small('ID ' + t.pid) : ''); };
+    const accCell = id => { const acc = accOf(id); return acc ? esc(accLine(acc)) : UI.chip(T('নেই', 'None'), 'warn'); };
+    const acts = id => { const t = teach(id); return may('payouts') && t && t.pid ? btn('earnset', T('আয়', 'Earned'), `data-tid="${esc(id)}"`) + ' ' + btn('rpoform', T('পেআউট', 'Pay out'), `data-tid="${esc(id)}"`, 'btn-p') : ''; };
+    const HEAD = [T('টিচার', 'Teacher'), T('পে-আউট অ্যাকাউন্ট', 'Payout account'), T('আয়', 'Earned'), T('পরিশোধিত', 'Paid'), T('বাকি', 'Due')];
+
+    /* ---- 1. পেআউট টোটাল: সব টিচার, নাম বা আইডি দিয়ে খুঁজে টিচারভিত্তিক দেখা যায় ---- */
+    const totEarned = ids.reduce((a, id) => a + earnedOf(id), 0), totPaid = ids.reduce((a, id) => a + paidOf(id), 0), totDue = ids.reduce((a, id) => a + dueOf(id), 0);
+    const totRows = ids.slice().sort((a, b) => dueOf(b) - dueOf(a) || earnedOf(b) - earnedOf(a)).map(id => [nameCell(id), accCell(id), mny(earnedOf(id)), mny(paidOf(id)), `<b>${mny(dueOf(id))}</b>`, acts(id)]);
+    const card1 = UI.card(T('পেআউট টোটাল', 'Payout total'),
+      `<div class="kpis">${UI.kpi(T('মোট আয় (টিচারের প্রাপ্য)', 'Total earned'), mny(totEarned))}${UI.kpi(T('মোট পরিশোধিত', 'Total paid'), mny(totPaid), '', 'ok')}${UI.kpi(T('মোট বাকি', 'Total due'), mny(totDue), '', totDue ? 'warn' : '')}${UI.kpi(T('টিচার', 'Teachers'), n(ids.length))}</div>
+      <div class="fld po-q"><label for="po-q">${T('টিচার খুঁজুন', 'Search teacher')}</label><input id="po-q" type="text" data-poq placeholder="${T('নাম বা টিচার আইডি', 'Name or Teacher ID')}" autocomplete="off"></div>
+      <div class="po-total">${table(HEAD.concat(['']), totRows, T('এখনো কোনো টিচার নেই', 'No teacher yet'))}<p class="soft" data-ponone hidden>${T('এই নামে কোনো টিচার পাওয়া যায়নি।', 'No teacher matches that search.')}</p></div>
+      <p class="soft">${T('“আয়” অ্যাডমিন বসায় (এডিট করা যায়); বাকি = আয় − পরিশোধিত। পরিশোধিত স্বয়ংক্রিয়ভাবে পে-আউট রেকর্ড থেকে হিসাব হয়।', 'You set “Earned” (editable); Due = Earned − Paid. Paid is summed automatically from the payout records.')}</p>`);
+
+    /* ---- 2. পেআউট ডিউ: যাদের টাকা এখনো বাকি, পাতায় ৫টি ---- */
+    const dueIds = ids.filter(id => dueOf(id) > 0).sort((a, b) => dueOf(b) - dueOf(a));
+    const dPages = Math.max(1, Math.ceil(dueIds.length / PGSZ)), dPg = pgNum('podue', dPages);
+    const dueRows = dueIds.slice((dPg - 1) * PGSZ, dPg * PGSZ).map(id => [nameCell(id), accCell(id), mny(earnedOf(id)), mny(paidOf(id)), `<b>${mny(dueOf(id))}</b>`,
+      reqOf(id) ? UI.chip(T('রিকোয়েস্ট ', 'Requested ') + mny(reqOf(id)), 'warn') : '—', acts(id)]);
     const reqRows = reqs.map(r => { const acc = accOf(r.tid); return [date(r.date), `<b class="nm">${esc(nameOf(r.tid) !== '—' ? nameOf(r.tid) : (r.name || r.tid))}</b>`, mny(r.amount), acc ? esc(accLine(acc)) : UI.chip(T('অ্যাকাউন্ট নেই', 'No account'), 'warn'), stC(r.status), esc(r.ref || '—'),
-      r.status === 'pending' && may('payouts') ? btn('preqok', T('অনুমোদন ও পরিশোধ', 'Approve & pay'), `data-id="${esc(r.id)}"`, 'btn-p') + ' ' + btn('preqno', T('বাতিল', 'Reject'), `data-id="${esc(r.id)}"`, 'btn-o danger') : '']; });
-    const rows = ids.map(id => { const t = teach(id), acc = accOf(id); return [`<b class="nm">${esc(nameOf(id))}</b>`, acc ? esc(accLine(acc)) : UI.chip(T('নেই', 'None'), 'warn'), mny(earnedOf(id)), mny(paidOf(id)), `<b>${mny(dueOf(id))}</b>`,
-      may('payouts') && t && t.pid ? btn('earnset', T('আয়', 'Earned'), `data-tid="${esc(id)}"`) + ' ' + btn('rpoform', T('পেআউট', 'Pay out'), `data-tid="${esc(id)}"`, 'btn-p') : '']; });
-    const hist = DB.payouts.map(p => [date(p.date), `<b class="nm">${esc(p.name)}</b>`, mny(p.amount), esc(method(p.method)), esc(p.ref), srcLabel(p.source), p.voided ? voidChip(p.voidReason) : UI.chip(T('পরিশোধিত', 'Paid'), 'ok'),
+      r.status === 'pending' ? (may('payouts') ? btn('preqok', T('পেমেন্ট করুন', 'Pay now'), `data-id="${esc(r.id)}"`, 'btn-p') + ' ' + btn('preqno', T('বাতিল', 'Reject'), `data-id="${esc(r.id)}"`, 'btn-o danger') : '')
+        : (r.status === 'rejected' ? '—' : UI.chip(T('পরিশোধিত', 'Paid'), 'ok'))]; });
+    const card2 = UI.card(T('পেআউট ডিউ', 'Payout due'),
+      `<h4 class="sub">${T('টিচারের পাঠানো পেআউট রিকোয়েস্ট', 'Payout requests from teachers')}</h4>` +
+      table([T('তারিখ', 'Date'), T('টিচার', 'Teacher'), T('পরিমাণ', 'Amount'), T('অ্যাকাউন্ট', 'Account'), T('অবস্থা', 'Status'), T('রেফারেন্স', 'Reference'), ''], reqRows, T('এখনো কোনো পে-আউট রিকোয়েস্ট আসেনি।', 'No payout request yet.')) +
+      `<h4 class="sub">${T('যাদের পেআউট এখনো বাকি', 'Teachers still owed')}</h4>` +
+      table(HEAD.concat([T('রিকোয়েস্ট', 'Requested'), '']), dueRows, T('কারও পেআউট বাকি নেই।', 'No payout is due right now.')) + pager('podue', dPg, dPages, dueIds.length) +
+      `<p class="soft">${T('পেআউট সম্পন্ন হলে টিচার এই তালিকা থেকে সরে “পেআউট ডান”-এ চলে যায়। কিছু টাকা এখনো বাকি থাকলে বাকিটা নিয়ে এখানেই থাকে।', 'Once a payout is recorded the teacher leaves this list for “Payout done”. If money is still owed, the remainder keeps them here.')}</p>`);
+
+    /* ---- 3. পেআউট ডান: যে পেআউটগুলো হয়ে গেছে ---- */
+    const done_ = DB.payouts.slice();
+    const nPages = Math.max(1, Math.ceil(done_.length / PGSZ2)), nPg = pgNum('podone', nPages);
+    const hist = done_.slice((nPg - 1) * PGSZ2, nPg * PGSZ2).map(p => [date(p.date), `<b class="nm">${esc(p.name)}</b>`, mny(p.amount), esc(method(p.method)), esc(p.ref), srcLabel(p.source), p.voided ? voidChip(p.voidReason) : UI.chip(T('পরিশোধিত', 'Paid'), 'ok'),
       btn('rpoview', T('বিস্তারিত', 'View'), `data-id="${esc(p.id)}"`) + (!p.voided && isSuper() ? ' ' + btn('rpoedit', T('এডিট', 'Edit'), `data-id="${esc(p.id)}"`) + ' ' + btn('rpovoid', T('বাতিল', 'Cancel'), `data-id="${esc(p.id)}"`, 'btn-o danger') : '')]);
+    const card3 = UI.card(T('পেআউট ডান', 'Payout done'), PX.exportTop('a', 'payouts') +
+      table([T('তারিখ', 'Date'), T('টিচার', 'Teacher'), T('পরিমাণ', 'Amount'), T('মেথড', 'Method'), T('রেফারেন্স', 'Reference'), T('উৎস', 'Source'), T('অবস্থা', 'Status'), ''], hist, T('এখনো কোনো পেআউট রেকর্ড নেই', 'No payout recorded yet')) + pager('podone', nPg, nPages, done_.length) +
+      `<p class="soft">${isSuper() ? T('সুপার অ্যাডমিন রেকর্ড এডিট বা বাতিল করতে পারেন; বাতিল করলে মোট হিসাব থেকে বাদ যায়, তালিকায় থাকে।', 'A Super Admin can edit or cancel a record; cancelling removes it from the totals but keeps it in the list.') : T('অ্যাকাউন্টস রোল পেআউট তৈরি করতে পারে, কিন্তু রেকর্ড বদলাতে পারে না — শুধু সুপার অ্যাডমিন পারে।', 'The Accounts role can create payouts but cannot modify records — only a Super Admin can.')}</p>`);
+
     const createBtn = may('payouts') ? `<div class="po-actions">${btn('rpocreate', T('＋ নতুন পেআউট তৈরি করুন', '＋ Create payout'), '', 'btn-p')}</div>` : '';
-    return roCard('payouts') + createBtn +
-      UI.card(T('টিচার পে-আউট রিকোয়েস্ট', 'Teacher payout requests'), table([T('তারিখ', 'Date'), T('টিচার', 'Teacher'), T('পরিমাণ', 'Amount'), T('অ্যাকাউন্ট', 'Account'), T('অবস্থা', 'Status'), T('রেফারেন্স', 'Reference'), ''], reqRows, T('এখনো কোনো পে-আউট রিকোয়েস্ট আসেনি।', 'No payout requests yet.'))) +
-      UI.card(T('টিচার আয়, বাকি ও পে-আউট', 'Teacher earnings, due & payouts'), `<p class="soft">${T('“আয়” অ্যাডমিন বসায় (এডিট করা যায়); বাকি = আয় − পরিশোধিত। পরিশোধিত স্বয়ংক্রিয়ভাবে পে-আউট রেকর্ড থেকে হিসাব হয়। টিচারের সেভ করা অ্যাকাউন্ট এখানেই দেখায়।', 'You set “Earned” (editable); Due = Earned − Paid. Paid is summed automatically from payout records. The teacher’s saved account shows here.')}</p>` + table([T('টিচার', 'Teacher'), T('পে-আউট অ্যাকাউন্ট', 'Payout account'), T('আয়', 'Earned'), T('পরিশোধিত', 'Paid'), T('বাকি', 'Due'), ''], rows, T('এখনো কোনো অনুমোদিত টিচার নেই', 'No approved teacher yet'))) +
-      UI.card(T('পেআউট ইতিহাস', 'Payout history'), PX.exportTop('a', 'payouts') + table([T('তারিখ', 'Date'), T('টিচার', 'Teacher'), T('পরিমাণ', 'Amount'), T('মেথড', 'Method'), T('রেফারেন্স', 'Reference'), T('উৎস', 'Source'), T('অবস্থা', 'Status'), ''], hist, T('এখনো কোনো পেআউট রেকর্ড নেই', 'No payout recorded yet')) +
-        `<p class="soft">${isSuper() ? T('সুপার অ্যাডমিন রেকর্ড এডিট বা বাতিল করতে পারেন; বাতিল করলে মোট হিসাব থেকে বাদ যায়, তালিকায় থাকে।', 'A Super Admin can edit or cancel a record; cancelling removes it from the totals but keeps it in the list.') : T('অ্যাকাউন্টস রোল পেআউট তৈরি করতে পারে, কিন্তু রেকর্ড বদলাতে পারে না — শুধু সুপার অ্যাডমিন পারে।', 'The Accounts role can create payouts but cannot modify records — only a Super Admin can.')}</p>`);
+    return roCard('payouts') + createBtn + card1 + card2 + card3;
   });
   /* Create payout: find the teacher by ID or name, then record the payout (source = admin) */
   A.rpocreate = writer('payouts', () => {
@@ -151,10 +211,14 @@
   const mpChip = p => (p.status === 'voided' ? voidChip(p.voidReason) : p.status === 'confirmed' ? UI.chip(T('নিশ্চিত', 'Confirmed'), 'ok') : UI.chip(T('অপেক্ষমাণ', 'Pending'), 'warn'));
   const manualCard = () => {
     const l = DB.manualPays, ok = l.filter(p => p.status === 'confirmed');
-    const rows = l.map(p => [date(p.date), `<b class="nm">${esc(p.name)}</b>${small(p.contact)}`, esc(p.course), mny(p.amount) + (p.discount ? small(T('ছাড় ', 'Discount ') + mny(p.discount)) : ''), esc(method(p.method)) + small(p.ref) + small(p.note), mpChip(p),
+    /* searched on the student's name, contact (phone or e-mail), course and reference, within a date range */
+    const r = findRows('manual', l, p => [p.name, p.contact, p.course, p.ref, p.note].filter(Boolean).join(' '), p => p.date);
+    const rows = r.rows.map(p => [date(p.date), `<b class="nm">${esc(p.name)}</b>${small(p.contact)}`, esc(p.course), mny(p.amount) + (p.discount ? small(T('ছাড় ', 'Discount ') + mny(p.discount)) : ''), esc(method(p.method)) + small(p.ref) + small(p.note), mpChip(p),
       may('manual_payments') && p.status !== 'voided' ? (p.status === 'pending' ? btn('rmpok', T('নিশ্চিত করুন', 'Confirm'), `data-id="${esc(p.id)}"`, 'btn-p') + ' ' : '') + btn('rmpvoid', T('বাতিল', 'Cancel'), `data-id="${esc(p.id)}"`) : '']);
     return UI.card(T('ম্যানুয়াল পেমেন্ট (গেটওয়ের বাইরে)', 'Manual payments (outside the gateway)'), `<div class="bar-t"><span class="soft">${T('নিশ্চিত মোট', 'Confirmed total')}: <b>${mny(ok.reduce((a, p) => a + p.amount, 0))}</b></span><span class="bar-b">${may('manual_payments') ? btn('rmpform', ic('plus') + ' ' + T('নতুন এন্ট্রি', 'New entry'), '', 'btn-p') : ''} ${PX.exportBtns('a', 'manual')}</span></div>` +
-      table([T('তারিখ', 'Date'), T('স্টুডেন্ট', 'Student'), T('কোর্স / পণ্য', 'Course / item'), T('পরিমাণ', 'Amount'), T('মাধ্যম ও রেফারেন্স', 'Method and reference'), T('অবস্থা', 'Status'), ''], rows, T('এখনো কোনো ম্যানুয়াল এন্ট্রি নেই', 'No manual entry yet')));
+      findBar('manual', T('স্টুডেন্টের নাম, ফোন, ইমেইল বা রেফারেন্স', 'Student name, phone, e-mail or reference'), r.total) +
+      table([T('তারিখ', 'Date'), T('স্টুডেন্ট', 'Student'), T('কোর্স / পণ্য', 'Course / item'), T('পরিমাণ', 'Amount'), T('মাধ্যম ও রেফারেন্স', 'Method and reference'), T('অবস্থা', 'Status'), ''], rows,
+        r.q || r.f.from || r.f.to ? T('এই খোঁজে কিছু মেলেনি', 'Nothing matches that search') : T('এখনো কোনো ম্যানুয়াল এন্ট্রি নেই', 'No manual entry yet')) + findPager('manual', r));
   };
   A.rmpform = writer('manual_payments', () => PX.modal(T('ম্যানুয়াল পেমেন্ট এন্ট্রি', 'Manual payment entry'), `<form data-pf="rmp" class="fgrid">
     ${UI.fi({ name: 'name', label: T('স্টুডেন্টের নাম', 'Student name'), req: 1, half: 1 })}
@@ -226,13 +290,18 @@
   page('teachers', orig => {
     const tab = PX.S.tab.tg || 'list';
     if (tab === 'groups') return orig();
-    const rows = realTeachers().map(t => {
+    /* searched on the teacher id, name or e-mail, within the dates they joined */
+    const r = findRows('tch', realTeachers(), t => [t.pid, L(t.n), t.n && t.n.en, t.email].filter(Boolean).join(' '), t => day(t.joined));
+    const rows = r.rows.map(t => {
       const x = DB.tflags[t.id] || {}, g = groupOf(t.id), custom = typeof x.share === 'number';
       return [PX.idc(t.pid), `<b class="nm">${esc(L(t.n))}</b>`, esc(t.email || '—'), t.joined ? date(day(t.joined)) : '—', custom ? UI.chip(T('কাস্টম ', 'Custom ') + n(x.share) + '%', 'warn') : g ? UI.chip(esc(g.name), 'info') : `<small class="soft">${T('ডিফল্ট', 'Default')}</small>`,
         n(COURSES.filter(c => c.teacher === t.id).length), (x.banned ? UI.chip(T('ব্যান চিহ্ন', 'Ban mark'), 'bad') : UI.chip(T('সক্রিয়', 'Active'), 'ok')) + small(x.note), btn('tchview', T('ভিউ', 'View'), `data-id="${esc(t.id)}"`)];
     });
     return roCard('teacher_flags') + UI.tabs('tg', [['list', T('সব টিচার', 'All teachers')], ['groups', T('গ্রুপ ও পেমেন্ট টার্ম', 'Groups & payment terms')]], tab) +
-      UI.card(T('অনুমোদিত টিচার', 'Approved teachers') + ` (${n(rows.length)})`, PX.exportTop('a', 'teachers') + table([T('আইডি', 'ID'), T('নাম', 'Name'), T('ইমেইল', 'Email'), T('যোগ দিয়েছেন', 'Joined'), T('পেমেন্ট টার্ম', 'Payment term'), T('কোর্স', 'Courses'), T('অবস্থা', 'Status'), ''], rows, T('এখনো কোনো অনুমোদিত টিচার নেই। "টিচার আবেদন" পেজে অনুমোদন করলে এখানে আসবে।', 'No approved teacher yet. Approve one on the "Teacher applications" page.')));
+      UI.card(T('অনুমোদিত টিচার', 'Approved teachers'), PX.exportTop('a', 'teachers') +
+        findBar('tch', T('টিচার আইডি, নাম বা ইমেইল', 'Teacher id, name or e-mail'), r.total) +
+        table([T('আইডি', 'ID'), T('নাম', 'Name'), T('ইমেইল', 'Email'), T('যোগ দিয়েছেন', 'Joined'), T('পেমেন্ট টার্ম', 'Payment term'), T('কোর্স', 'Courses'), T('অবস্থা', 'Status'), ''], rows,
+          r.q || r.f.from || r.f.to ? T('এই খোঁজে কোনো টিচার মেলেনি', 'No teacher matches that search') : T('এখনো কোনো অনুমোদিত টিচার নেই। "টিচার আবেদন" পেজে অনুমোদন করলে এখানে আসবে।', 'No approved teacher yet. Approve one on the "Teacher applications" page.')) + findPager('tch', r));
   });
   A.rtfform = writer('teacher_flags', a => {
     const t = teach(a.dataset.id); if (!t) return; const x = DB.tflags[t.id] || {};
@@ -270,35 +339,126 @@
       `<h4 class="sub">${T('রিমার্ক লগ', 'Remark log')}</h4>${remarks}`);
   };
 
+  /* ================= site errors: what broke in a visitor's browser ================= */
+  page('errors', () => {
+    const rows = (DB.jsErrors || []).slice().sort((x, y) => (+y.count || 1) - (+x.count || 1) || String(y.at).localeCompare(String(x.at)));
+    const WHO = { visitor: T('ভিজিটর', 'Visitor'), student: T('স্টুডেন্ট', 'Student'), teacher: T('টিচার', 'Teacher'), admin: T('অ্যাডমিন', 'Admin') };
+    const where = e => [e.page, e.hash].filter(Boolean).join(' ') || '—';
+    const src = e => (e.src ? String(e.src).split('/').pop() + (e.line ? ':' + n(e.line) : '') : '—');
+    const body = rows.length ? UI.tbl(
+      [T('কতবার', 'Times'), T('এরর', 'Error'), T('কোন পেজে', 'Where'), T('কোন ফাইলে', 'File'), T('কে দেখেছে', 'Seen by'), T('প্রথম', 'First'), T('শেষ', 'Last'), ''],
+      rows.map(e => [n(+e.count || 1), `<b class="nm">${esc(String(e.msg || '').slice(0, 140))}</b>${e.stack ? small(String(e.stack).split('\n')[0].slice(0, 120)) : ''}`,
+        esc(where(e)), esc(src(e)), esc(WHO[e.role] || e.role || '—'), date(String(e.first || '').slice(0, 10)), date(String(e.at || '').slice(0, 10)),
+        may('js_errors') ? btn('jserrdel', T('মুছুন', 'Clear'), `data-id="${esc(e.id)}"`) : ''])) : UI.empty(T('এখনো কোনো এরর আসেনি — এটাই ভালো খবর।', 'No errors have come in — which is the good news.'));
+    return UI.card(T('সাইটের এরর', 'Site errors'), `<p class="soft">${T('কোনো ভিজিটরের ব্রাউজারে পেজ ভেঙে গেলে তা এখানে জমা হয়। একই এরর বারবার হলে একটি সারিতেই গণনা হয়। স্টুডেন্টের নাম, ইমেইল বা অ্যাকাউন্ট কিছুই রাখা হয় না।', 'When a page breaks in a visitor’s browser it is collected here. The same error is counted on one row. No name, e-mail or account is kept.')}</p>` + body);
+  });
+  A.jserrdel = writer('js_errors', a => {
+    const e = (DB.jsErrors || []).find(x => x.id === a.dataset.id); if (!e) return;
+    PX.confirm('del', String(e.msg || '').slice(0, 120), () => {
+      const i = DB.jsErrors.indexOf(e); if (i >= 0) DB.jsErrors.splice(i, 1); done(T('মুছে ফেলা হয়েছে', 'Cleared'));
+    });
+  });
+
   /* ================= subscriptions: made from successful payments ================= */
   /* months between payments for an order's plan; 0 = paid once */
   const months = o => { if (o.plan === 'month') return 1; const c = course(o.cid), opts = c && c.plans && c.plans[o.fmt], p = opts && opts.find(x => x.key === o.plan); return p ? p.m : o.kind === 'sub' ? 1 : 0; };
   const hash = s => { let a = 2166136261, b = 5381; for (let i = 0; i < s.length; i++) { a = Math.imul(a ^ s.charCodeAt(i), 16777619) >>> 0; b = (Math.imul(b, 33) + s.charCodeAt(i)) >>> 0; } return a.toString(36) + b.toString(36); };
+  const addDaysD = (d, k) => { const t = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); };
   const addMonths = (d, m) => { const [y, mo, dd] = d.split('-').map(Number), last = new Date(Date.UTC(y, mo - 1 + m + 1, 0)).getUTCDate(); return new Date(Date.UTC(y, mo - 1 + m, Math.min(dd, last))).toISOString().slice(0, 10); };
   const subscriptions = () => {
     const by = new Map();
     DB.subOrders.slice().sort((a, b) => String(a.at).localeCompare(String(b.at))).forEach(o => {
       const m = months(o); if (!m) return;
-      const who = String(o.phone || o.email || o.name || '').trim().toLowerCase(), id = 's_' + hash([who, o.cid, o.fmt, o.sandbox ? 'test' : 'live'].join('|'));
-      const x = by.get(id) || { id, count: 0 }; Object.assign(x, { name: o.name, phone: o.phone, email: o.email, course: o.product || o.cid, amount: o.amount, m, last: day(o.at), sandbox: o.sandbox }); x.count++; by.set(id, x);
+      /* the id an admin's decision is saved under: the account and the course, so server/subs.js finds it.
+         An old order with no account id falls back to the hashed contact, as before. */
+      const who = String(o.phone || o.email || o.name || '').trim().toLowerCase();
+      const id = o.uid ? o.uid + '__' + o.cid : 's_' + hash([who, o.cid, o.fmt, o.sandbox ? 'test' : 'live'].join('|'));
+      const x = by.get(id) || { id, count: 0 }; Object.assign(x, { uid: o.uid || '', cid: o.cid || '', name: o.name, phone: o.phone, email: o.email, course: o.product || o.cid, amount: o.amount, m, last: day(o.at), sandbox: o.sandbox }); x.count++; by.set(id, x);
     });
     return [...by.values()].map(x => Object.assign(x, { next: x.last ? addMonths(x.last, x.m) : '' })).sort((a, b) => String(a.next).localeCompare(String(b.next)));
   };
-  page('subs', () => {
-    const rows = subscriptions().map(x => {
+  /* প্ল্যানের নাম: ০ মাস = একবারে পুরো টাকা, ১ = মাসিক, বাকিগুলো যত মাসে একবার */
+  const planLab = m => m === 0 ? T('একবারে পুরো', 'One-time') : m === 1 ? T('মাসিক', 'Monthly') : T(n(m) + ' মাসে একবার', 'Every ' + m + ' months');
+  const fmtLab = f => f === 'one' ? T('১-টু-১', 'One-to-one') : f === 'group' ? T('গ্রুপ', 'Group') : (f ? esc(f) : '—');
+  /* সাবস্ক্রিপশন ও স্টুডেন্ট পেমেন্ট — একই পাতায়, প্যাকেজ ধরে ধরে দেখা যায় */
+  const subsPayView = () => {
+    const orders = DB.subOrders.slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const ms = []; orders.forEach(o => { const m = months(o); if (!ms.includes(m)) ms.push(m); });
+    ms.sort((a, b) => a - b);
+    const cur = PX.S.tab.spf || 'all', sel = cur === 'all' ? null : +cur.slice(1);
+    const mine = o => sel === null || months(o) === sel;
+    const subsList = subscriptions();
+    const closedNow = subsList.filter(x => { const f = DB.subFlags[x.id] || {}; const waived = Math.max(0, +f.waived || 0); const nextReal = waived && x.last ? addMonths(x.next, waived * x.m) : x.next; return f.blocked || (nextReal && nextReal <= today() && !(f.graceTo && f.graceTo >= today())); }).length;
+    const tabs = UI.tabs('spf', [['all', T('সব প্যাকেজ', 'All packages') + ' (' + n(orders.length) + ')']].concat(ms.map(m => ['m' + m, planLab(m) + ' (' + n(orders.filter(o => months(o) === m).length) + ')'])), cur);
+
+    /* searched on the payer's name, phone, e-mail, account id, order id or transaction id, within a date range */
+    const pk = o => [o.name, o.phone, o.email, o.uid, o.orderId, o.txn, o.product, o.cid].filter(Boolean).join(' ');
+    const pr = findRows('subpay', orders.filter(mine), pk, o => day(o.at));
+    const payRows = pr.rows.map(o => [date(day(o.at)), `<b class="nm">${esc(o.name || '—')}</b>${small([o.phone, o.email].filter(Boolean).join(' · '))}`,
+      esc(o.product || o.cid || '—'), planLab(months(o)), fmtLab(o.fmt), mny(o.amount), PX.idc(String(o.orderId || '—')) + small(o.txn), o.sandbox ? UI.chip(T('পরীক্ষা', 'Test'), 'warn') : UI.chip(T('লাইভ', 'Live'), 'ok')]);
+    const payCard = UI.card(T('প্যাকেজ অনুযায়ী পেমেন্ট', 'Payments by package'), tabs +
+      findBar('subpay', T('স্টুডেন্ট আইডি, ফোন, ইমেইল, অর্ডার বা ট্রানজেকশন আইডি', 'Student id, phone, e-mail, order or transaction id'), pr.total) +
+      table([T('তারিখ', 'Date'), T('স্টুডেন্ট', 'Student'), T('কোর্স', 'Course'), T('প্যাকেজ', 'Package'), T('ফরম্যাট', 'Format'), T('পরিমাণ', 'Amount'), T('অর্ডার / ট্রানজেকশন', 'Order / transaction'), T('ধরন', 'Mode')], payRows,
+        pr.q || pr.f.from || pr.f.to ? T('এই খোঁজে কিছু মেলেনি', 'Nothing matches that search') : T('এই প্যাকেজে এখনো কোনো পেমেন্ট নেই', 'No payment in this package yet')) + findPager('subpay', pr));
+
+    const sk = x => [x.name, x.phone, x.email, x.uid, x.course, x.cid].filter(Boolean).join(' ');
+    const sr = findRows('subs', subsList.filter(x => sel === null || x.m === sel), sk, x => x.last);
+    const rows = sr.rows.map(x => {
       const f = DB.subFlags[x.id] || {};
-      return [`<b class="nm">${esc(x.name || '—')}</b>${small([x.phone, x.email].filter(Boolean).join(' · '))}`, esc(x.course), x.m === 1 ? T('মাসিক', 'Monthly') + ' · ' + mny(x.amount) : T(`প্রতি ${n(x.m)} মাসে `, `Every ${x.m} months `) + mny(x.amount), n(x.count), date(x.last),
-        date(x.next) + (x.next && x.next < today() ? ' ' + UI.chip(T('সময় পার', 'Past due'), 'bad') : ''), x.sandbox ? UI.chip(T('পরীক্ষা', 'Test'), 'warn') : UI.chip(T('লাইভ', 'Live'), 'ok'),
-        (f.blocked ? UI.chip(T('ব্লক চিহ্ন', 'Block mark'), 'bad') + ' ' : '') + small(f.note) + (may('sub_flags') ? btn('rsfform', T('নোট ও চিহ্ন', 'Note and mark'), `data-id="${esc(x.id)}"`) : '')];
+      /* an instalment forgiven by an admin counts as paid, so the real next due date moves with it */
+      const waived = Math.max(0, +f.waived || 0);
+      const nextReal = waived && x.last ? addMonths(x.next, waived * x.m) : x.next;
+      const inGrace = f.graceTo && f.graceTo >= today();
+      const late = nextReal && nextReal <= today() && !inGrace;
+      const state = f.blocked ? UI.chip(T('হাতে বন্ধ করা', 'Closed by hand'), 'bad')
+        : late ? UI.chip(T('ক্লাস বন্ধ', 'Classes closed'), 'bad')
+        : inGrace ? UI.chip(T(f.graceTo + ' পর্যন্ত সময় দেওয়া', 'Extended to ' + f.graceTo), 'warn')
+        : UI.chip(T('চালু', 'Open'), 'ok');
+      return [`<b class="nm">${esc(x.name || '—')}</b>${small([x.phone, x.email].filter(Boolean).join(' · '))}`, esc(x.course), planLab(x.m) + ' · ' + mny(x.amount), n(x.count) + (waived ? ' + ' + n(waived) + T(' মাফ', ' waived') : ''), date(x.last),
+        date(nextReal) + ' ' + state, x.sandbox ? UI.chip(T('পরীক্ষা', 'Test'), 'warn') : UI.chip(T('লাইভ', 'Live'), 'ok'),
+        small(f.note) + (may('sub_flags') ? btn('rsfform', T('সিদ্ধান্ত নিন', 'Decide'), `data-id="${esc(x.id)}"`) : '')];
     });
-    return roCard('sub_flags') + UI.card(T('সাবস্ক্রিপশন', 'Subscriptions'), table([T('স্টুডেন্ট', 'Student'), T('কোর্স', 'Course'), T('প্ল্যান', 'Plan'), T('পেমেন্ট', 'Payments'), T('শেষ পেমেন্ট', 'Last payment'), T('পরের ডিউ (আনুমানিক)', 'Next due (estimate)'), T('ধরন', 'Mode'), T('নোট', 'Note')], rows, T('এখনো কোনো মাসিক পেমেন্ট নেই', 'No monthly payment yet')));
-  });
+    const subCard = sel === 0 ? '' : UI.card(T('সাবস্ক্রিপশন ও ক্লাসের অবস্থা', 'Subscriptions & class status'),
+      findBar('subs', T('স্টুডেন্ট আইডি, নাম, ফোন, ইমেইল বা কোর্স', 'Student id, name, phone, e-mail or course'), sr.total) +
+      table([T('স্টুডেন্ট', 'Student'), T('কোর্স', 'Course'), T('প্যাকেজ', 'Package'), T('পেমেন্ট', 'Payments'), T('শেষ পেমেন্ট', 'Last payment'), T('পরের ডিউ (আনুমানিক)', 'Next due (estimate)'), T('ধরন', 'Mode'), T('নোট', 'Note')], rows,
+        sr.q || sr.f.from || sr.f.to ? T('এই খোঁজে কিছু মেলেনি', 'Nothing matches that search') : T('এই প্যাকেজে এখনো কোনো কিস্তির পেমেন্ট নেই', 'No instalment payment in this package yet')) + findPager('subs', sr));
+
+    return roCard('sub_flags') +
+      `<div class="kpis">${UI.kpi(T('প্যাকেজ', 'Packages'), n(ms.length))}${UI.kpi(T('সফল পেমেন্ট', 'Paid payments'), n(orders.length))}${UI.kpi(T('চলমান সাবস্ক্রিপশন', 'Active subscriptions'), n(subsList.length))}${UI.kpi(T('ক্লাস বন্ধ আছে', 'Classes closed'), n(closedNow), '', closedNow ? 'bad' : '')}</div>` +
+      payCard + subCard;
+  };
+  page('subs', subsPayView);
   A.rsfform = writer('sub_flags', a => {
     const s = subscriptions().find(x => x.id === a.dataset.id); if (!s) return; const x = DB.subFlags[s.id] || {};
-    PX.modal(`${esc(s.name || '—')} — ${esc(s.course)}`, `<form data-pf="rsf" data-id="${esc(s.id)}" class="fgrid">${UI.fi({ name: 'note', label: T('নোট (শুধু অ্যাডমিন দেখবে)', 'Note (admins only)'), rows: 3, val: x.note || '' })}
-      <label class="ck"><input type="checkbox" name="blocked" value="1" ${x.blocked ? 'checked' : ''}><span>${T('ব্লক চিহ্ন দিন (এখনো কার্যকর নয়)', 'Mark as blocked (no effect yet)')}</span></label>${submit(T('সংরক্ষণ', 'Save'))}</form>`);
+    const waived = Math.max(0, +x.waived || 0);
+    const nextReal = waived && s.last ? addMonths(s.next, waived * s.m) : s.next;
+    /* an extension may run to at most 7 days past the due date: anything longer should be a waived instalment */
+    const maxGrace = nextReal ? addDaysD(nextReal, 7) : '';
+    const noAcct = !s.uid;
+    PX.modal(`${esc(s.name || '—')} — ${esc(s.course)}`, `<form data-pf="rsf" data-id="${esc(s.id)}" class="fgrid">
+      <p class="soft full">${T('পরের কিস্তির সময়', 'Next instalment due')}: <b>${esc(nextReal || '—')}</b>${waived ? ' · ' + T(n(waived) + 'টি কিস্তি মাফ করা হয়েছে', n(waived) + ' instalment(s) forgiven') : ''}</p>
+      ${noAcct ? `<p class="soft full">${T('এই পেমেন্টটি পুরোনো — কোন অ্যাকাউন্টের তা জানা নেই, তাই এখান থেকে ক্লাস খোলা বা বন্ধ করা যাবে না। শুধু নোট রাখা যাবে।', 'This payment is an old one with no account id on it, so classes cannot be opened or closed from here. Only a note can be kept.')}</p>` : ''}
+      ${noAcct ? '' : UI.fi({ name: 'graceTo', label: T('এই তারিখ পর্যন্ত ক্লাস চালু রাখুন (সর্বোচ্চ ৭ দিন)', 'Keep classes open until (at most 7 days)'), type: 'date', val: x.graceTo || '', half: 1, max: maxGrace, min: nextReal || '' })}
+      ${noAcct ? '' : UI.fi({ name: 'waived', label: T('কত কিস্তি মাফ করবেন', 'Instalments to forgive'), type: 'number', val: String(waived), half: 1, min: 0, max: 60 })}
+      ${UI.fi({ name: 'note', label: T('কারণ / নোট (শুধু অ্যাডমিন দেখবে)', 'Reason / note (admins only)'), rows: 3, val: x.note || '' })}
+      ${noAcct ? '' : `<label class="ck full"><input type="checkbox" name="blocked" value="1" ${x.blocked ? 'checked' : ''}><span>${T('এই কোর্সটি হাতে বন্ধ রাখুন (কিস্তি দেওয়া থাকলেও)', 'Close this course by hand (even if the instalments are paid)')}</span></label>`}
+      <p class="soft full">${T('মাফ করা কিস্তি পরিশোধিত হিসেবে গণ্য হয়, তাই পরের সময় এগিয়ে যায়। সময় বাড়ালে স্টুডেন্ট ওই তারিখ পর্যন্ত ক্লাস করতে পারবে।', 'A forgiven instalment counts as paid, so the next due date moves forward. An extension lets the student keep attending until that date.')}</p>
+      ${submit(T('সংরক্ষণ', 'Save'))}</form>`);
   });
-  F.rsf = writer('sub_flags', (f, d) => { const s = subscriptions().find(x => x.id === f.dataset.id); if (!s) return; DB.subFlags[s.id] = { id: s.id, name: cut(s.name, 200), course: cut(s.course, 260), blocked: !!(d.blocked || []).length, note: cut(d.note, 1000) }; done(T('সংরক্ষিত', 'Saved')); });
+  F.rsf = writer('sub_flags', (f, d) => {
+    const s = subscriptions().find(x => x.id === f.dataset.id); if (!s) return;
+    const old = DB.subFlags[s.id] || {};
+    const waived = Math.max(0, Math.min(60, parseInt(d.waived, 10) || 0));
+    const nextReal = waived && s.last ? addMonths(s.next, waived * s.m) : s.next;
+    /* never let an extension run past 7 days after the due date, whatever the browser sent */
+    let graceTo = /^\d{4}-\d{2}-\d{2}$/.test(String(d.graceTo || '')) ? String(d.graceTo) : '';
+    if (graceTo && nextReal && graceTo > addDaysD(nextReal, 7)) graceTo = addDaysD(nextReal, 7);
+    DB.subFlags[s.id] = { id: s.id, name: cut(s.name, 200), course: cut(s.course, 260),
+      blocked: !!(d.blocked || []).length, note: cut(d.note, 1000),
+      uid: s.uid || old.uid || '', cid: s.cid || old.cid || '',
+      graceTo, waived, at: today() };
+    done(T('সংরক্ষিত', 'Saved'));
+  });
 
   /* ================= schedule ================= */
   const tm12 = t => { const [h, m] = String(t).split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
@@ -505,6 +665,36 @@
   F.ancustom = (f, d) => { if (d.from && d.to) { AN.key = 'custom'; AN.from = d.from; AN.to = d.to; AN.data = null; anLoad(); } else bad(f, T('দুটো তারিখ দিন', 'Pick both dates')); };
   window.addEventListener('chauth', () => { AN.data = null; AN.err = ''; });
 
+  /* the bars that filter a table in the browser: search, date range, rows a page, and its page numbers */
+  document.addEventListener('submit', e => {
+    const f = e.target.closest('form[data-ad=cfind]'); if (!f) return;
+    e.preventDefault(); e.stopPropagation();
+    const k = f.dataset.k, st = UI.findOf(k), el = f.elements;
+    const day = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '');
+    st.q = String((el.q && el.q.value) || '').trim().slice(0, 80);
+    st.from = day(el.from && el.from.value); st.to = day(el.to && el.to.value);
+    if (st.from && st.to && st.from > st.to) { const x = st.from; st.from = st.to; st.to = x; }
+    const sz = parseInt((el.size && el.size.value) || '', 10); st.size = UI.SIZES.includes(sz) ? sz : 10;
+    st.page = 1; PX.refresh();
+  }, true);
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-ad=cfindclr],[data-ad=cpage]'); if (!b) return;
+    const st = UI.findOf(b.dataset.k);
+    if (b.dataset.ad === 'cfindclr') { st.q = ''; st.from = ''; st.to = ''; st.page = 1; }
+    else { const p = parseInt(b.dataset.p, 10); if (!(p >= 1)) return; st.page = p; }
+    PX.refresh();
+  }, true);
+
+  /* live teacher-wise filter on the Payout total table (by name or Teacher ID) */
+  document.addEventListener('input', e => {
+    const q = e.target.closest && e.target.closest('[data-poq]'); if (!q) return;
+    const box = document.querySelector('.po-total'); if (!box) return;
+    const v = (q.value || '').trim().toLowerCase();
+    let shown = 0;
+    box.querySelectorAll('.ptbl tbody tr').forEach(r => { const hit = !v || (r.textContent || '').toLowerCase().includes(v); r.style.display = hit ? '' : 'none'; if (hit) shown++; });
+    const none = box.querySelector('[data-ponone]'); if (none) none.hidden = !!shown;
+  });
+
   /* live filter for the Create-payout teacher search (by name or Teacher ID) */
   document.addEventListener('input', e => {
     const q = e.target.closest && e.target.closest('[data-rpoq]'); if (!q) return;
@@ -567,5 +757,17 @@
   A.clsdocancel = async a => { if (!real()) return; PX.closeModal(); try { await post('/api/admin/sessions', { op: 'cancel', id: a.dataset.id }); A_.notify(T('ক্লাস বাতিল হয়েছে।', 'Class cancelled.'), false); SES.loaded = false; sesLoad(); } catch (e) { A_.notify(errCls(e), true); } };
   window.addEventListener('chauth', () => { SES.coursesLoaded = false; SES.coursesLoading = false; SES.courses = []; SES.course = ''; SES.loaded = false; SES.loading = false; SES.rows = []; SES.zoom = null; SES.err = ''; SES.coursesErr = ''; });
 
-  PX.adminReal = { manualCard, stuCell };
+  PX.adminReal = { manualCard, stuCell, subsPackages: subsPayView };
+
+  /* এক অ্যাডমিনের বাম মেনুতে “পেমেন্ট” আর “সাবস্ক্রিপশন” দুটো আলাদা নয় — একটাই সেকশন */
+  (function () {
+    const prev = PX.nav.a;
+    PX.nav.a = () => {
+      const list = prev();
+      if (!real()) return list;
+      return list.filter(x => x.k !== 'subs').map(x => x.k === 'payments'
+        ? Object.assign({}, x, { l: T('সাবস্ক্রিপশন ও পেমেন্ট', 'Subscriptions & payments'), i: 'repeat', also: (x.also || []).concat(['subs']) })
+        : x);
+    };
+  })();
 })();

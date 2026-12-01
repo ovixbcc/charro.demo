@@ -1,7 +1,8 @@
 /* GET /api/admin/teachers?page=1&size=20   (admin only; levels super + academic)
    Returns the saved teacher applications (newest first, all saved fields, status) and, separately, approved teachers (profiles.role = 'teacher').
    POST approves or rejects one application (see below).
-   ?view=names returns only the approved teachers' names (also for level accounts).
+   ?view=names returns the approved teachers (id, name, e-mail, joined) for the payout and CRM pages (also for level accounts),
+   and takes q (name, e-mail or a whole account id), from / to (Dhaka days they joined) and page / size.
    Files are NOT linked here: the admin asks /api/admin/file for a short-lived link per file. */
 const SB = require('../../api/_sb');
 const { requireRole } = require('../../api/_auth');
@@ -42,7 +43,7 @@ const decide = async (req, res) => {
   res.status(200).json({ ok: true, review: decision, account });
 };
 
-const num = (v, d, lo, hi) => { const n = parseInt(v, 10); return isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+const FIND = require('./_find');
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -50,15 +51,27 @@ module.exports = async (req, res) => {
   const names = req.method === 'GET' && !!req.query && req.query.view === 'names';   /* the payout page needs teacher names only */
   const who = await requireRole(req, res, ['admin'], names ? ['super', 'accounts', 'academic'] : ['super', 'academic']); if (!who) return;
   if (req.method === 'POST') return decide(req, res);
+  const qy = req.query || {}, term = FIND.term(qy.q), span = FIND.range(qy, 'created_at');
+  /* a teacher id (20007) is matched as a number, a whole account uuid on its own */
+  const byId = FIND.isShort(term) ? '&short_id=eq.' + FIND.shortOf(term) : FIND.idEq('id', term);
+  const find = byId || (term ? FIND.ilike(['full_name', 'email'], term) : '');
+  const TSEL = 'profiles?role=eq.teacher&select=id,short_id,full_name,email,created_at&order=created_at.desc';
+  const TSEL0 = 'profiles?role=eq.teacher&select=id,full_name,email,created_at&order=created_at.desc';
+  const tRow = x => ({ id: x.id, sid: x.short_id || null, name: x.full_name || x.email || '', email: x.email || '', joined: x.created_at });
+  /* short_id may not be applied yet: ask for it, fall back without it, so the panel never breaks */
+  const tPage = async (lo, hi) => (await SB.restPage(TSEL + find + span, lo, hi)) || (await SB.restPage(TSEL0 + (FIND.isShort(term) ? '' : find) + span, lo, hi));
   if (names) {
-    const t = await SB.restPage('profiles?role=eq.teacher&select=id,full_name,email,created_at&order=created_at.desc', 0, 99);
+    /* asked without a size, this is the name list the payout and CRM pages need whole, not one page of it */
+    const size = qy.size ? FIND.size(qy.size) : 500, page = FIND.page(qy.page), from = (page - 1) * size;
+    const t = await tPage(from, from + size - 1);
     if (!t) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
-    return res.status(200).json({ ok: true, teachers: { total: t.total, rows: t.rows.map(x => ({ id: x.id, name: x.full_name || x.email || '' })) } });
+    return res.status(200).json({ ok: true, page, size, q: term, from: FIND.day(qy.from), to: FIND.day(qy.to), teachers: { total: t.total, rows: t.rows.map(tRow) } });
   }
 
-  const size = num(req.query && req.query.size, 20, 5, 50), page = num(req.query && req.query.page, 1, 1, 100000), from = (page - 1) * size;
-  const apps = await SB.restPage('teacher_applications?select=*&order=created_at.desc', from, from + size - 1);
-  const tch = await SB.restPage('profiles?role=eq.teacher&select=id,full_name,email,created_at&order=created_at.desc', 0, 99);
+  const size = FIND.size(qy.size), page = FIND.page(qy.page), from = (page - 1) * size;
+  const aFind = FIND.idEq('user_id', term) || (term ? FIND.ilike(['full_name', 'email', 'phone', 'ref'], term) : '');
+  const apps = await SB.restPage('teacher_applications?select=*&order=created_at.desc' + aFind + span, from, from + size - 1);
+  const tch = await tPage(0, 999);
   if (!apps || !tch) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
   /* which account (if any) sent each application, so the admin can see who would become a teacher */
   const ids = [...new Set(apps.rows.map(a => a.user_id).filter(x => UUID.test(x || '')))];
@@ -66,8 +79,8 @@ module.exports = async (req, res) => {
   if (acc === null) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
   const accOf = a => { const p = acc.find(x => x.id === a.user_id); return p ? { email: p.email || '', role: p.role } : null; };
   res.status(200).json({
-    ok: true, page, size,
+    ok: true, page, size, q: term, from: FIND.day(qy.from), to: FIND.day(qy.to),
     applications: { total: apps.total, rows: apps.rows.map(a => ({ account: accOf(a), id: a.id, ref: a.ref, name: a.full_name, phone: a.phone, email: a.email, district: a.district, institution: [a.institution, a.institution2].filter(Boolean).join(' · '), dept: a.dept, status: a.status, year: a.year, subjects: a.subjects || [], programs: a.programs || [], formats: a.formats || [], versions: a.versions || [], subjectsOther: a.subjects_other || '', experience: a.experience_years, video: a.video_url, bio: a.bio, referral: a.referral, review: a.review_status, at: a.created_at, files: (a.files || []).map(f => ({ key: f.key, name: f.name, size: f.size, path: f.path })) })) },
-    teachers: { total: tch.total, rows: tch.rows.map(t => ({ id: t.id, name: t.full_name || '', email: t.email || '', joined: t.created_at })) },
+    teachers: { total: tch.total, rows: tch.rows.map(tRow) },
   });
 };

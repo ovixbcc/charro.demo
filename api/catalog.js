@@ -4,6 +4,7 @@
    With a valid login (Authorization: Bearer <token>) "mine" also holds the courses that student has PAID for (even if switched off later). */
 const SB = require('./_sb');
 const K = require('../server/catalog');
+const TH = require('./_throttle');
 module.exports = async (req, res) => {
   if (req.method !== 'GET') { res.setHeader('Cache-Control', 'no-store'); return res.status(405).json({ ok: false, code: 'METHOD' }); }
   if (!SB.on()) { res.setHeader('Cache-Control', 'no-store'); return res.status(200).json({ ok: true, courses: [], teachers: [], bundles: [], programs: [], ctypes: [], subjects: [], mine: { courses: [], teachers: [] } }); }
@@ -11,6 +12,9 @@ module.exports = async (req, res) => {
   const q = req.query || {};
   if (q.coupon != null) {
     res.setHeader('Cache-Control', 'no-store');
+    /* a coupon code is worth money, so guessing is rationed: far more than anyone types, far less than a script wants */
+    const t = TH.check(req, 'coupon', { per: 20, all: 400, every: 600000 });
+    if (t) return res.status(429).json({ ok: false, code: t, valid: false });
     try { return res.status(200).json(Object.assign({ ok: true }, await K.couponCheck(q.coupon, String(q.cid || ''), String(q.bid || '')))); }
     catch (e) { return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
   }

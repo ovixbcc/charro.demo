@@ -131,7 +131,14 @@ const C = {
   payouts: { read: MONEY, write: MONEY, canDelete: false, lock: payoutLock, shape: payout },
   /* money received outside the payment gateway; separate from table orders, which this never touches */
   manual_payments: { read: MONEY, write: MONEY, canDelete: false, lock: manualLock, shape: manualPay },
-  sub_flags: { read: MONEY, write: MONEY, canDelete: false, shape: obj({ id, name: str(200), course: str(260), blocked: bool, note: str(1000) }) },
+  /* What an admin has decided about one student's instalments on one course. The id is "<account uuid>__<course id>".
+     graceTo: that course's classes stay open until this date (at most 7 days past the due date).
+     waived: instalments forgiven, counted as if paid.  blocked: close the course by hand.
+     server/subs.js reads this; the student never sees it, only its effect. */
+  sub_flags: { read: MONEY, write: MONEY, canDelete: false, shape: obj({
+    id, name: str(200), course: str(260), blocked: bool, note: str(1000),
+    uid: opt(str(40)), cid: opt(str(80)), graceTo: opt(str(10)), waived: opt(int(0, 60)), at: opt(str(30)),
+  }) },
   reschedules: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, cid: id, tid: str(80), name: str(260, 1), curDate: date, curTime: str(40), newDate: date, newTime: str(40, 1), reason: str(500, 1), status: one(['approved']), via: one(['admin']), date }) },
   /* status and internal notes for a message sent through the website contact form (the message itself stays in its own table) */
   tickets: { read: HELP, write: ACADEMIC, canDelete: false, shape: obj({ id, name: str(120), status: one(['open', 'progress', 'closed']), notes: arr(obj({ id, at: str(30), text: str(2000, 1), by: str(200) }), 0, 100) }) },
@@ -148,6 +155,13 @@ const C = {
   course_notices: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, cid: id, tid: id, title: str(200, 1), body: str(5000, 1), date, file: opt(obj({ name: str(120, 1), size: int(0, 5242880), path: str(200, 1) })) }) },
   /* a blocked day (government holiday etc.): one row per day. No class happens or can be scheduled on these dates. */
   holidays: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, name: str(160, 1), date }) },
+  /* An error a visitor's browser hit, reported by js/errors.js through /api/forms. Written by the server,
+     never by the admin panel: an admin only reads these and clears them. Nothing identifying is kept. */
+  js_errors: { read: DEV, write: DEV, canDelete: true, shape: obj({
+    id, msg: str(300), src: opt(str(200)), line: opt(int(0, 999999)), stack: opt(str(1200)),
+    page: opt(str(200)), hash: opt(str(60)), ua: opt(str(200)), role: opt(str(20)),
+    at: opt(str(30)), first: opt(str(30)), count: opt(int(0, 99999)),
+  }) },
   /* a two-way support ticket a teacher opens from their portal; admins (support) see it, reply and set status */
   support_tickets: { read: HELP, write: HELP, canDelete: false, shape: obj({ id, tid: id, by: opt(one(['t', 's'])), name: str(200), subject: str(200, 1), cat: str(40), status: one(['open', 'progress', 'closed']), date, msgs: arr(obj({ from: one(['u', 'a']), text: str(3000, 1), at: str(30) }), 1, 100) }) },
   /* a user's own referral code (id = the code). Every student and teacher gets one to share. */

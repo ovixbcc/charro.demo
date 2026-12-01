@@ -29,6 +29,9 @@
   };
   const fdate = iso => { const [y, m, d] = iso.split('-').map(Number); return num(d) + ' ' + MON[lang][m - 1] + (lang === 'bn' ? ' ' : ', ') + num(y); };
   const byId = (arr, id) => arr.find(x => x.id === id);
+  /* a live course should always come with its teacher; if one is ever missing, the card still draws */
+  const NOTEACH = { id: '', n: { bn: '—', en: '—' }, inst: { bn: '', en: '' }, inst2: { bn: '', en: '' }, dept: { bn: '', en: '' }, yr: { bn: '', en: '' }, feat: {}, subs: [], exp: 0, bio: { bn: '', en: '' }, rating: 0, reviews: 0, students: 0, badges: [], certs: [], co: [], web: {}, photo: '' };
+  const teacherOf = c => byId(TEACHERS, c && c.teacher) || NOTEACH;
   const pubTeachers = () => TEACHERS.filter(x => !x.off);   /* a teacher kept only for a student's paid course is never listed */
   const PCOLOR = { cadet: '#8C52FF', 'du-ka': '#0E0B16', 'du-kha': '#241545', 'du-ga': '#4A2BA8', 'du-gha': '#6B34E0', bup: '#7A3FF0', buet: '#17102B' };
   const tx = (bn, en) => lang === 'bn' ? bn : en;
@@ -131,7 +134,7 @@
 
   function matchesQ(c, q) {
     if (!q) return true; q = q.toLowerCase().trim();
-    const tc = byId(TEACHERS, c.teacher), p = byId(PROGRAMS, c.program), s = byId(SUBJECTS, c.subject);
+    const tc = teacherOf(c), p = byId(PROGRAMS, c.program), s = byId(SUBJECTS, c.subject);
     return [c.title.bn, c.title.en, tc.n.bn, tc.n.en, p.bn, p.en, p.s.bn, p.s.en, s.bn, s.en].join(' ').toLowerCase().includes(q);
   }
   function filtered() {
@@ -170,7 +173,7 @@
   /* order summary picture: the course's own thumbnail, otherwise the same artwork the course card uses */
   const ckImg = c => (c.thumb ? `<img class="cc-thumb" src="${c.thumb}" alt="">` : courseArt(c.program));
   function courseCard(c) {
-    const tc = byId(TEACHERS, c.teacher), pr = pricingFor(c), prog = byId(PROGRAMS, c.program), sub = byId(SUBJECTS, c.subject);
+    const tc = teacherOf(c), pr = pricingFor(c), prog = byId(PROGRAMS, c.program), sub = byId(SUBJECTS, c.subject);
     const gf = c.formats.find(f => f !== 'one'), g = gf ? pr[gf] : null, one = c.formats.includes('one') ? pr.one : null;
     const seats = g ? Math.max(0, c.seats) : null;
     return `<article class="cc" style="--cc:${progColor(c.program)}">
@@ -361,6 +364,14 @@
       <nav class="ft-links" aria-label="footer">${lk('about', 'nav_about')}${lk('how-it-works', 'nav_how')}${lk('blog', 'nav_blog')}${lk('faq', 'nav_faq')}${lk('become-teacher', 'nav_become')}<a href="#institution-onboard">${lang === 'bn' ? 'ইনস্টিটিউশন হিসেবে অনবোর্ড হন' : 'Onboard as an institution'}</a>${lk('contact', 'nav_contact')}</nav>
       <nav class="ft-pol" aria-label="policies">${polOrder().map(s => `<a href="#policy-${s}">${esc(polTitle(s))}</a>`).join('')}</nav>
       <div class="ft-pay"><picture><source srcset="img/pay-eps.webp" type="image/webp"><img src="img/pay-eps.png" alt="${lang === 'bn' ? 'ভিসা, মাস্টারকার্ড, বিকাশ-সহ সব মাধ্যমে পেমেন্ট করুন — EPS দ্বারা যাচাইকৃত' : 'Pay with Visa, Mastercard, mobile wallets and more. Verified by EPS (Easy Payment System)'}" width="1600" height="284" loading="lazy"></picture></div>
+      <div class="ft-contact">
+        <h3>${t('ft_reach')}</h3>
+        <ul>
+          <li>${ic('mail')}<a href="mailto:${esc(t('ft_email'))}">${esc(t('ft_email'))}</a></li>
+          <li>${ic('phone')}<a href="tel:${esc(String(t('ft_phone')).replace(/[^0-9+]/g, ''))}">${esc(t('ft_phone'))}</a></li>
+          <li>${ic('pin')}<span><b>${esc(t('ft_addr_t'))}:</b> ${esc(t('ft_addr'))}</span></li>
+        </ul>
+      </div>
       <nav class="ft-eps" aria-label="payment policies">${(window.EPS_POLICIES || []).map(s => `<a href="#policy-${s}">${esc(polTitle(s))}</a>`).join('')}${lk('faq', 'nav_faq')}${lk('contact', 'nav_contact')}</nav>
       <div class="ft-bot"><span>${BR().copyright ? esc(BR().copyright) : `© ${num(2026)} ${esc(sname())} · ${t('ft_rights')}`}</span></div>
     </div>`;
@@ -404,14 +415,37 @@
     </div>
     <div class="rhead" aria-live="polite"><b id="rcount"></b></div>`;
   }
+  /* The home page shows at most HOME_ROWS rows of courses, whatever the screen fits in a row: on a phone that
+     is one card a row, so about six courses; on a laptop three or four a row, so eighteen to twenty-four. The
+     column count is read from the grid itself rather than guessed from the width, so it stays right whatever
+     the CSS does at any size. Below the grid, "Browse more courses" leads to the full list. */
+  const HOME_ROWS = 6;
+  const gridCols = box => {
+    try {
+      const v = getComputedStyle(box).gridTemplateColumns;
+      const n = String(v || '').trim().split(/\s+(?![^(]*\))/).filter(x => x && x !== 'none').length;
+      if (n >= 1 && n <= 12) return n;
+    } catch (e) { /* fall through */ }
+    return 1;                      /* unknown: show the fewest, never a wall of cards */
+  };
   function results() {
     const list = filtered();
     const rc = $('#rcount'); if (rc) rc.textContent = num(list.length) + ' ' + t('found');
     const box = $('#results'); if (!box) return;
-    const shown = route().name === 'home' ? list.slice(0, 9) : list;
+    const home = route().name === 'home';
+    const cap = home ? HOME_ROWS * gridCols(box) : list.length;
+    const shown = list.slice(0, cap);
     box.innerHTML = list.length ? shown.map(courseCard).join('') :
       `<div class="empty"><h3>${t('empty_t')}</h3><p>${t('empty_d')}</p><button class="btn btn-p" data-act="reset">${t('f_reset')}</button></div>`;
+    /* the link to the full list is only worth showing when there is more to see */
+    const more = $('#rmore'); if (more) more.hidden = !(home && list.length > shown.length);
   }
+  /* the number of columns changes when the window is resized or the phone is turned */
+  let rsz = null;
+  window.addEventListener('resize', () => {
+    if (route().name !== 'home') return;
+    clearTimeout(rsz); rsz = setTimeout(() => { if (route().name === 'home') results(); }, 150);
+  });
 
   /* ---------- views ---------- */
   /* pic = the picture that ships with the site; the admin panel can still put its own on top of it.
@@ -514,7 +548,7 @@
       <aside class="cd-side"><div class="checkout"><h3>${t('bd_summary')}</h3>
         <ul class="ck-l">${k.cs.map(c => `<li><span>${esc(L(c.title))}</span><b>${money(pricingFor(c)[c.formats[0]].fullD)}</b></li>`).join('')}</ul>
         <dl class="sum"><div><dt>${t('bd_sep')}</dt><dd><s class="pr-old">${money(k.total)}</s></dd></div><div class="ok"><dt>${t('bd_disc')} (${num(b.disc)}%)</dt><dd class="pr-off">− ${money(k.save)}</dd></div><div class="tot"><dt>${t('bd_price')}</dt><dd class="pr-new">${money(k.price)}</dd></div></dl>
-        <a class="btn btn-p btn-block btn-lg" href="#bpay-${b.id}">${t('bd_enrol')}${ic('arrow')}</a><p class="co-note">${ic('video')}${t('bd_note')}</p></div></aside></div>`;
+        ${buyBlock(k.cs) ? buyNote(buyBlock(k.cs)) : `<a class="btn btn-p btn-block btn-lg" href="#bpay-${b.id}">${t('bd_enrol')}${ic('arrow')}</a>`}<p class="co-note">${ic('video')}${t('bd_note')}</p></div></aside></div>`;
   }
   function viewBundlePay(id) {
     const b = byId(BUNDLES, id); if (!b || !b.active) return view404();
@@ -522,7 +556,7 @@
     const cpn = `<div class="coupon"><label for="bcpn">${t('co_coupon')}</label><div class="cp-row"><input id="bcpn" type="text" value="${esc(BCO.id === b.id ? BCO.input : '')}" placeholder="BUNDLE10" autocomplete="off" autocapitalize="characters"><button type="button" class="btn btn-o" data-act="bapply" data-id="${b.id}">${t('apply')}</button></div>
           <small class="${k.cp ? 'okm' : BCO.id === b.id && BCO.err ? 'err' : 'hint'}" role="status">${k.cp ? '✓ ' + esc(L(k.cp)) : BCO.id === b.id && BCO.err ? t('cp_bad') : t('cp_hint')}</small></div>`;
     return pagehead(t('ck_t'), t('ck_d'), `<span>/</span><a href="#bundle-${b.id}">${esc(L(b.title))}</a><span>/</span><span>${t('ck_t')}</span>`) +
-      sec('', '', `<div class="ck-wrap" id="ck-wrap">${authUser() ? `<form class="bt-form" data-form="bcheckout" data-id="${b.id}" novalidate>
+      sec('', '', `<div class="ck-wrap" id="ck-wrap">${authUser() && !buyBlock(k.cs) ? `<form class="bt-form" data-form="bcheckout" data-id="${b.id}" novalidate>
         <h3 class="fs-t">${t('ck_details')}</h3>
         <div class="row">${fld({ name: 'en_name', label: t('f_name'), req: true, auto: 'name' })}${phoneFld({ name: 'en_phone', label: t('f_phone'), req: true })}</div>
         <div class="row">${emailFld()}${fld({ name: 'en_ref', label: t('f_ref'), ph: 'CHAATRO-XXXX' })}</div>
@@ -531,12 +565,58 @@
         <small class="err" id="e-pay" role="alert"></small>
         <button class="btn btn-p btn-lg btn-block" type="submit">${lang === 'bn' ? 'এখনই পেমেন্ট করুন' : 'Pay Now'}${ic('arrow')}</button>
         <div id="pay-note" aria-live="polite">${bpayNote()}</div>
-      </form>` : buyGate()}
+      </form>` : ''}${authUser() && buyBlock(k.cs) ? blockGate(buyBlock(k.cs)) : !authUser() ? buyGate() : ''}
         <aside class="checkout"><h3>${t('ck_summary')}</h3><div class="ck-c" style="--cc:${progColor(k.cs[0].program)}"><span><b>${esc(L(b.title))}</b><small>${t('bd_tag')} · ${num(k.cs.length)} ${t('bd_n')}</small></span></div>
           <ul class="ck-l ck-courses">${k.cs.map(c => `<li><i class="ck-mini" style="--cc:${progColor(c.program)}">${c.thumb ? ckImg(c) : subjArt(c.subject)}</i><span>${esc(L(c.title))}</span><b>${money(pricingFor(c)[c.formats[0]].fullD)}</b></li>`).join('')}</ul>
           <dl class="sum"><div><dt>${t('bd_sep')}</dt><dd><s class="pr-old">${money(k.total)}</s></dd></div><div class="ok"><dt>${t('bd_disc')}</dt><dd class="pr-off">− ${money(k.save)}</dd></div>${k.cut ? `<div class="ok"><dt>${t('sum_cp')}</dt><dd class="pr-off">− ${money(k.cut)}</dd></div>` : ''}<div class="tot"><dt>${t('sum_total')}</dt><dd class="pr-new">${money(k.final)}</dd></div></dl>${cpn}
           <a class="btn btn-o btn-block" href="#bundle-${b.id}">${t('ck_change')}</a></aside></div>`);
   }
+
+  /* ---------- হোম ব্যানার স্ট্রিপ: কোর্স সেকশনের ঠিক আগে, ৫ সেকেন্ড পরপর স্লাইড ---------- */
+  /* লেখার ভেতরে *তারা* দেওয়া অংশটুকু হাইলাইট হয়; বাকিটা সাধারণ টেক্সট হিসেবেই বসে */
+  const hl = s => esc(String(s)).replace(/&lt;br&gt;/g, '<br>').replace(/\*([^*]+)\*/g, '<mark>$1</mark>');
+  const hwTick = txt => `<li>${ic('check')}<span>${hl(txt)}</span></li>`;
+  /* ছোট মানুষের আকৃতি — নিজেদের আঁকা, কোনো ব্র্যান্ডের নয় */
+  const fig = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})"><circle cx="0" cy="-9" r="6.6" fill="${c}"/><path d="M-9.4 7.6a9.4 9.4 0 0 1 18.8 0V9H-9.4z" fill="${c}"/></g>`;
+  const bar = (x, y, w) => `<rect x="${x}" y="${y}" width="${w}" height="5" rx="2.5" fill="#D8C6FB"/>`;
+  const ART11 = `<svg viewBox="0 0 150 86" aria-hidden="true">
+    <g transform="translate(14 8)"><rect x="6" y="0" width="34" height="20" rx="7" fill="#C9ADFF"/><path d="M14 20l-2 7 9-7z" fill="#C9ADFF"/>
+      <circle cx="16" cy="10" r="2.4" fill="#fff"/><circle cx="23" cy="10" r="2.4" fill="#fff"/><circle cx="30" cy="10" r="2.4" fill="#fff"/></g>
+    ${fig(36, 58, 1.7, '#8C52FF')}${bar(16, 70, 40)}
+    ${fig(110, 58, 1.7, '#17102B')}${bar(90, 70, 40)}
+    <g stroke="#8C52FF" stroke-width="3" stroke-linecap="round" fill="none"><path d="M62 48h22"/><path d="M66 44l-5 4 5 4"/><path d="M80 44l5 4-5 4"/></g></svg>`;
+  const ART17 = `<svg viewBox="0 0 212 104" aria-hidden="true">
+    ${fig(106, 30, 1.9, '#8C52FF')}
+    <g stroke="#C9ADFF" stroke-width="1.6">${[0, 1, 2, 3, 4, 5, 6].map(i => `<path d="M106 36 L${19 + i * 29} 76"/>`).join('')}</g>
+    ${[0, 1, 2, 3, 4, 5, 6].map(i => fig(19 + i * 29, 92, 1.12, i % 2 ? '#8C52FF' : '#17102B')).join('')}</svg>`;
+  const ARTPAY = `<svg viewBox="0 0 150 86" aria-hidden="true">
+    <rect x="18" y="16" width="114" height="62" rx="12" fill="#fff" stroke="#D8C6FB" stroke-width="2.5"/>
+    <rect x="18" y="28" width="114" height="12" fill="#C9ADFF"/>
+    <rect x="30" y="52" width="40" height="7" rx="3.5" fill="#D8C6FB"/><rect x="30" y="64" width="24" height="7" rx="3.5" fill="#EBE1FF"/>
+    <g transform="translate(96 44)"><rect x="-13" y="2" width="26" height="20" rx="4" fill="#8C52FF"/><path d="M-7 2V-3a7 7 0 0 1 14 0v5" fill="none" stroke="#8C52FF" stroke-width="3.4"/><circle cy="12" r="3" fill="#fff"/></g></svg>`;
+  /* লোগোগুলো সাইটেরই EPS ব্যানার (img/pay-eps.png) থেকে কাটা — প্রস্থ আলাদা, তাই প্রতিটির মাপ আলাদা করে দেওয়া */
+  const PAYLOGOS = [['visa', 'Visa', 416], ['mastercard', 'Mastercard', 245], ['bkash', 'bKash', 175], ['nagad', 'Nagad', 146]];
+  const ARTLOGOS = `<div class="hw-logos">${PAYLOGOS.map(([f, n0, w]) => `<span><img src="img/pay/${f}.png" alt="${n0}" width="${w}" height="160" loading="lazy" decoding="async"></span>`).join('')}</div>`;
+
+  const hwCard = (big, sub, art, ticks, hi, cls) => `<div class="hw-c${hi ? ' hw-hi' : ''}">
+    <div class="hw-l"><span class="hw-n ${cls || ''}">${big}</span><b class="hw-s">${hl(sub)}</b><div class="hw-art">${art}</div></div>
+    <ul class="hw-ul">${ticks.map(hwTick).join('')}</ul></div>`;
+
+  const HWSLIDES = [
+    () => `<h2 class="hw-t">${esc(t('hw1_t'))}<span>${esc(t('hw1_t2'))}</span></h2>
+      <div class="hw-g">${hwCard(num('1 : 1'), t('hw1_a_s'), ART11, [t('hw1_a_1'), t('hw1_a_2'), t('hw1_a_3')])}
+        <span class="hw-or">${esc(t('hw_or'))}</span>
+        ${hwCard(num('1 : 7'), t('hw1_b_s'), ART17, [t('hw1_b_1'), t('hw1_b_2'), t('hw1_b_3')], 1)}</div>`,
+    () => `<h2 class="hw-t">${esc(t('hw2_t'))}<span>${esc(t('hw2_t2'))}</span></h2>
+      <div class="hw-g">${hwCard('৳', t('hw2_a_s'), ARTPAY, [t('hw2_a_1'), t('hw2_a_2'), t('hw2_a_3')], 0, 'hw-tk')}
+        <span class="hw-or hw-plus">＋</span>
+        ${hwCard(ic('globe'), t('hw2_b_s'), ARTLOGOS, [t('hw2_b_1'), t('hw2_b_2'), t('hw2_b_3')], 1)}</div>`,
+  ];
+  const hwStrip = () => `<section class="sec hw"><div class="wrap">
+    <div class="hw-w" role="region" aria-roledescription="carousel" aria-label="${esc(t('hw_label'))}">
+      ${HWSLIDES.map((f, i) => `<div class="hw-i" data-hw="${i}" data-on="${i === 0 ? '1' : ''}" aria-hidden="${i !== 0}">${f()}</div>`).join('')}
+      <div class="hw-dots">${HWSLIDES.map((f, i) => `<button type="button" data-act="hwdot" data-i="${i}" aria-current="${i === 0}" aria-label="${num(i + 1)}"></button>`).join('')}</div>
+    </div></div></section>`;
 
   function viewHome() {
     const feat = liveCourses().filter(c => c.featured);
@@ -565,8 +645,10 @@
       return `<button class="scr-i pcard" data-pick="program" data-val="${p.id}" data-go="1">${p.thumb ? `<img class="pc-thumb" src="${p.thumb}" alt="">` : progArt(p.id)}<span class="pc-shade"></span><span class="pc-code">${esc(p.code)}</span><span class="pc-t">${esc(L(p))}</span><span class="pc-d">${esc(L(p.d))}</span><span class="pc-n">${num(n)} ${t('courses_n')}${ic('arrow')}</span></button>`;
     }).join(''), 'programs'))}
 
+    ${none ? '' : hwStrip()}
+
     ${none ? '' : sec('sec-filter', sechead(t('home_find_t'), t('home_find_d')), `${filterBar(true)}<div class="grid grid-c" id="results"></div>
-      <div class="more"><a class="btn btn-o" href="#courses">${t('see_all_courses')}${ic('arrow')}</a></div>`)}
+      <div class="more" id="rmore" hidden><a class="btn btn-o" href="#courses">${t('see_all_courses')}${ic('arrow')}</a></div>`)}
 
     ${none ? '' : sec('sec-soft', sechead(t('brt_t'), t('brt_d'), `<a class="btn btn-o" href="#teachers">${t('all_teachers')}${ic('arrow')}</a>`), scroller(pubTeachers().map(x => `<div class="scr-i scr-t1">${teacherCard(x)}</div>`).join(''), 'teachers'))}
 
@@ -681,7 +763,7 @@
         <div class="tot"><dt>${t('sum_total')}</dt><dd>${money(k.total)}</dd></div>
         <div class="now"><dt>${k.one ? t('sum_now') : t('sum_first')}</dt><dd>${money(k.now)}</dd></div>
       </dl>
-      <button class="btn btn-p btn-block btn-lg" data-act="enroll">${t(st.fmt === 'one' ? 'enroll_one' : 'enroll_grp')}${ic('arrow')}</button>
+      ${buyBlock(c) ? buyNote(buyBlock(c)) : `<button class="btn btn-p btn-block btn-lg" data-act="enroll">${t(st.fmt === 'one' ? 'enroll_one' : 'enroll_grp')}${ic('arrow')}</button>`}
       <p class="co-note">${ic('video')}${t('co_note')}</p>`;
   }
 
@@ -694,7 +776,7 @@
 
   function viewCourse(id) {
     const c = byId(COURSES, id); if (!c || c.off || !progOn(c.program)) return view404();
-    const tc = byId(TEACHERS, c.teacher), prog = byId(PROGRAMS, c.program), sub = byId(SUBJECTS, c.subject);
+    const tc = teacherOf(c), prog = byId(PROGRAMS, c.program), sub = byId(SUBJECTS, c.subject);
     if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false, ref: '', refInput: '', refCfg: null, refErr: false, wallet: 0 };
     const topics = TOPICS[c.kind === 'crash' ? 'crash' : c.subject] || TOPICS.combined;
     const revs = REVIEWS.filter(r => r.course === c.id);
@@ -746,7 +828,7 @@
       </div>
       <aside class="cd-side"><div class="checkout" id="checkout">${checkoutCard(c)}</div></aside>
     </div>
-    <div class="mbar"><div><small>${planLabel(k.opt)}</small><b id="mbar-p">${money(k.now)}</b></div><button class="btn btn-p" data-act="enroll">${t(c.formats[0] === 'one' ? 'enroll_one' : 'enroll_grp')}</button></div>`;
+    ${buyBlock(c) ? '' : `<div class="mbar"><div><small>${planLabel(k.opt)}</small><b id="mbar-p">${money(k.now)}</b></div><button class="btn btn-p" data-act="enroll">${t(c.formats[0] === 'one' ? 'enroll_one' : 'enroll_grp')}</button></div>`}`;
   }
 
   function refreshCheckout() {
@@ -1018,6 +1100,17 @@
   const DIST = ['ঢাকা', 'চট্টগ্রাম', 'রাজশাহী', 'খুলনা', 'বরিশাল', 'সিলেট', 'রংপুর', 'ময়মনসিংহ', 'কুমিল্লা', 'অন্য জেলা'];
   const DIST_EN = ['Dhaka', 'Chattogram', 'Rajshahi', 'Khulna', 'Barishal', 'Sylhet', 'Rangpur', 'Mymensingh', 'Cumilla', 'Other district'];
 
+  /* An admin account must not apply to teach: approving the application would turn the admin's own account into a
+     teacher and take the admin panel away from them. The server refuses it too (api/forms.js). */
+  const adminGate = () => {
+    const A = window.CHAUTH; if (!A || !A.user || !A.roleLoaded || A.role !== 'admin') return '';
+    return `<div class="done-w"><div class="done"><span class="done-i">${ic('close')}</span>
+      <h3>${lang === 'bn' ? 'অ্যাডমিন অ্যাকাউন্ট দিয়ে আবেদন করা যায় না' : 'An admin account cannot apply'}</h3>
+      <p>${lang === 'bn' ? 'আপনি এখন অ্যাডমিন অ্যাকাউন্টে লগইন করা আছেন। আবেদন অনুমোদিত হলে এই অ্যাকাউন্টটিই টিচার অ্যাকাউন্ট হয়ে যেত এবং আপনি অ্যাডমিন প্যানেল হারাতেন। টিচার হিসেবে আবেদন করতে আলাদা একটি অ্যাকাউন্ট ব্যবহার করুন।' : 'You are signed in with an admin account. If the application were approved this same account would become a teacher account and you would lose the admin panel. Please use a separate account to apply as a teacher.'}</p>
+      <div class="btns"><a class="btn btn-o btn-lg" href="#a-home">${lang === 'bn' ? 'অ্যাডমিন প্যানেলে যান' : 'Go to the admin panel'}</a></div>
+    </div></div>`;
+  };
+
   function viewBecome() {
     /* The teacher application must be linked to a real account, so the admin's approval can turn THAT account into a
        teacher. The server only attaches the account id when the form is submitted while logged in (api/forms.js). So
@@ -1036,7 +1129,7 @@
       <div class="bt-side"><h2>${t('bt_form_t')}</h2><p>${t('bt_form_d')}</p>
         <h4>${t('bt_need')}</h4><ul class="outs"><li>${ic('file')}${t('bt_n1')}</li><li>${ic('file')}${t('bt_n2')}</li><li>${ic('file')}${t('bt_n3')}</li><li>${ic('file')}${t('bt_n4')}</li></ul>
         <p class="mute sm">${t('bt_note')}</p></div>
-      <div class="bt-form" id="bt-form-wrap">${authUser() ? `<form data-form="teacher" novalidate>${HP}
+      <div class="bt-form" id="bt-form-wrap">${adminGate() ? adminGate() : authUser() ? `<form data-form="teacher" novalidate>${HP}
         <h3 class="fs-t">${t('fs_personal')}</h3>
         <div class="row">${fld({ name: 'fullName', label: t('f_name'), req: true, half: true, auto: 'name' })}${phoneFld({ name: 'phone', label: t('f_phone'), req: true, half: true })}</div>
         <div class="row"><div class="fld half"><span class="lbl">${t('f_email')}</span><p class="lockv">${esc((authUser() || {}).email || '')} <small>${lang === 'bn' ? '(আপনার অ্যাকাউন্টের ইমেইল — বদলানো যায় না)' : '(your account e-mail — cannot be changed)'}</small></p><input type="hidden" name="email" value="${esc((authUser() || {}).email || '')}"></div>${selFld({ name: 'district', label: t('f_district'), req: true, half: true, opts: [['', t('choose')]].concat(DIST.map((d, i) => [d, lang === 'bn' ? d : DIST_EN[i]])) })}</div>
@@ -1090,7 +1183,8 @@
       const j = await r.json().catch(() => null);
       if (!r.ok || !j || !j.ok) {
         const code = j && j.error;
-        const msg = code === 'ALREADY_APPLIED' ? (bn ? 'আপনার একটি আবেদন ইতিমধ্যে জমা আছে। অনুগ্রহ করে অনুমোদনের জন্য অপেক্ষা করুন — অবস্থা টিচার পোর্টালে দেখতে পাবেন।' : 'You already have an application on file. Please wait for the review — you can see its status in the teacher portal.')
+        const msg = code === 'ADMIN_CANNOT_APPLY' ? (bn ? 'অ্যাডমিন অ্যাকাউন্ট দিয়ে টিচার হিসেবে আবেদন করা যায় না। আলাদা একটি অ্যাকাউন্ট ব্যবহার করুন।' : 'An admin account cannot apply as a teacher. Please use a separate account.')
+          : code === 'ALREADY_APPLIED' ? (bn ? 'আপনার একটি আবেদন ইতিমধ্যে জমা আছে। অনুগ্রহ করে অনুমোদনের জন্য অপেক্ষা করুন — অবস্থা টিচার পোর্টালে দেখতে পাবেন।' : 'You already have an application on file. Please wait for the review — you can see its status in the teacher portal.')
           : code === 'TOO_MANY' ? (bn ? 'অল্প সময়ে অনেকবার পাঠানো হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' : 'That was sent too many times in a short while. Please try again later.')
           : code === 'BUSY' ? (bn ? 'এখন অনেক অনুরোধ আসছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' : 'Things are busy right now. Please try again in a few minutes.')
           : code === 'LOGIN_REQUIRED' ? (bn ? 'আবেদন করতে আগে লগইন করুন।' : 'Please log in before applying.')
@@ -1206,6 +1300,23 @@
   /* live site + sandbox gateway: no payment of any kind is taken (nothing would be recorded or real) */
   const payClosed = () => !!(window.CHCFG && CHCFG.payBlocked);
   const closedMsg = () => (lang === 'bn' ? 'অনলাইন পেমেন্ট এখনও চালু হয়নি। চালু হলে এখানেই জানানো হবে।' : 'Online payment is not open yet. We will announce it when it is.');
+  /* Who may NOT buy. The server decides this for real (api/eps/init.js reads profiles.role); this only keeps the
+     button away so nobody pays for something they cannot use. '' means the account may buy.
+       - an admin account: the admin portal has no "My courses", so a bought course would be nowhere
+       - a teacher account: a teacher's course sales are their own earnings
+       - any account that owns the course: the sale would be counted as their own earning
+     While the role is still loading nothing is blocked: the server is the gate either way. */
+  function buyBlock(c) {
+    const A = window.CHAUTH; if (!A || !A.user || !A.roleLoaded) return '';
+    if (A.role === 'admin') return lang === 'bn' ? 'অ্যাডমিন অ্যাকাউন্ট দিয়ে কোর্স কেনা যায় না। স্টুডেন্ট অ্যাকাউন্ট ব্যবহার করুন।' : 'An admin account cannot buy a course. Please use a student account.';
+    if (A.role === 'teacher') return lang === 'bn' ? 'টিচার অ্যাকাউন্ট দিয়ে কোর্স কেনা যায় না। স্টুডেন্ট অ্যাকাউন্ট ব্যবহার করুন।' : 'A teacher account cannot buy a course. Please use a student account.';
+    const mine = x => !!(x && x.teacher && A.user.id === x.teacher);
+    if (Array.isArray(c) ? c.some(mine) : mine(c)) return lang === 'bn'
+      ? (Array.isArray(c) ? 'এই বান্ডলে আপনার নিজের কোর্স আছে, তাই এটি কেনা যাবে না।' : 'এটি আপনার নিজের কোর্স, নিজের কোর্সে ভর্তি হওয়া যায় না।')
+      : (Array.isArray(c) ? 'This bundle contains your own course, so you cannot buy it.' : 'This is your own course — you cannot enrol in it.');
+    return '';
+  }
+  const buyNote = r => '<p class="paynote bad">' + ic('close') + esc(r) + '</p>';
   const PEND = 'chaatro_eps_pending';
   /* logged-in: send the Supabase access token (the server verifies it and sets orders.user_id); guests send none */
   async function epsHeaders() { const h = { 'Content-Type': 'application/json' }, tk = window.CHAUTH ? await CHAUTH.token() : null; if (tk) h.Authorization = 'Bearer ' + tk; return h; }
@@ -1309,7 +1420,7 @@
         if (d.amount != null && Math.abs(d.amount - pend.amount) > 0.5) { show('close', lang === 'bn' ? 'পরিমাণ মেলেনি' : 'Amount mismatch', (lang === 'bn' ? 'সাপোর্টে যোগাযোগ করুন। লেনদেন আইডি: ' : 'Please contact support. Transaction ID: ') + txn); return; }
         if (!c.formats.includes('one')) c.seats = Math.max(0, c.seats - 1);
         pend.done = true; try { localStorage.setItem(PEND, JSON.stringify(pend)); } catch (e) {}
-        LASTRC = { heading: t('rc_title'), no: pend.oid, date: new Date().toISOString().slice(0, 10), lines: [[t('f_name'), pend.name], [t('f_phone'), pend.phone], [t('f_email'), pend.email]].filter(x => x[1]).concat([[t('nav_courses'), L(c.title)], [t('rc_teacher'), L(byId(TEACHERS, c.teacher).n)], [t('rc_method'), 'EPS'], ['EPS Transaction ID', txn]]), amount: money(pend.amount), status: lang === 'bn' ? 'পরিশোধিত' : 'Paid', note: t('rc_note') };
+        LASTRC = { heading: t('rc_title'), no: pend.oid, date: new Date().toISOString().slice(0, 10), lines: [[t('f_name'), pend.name], [t('f_phone'), pend.phone], [t('f_email'), pend.email]].filter(x => x[1]).concat([[t('nav_courses'), L(c.title)], [t('rc_teacher'), L(teacherOf(c).n)], [t('rc_method'), 'EPS'], ['EPS Transaction ID', txn]]), amount: money(pend.amount), status: lang === 'bn' ? 'পরিশোধিত' : 'Paid', note: t('rc_note') };
       }
       show('check', lang === 'bn' ? 'পেমেন্ট সফল হয়েছে' : 'Payment successful', (lang === 'bn' ? 'ধন্যবাদ! আপনার এনরোলমেন্ট নিশ্চিত হয়েছে। লেনদেন আইডি: ' : 'Thank you! Your enrolment is confirmed. Transaction ID: ') + txn, LASTRC && pend && pend.txn === txn ? `<div class="btns"><button type="button" class="btn btn-p" data-act="receipt">${ic('download')} ${t('rc_btn')}</button></div>` : '');
     } else if (d.status === 'CANCEL') show('close', lang === 'bn' ? 'পেমেন্ট বাতিল করা হয়েছে' : 'Payment cancelled', lang === 'bn' ? 'আপনার কোনো টাকা কাটা হয়নি।' : 'You have not been charged.');
@@ -1324,6 +1435,12 @@
     <div class="btns"><button class="btn btn-p btn-lg" type="button" data-google>${gIcon}${lang === 'bn' ? 'Google দিয়ে লগইন করুন' : 'Log in with Google'}</button></div>
     <p class="mute sm">${lang === 'bn' ? 'লগইনের পর আবার এখানে ফিরে এসে কিনুন।' : 'After logging in, come back here to buy.'}</p>
   </div></div>`;
+  /* shown in place of the payment form when this account may not buy (admin, teacher, or their own course) */
+  const blockGate = r => `<div class="bt-form"><div class="done-w"><div class="done"><span class="done-i">${ic('close')}</span>
+    <h3>${lang === 'bn' ? 'এই অ্যাকাউন্ট দিয়ে কেনা যাবে না' : 'This account cannot buy'}</h3>
+    <p>${esc(r)}</p>
+    <div class="btns"><a class="btn btn-o btn-lg" href="#courses">${lang === 'bn' ? 'কোর্স দেখুন' : 'Browse courses'}</a></div>
+  </div></div>`;
   /* e-mail field: for a signed-in buyer it is their account e-mail, read-only (auto-taken); otherwise the normal input */
   const emailFld = () => { const u = authUser(); return u
     ? `<div class="fld"><label for="en_email">${t('f_email')}</label><input id="en_email" name="en_email" type="email" value="${esc(u.email || '')}" readonly aria-describedby="e-en_email"><small class="hint">${lang === 'bn' ? 'আপনার লগইন করা অ্যাকাউন্ট থেকে' : 'From your signed-in account'}</small><small class="err" id="e-en_email" role="alert"></small></div>`
@@ -1333,13 +1450,13 @@
     const c = byId(COURSES, id); if (!c || c.off || !progOn(c.program)) return view404();
     if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false, ref: '', refInput: '', refCfg: null, refErr: false, wallet: 0 };
     CO.pay = 'online'; /* online payment only; there is no cash option */
-    const k = calc(c, CO), tc = byId(TEACHERS, c.teacher), rc = refCut(k.now);
+    const k = calc(c, CO), tc = teacherOf(c), rc = refCut(k.now);
     const afterRef = Math.max(0, k.now - rc);
     if (authUser() && WALLET.bal === null) setTimeout(loadWallet, 0);
     const wbal = WALLET.bal || 0, wAvail = wbal > 0 ? Math.min(wbal, Math.max(0, afterRef - 1)) : 0, wApp = CO.wallet > 0 ? wAvail : 0, payNow = Math.max(0, afterRef - wApp);
     return pagehead(t('ck_t'), t('ck_d'), `<span>/</span><a href="#course-${c.id}">${esc(L(c.title))}</a><span>/</span><span>${t('ck_t')}</span>`) +
       sec('', '', `<div class="ck-wrap" id="ck-wrap">
-      ${authUser() ? `<form class="bt-form" data-form="checkout" novalidate>
+      ${authUser() && !buyBlock(c) ? `<form class="bt-form" data-form="checkout" novalidate>
         <h3 class="fs-t">${t('ck_details')}</h3>
         <div class="row">${fld({ name: 'en_name', label: t('f_name'), req: true, auto: 'name' })}${phoneFld({ name: 'en_phone', label: t('f_phone'), req: true })}</div>
         ${emailFld()}
@@ -1352,7 +1469,7 @@
         <small class="err" id="e-pay" role="alert"></small>
         <button class="btn btn-p btn-lg btn-block" type="submit">${lang === 'bn' ? 'এখনই পেমেন্ট করুন' : 'Pay Now'}${ic('arrow')}</button>
         <div id="pay-note" aria-live="polite">${payNote()}</div>
-      </form>` : buyGate()}
+      </form>` : ''}${authUser() && buyBlock(c) ? blockGate(buyBlock(c)) : !authUser() ? buyGate() : ''}
       <aside class="checkout"><h3>${t('ck_summary')}</h3>
         <div class="cc-top ck-thumb" style="--cc:${progColor(c.program)}">${ckImg(c)}<span class="cc-shade"></span><span class="cc-code">${esc(byId(PROGRAMS, c.program).code)}</span><span class="cc-emb">${subjArt(c.subject)}</span></div>
         <div class="ck-c" style="--cc:${progColor(c.program)}"><span><b>${esc(L(c.title))}</b><small>${avatar(tc, 20)} ${esc(L(tc.n))}${instOf(tc) ? ' · ' + esc(instOf(tc)) : ''}</small></span></div>
@@ -1506,7 +1623,7 @@
   }
 
   function render(keep) {
-    stopSlides();
+    stopSlides(); stopHw();
     userMenu = false;   /* the profile menu never survives a page change */
     const r = route();
     if ((r.name === 'login' || r.name === 'signup') && authUser() && roleReady()) { location.replace(homeHash()); return; }
@@ -1546,7 +1663,7 @@
     document.title = (ttl ? ttl + ' | ' : '') + sname();
     if (r.name === 'home' || r.name === 'courses') results();
     if (r.name === 'teachers') teachersGrid();
-    if (r.name === 'home') startSlides();
+    if (r.name === 'home') { startSlides(); startHw(); }
     if (snap) restore(snap);
     prefillAuth();
     mpSync();
@@ -1568,6 +1685,25 @@
     timer = setInterval(() => showSlide(slide + 1), 6500);
   }
   function stopSlides() { if (timer) { clearInterval(timer); timer = null; } }
+
+  /* হোম ব্যানার স্ট্রিপ: ৫ সেকেন্ড পরপর নিজে নিজে বদলায়; মাউস রাখলে বা কেউ হাত দিলে থেমে যায় */
+  let hwAt = 0, hwTimer = null;
+  function showHw(i) {
+    const sl = $$('.hw-i'); if (!sl.length) return;
+    hwAt = (i + sl.length) % sl.length;
+    sl.forEach((x, j) => { x.dataset.on = j === hwAt ? '1' : ''; x.setAttribute('aria-hidden', j !== hwAt); });
+    $$('.hw-dots button').forEach((d, j) => d.setAttribute('aria-current', j === hwAt));
+  }
+  function startHw() {
+    hwAt = 0; stopHw();
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if ($$('.hw-i').length < 2) return;
+    hwTimer = setInterval(() => showHw(hwAt + 1), 5000);
+  }
+  function stopHw() { if (hwTimer) { clearInterval(hwTimer); hwTimer = null; } }
+  /* পড়ার সময় যেন সরে না যায় */
+  document.addEventListener('mouseover', e => { if (e.target.closest && e.target.closest('.hw-w')) stopHw(); });
+  document.addEventListener('focusin', e => { if (e.target.closest && e.target.closest('.hw-w')) stopHw(); });
 
   /* ---------- events ---------- */
   function goFilter() {
@@ -1619,6 +1755,7 @@
     else if (act === 'next') { showSlide(slide + 1); stopSlides(); }
     else if (act === 'prev') { showSlide(slide - 1); stopSlides(); }
     else if (act === 'dot') { showSlide(+a.dataset.i); stopSlides(); }
+    else if (act === 'hwdot') { showHw(+a.dataset.i); stopHw(); }
     else if (act === 'coupon-note') { location.hash = '#courses'; }
     else if (act === 'bapply') {
       const b = byId(BUNDLES, a.dataset.id), code = ($('#bcpn').value || '').trim().toUpperCase(); BCO.id = b.id; BCO.input = code;
@@ -1638,7 +1775,7 @@
     else if (act === 'wallet') { CO.wallet = a.checked ? 1e9 : 0; render(true); }
     else if (act === 'ytplay') { const id = a.dataset.yt; if (id) { a.outerHTML = `<div class="vp vp-on"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`; } }
     else if (act === 'receipt') { if (LASTRC && window.XL) XL.receipt(LASTRC); }
-    else if (act === 'enroll') { location.hash = '#checkout-' + CO.id; }
+    else if (act === 'enroll') { const r = buyBlock(byId(COURSES, CO.id)); if (r) { alert(r); return; } location.hash = '#checkout-' + CO.id; }
     else if (act === 'scroll-co') { const c = $('#checkout'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (act === 'scroll-form') { const c = $('#apply'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (act === 'close') closeModal();
@@ -1684,6 +1821,11 @@
     showErrors(f, errs); if (Object.keys(errs).length) return;
     if (dest) { location.hash = dest; return; }
     if ((kind === 'checkout' || kind === 'enroll' || kind === 'bcheckout') && payClosed()) { const e = $('#e-pay') || $('.m-box .err'); if (e) e.textContent = closedMsg(); else alert(closedMsg()); return; }
+    /* an admin, a teacher, or the course's own teacher never gets as far as paying (the server refuses it too) */
+    if (kind === 'checkout' || kind === 'enroll' || kind === 'bcheckout') {
+      let bl = ''; try { bl = kind === 'bcheckout' ? buyBlock((bundleCalc(byId(BUNDLES, f.dataset.id) || {}) || {}).cs || []) : buyBlock(byId(COURSES, CO.id)); } catch (e) { bl = ''; }
+      if (bl) { const e = $('#e-pay') || $('.m-box .err'); if (e) e.textContent = bl; else alert(bl); return; }
+    }
     const noOnline = () => { const e = $('#e-pay'); if (e) e.textContent = t('ck_online_err'); };
     if (kind === 'bcheckout') { if (epsOn()) startBundleEps(f); else noOnline(); return; }
     if (kind === 'checkout' || kind === 'enroll') {
@@ -1696,7 +1838,7 @@
     if (kind === 'enroll') {
       { const c1 = byId(COURSES, CO.id); if (!c1.formats.includes('one')) c1.seats = Math.max(0, c1.seats - 1); }
       const c = byId(COURSES, CO.id), k = calc(c, CO), oid = 'CHT-' + String(100000 + Math.floor(Math.random() * 899999));
-      mkRc(f, oid, [[t('nav_courses'), L(c.title)], [t('rc_teacher'), L(byId(TEACHERS, c.teacher).n)]], money(k.now));
+      mkRc(f, oid, [[t('nav_courses'), L(c.title)], [t('rc_teacher'), L(teacherOf(c).n)]], money(k.now));
       $('.m-box').innerHTML = `<button class="m-x" data-act="close" aria-label="${t('close')}">${ic('close')}</button><div class="done"><span class="done-i">${ic('check')}</span><h3>${t('order_t')}</h3><p>${t('order_d')}</p>
         <dl class="sum"><div><dt>${t('order_id')}</dt><dd>${oid}</dd></div><div><dt>${t('nav_courses')}</dt><dd>${esc(L(c.title))}</dd></div><div class="now"><dt>${t('sum_now')}</dt><dd>${money(k.now)}</dd></div></dl>
         <div class="btns"><button type="button" class="btn btn-p" data-act="receipt">${ic('download')} ${t('rc_btn')}</button> <button class="btn btn-o" data-act="close">${t('close')}</button></div></div>`;

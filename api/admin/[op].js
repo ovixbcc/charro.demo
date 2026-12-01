@@ -1,7 +1,7 @@
 /* One serverless function for the admin endpoints students, teachers, orders and file
    (/api/admin/students, /api/admin/teachers, /api/admin/orders, /api/admin/file keep their URLs).
    Vercel counts every file in api/ as a function (the free plan allows 12), so the code lives in server/admin/ and this file only hands the request over.
-   /api/admin/data stays its own file: a fixed file name wins over this [op] route. */
+   /api/admin/data comes through here too (op = 'data'), so it costs no function of its own. */
 const H = {
   students: require('../../server/admin/students'),
   teachers: require('../../server/admin/teachers'),
@@ -9,6 +9,7 @@ const H = {
   file: require('../../server/admin/file'),
   analytics: require('../../server/admin/analytics'),
   sessions: require('../../server/admin/sessions'),
+  data: require('../../server/admin/data'),
 };
 module.exports = (req, res) => {
   const op = String((req.query && req.query.op) || '');

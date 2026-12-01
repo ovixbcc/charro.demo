@@ -1,12 +1,13 @@
 /* Supabase সার্ভার-সাইড হেল্পার (REST). SUPABASE_SERVICE_ROLE_KEY শুধু Vercel Environment Variables-এ থাকে।
    কী না থাকলে চুপচাপ বাদ যায়, যাতে পেমেন্ট ফ্লো না ভাঙে। */
+const TF = require('./_fetch');
 const ev = n => String(process.env[n] || '').trim().replace(/^["']|["']$/g, '').trim();
 const skey = () => ev('SUPABASE_SERVICE_ROLE_KEY') || ev('SUPABASE_SERVICE_KEY');
 const on = () => !!(ev('SUPABASE_URL') && skey());
 const call = async (method, path, body, prefer) => {
   if (!on()) return null;
   try {
-    const r = await fetch(ev('SUPABASE_URL').replace(/\/$/, '') + '/rest/v1/' + path, { method, headers: { apikey: skey(), Authorization: 'Bearer ' + skey(), 'Content-Type': 'application/json', Prefer: prefer || 'return=minimal' }, body: body ? JSON.stringify(body) : undefined });
+    const r = await TF.timedFetch(ev('SUPABASE_URL').replace(/\/$/, '') + '/rest/v1/' + path, { method, headers: { apikey: skey(), Authorization: 'Bearer ' + skey(), 'Content-Type': 'application/json', Prefer: prefer || 'return=minimal' }, body: body ? JSON.stringify(body) : undefined });
     if (!r.ok) console.error('Supabase', method, path, r.status, (await r.text()).slice(0, 200));
     return r.ok;
   } catch (e) { console.error('Supabase error', String(e.message || e)); return false; }
@@ -23,7 +24,7 @@ const updateOrder = (txn, patch) => call('PATCH', 'orders?txn=eq.' + encodeURICo
 const verifyUser = async token => {
   if (!token || !ev('SUPABASE_URL')) return null;
   try {
-    const r = await fetch(ev('SUPABASE_URL').replace(/\/$/, '') + '/auth/v1/user', { headers: { apikey: ev('SUPABASE_ANON_KEY') || skey(), Authorization: 'Bearer ' + token } });
+    const r = await TF.timedFetch(ev('SUPABASE_URL').replace(/\/$/, '') + '/auth/v1/user', { headers: { apikey: ev('SUPABASE_ANON_KEY') || skey(), Authorization: 'Bearer ' + token } });
     if (!r.ok) return null;
     const u = await r.json();
     return u && /^[0-9a-f-]{36}$/i.test(u.id || '') ? { id: u.id, email: u.email || '', name: (u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || '' } : null;
@@ -36,7 +37,7 @@ const signUpload = async (bucket, path) => {
   if (!on()) return null;
   try {
     const base = ev('SUPABASE_URL').replace(/\/$/, '');
-    const r = await fetch(base + '/storage/v1/object/upload/sign/' + bucket + '/' + path, { method: 'POST', headers: { apikey: skey(), Authorization: 'Bearer ' + skey(), 'Content-Type': 'application/json' }, body: '{}' });
+    const r = await TF.timedFetch(base + '/storage/v1/object/upload/sign/' + bucket + '/' + path, { method: 'POST', headers: { apikey: skey(), Authorization: 'Bearer ' + skey(), 'Content-Type': 'application/json' }, body: '{}' });
     if (!r.ok) { console.error('Supabase sign', r.status, (await r.text()).slice(0, 200)); return null; }
     const j = await r.json(); if (!j || !j.url) return null;
     return base + '/storage/v1' + (j.url.startsWith('/') ? j.url : '/' + j.url);
@@ -46,7 +47,7 @@ const signUpload = async (bucket, path) => {
 const rest = async path => {
   if (!on()) return null;
   try {
-    const r = await fetch(ev('SUPABASE_URL').replace(/\/$/, '') + '/rest/v1/' + path, { headers: { apikey: skey(), Authorization: 'Bearer ' + skey() } });
+    const r = await TF.timedFetch(ev('SUPABASE_URL').replace(/\/$/, '') + '/rest/v1/' + path, { headers: { apikey: skey(), Authorization: 'Bearer ' + skey() } });
     if (!r.ok) { console.error('Supabase GET', path, r.status, (await r.text()).slice(0, 200)); return null; }
     return await r.json();
   } catch (e) { console.error('Supabase GET error', String(e.message || e)); return null; }
@@ -55,7 +56,7 @@ const rest = async path => {
 const restPage = async (path, from, to) => {
   if (!on()) return null;
   try {
-    const r = await fetch(ev('SUPABASE_URL').replace(/\/$/, '') + '/rest/v1/' + path, { headers: { apikey: skey(), Authorization: 'Bearer ' + skey(), Prefer: 'count=exact', 'Range-Unit': 'items', Range: from + '-' + to } });
+    const r = await TF.timedFetch(ev('SUPABASE_URL').replace(/\/$/, '') + '/rest/v1/' + path, { headers: { apikey: skey(), Authorization: 'Bearer ' + skey(), Prefer: 'count=exact', 'Range-Unit': 'items', Range: from + '-' + to } });
     if (!r.ok && r.status !== 206) { console.error('Supabase page', path, r.status, (await r.text()).slice(0, 200)); return null; }
     const m = /\/(\d+|\*)$/.exec(r.headers.get('content-range') || '');
     const rows = await r.json();
@@ -67,7 +68,7 @@ const signDownload = async (bucket, path, secs) => {
   if (!on()) return null;
   try {
     const base = ev('SUPABASE_URL').replace(/\/$/, '');
-    const r = await fetch(base + '/storage/v1/object/sign/' + bucket + '/' + path, { method: 'POST', headers: { apikey: skey(), Authorization: 'Bearer ' + skey(), 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: secs || 60 }) });
+    const r = await TF.timedFetch(base + '/storage/v1/object/sign/' + bucket + '/' + path, { method: 'POST', headers: { apikey: skey(), Authorization: 'Bearer ' + skey(), 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: secs || 60 }) });
     if (!r.ok) { console.error('Supabase sign download', r.status, (await r.text()).slice(0, 200)); return null; }
     const j = await r.json(); const u = j && (j.signedURL || j.signedUrl); if (!u) return null;
     return base + '/storage/v1' + (u.startsWith('/') ? u : '/' + u);
@@ -79,7 +80,7 @@ const patchRows = (path, patch) => call('PATCH', path, patch);
 const write = async (method, path, body) => {
   if (!on()) return { ok: false, status: 0, rows: [] };
   try {
-    const r = await fetch(ev('SUPABASE_URL').replace(/\/$/, '') + '/rest/v1/' + path, { method, headers: { apikey: skey(), Authorization: 'Bearer ' + skey(), 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify(body) });
+    const r = await TF.timedFetch(ev('SUPABASE_URL').replace(/\/$/, '') + '/rest/v1/' + path, { method, headers: { apikey: skey(), Authorization: 'Bearer ' + skey(), 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify(body) });
     if (!r.ok) { console.error('Supabase', method, path, r.status, (await r.text()).slice(0, 200)); return { ok: false, status: r.status, rows: [] }; }
     const rows = await r.json();
     return { ok: true, status: r.status, rows: Array.isArray(rows) ? rows : [] };

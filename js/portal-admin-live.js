@@ -23,8 +23,8 @@
   const can = k => CAN[k].includes(A.level);
   const LIVE = Object.keys(CAN);
 
-  const S = { students: { q: '', page: 1, size: 20, data: null, loading: false, err: '', open: {} }, teachers: { page: 1, size: 20, data: null, loading: false, err: '', open: {} },
-    payments: { status: 'all', page: 1, size: 20, data: null, loading: false, err: '' }, summary: { data: null, loading: false, err: '' },
+  const S = { students: { q: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '', open: {} }, teachers: { q: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '', open: {} },
+    payments: { status: 'all', q: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '' }, summary: { data: null, loading: false, err: '' },
     crev: { status: 'pending', data: null, loading: false, err: '', needsSql: false } };
   const reset = k => { S[k].data = null; S[k].err = ''; };
 
@@ -39,7 +39,8 @@
   const load = async k => {
     const s = S[k]; if (s.loading) return; s.loading = true; s.err = '';
     const paged = '?page=' + s.page + '&size=' + s.size;
-    const url = k === 'students' ? 'students' + paged + (s.q ? '&q=' + encodeURIComponent(s.q) : '') : k === 'payments' ? 'orders' + paged + '&status=' + s.status : k === 'summary' ? 'orders?view=summary' : 'teachers' + paged;
+    const find = (s.q ? '&q=' + encodeURIComponent(s.q) : '') + (s.from ? '&from=' + s.from : '') + (s.to ? '&to=' + s.to : '');
+    const url = k === 'students' ? 'students' + paged + find : k === 'payments' ? 'orders' + paged + '&status=' + s.status + find : k === 'summary' ? 'orders?view=summary' : 'teachers' + paged + find;
     const r = await api('/api/admin/' + url);
     s.loading = false;
     if (r.status === 200 && r.j && r.j.ok) s.data = r.j; else { s.data = null; s.err = errOf(r.status); }
@@ -51,6 +52,9 @@
   const errView = (k, s) => s.err === 'forbidden' ? msg(T('এই অংশে প্রবেশাধিকার নেই', 'No access to this section'), T('আপনার অ্যাডমিন স্তর এটা দেখার অনুমতি দেয় না।', 'Your admin level is not allowed to see this.'))
     : s.err === 'login' ? msg(T('সেশন শেষ', 'Session expired'), T('অনুগ্রহ করে আবার লগইন করুন।', 'Please log in again.'))
     : msg(T('লোড করা যায়নি', 'Could not load'), T('ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'Please check your connection and try again.'), k);
+
+  /* the search / date-range / rows-a-page bar above a list the server pages for us */
+  const bar = (k, ph, count, countLabel) => { const s = S[k]; return PX.ui.filterBar({ k, ph, f: s, count, countLabel, act: 'find', max: PX.realDate() }); };
 
   const pager = (k, d) => {
     const pages = Math.max(1, Math.ceil(d.total / d.size)); if (pages <= 1) return '';
@@ -66,16 +70,16 @@
     const s = S.students; if (!can('students')) return msg(T('এই অংশে প্রবেশাধিকার নেই', 'No access to this section'), T('আপনার অ্যাডমিন স্তর এটা দেখার অনুমতি দেয় না।', 'Your admin level is not allowed to see this.'));
     if (!s.data && !s.err && !s.loading) setTimeout(() => load('students'), 0);
     const d = s.data;
-    const bar = `<form class="adm-bar" data-ad="search" data-k="students" role="search"><input type="search" name="q" value="${esc(s.q)}" placeholder="${T('নাম বা ইমেইল দিয়ে খুঁজুন', 'Search by name or email')}" maxlength="60" aria-label="${T('খুঁজুন', 'Search')}"><button class="btn btn-p btn-sm" type="submit">${T('খুঁজুন', 'Search')}</button>${s.q ? `<button class="btn btn-o btn-sm" type="button" data-ad="clear">${T('মুছুন', 'Clear')}</button>` : ''}${d ? `<span class="adm-count">${T('মোট স্টুডেন্ট', 'Total students')}: <b>${num(d.total)}</b></span>` : ''}</form>`;
-    if (s.err) return bar + errView('students', s);
-    if (!d) return bar + `<div class="card adm-msg">${T('লোড হচ্ছে…', 'Loading…')}</div>`;
-    if (!d.students.length) return bar + msg(s.q ? T('কোনো স্টুডেন্ট মেলেনি', 'No students match') : T('এখনও কোনো স্টুডেন্ট নিবন্ধন করেননি', 'No students have registered yet'), s.q ? T('অন্য নাম বা ইমেইল দিয়ে চেষ্টা করুন।', 'Try a different name or email.') : '');
+    const bars = bar('students', T('স্টুডেন্ট আইডি, নাম, ফোন বা ইমেইল', 'Student id, name, phone or e-mail'), d ? d.total : null, T('মোট স্টুডেন্ট', 'Total students'));
+    if (s.err) return bars + errView('students', s);
+    if (!d) return bars + `<div class="card adm-msg">${T('লোড হচ্ছে…', 'Loading…')}</div>`;
+    if (!d.students.length) return bars + msg(s.q || s.from || s.to ? T('কোনো স্টুডেন্ট মেলেনি', 'No students match') : T('এখনও কোনো স্টুডেন্ট নিবন্ধন করেননি', 'No students have registered yet'), s.q || s.from || s.to ? T('অন্য আইডি, নাম, ফোন বা অন্য তারিখ দিয়ে চেষ্টা করুন।', 'Try another id, name, phone or a different date.') : '');
     const SN = PX.DB.stuNotes || {};
     const rows = d.students.map(u => {
       const fx = SN[u.id] || {}, paid = u.orders.filter(o => o.status === 'SUCCESS').length;
-      return `<tr><td><b>${esc(u.name || '—')}</b>${fx.blocked ? ' ' + chip(T('ব্লকড', 'Blocked'), 'bad') : ''}</td><td>${esc(fx.phone || u.phone || '—')}</td><td>${esc(u.email || '—')}</td><td>${dd(u.joined)}</td><td>${num(u.orders.length)}${paid ? ' · ' + num(paid) + ' ' + T('সফল', 'paid') : ''}</td><td><button class="btn btn-o btn-sm" type="button" data-ad="stuview" data-id="${esc(u.id)}">${T('ভিউ', 'View')}</button></td></tr>`;
+      return `<tr><td><b>${esc(u.name || '—')}</b>${fx.blocked ? ' ' + chip(T('ব্লকড', 'Blocked'), 'bad') : ''}${u.sid ? `<small class="adm-sm">${T('আইডি', 'ID')} #${num(u.sid)}</small>` : ''}</td><td>${esc(fx.phone || u.phone || '—')}</td><td>${esc(u.email || '—')}</td><td>${dd(u.joined)}</td><td>${num(u.orders.length)}${paid ? ' · ' + num(paid) + ' ' + T('সফল', 'paid') : ''}</td><td><button class="btn btn-o btn-sm" type="button" data-ad="stuview" data-id="${esc(u.id)}">${T('ভিউ', 'View')}</button></td></tr>`;
     }).join('');
-    return bar + `<div class="card"><div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('নাম', 'Name')}</th><th>${T('ফোন', 'Phone')}</th><th>${T('ইমেইল', 'Email')}</th><th>${T('যোগ দিয়েছেন', 'Joined')}</th><th>${T('অর্ডার', 'Orders')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${pager('students', d)}</div>`;
+    return bars + `<div class="card"><div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('নাম', 'Name')}</th><th>${T('ফোন', 'Phone')}</th><th>${T('ইমেইল', 'Email')}</th><th>${T('যোগ দিয়েছেন', 'Joined')}</th><th>${T('অর্ডার', 'Orders')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${pager('students', d)}</div>`;
   };
   /* student profile: full details + purchase/payment/enrolment history + editable admin notes with an update remark */
   const stuProfile = id => {
@@ -83,7 +87,7 @@
     const u = d.students.find(x => x.id === id); if (!u) return;
     const fx = (PX.DB.stuNotes || {})[u.id] || {}, paid = u.orders.filter(o => o.status === 'SUCCESS');
     const editable = !!(PX.adminSync && PX.adminSync.may('student_notes'));
-    const kvs = `<dl class="prof-kv">${kv(T('নাম', 'Name'), esc(u.name || '—'))}${kv(T('ফোন', 'Phone'), esc(fx.phone || u.phone || '—'))}${kv(T('ইমেইল', 'Email'), esc(u.email || '—'))}${kv(T('যোগ দিয়েছেন', 'Joined'), dd(u.joined))}${kv(T('স্ট্যাটাস', 'Status'), fx.blocked ? chip(T('ব্লকড', 'Blocked'), 'bad') : chip(T('সক্রিয়', 'Active'), 'ok'))}</dl>`;
+    const kvs = `<dl class="prof-kv">${u.sid ? kv(T('স্টুডেন্ট আইডি', 'Student ID'), '#' + num(u.sid)) : ''}${kv(T('নাম', 'Name'), esc(u.name || '—'))}${kv(T('ফোন', 'Phone'), esc(fx.phone || u.phone || '—'))}${kv(T('ইমেইল', 'Email'), esc(u.email || '—'))}${kv(T('যোগ দিয়েছেন', 'Joined'), dd(u.joined))}${kv(T('স্ট্যাটাস', 'Status'), fx.blocked ? chip(T('ব্লকড', 'Blocked'), 'bad') : chip(T('সক্রিয়', 'Active'), 'ok'))}</dl>`;
     const enrol = paid.length ? `<ul class="prof-enr">${paid.map(o => `<li><b>${esc(o.product || o.cid || '—')}</b> <small>${[o.fmt, o.plan, dt(o.at)].filter(Boolean).map(esc).join(' · ')}</small></li>`).join('')}</ul>` : `<p class="mute">${T('কোনো এনরোলমেন্ট নেই।', 'No enrolments.')}</p>`;
     const remarks = (fx.remarks || []).length ? `<ul class="prof-rem">${fx.remarks.map(r => `<li><small>${esc(r.at)}</small> ${esc(r.text)}</li>`).join('')}</ul>` : `<p class="mute">${T('কোনো রিমার্ক নেই।', 'No remarks yet.')}</p>`;
     const form = editable
@@ -197,7 +201,9 @@
     /* a payment the student made but never came back from stays "Pending": this asks the gateway again and
        settles the ones that really went through, so they get the course they paid for */
     const recheck = `<button class="btn btn-o btn-sm" type="button" data-ad="repend">${T('অপেক্ষমাণ পেমেন্ট আবার যাচাই করুন', 'Re-check pending payments')}</button>`;
-    return tabs + `<div class="adm-bar"><span class="adm-count">${T('মোট অর্ডার', 'Orders')}: <b>${num(d.total)}</b></span>${recheck}</div>` + (d.orders.length ? `<div class="card">${payTbl(d.orders)}${pager('payments', d)}</div>` : msg(T('কোনো অর্ডার নেই', 'No orders'), ''));
+    const none = s.q || s.from || s.to ? msg(T('এই খোঁজে কোনো অর্ডার মেলেনি', 'No order matches that search'), T('অন্য আইডি, ফোন, ইমেইল বা অন্য তারিখ দিয়ে দেখুন।', 'Try another id, phone, e-mail or a different date.')) : msg(T('কোনো অর্ডার নেই', 'No orders'), '');
+    return tabs + bar('payments', T('স্টুডেন্ট আইডি, ফোন, ইমেইল, অর্ডার বা ট্রানজেকশন আইডি', 'Student id, phone, e-mail, order or transaction id'), d.total, T('মোট অর্ডার', 'Orders')) +
+      `<div class="adm-bar">${recheck}</div>` + (d.orders.length ? `<div class="card">${payTbl(d.orders)}${pager('payments', d)}</div>` : none);
   };
 
   const homeView = () => {
@@ -249,15 +255,18 @@
     const lv = { super: T('সুপার অ্যাডমিন', 'Super admin'), accounts: T('অ্যাকাউন্টস', 'Accounts'), academic: T('একাডেমিক', 'Academic'), dev: T('ডেভেলপমেন্ট', 'Development') }[A.level] || '';
     PX.S.role = 'a'; PX.S.level = PX.DB.levels[A.level] ? A.level : 'dev';
     sec = sec || 'home';
+    if (sec === 'subs') sec = 'payments';   /* সাবস্ক্রিপশন আর পেমেন্ট এখন একটাই সেকশন */
     const nav = A.level ? PX.nav.a() : [];
     const has = x => x.k === sec || (x.also || []).includes(sec);
-    const cur = nav.find(has);
+    /* a nav entry is either a page or a collapsible group of pages (the configuration ones) */
+    const flat = [].concat(...nav.map(x => (x.group ? x.items : [x])));
+    const cur = flat.find(has);
     const SY = PX.adminSync, synced = !!(SY && SY.handles(sec));
     if (synced && sec !== last && !SY.handles(last)) SY.enter();   /* coming from another part: load fresh */
     if (sec !== last) { last = sec; const src = { home: 'summary', applications: 'teachers', students: 'students', payments: 'payments' }[sec]; if (src && !S[src].loading) reset(src); }
     let body;
     if (!A.level) body = msg(T('অ্যাডমিন স্তর ঠিক করা হয়নি', 'No admin level set'), T('মালিককে আপনার স্তর ঠিক করতে বলুন।', 'Ask the owner to set your level.'));
-    else if (LIVE.includes(sec) && synced) body = !can(sec) ? NOACCESS() : SY.render(sec, () => (sec === 'students' ? studentsView() : paymentsView() + PX.adminReal.manualCard()));   /* real list plus what the admin saves about it */
+    else if (LIVE.includes(sec) && synced) body = !can(sec) ? NOACCESS() : SY.render(sec, () => (sec === 'students' ? studentsView() : paymentsView() + PX.adminReal.subsPackages() + PX.adminReal.manualCard()));   /* real list plus what the admin saves about it */
     else if (LIVE.includes(sec)) body = !can(sec) ? NOACCESS() : sec === 'home' ? homeView() : sec === 'applications' ? applicationsView() : (sec === 'analytics' || sec === 'classes') ? liveBody(sec, arg) : profileView(lv);
     else if (synced) body = !cur || !SY.allowed(sec) ? NOACCESS() : (sec === 'reviews' ? classReviewsCard() : '') + SY.render(sec, () => { const t = document.createElement('template'); t.innerHTML = fullView('a', sec, arg); return t.content.querySelector('.pt-body').innerHTML; });
     else body = !cur ? NOACCESS() : offView(sec, arg);
@@ -267,7 +276,19 @@
     return `<div class="pt pt-a ${PX.S.collapsed ? 'pt-collapsed' : ''}"><aside class="pt-side ${PX.S.side ? 'open' : ''}" id="pt-side">
       <a class="pt-logo" href="#home"><img src="img/logo.png" alt="Chaatro.com" width="400" height="120"></a>
       <div class="pt-role">${T('অ্যাডমিন প্যানেল', 'Admin panel')}${lv ? ' · ' + esc(lv) : ''}</div>
-      <nav aria-label="admin">${nav.map(x => `<a href="#a-${x.k}" ${x === cur ? 'aria-current="page"' : ''}>${CH.ic(x.i)}<span>${x.l}</span>${soon(x)}</a>`).join('')}</nav>
+      <nav aria-label="admin">${nav.map(x => {
+        const link = y => `<a href="#a-${y.k}" ${y === cur ? 'aria-current="page"' : ''}>${CH.ic(y.i)}<span>${y.l}</span>${soon(y)}</a>`;
+        if (!x.group) return link(x);
+        /* open when the admin opened it, or when the page they are on lives inside it */
+        const inside = x.items.some(has);        /* one of its pages is the page we are on */
+        const open = inside || (PX.S.navOpen || {})[x.group] === true;
+        return `<div class="pt-grp ${open ? 'open' : ''} ${inside ? 'here' : ''}">
+          <button type="button" class="pt-grp-h" data-pgrp="${x.group}" aria-expanded="${open ? 'true' : 'false'}">
+            ${CH.ic(x.i)}<span>${x.l}</span><span class="ic-caret">${CH.ic('right')}</span>
+          </button>
+          <div class="pt-grp-i" ${open ? '' : 'hidden'}>${x.items.map(link).join('')}</div>
+        </div>`;
+      }).join('')}</nav>
       <div class="pt-foot"><a href="#home">${T('সাইটে ফিরুন', 'Back to site')}</a><a href="#home" data-act="logout">${T('লগআউট', 'Log out')}</a></div></aside>
       <div class="pt-main"><header class="pt-top"><button class="burger pt-burger" data-pa="side" aria-label="menu">${CH.ic('menu')}</button><h1>${title}</h1><div class="pt-tools"><button class="lang" data-act="lang">${CH.ic('globe')}<span>${bn() ? 'EN' : 'বাংলা'}</span></button>${window.CHUM ? CHUM.html(A.user.name, A.user.email, 32) : `<span class="pt-user"><span class="av" style="--s:32px;--c:#8C52FF">${esc(String(A.user.name || 'A').charAt(0).toUpperCase())}</span><b title="${esc(A.user.email || '')}">${esc(A.user.name || A.user.email || '')}</b></span>`}</div></header>
       <div class="pt-body">${body}</div></div>${PX.S.side ? '<div class="pt-scrim" data-pa="side"></div>' : ''}</div>`;
@@ -284,14 +305,20 @@
 
   /* ---------- events ---------- */
   document.addEventListener('submit', e => {
-    const f = e.target.closest('form[data-ad=search]'); if (!f) return; e.preventDefault(); e.stopPropagation();
-    const s = S.students; s.q = String(f.elements.q.value || '').trim().slice(0, 60); s.page = 1; s.data = null; s.err = ''; s.open = {}; PX.refresh();
+    const f = e.target.closest('form[data-ad=search],form[data-ad=find]'); if (!f) return; e.preventDefault(); e.stopPropagation();
+    const s = S[f.dataset.k] || S.students, el = f.elements;
+    const day = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '');
+    s.q = String((el.q && el.q.value) || '').trim().slice(0, 80);
+    s.from = day(el.from && el.from.value); s.to = day(el.to && el.to.value);
+    if (s.from && s.to && s.from > s.to) { const x = s.from; s.from = s.to; s.to = x; }
+    const sz = parseInt((el.size && el.size.value) || '', 10); if (PX.ui.SIZES.includes(sz)) s.size = sz;
+    s.page = 1; s.data = null; s.err = ''; s.open = {}; PX.refresh();
   }, true);
   document.addEventListener('click', async e => {
     if (e.target.closest('.pt-a .pt-side nav a')) PX.S.side = false;   /* phones: close the menu after choosing a page */
     const b = e.target.closest('[data-ad]'); if (!b || b.tagName === 'FORM') return;
     const a = b.dataset.ad, k = b.dataset.k, s = S[k];
-    if (a === 'clear') { S.students.q = ''; S.students.page = 1; S.students.data = null; S.students.open = {}; PX.refresh(); }
+    if (a === 'clear' || a === 'findclr') { const t = s || S.students; t.q = ''; t.from = ''; t.to = ''; t.page = 1; t.data = null; t.err = ''; t.open = {}; PX.refresh(); }
     else if (a === 'retry') { s.data = null; s.err = ''; PX.refresh(); }
     else if (a === 'page') { const p = parseInt(b.dataset.p, 10); if (p >= 1) { s.page = p; s.data = null; s.open = {}; PX.refresh(); window.scrollTo(0, 0); } }
     else if (a === 'filter') { if (!s.loading) { s.status = b.dataset.v; s.page = 1; reset(k); PX.refresh(); } }

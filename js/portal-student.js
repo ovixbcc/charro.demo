@@ -15,7 +15,7 @@
     const od = DB.enr.filter(e => e.state === 'overdue').length;
     return [
       { k: 'home', l: T('ড্যাশবোর্ড', 'Dashboard'), i: 'home' },
-      { k: 'courses', l: T('আমার কোর্স', 'My courses'), i: 'book', also: ['course', 'class'] },
+      { k: 'courses', l: T('আমার কোর্স', 'My courses'), i: 'book', also: ['course', 'class', 'paysub'] },
       { k: 'schedule', l: T('ক্যালেন্ডার', 'Calendar'), i: 'calendar' },
       { k: 'attendance', l: T('উপস্থিতি', 'Attendance'), i: 'check' },
       { k: 'notices', l: T('নোটিশ ও রেজাল্ট', 'Notices & results'), i: 'file' },

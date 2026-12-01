@@ -1,0 +1,68 @@
+/* Runs every check in this folder and says, in one line, whether the site is still sound.
+   node tests/all.js   (or: npm test, from inside tests/)
+   Exit code 0 = everything passed, 1 = something broke. */
+const { execFileSync } = require('child_process');
+const path = require('path');
+
+/* 1) the server suites: each one prints "N passed, M failed" and exits non-zero on a failure */
+const SUITES = [
+  ['room.js', 'course room: files, messages, attendance, who may see what'],
+  ['rec.js', 'class schedule: a class added by hand is kept only while it matches the course'],
+  ['ord.js', 'payments left hanging are settled with the gateway'],
+  ['buy.js', 'who may buy a course (an admin, a teacher, and the course owner may not)'],
+  ['apply.js', 'who may apply to teach (an admin may not)'],
+  ['subs.js', 'instalment courses: what is due, when, extensions, waivers, who is locked out'],
+  ['subpay.js', "the student's instalment notice, the locked class, and the payment screen"],
+  ['timeout.js', 'no call to Supabase, the gateway or Zoom may hang without a deadline'],
+  ['throttle.js', 'guessing coupon codes is rationed, without blocking a real person'],
+  ['errors.js', 'a broken page reports itself, carrying nothing identifying'],
+  ['share.js', "the company's share of a sale: the default, Settings, and a rate set for one teacher"],
+  ['photo.js', "a teacher's picture: the verified one first, a picture on this site next, nothing else ever"],
+  ['homereviews.js', 'the home page review row: approved, five-star, newest first, one per student per course'],
+  ['homegrid.js', 'the home course grid stops at six rows, whatever fits in a row'],
+  ['earnings.js', "the teacher's earnings: their rate, who paid what, course by course, the split, who is behind"],
+  ['adminnav.js', 'the admin sidebar: one Settings heading that opens its pages underneath'],
+  ['payouts.js', 'admin payouts: total, due (5 a page) and done; subscriptions and payments in one section'],
+  ['find.js', 'searching the admin lists: by id, phone, e-mail, transaction, a date range, rows a page'],
+  ['findui.js', 'the bar above each admin table, in a real DOM: search, dates, rows a page, page numbers'],
+  ['homestrip.js', 'the home banner strip: 1:1 vs 1:7 and the payment banner, turning over every 5 seconds'],
+];
+
+/* 2) every page of every portal, opened in a real DOM, must draw without a single error */
+const PAGES = {
+  visitor: '#home,#teachers,#courses,#become-teacher,#blog,#faq,#how-it-works,#about,#contact',
+  /* #a-analytics is left out: its page reads a large nested payload that this harness does not
+     fake yet. Worth adding — it is the one admin page without cover. */
+  admin: '#a-home,#a-classes,#a-applications,#a-teachers,#a-courses,#a-programs,#a-students,#a-payments,#a-payouts,#a-subs,#a-holidays,#a-content,#a-pricing,#a-referral,#a-reviews,#a-support,#a-policies,#a-staff,#a-errors,#a-export,#a-settings,#a-website',
+  student: '#s-home,#s-courses,#s-schedule,#s-attendance,#s-messages,#s-blog,#s-profile,#s-refer,#s-pay,#s-support,#s-notices,#s-policies',
+  pending: '#t-home,#t-courses,#t-new,#t-schedule,#t-students,#t-notices,#t-earnings,#t-coupons,#t-reviews,#t-support,#t-policies,#t-profile,#t-files,#t-messages,#t-blog',
+  teacher: '#t-home,#t-courses,#t-new,#t-schedule,#t-students,#t-notices,#t-earnings,#t-coupons,#t-reviews,#t-support,#t-policies,#t-profile,#t-files,#t-messages,#t-blog',
+};
+
+const run = (file, env) => {
+  try { return { ok: true, out: execFileSync(process.execPath, [path.join(__dirname, file)], { encoding: 'utf8', env: Object.assign({}, process.env, env || {}), timeout: 180000 }) }; }
+  catch (e) { return { ok: false, out: (e.stdout || '') + (e.stderr || '') + (e.message || '') }; }
+};
+
+let broke = 0;
+console.log('--- server checks ---');
+SUITES.forEach(([f, what]) => {
+  const r = run(f);
+  const line = (r.out.trim().split('\n').pop() || '').trim();
+  if (!r.ok || /[1-9]\d* failed/.test(line)) { broke++; console.log('BROKEN  ' + f + '  (' + what + ')\n' + r.out); }
+  else console.log('ok      ' + f.padEnd(12) + line + '   — ' + what);
+});
+
+console.log('\n--- every page draws cleanly ---');
+Object.keys(PAGES).forEach(mode => {
+  const r = run('run.js', Object.assign({ TEST_MODE: mode === 'admin' ? 'student' : mode, TEST_HASHES: PAGES[mode], BOUGHT: '1' }, mode === 'admin' ? { ROLE: 'admin' } : {}));
+  let bad = [], count = 0;
+  try { const j = JSON.parse(r.out); count = (j.pages || []).length;
+    bad = (j.pages || []).filter(p => (p.newErrors || []).length || p.len < 20).map(p => p.hash).concat(j.errors || []); }
+  catch (e) { bad = ['could not read the result: ' + r.out.slice(0, 300)]; }
+  if (!r.ok || bad.length) { broke++; console.log('BROKEN  ' + mode + ': ' + JSON.stringify(bad)); }
+  else console.log('ok      ' + mode.padEnd(10) + count + ' pages, no errors');
+});
+
+console.log('\n' + (broke ? broke + ' CHECK(S) BROKEN — do not deploy' : 'Everything passed.'));
+process.exit(broke ? 1 : 0);

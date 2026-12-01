@@ -1,0 +1,11 @@
+{
+  "name": "chaatro-tests",
+  "private": true,
+  "description": "Automated checks for the Chaatro site. Not part of the deployment.",
+  "scripts": {
+    "test": "node all.js"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.0"
+  }
+}
