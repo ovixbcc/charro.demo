@@ -463,10 +463,10 @@
   /* pic = the picture that ships with the site; the admin panel can still put its own on top of it.
      go  = a plain link for the button; without it the button filters the course list instead. */
   const SLIDES_ALL = [
+    { k: 's4', cls: 'sl-4', pic: 'img/slide-s4.webp', prog: 'cadet' },
     { k: 's1', cls: 'sl-1', pic: 'img/slide-s1.webp' },
     { k: 's2', cls: 'sl-2', pic: 'img/slide-s2.webp', go: '#become-teacher' },
     { k: 's3', cls: 'sl-3', pic: 'img/slide-s3.webp' },
-    { k: 's4', cls: 'sl-4', pic: 'img/slide-s4.webp', prog: 'cadet' },
   ];
   const SLIDES = { get length() { return SLIDES_ALL.filter(x => !(SITE.data.slides[x.k] || {}).off).length || SLIDES_ALL.length; }, filter: f => SLIDES_ALL.filter(f), map: f => SLIDES_ALL.map(f), find: f => SLIDES_ALL.find(f) };
   let slide = 0, timer = null;
