@@ -1018,6 +1018,17 @@
   const DIST = ['ঢাকা', 'চট্টগ্রাম', 'রাজশাহী', 'খুলনা', 'বরিশাল', 'সিলেট', 'রংপুর', 'ময়মনসিংহ', 'কুমিল্লা', 'অন্য জেলা'];
   const DIST_EN = ['Dhaka', 'Chattogram', 'Rajshahi', 'Khulna', 'Barishal', 'Sylhet', 'Rangpur', 'Mymensingh', 'Cumilla', 'Other district'];
 
+  /* An admin account must not apply to teach: approving the application would turn the admin's own account into a
+     teacher and take the admin panel away from them. The server refuses it too (api/forms.js). */
+  const adminGate = () => {
+    const A = window.CHAUTH; if (!A || !A.user || !A.roleLoaded || A.role !== 'admin') return '';
+    return `<div class="done-w"><div class="done"><span class="done-i">${ic('close')}</span>
+      <h3>${lang === 'bn' ? 'অ্যাডমিন অ্যাকাউন্ট দিয়ে আবেদন করা যায় না' : 'An admin account cannot apply'}</h3>
+      <p>${lang === 'bn' ? 'আপনি এখন অ্যাডমিন অ্যাকাউন্টে লগইন করা আছেন। আবেদন অনুমোদিত হলে এই অ্যাকাউন্টটিই টিচার অ্যাকাউন্ট হয়ে যেত এবং আপনি অ্যাডমিন প্যানেল হারাতেন। টিচার হিসেবে আবেদন করতে আলাদা একটি অ্যাকাউন্ট ব্যবহার করুন।' : 'You are signed in with an admin account. If the application were approved this same account would become a teacher account and you would lose the admin panel. Please use a separate account to apply as a teacher.'}</p>
+      <div class="btns"><a class="btn btn-o btn-lg" href="#a-home">${lang === 'bn' ? 'অ্যাডমিন প্যানেলে যান' : 'Go to the admin panel'}</a></div>
+    </div></div>`;
+  };
+
   function viewBecome() {
     /* The teacher application must be linked to a real account, so the admin's approval can turn THAT account into a
        teacher. The server only attaches the account id when the form is submitted while logged in (api/forms.js). So
@@ -1036,7 +1047,7 @@
       <div class="bt-side"><h2>${t('bt_form_t')}</h2><p>${t('bt_form_d')}</p>
         <h4>${t('bt_need')}</h4><ul class="outs"><li>${ic('file')}${t('bt_n1')}</li><li>${ic('file')}${t('bt_n2')}</li><li>${ic('file')}${t('bt_n3')}</li><li>${ic('file')}${t('bt_n4')}</li></ul>
         <p class="mute sm">${t('bt_note')}</p></div>
-      <div class="bt-form" id="bt-form-wrap">${authUser() ? `<form data-form="teacher" novalidate>${HP}
+      <div class="bt-form" id="bt-form-wrap">${adminGate() ? adminGate() : authUser() ? `<form data-form="teacher" novalidate>${HP}
         <h3 class="fs-t">${t('fs_personal')}</h3>
         <div class="row">${fld({ name: 'fullName', label: t('f_name'), req: true, half: true, auto: 'name' })}${phoneFld({ name: 'phone', label: t('f_phone'), req: true, half: true })}</div>
         <div class="row"><div class="fld half"><span class="lbl">${t('f_email')}</span><p class="lockv">${esc((authUser() || {}).email || '')} <small>${lang === 'bn' ? '(আপনার অ্যাকাউন্টের ইমেইল — বদলানো যায় না)' : '(your account e-mail — cannot be changed)'}</small></p><input type="hidden" name="email" value="${esc((authUser() || {}).email || '')}"></div>${selFld({ name: 'district', label: t('f_district'), req: true, half: true, opts: [['', t('choose')]].concat(DIST.map((d, i) => [d, lang === 'bn' ? d : DIST_EN[i]])) })}</div>
@@ -1090,7 +1101,8 @@
       const j = await r.json().catch(() => null);
       if (!r.ok || !j || !j.ok) {
         const code = j && j.error;
-        const msg = code === 'ALREADY_APPLIED' ? (bn ? 'আপনার একটি আবেদন ইতিমধ্যে জমা আছে। অনুগ্রহ করে অনুমোদনের জন্য অপেক্ষা করুন — অবস্থা টিচার পোর্টালে দেখতে পাবেন।' : 'You already have an application on file. Please wait for the review — you can see its status in the teacher portal.')
+        const msg = code === 'ADMIN_CANNOT_APPLY' ? (bn ? 'অ্যাডমিন অ্যাকাউন্ট দিয়ে টিচার হিসেবে আবেদন করা যায় না। আলাদা একটি অ্যাকাউন্ট ব্যবহার করুন।' : 'An admin account cannot apply as a teacher. Please use a separate account.')
+          : code === 'ALREADY_APPLIED' ? (bn ? 'আপনার একটি আবেদন ইতিমধ্যে জমা আছে। অনুগ্রহ করে অনুমোদনের জন্য অপেক্ষা করুন — অবস্থা টিচার পোর্টালে দেখতে পাবেন।' : 'You already have an application on file. Please wait for the review — you can see its status in the teacher portal.')
           : code === 'TOO_MANY' ? (bn ? 'অল্প সময়ে অনেকবার পাঠানো হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' : 'That was sent too many times in a short while. Please try again later.')
           : code === 'BUSY' ? (bn ? 'এখন অনেক অনুরোধ আসছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' : 'Things are busy right now. Please try again in a few minutes.')
           : code === 'LOGIN_REQUIRED' ? (bn ? 'আবেদন করতে আগে লগইন করুন।' : 'Please log in before applying.')

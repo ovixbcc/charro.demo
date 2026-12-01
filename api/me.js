@@ -157,12 +157,16 @@ module.exports = async (req, res) => {
        gateway again now, so the course they paid for shows up by itself the next time they open the site. */
     try { await ORD.reconcilePending(w.user.id, 5); } catch (e) { /* the portal opens either way */ }
     /* a signed-in user who has applied to teach but is not yet an approved teacher: show them the teacher portal in a pending state */
+    /* Has this account ever paid for a course? A teacher (or an applicant) only keeps a student side when the
+       answer is yes, so nobody loses a course they bought before they started teaching. */
+    let bought = false;
+    try { const bo = await SB.rest('orders?user_id=eq.' + enc(w.user.id) + '&status=eq.SUCCESS&cid=not.is.null&select=cid&limit=1'); bought = Array.isArray(bo) && bo.length > 0; } catch (e) { /* no student side is assumed */ }
     let teacherPending = false, teacherStatus = null;
     if (w.role === 'student') {   /* only a student account waits in the teacher portal; an admin or institution keeps its own panel */
       const ta = await SB.rest('teacher_applications?user_id=eq.' + enc(w.user.id) + '&select=review_status,created_at&order=created_at.desc&limit=1');
       if (Array.isArray(ta) && ta[0]) { teacherStatus = ta[0].review_status || 'pending'; teacherPending = teacherStatus !== 'approved'; }
     }
-    return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level, name: w.name || '', phone: w.phone || '', joined: w.joined || '', photo: w.photo || '', guardianName: w.guardianName || '', guardianPhone: w.guardianPhone || '', teacherPending, teacherStatus });
+    return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level, name: w.name || '', phone: w.phone || '', joined: w.joined || '', photo: w.photo || '', guardianName: w.guardianName || '', guardianPhone: w.guardianPhone || '', teacherPending, teacherStatus, bought });
   }
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }

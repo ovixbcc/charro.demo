@@ -25,7 +25,7 @@
 
   /* applied to teach, not approved yet: the applicant may look around the whole portal, but cannot create or change anything */
   const isPending = () => !!(A.user && A.role === 'student' && A.teacherPending);
-  const pendingNote = () => A.notify(T('আপনার আবেদন অনুমোদনের অপেক্ষায় আছে। অনুমোদনের পর এটি করতে পারবেন।', 'Your application is awaiting approval. You can do this once it is approved.'), true);
+  const pendingNote = () => A.notify(T('আপনার ভেরিফিকেশন এখনো চলছে, অনুগ্রহ করে অপেক্ষা করুন। ভেরিফিকেশন সম্পূর্ণ হলে আপনার পোর্টাল চালু হয়ে যাবে।', 'Your verification is still in progress — please wait. Your portal goes live as soon as it is complete.'), true);
   const EMPTY = () => ({ ok: true, teacher: { id: A.user.id, name: A.user.name || A.user.email || '' }, requests: [], courses: [], profile: {}, coupons: [], payout: null, payoutReqs: [], payouts: [], notices: [], tickets: [], refcode: '', refBalance: 0,
     sessions: [], rows: [], policies: [], zoom: { configured: false, account_id: '', client_id: '' } });
   const api = async (path, body) => {
@@ -714,8 +714,8 @@
   /* shown on every page while a teacher application is still under review (or was not approved) */
   const pendingView = () => {
     if (A.teacherStatus === 'rejected') return msg(T('আবেদন অনুমোদিত হয়নি', 'Application not approved'), T('আপনার টিচার আবেদনটি অনুমোদিত হয়নি। বিস্তারিত জানতে সাপোর্টে যোগাযোগ করুন।', 'Your teacher application was not approved. Please contact Support for details.'));
-    return `<div class="alert warn"><div><b>${T('যাচাই চলছে — অনুগ্রহ করে ভেরিফাই হোন', 'Please get verified first')}</b><p>${T('কোর্স তৈরির আগে আপনাকে ভেরিফাই হতে হবে (please get verified before you create a course)। আপনার টিচার আবেদনটি এখন পর্যালোচনায় আছে; অ্যাডমিন অনুমোদন দিলে পুরো টিচার পোর্টাল খুলে যাবে।', 'Please get verified before you create a course. Your teacher application is under review; once an admin approves it, the full teacher portal unlocks.')}</p></div></div>`
-      + UI.card(T('টিচার পোর্টাল', 'Teacher portal'), `<p class="soft">${T('অনুমোদনের পর এখানে আপনার কোর্স, ক্লাস, স্টুডেন্ট ও আয় দেখা যাবে। ততক্ষণ পর্যন্ত কোনো তথ্য দেখানো হচ্ছে না।', 'After approval, your courses, classes, students and earnings will appear here. Until then, no data is shown.')}</p><p class="soft">${T('কোনো প্রশ্ন থাকলে', 'Questions?')} <a href="#contact">${T('যোগাযোগ করুন', 'Contact us')}</a>।</p>`);
+    return `<div class="alert warn"><div><b>${T('ভেরিফিকেশনের অপেক্ষায়', 'Awaiting verification')}</b><p>${T('আপনার ভেরিফিকেশন চলছে, অনুগ্রহ করে অপেক্ষা করুন। ভেরিফিকেশন সম্পূর্ণ হলে আপনার পোর্টাল চালু হয়ে যাবে এবং আপনি আপনার কোর্স দিয়ে শুরু করতে পারবেন।', 'Your verification is in progress — please wait. Once it is complete your portal goes live and you can start with your course.')}</p></div></div>`
+      + UI.card(T('টিচার পোর্টাল', 'Teacher portal'), `<p class="soft">${T('পোর্টাল চালু হলে এখানে আপনার কোর্স, ক্লাস, স্টুডেন্ট ও আয় দেখা যাবে। ততক্ষণ পর্যন্ত কোনো তথ্য দেখানো হচ্ছে না — অনুগ্রহ করে পোর্টালে চোখ রাখুন।', 'Once your portal is live, your courses, classes, students and earnings appear here. Until then no data is shown — please keep an eye on your portal.')}</p><p class="soft">${T('কোনো প্রশ্ন থাকলে', 'Questions?')} <a href="#contact">${T('যোগাযোগ করুন', 'Contact us')}</a>।</p>`);
   };
 
   /* ---------- shell (same look as the admin / student portals) ---------- */
@@ -727,7 +727,7 @@
     const pending = isPending();
     let body;
     if (pending && A.teacherStatus === 'rejected') body = pendingView() + (PX.switchBlock ? PX.switchBlock() : '');
-    else if (pending && (sec === 'new' || sec === 'edit' || sec === 'course')) body = UI.card(T('নতুন কোর্স তৈরি', 'Create a course'), `<p class="soft">${T('আপনার টিচার আবেদন অনুমোদিত হলে এখান থেকে কোর্স তৈরি করতে পারবেন।', 'Once your teacher application is approved you can create a course here.')}</p>`);
+    else if (pending && (sec === 'new' || sec === 'edit' || sec === 'course')) body = UI.card(T('নতুন কোর্স তৈরি', 'Create a course'), `<p class="soft">${T('ভেরিফিকেশন সম্পূর্ণ হলে আপনার পোর্টাল চালু হয়ে যাবে এবং এখান থেকেই আপনার কোর্স দিয়ে শুরু করতে পারবেন।', 'Once your verification is complete your portal goes live and you can start with your course right here.')}</p>`);
     else if (sec === 'home') body = homeView();
     else if (sec === 'requests') body = requestsView();
     else if (sec === 'new') body = newView();
@@ -750,7 +750,7 @@
     else body = msg(T('পেজ পাওয়া যায়নি', 'Page not found'), '');
     const title = sec === 'course' ? T('কোর্স', 'Course') : sec === 'edit' ? T('কোর্স সম্পাদনা', 'Edit course') : sec === 'new' ? T('নতুন কোর্স তৈরি', 'Create course') : cur ? String(cur.l) : T('টিচার পোর্টাল', 'Teacher portal');
     PX.S.sec = sec; PX.S.title = title;
-    if (pending && A.teacherStatus !== 'rejected') body = `<div class="alert warn pend-bar"><div><b>${T('অনুমোদনের অপেক্ষায় (Under approval)', 'Under approval')}</b><p>${T('আপনার টিচার আবেদন যাচাই করা হচ্ছে। ততক্ষণ আপনি পোর্টালের সব পেজ ঘুরে দেখতে পারবেন, কিন্তু অনুমোদন না পাওয়া পর্যন্ত কোর্স তৈরি বা কোনো কিছু পরিবর্তন করতে পারবেন না।', 'Your teacher application is being reviewed. You can look around every page of the portal, but you cannot create a course or change anything until it is approved.')} <a href="#t-support">${T('প্রশ্ন থাকলে সাপোর্টে লিখুন।', 'Questions? Write to Support.')}</a></p></div></div>` + body;
+    if (pending && A.teacherStatus !== 'rejected') body = `<div class="alert warn pend-bar"><div><b>${T('ভেরিফিকেশনের অপেক্ষায়', 'Awaiting verification')}</b><p>${T('আপনার ভেরিফিকেশন চলছে, অনুগ্রহ করে অপেক্ষা করুন। ভেরিফিকেশন সম্পূর্ণ হলে আপনার পোর্টাল চালু হয়ে যাবে এবং আপনি আপনার কোর্স দিয়ে শুরু করতে পারবেন। ততক্ষণ পোর্টালের সব পেজ ঘুরে দেখতে পারবেন, তবে কিছু তৈরি বা পরিবর্তন করা যাবে না। অনুগ্রহ করে পোর্টালে চোখ রাখুন।', 'Your verification is in progress — please wait. Once it is complete your portal goes live and you can start with your course. Until then you can look around every page, but nothing can be created or changed. Please keep an eye on your portal.')} <a href="#t-support">${T('প্রশ্ন থাকলে সাপোর্টে লিখুন।', 'Questions? Write to Support.')}</a></p></div></div>` + body;
     if (!pending && (sec === 'new' || sec === 'edit')) setTimeout(restoreDraft, 0);   /* bring back any saved draft once the form is in the page */
     return `<div class="pt pt-t ${pending ? 'pt-pending' : ''} ${PX.S.collapsed ? 'pt-collapsed' : ''}"><aside class="pt-side ${PX.S.side ? 'open' : ''}" id="pt-side">
       <a class="pt-logo" href="#home"><img src="img/logo.png" alt="Chaatro.com" width="400" height="120"></a>

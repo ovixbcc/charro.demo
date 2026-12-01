@@ -3,6 +3,7 @@
    Returns { ok:true, ref, uploads:[{key,url}] } only after the row is really saved; otherwise { ok:false, error }.
    Needs SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (already set for payments) and supabase/forms.sql applied. */
 const SB = require('./_sb');
+const { identify } = require('./_auth');
 const BUCKET = 'form-files';
 const MAXB = 5 * 1048576;
 const PHONE = /^(?:\+?88)?01[3-9]\d{8}$/, EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -72,6 +73,11 @@ module.exports = async (req, res) => {
     /* A teacher application must belong to a real account: approving it turns THAT account into a teacher, and the
        e-mail is taken from the account, never from the form (so it cannot be pointed at somebody else). */
     if (!u) return bad(res, 401, 'LOGIN_REQUIRED');
+    /* Only a plain account applies to teach. An admin account must not: approving the application would turn the
+       admin's own account into a teacher and take away the admin panel. An already approved teacher is stopped by
+       the ALREADY_APPLIED check below. The role comes from the database, never from the browser. */
+    const wf = await identify(req);
+    if (wf.ok && wf.role === 'admin') return bad(res, 403, 'ADMIN_CANNOT_APPLY');
     ref = code('CHT-T-');
     const exp = d.experience_years === '' || d.experience_years == null ? null : Number(d.experience_years);
     row = { ref, full_name: str(d.fullName, 120), phone: str(d.phone, 20), email: str(u.email || '', 160), district: str(d.district, 60), institution: str(d.institution, 160), institution2: str(d.institution2, 160), dept: str(d.dept, 120), status: str(d.status, 20), year: str(d.year, 40),
