@@ -1,6 +1,7 @@
 /* EPS (Easy Payment System) সার্ভার-সাইড হেল্পার — অফিশিয়াল EPS-PG/EPS_PHP স্যাম্পলের ফ্লো অনুযায়ী
    কী/পাসওয়ার্ড শুধু Vercel Environment Variables-এ থাকে; ব্রাউজারে কখনও যায় না */
 const crypto = require('crypto');
+const TF = require('./_fetch');
 /* Vercel-এ কপি-পেস্টের সময় আসা বাড়তি স্পেস, নতুন লাইন বা কোটেশন মুছে ফেলে */
 const ev = n => String(process.env[n] || '').trim().replace(/^["']|["']$/g, '').trim();
 const cfg = () => ({
@@ -19,7 +20,7 @@ async function getToken(c) {
   const variants = [['utf8', Buffer.from(c.key, 'utf8')]]; try { const b = Buffer.from(c.key, 'base64'); if (b.length) variants.push(['base64', b]); } catch (e) {}
   let last = '';
   for (const [name, kb] of variants) {
-    const r = await fetch(base(c) + '/Auth/GetToken', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-hash': hash(c.user, c.key, kb) }, body: JSON.stringify({ userName: c.user, password: c.pass }) });
+    const r = await TF.timedFetch(base(c) + '/Auth/GetToken', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-hash': hash(c.user, c.key, kb) }, body: JSON.stringify({ userName: c.user, password: c.pass }) });
     const d = await j(r);
     if (d.token) { c.kb = kb; c.keyMode = name; return d.token; }
     last = [d.errorCode || d.ErrorCode, d.errorMessage || d.ErrorMessage || d.message || d.raw].filter(Boolean).join(' · ') + ' [HTTP ' + r.status + ']';
@@ -27,11 +28,11 @@ async function getToken(c) {
   const e = new Error('EPS token failed' + (last ? ': ' + last : '')); e.detail = last; throw e;
 }
 async function initialize(c, token, txn, body) {
-  const r = await fetch(base(c) + '/EPSEngine/InitializeEPS', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-hash': hh(c, txn), Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
+  const r = await TF.timedFetch(base(c) + '/EPSEngine/InitializeEPS', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-hash': hh(c, txn), Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
   return j(r);
 }
 async function check(c, token, txn) {
-  const r = await fetch(base(c) + '/EPSEngine/CheckMerchantTransactionStatus?merchantTransactionId=' + encodeURIComponent(txn), { headers: { 'x-hash': hh(c, txn), Authorization: 'Bearer ' + token } });
+  const r = await TF.timedFetch(base(c) + '/EPSEngine/CheckMerchantTransactionStatus?merchantTransactionId=' + encodeURIComponent(txn), { headers: { 'x-hash': hh(c, txn), Authorization: 'Bearer ' + token } });
   return j(r);
 }
 const pick = (o, ks) => { for (const k of ks) { if (o && o[k] != null && o[k] !== '') return o[k]; } return undefined; };

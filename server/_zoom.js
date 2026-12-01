@@ -2,6 +2,7 @@
    the server. Given a teacher id we can mint a short-lived Zoom token and create a meeting, returning only its join URL.
    All calls fail soft: a missing/!ok config returns a code the caller turns into a friendly message. */
 const SB = require('../api/_sb');
+const TF = require('../api/_fetch');
 const enc = encodeURIComponent;
 
 async function creds(tid) {
@@ -14,7 +15,7 @@ async function hasConfig(tid) { return configured(await creds(tid)); }
 
 async function token(c) {
   const basic = Buffer.from(c.zoom_client_id + ':' + c.zoom_client_secret).toString('base64');
-  const r = await fetch('https://zoom.us/oauth/token?grant_type=account_credentials&account_id=' + enc(c.zoom_account_id), { method: 'POST', headers: { Authorization: 'Basic ' + basic } });
+  const r = await TF.timedFetch('https://zoom.us/oauth/token?grant_type=account_credentials&account_id=' + enc(c.zoom_account_id), { method: 'POST', headers: { Authorization: 'Basic ' + basic } });
   if (!r.ok) throw Object.assign(new Error('ZOOM_AUTH ' + r.status), { code: 'ZOOM_AUTH' });
   const j = await r.json();
   if (!j || !j.access_token) throw Object.assign(new Error('ZOOM_AUTH no token'), { code: 'ZOOM_AUTH' });
@@ -27,7 +28,7 @@ async function createMeeting(tid, opt) {
   if (!configured(c)) return { ok: false, code: 'ZOOM_NOT_CONFIGURED' };
   try {
     const tk = await token(c);
-    const r = await fetch('https://api.zoom.us/v2/users/me/meetings', {
+    const r = await TF.timedFetch('https://api.zoom.us/v2/users/me/meetings', {
       method: 'POST', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' },
       body: JSON.stringify({ topic: String(opt.topic || 'Class').slice(0, 200), type: 2, start_time: opt.startISO, duration: opt.duration || 60, timezone: 'Asia/Dhaka', settings: { join_before_host: true, waiting_room: false, approval_type: 2 } }),
     });

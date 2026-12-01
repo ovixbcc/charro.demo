@@ -13,6 +13,8 @@ const SUITES = [
   ['apply.js', 'who may apply to teach (an admin may not)'],
   ['subs.js', 'instalment courses: what is due, when, extensions, waivers, who is locked out'],
   ['subpay.js', "the student's instalment notice, the locked class, and the payment screen"],
+  ['timeout.js', 'no call to Supabase, the gateway or Zoom may hang without a deadline'],
+  ['throttle.js', 'guessing coupon codes is rationed, without blocking a real person'],
 ];
 
 /* 2) every page of every portal, opened in a real DOM, must draw without a single error */
@@ -34,7 +36,7 @@ SUITES.forEach(([f, what]) => {
   const r = run(f);
   const line = (r.out.trim().split('\n').pop() || '').trim();
   if (!r.ok || /[1-9]\d* failed/.test(line)) { broke++; console.log('BROKEN  ' + f + '  (' + what + ')\n' + r.out); }
-  else console.log('ok      ' + f.padEnd(10) + line + '   — ' + what);
+  else console.log('ok      ' + f.padEnd(12) + line + '   — ' + what);
 });
 
 console.log('\n--- every page draws cleanly ---');
