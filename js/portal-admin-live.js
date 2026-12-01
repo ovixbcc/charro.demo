@@ -249,6 +249,7 @@
     const lv = { super: T('সুপার অ্যাডমিন', 'Super admin'), accounts: T('অ্যাকাউন্টস', 'Accounts'), academic: T('একাডেমিক', 'Academic'), dev: T('ডেভেলপমেন্ট', 'Development') }[A.level] || '';
     PX.S.role = 'a'; PX.S.level = PX.DB.levels[A.level] ? A.level : 'dev';
     sec = sec || 'home';
+    if (sec === 'subs') sec = 'payments';   /* সাবস্ক্রিপশন আর পেমেন্ট এখন একটাই সেকশন */
     const nav = A.level ? PX.nav.a() : [];
     const has = x => x.k === sec || (x.also || []).includes(sec);
     /* a nav entry is either a page or a collapsible group of pages (the configuration ones) */
@@ -259,7 +260,7 @@
     if (sec !== last) { last = sec; const src = { home: 'summary', applications: 'teachers', students: 'students', payments: 'payments' }[sec]; if (src && !S[src].loading) reset(src); }
     let body;
     if (!A.level) body = msg(T('অ্যাডমিন স্তর ঠিক করা হয়নি', 'No admin level set'), T('মালিককে আপনার স্তর ঠিক করতে বলুন।', 'Ask the owner to set your level.'));
-    else if (LIVE.includes(sec) && synced) body = !can(sec) ? NOACCESS() : SY.render(sec, () => (sec === 'students' ? studentsView() : paymentsView() + PX.adminReal.manualCard()));   /* real list plus what the admin saves about it */
+    else if (LIVE.includes(sec) && synced) body = !can(sec) ? NOACCESS() : SY.render(sec, () => (sec === 'students' ? studentsView() : paymentsView() + PX.adminReal.subsPackages() + PX.adminReal.manualCard()));   /* real list plus what the admin saves about it */
     else if (LIVE.includes(sec)) body = !can(sec) ? NOACCESS() : sec === 'home' ? homeView() : sec === 'applications' ? applicationsView() : (sec === 'analytics' || sec === 'classes') ? liveBody(sec, arg) : profileView(lv);
     else if (synced) body = !cur || !SY.allowed(sec) ? NOACCESS() : (sec === 'reviews' ? classReviewsCard() : '') + SY.render(sec, () => { const t = document.createElement('template'); t.innerHTML = fullView('a', sec, arg); return t.content.querySelector('.pt-body').innerHTML; });
     else body = !cur ? NOACCESS() : offView(sec, arg);

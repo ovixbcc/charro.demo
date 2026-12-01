@@ -29,6 +29,9 @@
   };
   const fdate = iso => { const [y, m, d] = iso.split('-').map(Number); return num(d) + ' ' + MON[lang][m - 1] + (lang === 'bn' ? ' ' : ', ') + num(y); };
   const byId = (arr, id) => arr.find(x => x.id === id);
+  /* a live course should always come with its teacher; if one is ever missing, the card still draws */
+  const NOTEACH = { id: '', n: { bn: '—', en: '—' }, inst: { bn: '', en: '' }, inst2: { bn: '', en: '' }, dept: { bn: '', en: '' }, yr: { bn: '', en: '' }, feat: {}, subs: [], exp: 0, bio: { bn: '', en: '' }, rating: 0, reviews: 0, students: 0, badges: [], certs: [], co: [], web: {}, photo: '' };
+  const teacherOf = c => byId(TEACHERS, c && c.teacher) || NOTEACH;
   const pubTeachers = () => TEACHERS.filter(x => !x.off);   /* a teacher kept only for a student's paid course is never listed */
   const PCOLOR = { cadet: '#8C52FF', 'du-ka': '#0E0B16', 'du-kha': '#241545', 'du-ga': '#4A2BA8', 'du-gha': '#6B34E0', bup: '#7A3FF0', buet: '#17102B' };
   const tx = (bn, en) => lang === 'bn' ? bn : en;
@@ -131,7 +134,7 @@
 
   function matchesQ(c, q) {
     if (!q) return true; q = q.toLowerCase().trim();
-    const tc = byId(TEACHERS, c.teacher), p = byId(PROGRAMS, c.program), s = byId(SUBJECTS, c.subject);
+    const tc = teacherOf(c), p = byId(PROGRAMS, c.program), s = byId(SUBJECTS, c.subject);
     return [c.title.bn, c.title.en, tc.n.bn, tc.n.en, p.bn, p.en, p.s.bn, p.s.en, s.bn, s.en].join(' ').toLowerCase().includes(q);
   }
   function filtered() {
@@ -170,7 +173,7 @@
   /* order summary picture: the course's own thumbnail, otherwise the same artwork the course card uses */
   const ckImg = c => (c.thumb ? `<img class="cc-thumb" src="${c.thumb}" alt="">` : courseArt(c.program));
   function courseCard(c) {
-    const tc = byId(TEACHERS, c.teacher), pr = pricingFor(c), prog = byId(PROGRAMS, c.program), sub = byId(SUBJECTS, c.subject);
+    const tc = teacherOf(c), pr = pricingFor(c), prog = byId(PROGRAMS, c.program), sub = byId(SUBJECTS, c.subject);
     const gf = c.formats.find(f => f !== 'one'), g = gf ? pr[gf] : null, one = c.formats.includes('one') ? pr.one : null;
     const seats = g ? Math.max(0, c.seats) : null;
     return `<article class="cc" style="--cc:${progColor(c.program)}">
@@ -725,7 +728,7 @@
 
   function viewCourse(id) {
     const c = byId(COURSES, id); if (!c || c.off || !progOn(c.program)) return view404();
-    const tc = byId(TEACHERS, c.teacher), prog = byId(PROGRAMS, c.program), sub = byId(SUBJECTS, c.subject);
+    const tc = teacherOf(c), prog = byId(PROGRAMS, c.program), sub = byId(SUBJECTS, c.subject);
     if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false, ref: '', refInput: '', refCfg: null, refErr: false, wallet: 0 };
     const topics = TOPICS[c.kind === 'crash' ? 'crash' : c.subject] || TOPICS.combined;
     const revs = REVIEWS.filter(r => r.course === c.id);
@@ -1369,7 +1372,7 @@
         if (d.amount != null && Math.abs(d.amount - pend.amount) > 0.5) { show('close', lang === 'bn' ? 'পরিমাণ মেলেনি' : 'Amount mismatch', (lang === 'bn' ? 'সাপোর্টে যোগাযোগ করুন। লেনদেন আইডি: ' : 'Please contact support. Transaction ID: ') + txn); return; }
         if (!c.formats.includes('one')) c.seats = Math.max(0, c.seats - 1);
         pend.done = true; try { localStorage.setItem(PEND, JSON.stringify(pend)); } catch (e) {}
-        LASTRC = { heading: t('rc_title'), no: pend.oid, date: new Date().toISOString().slice(0, 10), lines: [[t('f_name'), pend.name], [t('f_phone'), pend.phone], [t('f_email'), pend.email]].filter(x => x[1]).concat([[t('nav_courses'), L(c.title)], [t('rc_teacher'), L(byId(TEACHERS, c.teacher).n)], [t('rc_method'), 'EPS'], ['EPS Transaction ID', txn]]), amount: money(pend.amount), status: lang === 'bn' ? 'পরিশোধিত' : 'Paid', note: t('rc_note') };
+        LASTRC = { heading: t('rc_title'), no: pend.oid, date: new Date().toISOString().slice(0, 10), lines: [[t('f_name'), pend.name], [t('f_phone'), pend.phone], [t('f_email'), pend.email]].filter(x => x[1]).concat([[t('nav_courses'), L(c.title)], [t('rc_teacher'), L(teacherOf(c).n)], [t('rc_method'), 'EPS'], ['EPS Transaction ID', txn]]), amount: money(pend.amount), status: lang === 'bn' ? 'পরিশোধিত' : 'Paid', note: t('rc_note') };
       }
       show('check', lang === 'bn' ? 'পেমেন্ট সফল হয়েছে' : 'Payment successful', (lang === 'bn' ? 'ধন্যবাদ! আপনার এনরোলমেন্ট নিশ্চিত হয়েছে। লেনদেন আইডি: ' : 'Thank you! Your enrolment is confirmed. Transaction ID: ') + txn, LASTRC && pend && pend.txn === txn ? `<div class="btns"><button type="button" class="btn btn-p" data-act="receipt">${ic('download')} ${t('rc_btn')}</button></div>` : '');
     } else if (d.status === 'CANCEL') show('close', lang === 'bn' ? 'পেমেন্ট বাতিল করা হয়েছে' : 'Payment cancelled', lang === 'bn' ? 'আপনার কোনো টাকা কাটা হয়নি।' : 'You have not been charged.');
@@ -1399,7 +1402,7 @@
     const c = byId(COURSES, id); if (!c || c.off || !progOn(c.program)) return view404();
     if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false, ref: '', refInput: '', refCfg: null, refErr: false, wallet: 0 };
     CO.pay = 'online'; /* online payment only; there is no cash option */
-    const k = calc(c, CO), tc = byId(TEACHERS, c.teacher), rc = refCut(k.now);
+    const k = calc(c, CO), tc = teacherOf(c), rc = refCut(k.now);
     const afterRef = Math.max(0, k.now - rc);
     if (authUser() && WALLET.bal === null) setTimeout(loadWallet, 0);
     const wbal = WALLET.bal || 0, wAvail = wbal > 0 ? Math.min(wbal, Math.max(0, afterRef - 1)) : 0, wApp = CO.wallet > 0 ? wAvail : 0, payNow = Math.max(0, afterRef - wApp);
@@ -1767,7 +1770,7 @@
     if (kind === 'enroll') {
       { const c1 = byId(COURSES, CO.id); if (!c1.formats.includes('one')) c1.seats = Math.max(0, c1.seats - 1); }
       const c = byId(COURSES, CO.id), k = calc(c, CO), oid = 'CHT-' + String(100000 + Math.floor(Math.random() * 899999));
-      mkRc(f, oid, [[t('nav_courses'), L(c.title)], [t('rc_teacher'), L(byId(TEACHERS, c.teacher).n)]], money(k.now));
+      mkRc(f, oid, [[t('nav_courses'), L(c.title)], [t('rc_teacher'), L(teacherOf(c).n)]], money(k.now));
       $('.m-box').innerHTML = `<button class="m-x" data-act="close" aria-label="${t('close')}">${ic('close')}</button><div class="done"><span class="done-i">${ic('check')}</span><h3>${t('order_t')}</h3><p>${t('order_d')}</p>
         <dl class="sum"><div><dt>${t('order_id')}</dt><dd>${oid}</dd></div><div><dt>${t('nav_courses')}</dt><dd>${esc(L(c.title))}</dd></div><div class="now"><dt>${t('sum_now')}</dt><dd>${money(k.now)}</dd></div></dl>
         <div class="btns"><button type="button" class="btn btn-p" data-act="receipt">${ic('download')} ${t('rc_btn')}</button> <button class="btn btn-o" data-act="close">${t('close')}</button></div></div>`;

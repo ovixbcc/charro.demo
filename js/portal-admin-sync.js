@@ -177,7 +177,7 @@
     pricing: { who: PRICE_R, cols: ['courses', 'bundles', 'coupons'], teachers: true }, referral: { who: PRICE_R, cols: ['referral'] },
     teachers: { who: ACADEMIC, cols: ['courses', 'settings', 'teacher_groups', 'teacher_flags'], teachers: true },
     errors: { who: DEV, cols: ['js_errors'] },
-    students: { who: HELP, cols: ['student_notes'] }, payments: { who: MONEY, cols: ['courses', 'manual_payments'] },
+    students: { who: HELP, cols: ['student_notes'] }, payments: { who: MONEY, cols: ['courses', 'manual_payments', 'sub_flags'] },
     payouts: { who: MONEY, cols: ['payouts', 'teacher_payouts', 'payout_requests', 'teacher_flags'], teachers: true }, subs: { who: MONEY, cols: ['sub_flags'] },
     schedule: { who: ACADEMIC, cols: ['courses', 'reschedules'], teachers: true }, support: { who: HELP, cols: ['tickets', 'support_tickets'] },
     holidays: { who: ACADEMIC, cols: ['holidays'] },

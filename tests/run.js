@@ -71,12 +71,23 @@ w.fetch = async (u, o) => {
     const h2 = R[bd.act] || { __status: 400, ok: false }; const st2 = h2.__status || 200; return { ok: st2 === 200, status: st2, json: async () => h2, text: async () => '' }; }
   let hit = API[u]; if (!hit) { const k = Object.keys(API).filter(k => u.startsWith(k)).sort((a, b) => b.length - a.length)[0]; hit = k && API[k]; }
   /* the admin panel reads its records through /api/admin/data; empty lists are enough to draw every page */
-  if (!hit && /^\/api\/admin\/data/.test(u)) hit = { ok: true, rows: [], total: 0 };
+  /* ADMROWS={"<collection>":[{id,data}],...} puts real admin_records into a page; ADMORDERS=[order,...] paid orders */
+  if (!hit && /^\/api\/admin\/data/.test(u)) {
+    const m = /[?&]c=([a-z_]+)/.exec(u), c = m ? m[1] : '';
+    const all = process.env.ADMROWS ? JSON.parse(process.env.ADMROWS) : {};
+    const rows = (c && all[c]) || [];
+    hit = { ok: true, rows, total: rows.length };
+  }
+  if (!hit && /^\/api\/admin\/orders/.test(u) && process.env.ADMORDERS) {
+    const page = +((/[?&]page=(\d+)/.exec(u) || [])[1] || 1), all = JSON.parse(process.env.ADMORDERS);
+    hit = { ok: true, page, size: 50, total: all.length, orders: page === 1 ? all : [] };
+  }
   if (!hit && /^\/api\/admin\//.test(u)) {
     /* every admin endpoint, answered empty but in the shape each page expects */
-    const paged = { total: 0, rows: [] };
+    const tr = process.env.ADMTEACH ? JSON.parse(process.env.ADMTEACH) : [];
+    const paged = { total: 0, rows: [] }, tpaged = { total: tr.length, rows: tr };
     hit = { ok: true, page: 1, size: 20, total: 0, rows: [], q: '',
-      applications: paged, teachers: paged, students: [], orders: [], sessions: [], reviews: [],
+      applications: paged, teachers: tpaged, students: [], orders: [], sessions: [], reviews: [],
       summary: {}, analytics: {}, series: [], checked: 0, paid: 0, failed: 0, mismatched: 0,
       level: 'super', range: { from: '2026-11-01', to: '2026-12-01', span: 30 },
       students: { new: 0, prevNew: 0, paying: 0, repeat: 0, enrolments: 0, installments: 0 },
