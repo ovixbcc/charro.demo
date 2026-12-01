@@ -2,6 +2,16 @@
 -- Additive and safe to run again. Nothing is deleted. The destructive clean-up is a separate file (live-clean-users.sql) and goes LAST.
 
 -- ================================================================
+-- from production-setup.sql, PART 5 (the live database was missing these; without profiles.phone nobody could be recognised as admin/teacher)
+-- ================================================================
+alter table public.orders add column if not exists kind text;
+alter table public.orders add column if not exists cid  text;
+alter table public.orders add column if not exists fmt  text;
+alter table public.orders add column if not exists plan text;
+create index if not exists orders_cid_idx on public.orders (cid);
+alter table public.profiles add column if not exists phone text;
+
+-- ================================================================
 -- from all-pending-updates.sql
 -- ================================================================
 -- Chaatro - every database change that is waiting, in ONE file. Run it once on staging and once on live.

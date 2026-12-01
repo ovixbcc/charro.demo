@@ -16,6 +16,9 @@ async function identify(req) {
   let rows = await SB.rest(base + ',avatar,guardian_name,guardian_phone');
   if (rows === null) rows = await SB.rest(base + ',avatar');
   if (rows === null) rows = await SB.rest(base);
+  /* the role must never depend on an optional column: if phone / created_at are missing in this database, still read the role itself */
+  if (rows === null) rows = await SB.rest('profiles?id=eq.' + encodeURIComponent(user.id) + '&select=role,admin_level,full_name');
+  if (rows === null) rows = await SB.rest('profiles?id=eq.' + encodeURIComponent(user.id) + '&select=role,admin_level');
   if (rows === null) return { ok: false, status: 503, code: 'ROLE_LOOKUP_FAILED' };   /* never guess a higher role when the lookup fails */
   const p = Array.isArray(rows) && rows[0] ? rows[0] : {};
   const role = ROLES.includes(p.role) ? p.role : 'student';
