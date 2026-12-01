@@ -1,6 +1,6 @@
 /* Where a student stands on every course they are paying for in instalments.
    Nothing here needs a new table: what has been paid is read from `orders`, and anything an admin
-   grants (a few days more, or an instalment forgiven) is kept in admin_records under `sub_grants`.
+   grants (a few days more, or an instalment forgiven) is kept in admin_records under `sub_flags`.
 
    A course bought on a monthly plan is paid one instalment at a time. Each instalment covers `m`
    months, and a course that runs `c.months` months therefore takes ceil(c.months / m) of them. When
@@ -42,7 +42,7 @@ const planOf = (B, c, fmt, planKey) => {
 /* grants an admin has given this student, keyed by course id */
 const grantsOf = async userId => {
   if (!UUID.test(userId || '')) return {};
-  const r = await SB.rest('admin_records?collection=eq.sub_grants&deleted_at=is.null&id=like.' + enc(userId + '__*') + '&select=id,data');
+  const r = await SB.rest('admin_records?collection=eq.sub_flags&deleted_at=is.null&data->>uid=eq.' + enc(userId) + '&select=id,data');
   const out = {};
   (Array.isArray(r) ? r : []).forEach(x => { const d = x.data || {}; if (d.cid) out[d.cid] = d; });
   return out;   /* a missing table or a read problem simply means no grants */
@@ -81,7 +81,11 @@ const stateOf = async userId => {
     const coversTo = firstPaid ? addMonths(firstPaid, paid * plan.m) : '';
     const done = paid >= total;                      /* every instalment in: the course is fully paid */
     const nextDue = done ? '' : coversTo;
-    const graceTo = (typeof g.graceTo === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(g.graceTo)) ? g.graceTo : '';
+    /* an extension is capped at 7 days past the due date HERE, so no stored value can ever run longer
+       than the rule, however it got into the record */
+    let graceTo = (typeof g.graceTo === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(g.graceTo)) ? g.graceTo : '';
+    if (graceTo && nextDue) { const cap = addDays(nextDue, GRACE_MAX_DAYS); if (graceTo > cap) graceTo = cap; }
+    if (graceTo && !nextDue) graceTo = '';
     const pastDue = !!(nextDue && nextDue <= today);
     const inGrace = !!(graceTo && today <= graceTo);
     const overdue = pastDue && !inGrace;

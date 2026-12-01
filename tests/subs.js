@@ -26,7 +26,7 @@ require.cache[sbPath] = { id: sbPath, filename: sbPath, loaded: true, exports: {
   on: () => true,
   rest: async p => {
     if (p.startsWith('orders?')) return ORDERS;
-    if (p.indexOf('collection=eq.sub_grants') >= 0) return GRANTS;
+    if (p.indexOf('collection=eq.sub_flags') >= 0) return GRANTS;
     return [];
   } } };
 const catPath = require.resolve(path.join(ROOT, 'server/catalog.js'));
@@ -66,6 +66,18 @@ const grant = d => [{ id: STU + '__zz1', data: Object.assign({ cid: 'zz1' }, d) 
   GRANTS = grant({ graceTo: '2027-06-14' });
   s = (await S.stateOf(STU))[0];
   ok('once the extension has run out it locks again', s && s.overdue === true, s);
+
+  /* an extension longer than 7 days is cut back to 7, wherever the stored value came from */
+  ORDERS = [ord('2027-01-15'), ord('2027-02-15'), ord('2027-03-15'), ord('2027-04-15'), ord('2027-05-15')];
+  GRANTS = grant({ graceTo: '2099-01-01' });
+  s = (await S.stateOf(STU))[0];
+  ok('an over-long extension is cut to 7 days', s && s.graceTo === '2027-06-22', s && s.graceTo);
+  GRANTS = grant({ graceTo: '2027-06-20' });
+  s = (await S.stateOf(STU))[0];
+  ok('an extension inside 7 days is kept as given', s && s.graceTo === '2027-06-20', s && s.graceTo);
+  ORDERS = Array.from({ length: 12 }, () => ord('2027-01-10')); GRANTS = grant({ graceTo: '2027-12-31' });
+  s = (await S.stateOf(STU))[0];
+  ok('an extension on a fully paid course is meaningless and dropped', s && s.graceTo === '', s && s.graceTo);
 
   /* the admin forgives one instalment */
   ORDERS = [ord('2027-01-15'), ord('2027-02-15'), ord('2027-03-15'), ord('2027-04-15'), ord('2027-05-15')];

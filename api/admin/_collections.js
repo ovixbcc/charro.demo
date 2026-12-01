@@ -131,7 +131,14 @@ const C = {
   payouts: { read: MONEY, write: MONEY, canDelete: false, lock: payoutLock, shape: payout },
   /* money received outside the payment gateway; separate from table orders, which this never touches */
   manual_payments: { read: MONEY, write: MONEY, canDelete: false, lock: manualLock, shape: manualPay },
-  sub_flags: { read: MONEY, write: MONEY, canDelete: false, shape: obj({ id, name: str(200), course: str(260), blocked: bool, note: str(1000) }) },
+  /* What an admin has decided about one student's instalments on one course. The id is "<account uuid>__<course id>".
+     graceTo: that course's classes stay open until this date (at most 7 days past the due date).
+     waived: instalments forgiven, counted as if paid.  blocked: close the course by hand.
+     server/subs.js reads this; the student never sees it, only its effect. */
+  sub_flags: { read: MONEY, write: MONEY, canDelete: false, shape: obj({
+    id, name: str(200), course: str(260), blocked: bool, note: str(1000),
+    uid: opt(str(40)), cid: opt(str(80)), graceTo: opt(str(10)), waived: opt(int(0, 60)), at: opt(str(30)),
+  }) },
   reschedules: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, cid: id, tid: str(80), name: str(260, 1), curDate: date, curTime: str(40), newDate: date, newTime: str(40, 1), reason: str(500, 1), status: one(['approved']), via: one(['admin']), date }) },
   /* status and internal notes for a message sent through the website contact form (the message itself stays in its own table) */
   tickets: { read: HELP, write: ACADEMIC, canDelete: false, shape: obj({ id, name: str(120), status: one(['open', 'progress', 'closed']), notes: arr(obj({ id, at: str(30), text: str(2000, 1), by: str(200) }), 0, 100) }) },

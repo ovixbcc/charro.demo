@@ -274,31 +274,69 @@
   /* months between payments for an order's plan; 0 = paid once */
   const months = o => { if (o.plan === 'month') return 1; const c = course(o.cid), opts = c && c.plans && c.plans[o.fmt], p = opts && opts.find(x => x.key === o.plan); return p ? p.m : o.kind === 'sub' ? 1 : 0; };
   const hash = s => { let a = 2166136261, b = 5381; for (let i = 0; i < s.length; i++) { a = Math.imul(a ^ s.charCodeAt(i), 16777619) >>> 0; b = (Math.imul(b, 33) + s.charCodeAt(i)) >>> 0; } return a.toString(36) + b.toString(36); };
+  const addDaysD = (d, k) => { const t = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); };
   const addMonths = (d, m) => { const [y, mo, dd] = d.split('-').map(Number), last = new Date(Date.UTC(y, mo - 1 + m + 1, 0)).getUTCDate(); return new Date(Date.UTC(y, mo - 1 + m, Math.min(dd, last))).toISOString().slice(0, 10); };
   const subscriptions = () => {
     const by = new Map();
     DB.subOrders.slice().sort((a, b) => String(a.at).localeCompare(String(b.at))).forEach(o => {
       const m = months(o); if (!m) return;
-      const who = String(o.phone || o.email || o.name || '').trim().toLowerCase(), id = 's_' + hash([who, o.cid, o.fmt, o.sandbox ? 'test' : 'live'].join('|'));
-      const x = by.get(id) || { id, count: 0 }; Object.assign(x, { name: o.name, phone: o.phone, email: o.email, course: o.product || o.cid, amount: o.amount, m, last: day(o.at), sandbox: o.sandbox }); x.count++; by.set(id, x);
+      /* the id an admin's decision is saved under: the account and the course, so server/subs.js finds it.
+         An old order with no account id falls back to the hashed contact, as before. */
+      const who = String(o.phone || o.email || o.name || '').trim().toLowerCase();
+      const id = o.uid ? o.uid + '__' + o.cid : 's_' + hash([who, o.cid, o.fmt, o.sandbox ? 'test' : 'live'].join('|'));
+      const x = by.get(id) || { id, count: 0 }; Object.assign(x, { uid: o.uid || '', cid: o.cid || '', name: o.name, phone: o.phone, email: o.email, course: o.product || o.cid, amount: o.amount, m, last: day(o.at), sandbox: o.sandbox }); x.count++; by.set(id, x);
     });
     return [...by.values()].map(x => Object.assign(x, { next: x.last ? addMonths(x.last, x.m) : '' })).sort((a, b) => String(a.next).localeCompare(String(b.next)));
   };
   page('subs', () => {
     const rows = subscriptions().map(x => {
       const f = DB.subFlags[x.id] || {};
-      return [`<b class="nm">${esc(x.name || '—')}</b>${small([x.phone, x.email].filter(Boolean).join(' · '))}`, esc(x.course), x.m === 1 ? T('মাসিক', 'Monthly') + ' · ' + mny(x.amount) : T(`প্রতি ${n(x.m)} মাসে `, `Every ${x.m} months `) + mny(x.amount), n(x.count), date(x.last),
-        date(x.next) + (x.next && x.next < today() ? ' ' + UI.chip(T('সময় পার', 'Past due'), 'bad') : ''), x.sandbox ? UI.chip(T('পরীক্ষা', 'Test'), 'warn') : UI.chip(T('লাইভ', 'Live'), 'ok'),
-        (f.blocked ? UI.chip(T('ব্লক চিহ্ন', 'Block mark'), 'bad') + ' ' : '') + small(f.note) + (may('sub_flags') ? btn('rsfform', T('নোট ও চিহ্ন', 'Note and mark'), `data-id="${esc(x.id)}"`) : '')];
+      /* an instalment forgiven by an admin counts as paid, so the real next due date moves with it */
+      const waived = Math.max(0, +f.waived || 0);
+      const nextReal = waived && x.last ? addMonths(x.next, waived * x.m) : x.next;
+      const inGrace = f.graceTo && f.graceTo >= today();
+      const late = nextReal && nextReal <= today() && !inGrace;
+      const state = f.blocked ? UI.chip(T('হাতে বন্ধ করা', 'Closed by hand'), 'bad')
+        : late ? UI.chip(T('ক্লাস বন্ধ', 'Classes closed'), 'bad')
+        : inGrace ? UI.chip(T(f.graceTo + ' পর্যন্ত সময় দেওয়া', 'Extended to ' + f.graceTo), 'warn')
+        : UI.chip(T('চালু', 'Open'), 'ok');
+      return [`<b class="nm">${esc(x.name || '—')}</b>${small([x.phone, x.email].filter(Boolean).join(' · '))}`, esc(x.course), x.m === 1 ? T('মাসিক', 'Monthly') + ' · ' + mny(x.amount) : T(`প্রতি ${n(x.m)} মাসে `, `Every ${x.m} months `) + mny(x.amount), n(x.count) + (waived ? ' + ' + n(waived) + T(' মাফ', ' waived') : ''), date(x.last),
+        date(nextReal) + ' ' + state, x.sandbox ? UI.chip(T('পরীক্ষা', 'Test'), 'warn') : UI.chip(T('লাইভ', 'Live'), 'ok'),
+        small(f.note) + (may('sub_flags') ? btn('rsfform', T('সিদ্ধান্ত নিন', 'Decide'), `data-id="${esc(x.id)}"`) : '')];
     });
     return roCard('sub_flags') + UI.card(T('সাবস্ক্রিপশন', 'Subscriptions'), table([T('স্টুডেন্ট', 'Student'), T('কোর্স', 'Course'), T('প্ল্যান', 'Plan'), T('পেমেন্ট', 'Payments'), T('শেষ পেমেন্ট', 'Last payment'), T('পরের ডিউ (আনুমানিক)', 'Next due (estimate)'), T('ধরন', 'Mode'), T('নোট', 'Note')], rows, T('এখনো কোনো মাসিক পেমেন্ট নেই', 'No monthly payment yet')));
   });
   A.rsfform = writer('sub_flags', a => {
     const s = subscriptions().find(x => x.id === a.dataset.id); if (!s) return; const x = DB.subFlags[s.id] || {};
-    PX.modal(`${esc(s.name || '—')} — ${esc(s.course)}`, `<form data-pf="rsf" data-id="${esc(s.id)}" class="fgrid">${UI.fi({ name: 'note', label: T('নোট (শুধু অ্যাডমিন দেখবে)', 'Note (admins only)'), rows: 3, val: x.note || '' })}
-      <label class="ck"><input type="checkbox" name="blocked" value="1" ${x.blocked ? 'checked' : ''}><span>${T('ব্লক চিহ্ন দিন (এখনো কার্যকর নয়)', 'Mark as blocked (no effect yet)')}</span></label>${submit(T('সংরক্ষণ', 'Save'))}</form>`);
+    const waived = Math.max(0, +x.waived || 0);
+    const nextReal = waived && s.last ? addMonths(s.next, waived * s.m) : s.next;
+    /* an extension may run to at most 7 days past the due date: anything longer should be a waived instalment */
+    const maxGrace = nextReal ? addDaysD(nextReal, 7) : '';
+    const noAcct = !s.uid;
+    PX.modal(`${esc(s.name || '—')} — ${esc(s.course)}`, `<form data-pf="rsf" data-id="${esc(s.id)}" class="fgrid">
+      <p class="soft full">${T('পরের কিস্তির সময়', 'Next instalment due')}: <b>${esc(nextReal || '—')}</b>${waived ? ' · ' + T(n(waived) + 'টি কিস্তি মাফ করা হয়েছে', n(waived) + ' instalment(s) forgiven') : ''}</p>
+      ${noAcct ? `<p class="soft full">${T('এই পেমেন্টটি পুরোনো — কোন অ্যাকাউন্টের তা জানা নেই, তাই এখান থেকে ক্লাস খোলা বা বন্ধ করা যাবে না। শুধু নোট রাখা যাবে।', 'This payment is an old one with no account id on it, so classes cannot be opened or closed from here. Only a note can be kept.')}</p>` : ''}
+      ${noAcct ? '' : UI.fi({ name: 'graceTo', label: T('এই তারিখ পর্যন্ত ক্লাস চালু রাখুন (সর্বোচ্চ ৭ দিন)', 'Keep classes open until (at most 7 days)'), type: 'date', val: x.graceTo || '', half: 1, max: maxGrace, min: nextReal || '' })}
+      ${noAcct ? '' : UI.fi({ name: 'waived', label: T('কত কিস্তি মাফ করবেন', 'Instalments to forgive'), type: 'number', val: String(waived), half: 1, min: 0, max: 60 })}
+      ${UI.fi({ name: 'note', label: T('কারণ / নোট (শুধু অ্যাডমিন দেখবে)', 'Reason / note (admins only)'), rows: 3, val: x.note || '' })}
+      ${noAcct ? '' : `<label class="ck full"><input type="checkbox" name="blocked" value="1" ${x.blocked ? 'checked' : ''}><span>${T('এই কোর্সটি হাতে বন্ধ রাখুন (কিস্তি দেওয়া থাকলেও)', 'Close this course by hand (even if the instalments are paid)')}</span></label>`}
+      <p class="soft full">${T('মাফ করা কিস্তি পরিশোধিত হিসেবে গণ্য হয়, তাই পরের সময় এগিয়ে যায়। সময় বাড়ালে স্টুডেন্ট ওই তারিখ পর্যন্ত ক্লাস করতে পারবে।', 'A forgiven instalment counts as paid, so the next due date moves forward. An extension lets the student keep attending until that date.')}</p>
+      ${submit(T('সংরক্ষণ', 'Save'))}</form>`);
   });
-  F.rsf = writer('sub_flags', (f, d) => { const s = subscriptions().find(x => x.id === f.dataset.id); if (!s) return; DB.subFlags[s.id] = { id: s.id, name: cut(s.name, 200), course: cut(s.course, 260), blocked: !!(d.blocked || []).length, note: cut(d.note, 1000) }; done(T('সংরক্ষিত', 'Saved')); });
+  F.rsf = writer('sub_flags', (f, d) => {
+    const s = subscriptions().find(x => x.id === f.dataset.id); if (!s) return;
+    const old = DB.subFlags[s.id] || {};
+    const waived = Math.max(0, Math.min(60, parseInt(d.waived, 10) || 0));
+    const nextReal = waived && s.last ? addMonths(s.next, waived * s.m) : s.next;
+    /* never let an extension run past 7 days after the due date, whatever the browser sent */
+    let graceTo = /^\d{4}-\d{2}-\d{2}$/.test(String(d.graceTo || '')) ? String(d.graceTo) : '';
+    if (graceTo && nextReal && graceTo > addDaysD(nextReal, 7)) graceTo = addDaysD(nextReal, 7);
+    DB.subFlags[s.id] = { id: s.id, name: cut(s.name, 200), course: cut(s.course, 260),
+      blocked: !!(d.blocked || []).length, note: cut(d.note, 1000),
+      uid: s.uid || old.uid || '', cid: s.cid || old.cid || '',
+      graceTo, waived, at: today() };
+    done(T('সংরক্ষিত', 'Saved'));
+  });
 
   /* ================= schedule ================= */
   const tm12 = t => { const [h, m] = String(t).split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };

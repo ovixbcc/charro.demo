@@ -143,8 +143,8 @@
     let inp;
     if (o.opts) inp = `<select id="${id}" name="${o.name}" ${req}>${o.opts.map(x => `<option value="${x[0]}"${String(x[0]) === String(o.val == null ? '' : o.val) ? ' selected' : ''}>${esc(x[1])}</option>`).join('')}</select>`;
     else if (o.rows) inp = `<textarea id="${id}" name="${o.name}" rows="${o.rows}" ${req} placeholder="${esc(o.ph || '')}">${esc(o.val || '')}</textarea>`;
-    else inp = `<input id="${id}" name="${o.name}" type="${o.type || 'text'}" ${req} value="${esc(o.val == null ? '' : o.val)}" placeholder="${esc(o.ph || '')}" ${o.min != null ? `min="${o.min}"` : ''} autocomplete="off">`;
-    return `<div class="fld ${o.half ? 'half' : ''}">${lab}${inp}${o.hint ? `<small class="hint">${o.hint}</small>` : ''}</div>`;
+    else inp = `<input id="${id}" name="${o.name}" type="${o.type || 'text'}" ${req} value="${esc(o.val == null ? '' : o.val)}" placeholder="${esc(o.ph || '')}" ${o.min != null ? `min="${o.min}"` : ''} ${o.max != null ? `max="${o.max}"` : ''} autocomplete="off">`;
+    return `<div class="fld ${o.half ? 'half' : ''}${o.full ? ' full' : ''}">${lab}${inp}${o.hint ? `<small class="hint">${o.hint}</small>` : ''}</div>`;
   };
   UI.checks = (name, items, sel = [], label = '') => `<fieldset class="fld cks"><legend>${label}</legend><div class="ck-g">${items.map(x => `<label class="ck"><input type="checkbox" name="${name}" value="${x[0]}" ${sel.includes(x[0]) ? 'checked' : ''}><span>${esc(x[1])}</span></label>`).join('')}</div></fieldset>`;
   /* time helpers: a time picker gives "HH:MM" (24h); we show/store a friendly "h:MM AM/PM" string */
