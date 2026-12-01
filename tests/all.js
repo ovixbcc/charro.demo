@@ -25,7 +25,8 @@ const SUITES = [
   ['payouts.js', 'admin payouts: total, due (5 a page) and done; subscriptions and payments in one section'],
   ['find.js', 'searching the admin lists: by id, phone, e-mail, transaction, a date range, rows a page'],
   ['findui.js', 'the bar above each admin table, in a real DOM: search, dates, rows a page, page numbers'],
-  ['homestrip.js', 'the home banner strip: 1:1 vs 1:7 and the payment banner, turning over every 5 seconds'],
+  ['herotimer.js', 'the top banner: four slides (cadet college admission added), every 3 seconds, back to the first'],
+  ['homestrip.js', 'the home banner strip: 1:1 vs 1:7 and the payment banner, turning over every 4 seconds'],
   ['tblog.js', "a teacher's profile shows their published posts; one price a card; English by default"],
 ];
 

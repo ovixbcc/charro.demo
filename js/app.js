@@ -466,6 +466,7 @@
     { k: 's1', cls: 'sl-1', pic: 'img/slide-s1.webp' },
     { k: 's2', cls: 'sl-2', pic: 'img/slide-s2.webp', go: '#become-teacher' },
     { k: 's3', cls: 'sl-3', pic: 'img/slide-s3.webp' },
+    { k: 's4', cls: 'sl-4', pic: 'img/slide-s4.webp', prog: 'cadet' },
   ];
   const SLIDES = { get length() { return SLIDES_ALL.filter(x => !(SITE.data.slides[x.k] || {}).off).length || SLIDES_ALL.length; }, filter: f => SLIDES_ALL.filter(f), map: f => SLIDES_ALL.map(f), find: f => SLIDES_ALL.find(f) };
   let slide = 0, timer = null;
@@ -1698,11 +1699,11 @@
   function startSlides() {
     slide = 0;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    timer = setInterval(() => showSlide(slide + 1), 6500);
+    timer = setInterval(() => showSlide(slide + 1), 3000);   /* every 3 seconds; after the last slide it comes back to the first */
   }
   function stopSlides() { if (timer) { clearInterval(timer); timer = null; } }
 
-  /* হোম ব্যানার স্ট্রিপ: ৫ সেকেন্ড পরপর নিজে নিজে বদলায়; মাউস রাখলে বা কেউ হাত দিলে থেমে যায় */
+  /* হোম ব্যানার স্ট্রিপ: ৪ সেকেন্ড পরপর নিজে নিজে বদলায়; মাউস রাখলে বা কেউ হাত দিলে থেমে যায় */
   let hwAt = 0, hwTimer = null;
   function showHw(i) {
     const sl = $$('.hw-i'); if (!sl.length) return;
@@ -1714,7 +1715,7 @@
     hwAt = 0; stopHw();
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if ($$('.hw-i').length < 2) return;
-    hwTimer = setInterval(() => showHw(hwAt + 1), 5000);
+    hwTimer = setInterval(() => showHw(hwAt + 1), 4000);
   }
   function stopHw() { if (hwTimer) { clearInterval(hwTimer); hwTimer = null; } }
   /* পড়ার সময় যেন সরে না যায় */
