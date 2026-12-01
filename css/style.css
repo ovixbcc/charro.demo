@@ -1056,3 +1056,32 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 /* কোর্স কার্ডে টিচারের ছবি: গোল নয়, কোণা-গোল চারকোনা — আর একটু বড় (৩০ → ৪০) */
 .cc-teacher .av { --s: 40px !important; border-radius: 10px; }
 .cc-teacher .av-photo img, .cc-teacher .av-img svg { border-radius: 10px; }
+
+/* ===== টিচার হওয়ার পাতার হিরো: পেছনে ছবি, বাঁ দিকে বেগুনি শেড — লেখা সাদা, ডান দিকে টিচারকে দেখা যায় ===== */
+.phead-bt { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center;
+  min-height: clamp(400px, 42vw, 600px); padding: 2.6rem 0 2.8rem;
+  background: #24124F url(../img/bt-hero.jpg) right center / cover no-repeat;
+  background-image: image-set(url(../img/bt-hero.webp) type("image/webp"), url(../img/bt-hero.jpg) type("image/jpeg")); }
+.phead-bt::before { content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(90deg, rgba(30, 12, 78, .96) 0%, rgba(62, 30, 150, .9) 30%, rgba(108, 60, 220, .62) 50%, rgba(108, 60, 220, .16) 68%, rgba(20, 10, 50, 0) 84%); }
+.phead-bt > .wrap { width: 100%; }
+.phead-bt .bt-hero { grid-template-columns: minmax(0, 620px); gap: 1.4rem; }
+.phead-bt h1 { text-shadow: 0 2px 18px rgba(20, 8, 60, .45); }
+.phead-bt .bt-points { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+.phead-bt .bt-points li { flex-direction: column; gap: .45rem; padding: .8rem .85rem; background: rgba(24, 10, 66, .46); border-color: rgba(255, 255, 255, .22);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); font-size: .86rem; }
+.phead-bt .bt-points li .ic { width: 22px; height: 22px; margin: 0; }
+@media (max-width: 900px) {
+  /* ফোনে: উপরে ছবিটা পরিষ্কার, শিরোনাম ছবির নিচের অংশের উপর, বাকি লেখা বেগুনির উপর */
+  .phead-bt { display: block; min-height: 0; padding: 0 0 2rem; background: #3A1D96; }
+  .phead-bt::before { position: absolute; z-index: 0; inset: 0 0 auto 0; height: 78vw; max-height: 400px;
+    background: linear-gradient(180deg, rgba(20, 8, 60, .25) 0%, rgba(20, 8, 60, 0) 30%, rgba(40, 18, 110, .75) 72%, #3A1D96 100%),
+      url(../img/bt-hero.jpg) 62% 20% / cover no-repeat;
+    background-image: linear-gradient(180deg, rgba(20, 8, 60, .25) 0%, rgba(20, 8, 60, 0) 30%, rgba(40, 18, 110, .75) 72%, #3A1D96 100%),
+      image-set(url(../img/bt-hero-m.webp) type("image/webp"), url(../img/bt-hero.jpg) type("image/jpeg")); }
+  .phead-bt > .wrap { position: relative; padding-top: calc(min(78vw, 400px) - 8.2rem); }
+  .phead-bt .crumbs { position: absolute; top: 1rem; left: 20px; text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
+  .phead-bt h1 { text-shadow: 0 2px 14px rgba(15, 5, 45, .85); }
+  .phead-bt .bt-points { grid-template-columns: 1fr; }
+  .phead-bt .bt-points li { flex-direction: row; }
+}
