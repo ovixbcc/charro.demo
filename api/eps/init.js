@@ -2,6 +2,7 @@ const E = require('../_eps');
 const SB = require('../_sb');
 const P = require('../_price');
 const REF = require('../../server/referral');
+const { identify } = require('../_auth');
 const clean = v => String(v || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20) || null;
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -15,9 +16,18 @@ module.exports = async (req, res) => {
   if (!/^01\d{9}$/.test(phone)) { res.status(400).json({ ok: false, error: 'Enter a valid mobile number (01XXXXXXXXX)' }); return; }
   /* A purchase must be made while logged in: the token is verified on the server and the order is tied to that
      account (orders.user_id), and the e-mail is taken from the account. Guest checkout is not allowed. */
-  const m = /^Bearer\s+(.+)$/i.exec(String(req.headers.authorization || '')); let user = null;
-  if (m && SB.on()) { user = await SB.verifyUser(m[1].trim()); }
-  if (!user) { res.status(401).json({ ok: false, code: 'LOGIN_REQUIRED', error: 'Please log in to buy a course.' }); return; }
+  /* Only a student account buys courses. An admin and a teacher never do: an admin portal has no "My courses" at
+     all (the money would go and the course would be nowhere), and a teacher's sales are their own earnings. The role
+     is read from the database (profiles.role), never from the browser; if the role cannot be read, nothing is sold. */
+  const w = await identify(req);
+  if (!w.ok && w.code === 'ROLE_LOOKUP_FAILED') { res.status(503).json({ ok: false, code: 'ROLE_LOOKUP_FAILED', error: 'We could not check your account just now. Please try again in a moment.' }); return; }
+  if (!w.ok || !w.user) { res.status(401).json({ ok: false, code: 'LOGIN_REQUIRED', error: 'Please log in to buy a course.' }); return; }
+  if (w.role === 'admin' || w.role === 'teacher') {
+    res.status(403).json({ ok: false, code: 'ROLE_CANNOT_BUY', error: w.role === 'admin'
+      ? 'An admin account cannot buy a course. Please use a student account.'
+      : 'A teacher account cannot buy a course. Please use a student account.' }); return;
+  }
+  const user = w.user;
   /* The purchase page is where a buyer may give their name and mobile number for the first time: when the profile has
      no phone yet, the (already validated) checkout number is saved on it, so the account has one from then on.
      A number that is already on the profile is never replaced from here. Never blocks a payment. */
@@ -30,7 +40,7 @@ module.exports = async (req, res) => {
       await SB.patchRows('profiles?id=eq.' + encodeURIComponent(user.id), patch);
     }
   } catch (e) { /* ignore */ }
-  let pr; try { pr = await P.price(b); } catch (e) { res.status(e.status || 400).json({ ok: false, code: e.code, error: e.message }); return; }
+  let pr; try { pr = await P.price(b, user.id); } catch (e) { res.status(e.status || 400).json({ ok: false, code: e.code, error: e.message }); return; }
   /* the same course cannot be bought twice: one paid enrolment per course per account (monthly instalments use kind 'sub') */
   if (String(b.kind || '') === 'course' && pr.course && pr.course.id) {
     const live0 = String(process.env.VERCEL_ENV || '') === 'production';

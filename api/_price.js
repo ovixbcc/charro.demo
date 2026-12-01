@@ -11,8 +11,13 @@ const firstOf = o => (o.m === 0 ? o.disc : (o.first != null ? o.first : o.disc))
 const cut = (cp, base) => (cp ? (cp.type === 'pct' ? Math.round(base * cp.v / 100) : Math.min(cp.v, base)) : 0);
 const bad = (error, code) => Object.assign(new Error(error), { status: 400, code });
 
-/* b = অনুরোধের body. ফেরত: { amount, product } অথবা error ছোঁড়ে */
-const price = async b => {
+const forbid = (error, code) => Object.assign(new Error(error), { status: 403, code });
+/* A teacher may never buy (or be enrolled free in) their own course: the sale would be counted as their own
+   earning and would inflate the "enrolled" number on their course. uid = the signed-in buyer, when known. */
+const ownCourse = 'You cannot enrol in your own course.';
+
+/* b = অনুরোধের body, uid = signed-in buyer (optional). ফেরত: { amount, product } অথবা error ছোঁড়ে */
+const price = async (b, uid) => {
   const kind = String(b.kind || '');
   if (kind === 'p2p') throw bad('P2P online payment is temporarily closed.', 'P2P_CLOSED');
   let C, K0; try { K0 = await K.load(); C = K0.B; } catch (e) { throw Object.assign(new Error('Price catalog is unavailable'), { status: e.status || 503, code: e.code || 'NO_CATALOG' }); }
@@ -25,6 +30,7 @@ const price = async b => {
   Object.keys(K0.coupons).forEach(k => { const x = K0.coupons[k]; if (x.active !== false && (!x.expiry || x.expiry >= today) && !(x.limit > 0 && x.uses >= x.limit) && (!x.status || x.status === 'approved')) C.COUPONS[k] = x; });
   if (kind === 'course') {
     const c = C.COURSES.find(x => x.id === String(b.cid || '')); if (!c) throw bad('Unknown course');
+    if (uid && c.teacher === uid) throw forbid(ownCourse, 'OWN_COURSE');
     const fmt = c.formats.includes(b.fmt) ? b.fmt : null; if (!fmt) throw bad('Unknown class format');
     if (!(c.plans && c.plans[fmt]) && !C.pricingFor(c)[fmt]) throw bad('Unknown class format');
     const opts = planOptions(C, c, fmt), o = opts.find(x => x.key === b.plan) || opts[0];
@@ -34,12 +40,15 @@ const price = async b => {
   }
   if (kind === 'sub') {
     const c = C.COURSES.find(x => x.id === String(b.cid || '')); if (!c) throw bad('Unknown course');
+    if (uid && c.teacher === uid) throw forbid(ownCourse, 'OWN_COURSE');
     const fmt = c.formats.includes(b.fmt) ? b.fmt : c.formats[0], opts = planOptions(C, c, fmt), o = opts.find(x => x.key === b.plan) || opts[0];
     return { amount: o.disc, course: c };
   }
   if (kind === 'bundle') {
     const bd = C.BUNDLES.find(x => x.id === String(b.bid || '')); if (!bd || !bd.active) throw bad('Unknown bundle');
-    const k = C.bundleCalc(bd), cp = C.COUPONS[String(b.code || '')], ok = cp && cp.active !== false && (cp.scope === 'bundles' || cp.scope === 'b:' + bd.id);
+    const k = C.bundleCalc(bd);
+    if (uid && (k.cs || []).some(c => c && c.teacher === uid)) throw forbid('This bundle contains your own course.', 'OWN_COURSE');
+    const cp = C.COUPONS[String(b.code || '')], ok = cp && cp.active !== false && (cp.scope === 'bundles' || cp.scope === 'b:' + bd.id);
     return { amount: k.price - (ok ? cut(cp, k.price) : 0), bundle: bd, coupon: ok ? String(b.code) : '' };
   }
   throw bad('Unknown order type');

@@ -514,7 +514,7 @@
       <aside class="cd-side"><div class="checkout"><h3>${t('bd_summary')}</h3>
         <ul class="ck-l">${k.cs.map(c => `<li><span>${esc(L(c.title))}</span><b>${money(pricingFor(c)[c.formats[0]].fullD)}</b></li>`).join('')}</ul>
         <dl class="sum"><div><dt>${t('bd_sep')}</dt><dd><s class="pr-old">${money(k.total)}</s></dd></div><div class="ok"><dt>${t('bd_disc')} (${num(b.disc)}%)</dt><dd class="pr-off">− ${money(k.save)}</dd></div><div class="tot"><dt>${t('bd_price')}</dt><dd class="pr-new">${money(k.price)}</dd></div></dl>
-        <a class="btn btn-p btn-block btn-lg" href="#bpay-${b.id}">${t('bd_enrol')}${ic('arrow')}</a><p class="co-note">${ic('video')}${t('bd_note')}</p></div></aside></div>`;
+        ${buyBlock(k.cs) ? buyNote(buyBlock(k.cs)) : `<a class="btn btn-p btn-block btn-lg" href="#bpay-${b.id}">${t('bd_enrol')}${ic('arrow')}</a>`}<p class="co-note">${ic('video')}${t('bd_note')}</p></div></aside></div>`;
   }
   function viewBundlePay(id) {
     const b = byId(BUNDLES, id); if (!b || !b.active) return view404();
@@ -522,7 +522,7 @@
     const cpn = `<div class="coupon"><label for="bcpn">${t('co_coupon')}</label><div class="cp-row"><input id="bcpn" type="text" value="${esc(BCO.id === b.id ? BCO.input : '')}" placeholder="BUNDLE10" autocomplete="off" autocapitalize="characters"><button type="button" class="btn btn-o" data-act="bapply" data-id="${b.id}">${t('apply')}</button></div>
           <small class="${k.cp ? 'okm' : BCO.id === b.id && BCO.err ? 'err' : 'hint'}" role="status">${k.cp ? '✓ ' + esc(L(k.cp)) : BCO.id === b.id && BCO.err ? t('cp_bad') : t('cp_hint')}</small></div>`;
     return pagehead(t('ck_t'), t('ck_d'), `<span>/</span><a href="#bundle-${b.id}">${esc(L(b.title))}</a><span>/</span><span>${t('ck_t')}</span>`) +
-      sec('', '', `<div class="ck-wrap" id="ck-wrap">${authUser() ? `<form class="bt-form" data-form="bcheckout" data-id="${b.id}" novalidate>
+      sec('', '', `<div class="ck-wrap" id="ck-wrap">${authUser() && !buyBlock(k.cs) ? `<form class="bt-form" data-form="bcheckout" data-id="${b.id}" novalidate>
         <h3 class="fs-t">${t('ck_details')}</h3>
         <div class="row">${fld({ name: 'en_name', label: t('f_name'), req: true, auto: 'name' })}${phoneFld({ name: 'en_phone', label: t('f_phone'), req: true })}</div>
         <div class="row">${emailFld()}${fld({ name: 'en_ref', label: t('f_ref'), ph: 'CHAATRO-XXXX' })}</div>
@@ -531,7 +531,7 @@
         <small class="err" id="e-pay" role="alert"></small>
         <button class="btn btn-p btn-lg btn-block" type="submit">${lang === 'bn' ? 'এখনই পেমেন্ট করুন' : 'Pay Now'}${ic('arrow')}</button>
         <div id="pay-note" aria-live="polite">${bpayNote()}</div>
-      </form>` : buyGate()}
+      </form>` : ''}${authUser() && buyBlock(k.cs) ? blockGate(buyBlock(k.cs)) : !authUser() ? buyGate() : ''}
         <aside class="checkout"><h3>${t('ck_summary')}</h3><div class="ck-c" style="--cc:${progColor(k.cs[0].program)}"><span><b>${esc(L(b.title))}</b><small>${t('bd_tag')} · ${num(k.cs.length)} ${t('bd_n')}</small></span></div>
           <ul class="ck-l ck-courses">${k.cs.map(c => `<li><i class="ck-mini" style="--cc:${progColor(c.program)}">${c.thumb ? ckImg(c) : subjArt(c.subject)}</i><span>${esc(L(c.title))}</span><b>${money(pricingFor(c)[c.formats[0]].fullD)}</b></li>`).join('')}</ul>
           <dl class="sum"><div><dt>${t('bd_sep')}</dt><dd><s class="pr-old">${money(k.total)}</s></dd></div><div class="ok"><dt>${t('bd_disc')}</dt><dd class="pr-off">− ${money(k.save)}</dd></div>${k.cut ? `<div class="ok"><dt>${t('sum_cp')}</dt><dd class="pr-off">− ${money(k.cut)}</dd></div>` : ''}<div class="tot"><dt>${t('sum_total')}</dt><dd class="pr-new">${money(k.final)}</dd></div></dl>${cpn}
@@ -681,7 +681,7 @@
         <div class="tot"><dt>${t('sum_total')}</dt><dd>${money(k.total)}</dd></div>
         <div class="now"><dt>${k.one ? t('sum_now') : t('sum_first')}</dt><dd>${money(k.now)}</dd></div>
       </dl>
-      <button class="btn btn-p btn-block btn-lg" data-act="enroll">${t(st.fmt === 'one' ? 'enroll_one' : 'enroll_grp')}${ic('arrow')}</button>
+      ${buyBlock(c) ? buyNote(buyBlock(c)) : `<button class="btn btn-p btn-block btn-lg" data-act="enroll">${t(st.fmt === 'one' ? 'enroll_one' : 'enroll_grp')}${ic('arrow')}</button>`}
       <p class="co-note">${ic('video')}${t('co_note')}</p>`;
   }
 
@@ -746,7 +746,7 @@
       </div>
       <aside class="cd-side"><div class="checkout" id="checkout">${checkoutCard(c)}</div></aside>
     </div>
-    <div class="mbar"><div><small>${planLabel(k.opt)}</small><b id="mbar-p">${money(k.now)}</b></div><button class="btn btn-p" data-act="enroll">${t(c.formats[0] === 'one' ? 'enroll_one' : 'enroll_grp')}</button></div>`;
+    ${buyBlock(c) ? '' : `<div class="mbar"><div><small>${planLabel(k.opt)}</small><b id="mbar-p">${money(k.now)}</b></div><button class="btn btn-p" data-act="enroll">${t(c.formats[0] === 'one' ? 'enroll_one' : 'enroll_grp')}</button></div>`}`;
   }
 
   function refreshCheckout() {
@@ -1206,6 +1206,23 @@
   /* live site + sandbox gateway: no payment of any kind is taken (nothing would be recorded or real) */
   const payClosed = () => !!(window.CHCFG && CHCFG.payBlocked);
   const closedMsg = () => (lang === 'bn' ? 'অনলাইন পেমেন্ট এখনও চালু হয়নি। চালু হলে এখানেই জানানো হবে।' : 'Online payment is not open yet. We will announce it when it is.');
+  /* Who may NOT buy. The server decides this for real (api/eps/init.js reads profiles.role); this only keeps the
+     button away so nobody pays for something they cannot use. '' means the account may buy.
+       - an admin account: the admin portal has no "My courses", so a bought course would be nowhere
+       - a teacher account: a teacher's course sales are their own earnings
+       - any account that owns the course: the sale would be counted as their own earning
+     While the role is still loading nothing is blocked: the server is the gate either way. */
+  function buyBlock(c) {
+    const A = window.CHAUTH; if (!A || !A.user || !A.roleLoaded) return '';
+    if (A.role === 'admin') return lang === 'bn' ? 'অ্যাডমিন অ্যাকাউন্ট দিয়ে কোর্স কেনা যায় না। স্টুডেন্ট অ্যাকাউন্ট ব্যবহার করুন।' : 'An admin account cannot buy a course. Please use a student account.';
+    if (A.role === 'teacher') return lang === 'bn' ? 'টিচার অ্যাকাউন্ট দিয়ে কোর্স কেনা যায় না। স্টুডেন্ট অ্যাকাউন্ট ব্যবহার করুন।' : 'A teacher account cannot buy a course. Please use a student account.';
+    const mine = x => !!(x && x.teacher && A.user.id === x.teacher);
+    if (Array.isArray(c) ? c.some(mine) : mine(c)) return lang === 'bn'
+      ? (Array.isArray(c) ? 'এই বান্ডলে আপনার নিজের কোর্স আছে, তাই এটি কেনা যাবে না।' : 'এটি আপনার নিজের কোর্স, নিজের কোর্সে ভর্তি হওয়া যায় না।')
+      : (Array.isArray(c) ? 'This bundle contains your own course, so you cannot buy it.' : 'This is your own course — you cannot enrol in it.');
+    return '';
+  }
+  const buyNote = r => '<p class="paynote bad">' + ic('close') + esc(r) + '</p>';
   const PEND = 'chaatro_eps_pending';
   /* logged-in: send the Supabase access token (the server verifies it and sets orders.user_id); guests send none */
   async function epsHeaders() { const h = { 'Content-Type': 'application/json' }, tk = window.CHAUTH ? await CHAUTH.token() : null; if (tk) h.Authorization = 'Bearer ' + tk; return h; }
@@ -1324,6 +1341,12 @@
     <div class="btns"><button class="btn btn-p btn-lg" type="button" data-google>${gIcon}${lang === 'bn' ? 'Google দিয়ে লগইন করুন' : 'Log in with Google'}</button></div>
     <p class="mute sm">${lang === 'bn' ? 'লগইনের পর আবার এখানে ফিরে এসে কিনুন।' : 'After logging in, come back here to buy.'}</p>
   </div></div>`;
+  /* shown in place of the payment form when this account may not buy (admin, teacher, or their own course) */
+  const blockGate = r => `<div class="bt-form"><div class="done-w"><div class="done"><span class="done-i">${ic('close')}</span>
+    <h3>${lang === 'bn' ? 'এই অ্যাকাউন্ট দিয়ে কেনা যাবে না' : 'This account cannot buy'}</h3>
+    <p>${esc(r)}</p>
+    <div class="btns"><a class="btn btn-o btn-lg" href="#courses">${lang === 'bn' ? 'কোর্স দেখুন' : 'Browse courses'}</a></div>
+  </div></div>`;
   /* e-mail field: for a signed-in buyer it is their account e-mail, read-only (auto-taken); otherwise the normal input */
   const emailFld = () => { const u = authUser(); return u
     ? `<div class="fld"><label for="en_email">${t('f_email')}</label><input id="en_email" name="en_email" type="email" value="${esc(u.email || '')}" readonly aria-describedby="e-en_email"><small class="hint">${lang === 'bn' ? 'আপনার লগইন করা অ্যাকাউন্ট থেকে' : 'From your signed-in account'}</small><small class="err" id="e-en_email" role="alert"></small></div>`
@@ -1339,7 +1362,7 @@
     const wbal = WALLET.bal || 0, wAvail = wbal > 0 ? Math.min(wbal, Math.max(0, afterRef - 1)) : 0, wApp = CO.wallet > 0 ? wAvail : 0, payNow = Math.max(0, afterRef - wApp);
     return pagehead(t('ck_t'), t('ck_d'), `<span>/</span><a href="#course-${c.id}">${esc(L(c.title))}</a><span>/</span><span>${t('ck_t')}</span>`) +
       sec('', '', `<div class="ck-wrap" id="ck-wrap">
-      ${authUser() ? `<form class="bt-form" data-form="checkout" novalidate>
+      ${authUser() && !buyBlock(c) ? `<form class="bt-form" data-form="checkout" novalidate>
         <h3 class="fs-t">${t('ck_details')}</h3>
         <div class="row">${fld({ name: 'en_name', label: t('f_name'), req: true, auto: 'name' })}${phoneFld({ name: 'en_phone', label: t('f_phone'), req: true })}</div>
         ${emailFld()}
@@ -1352,7 +1375,7 @@
         <small class="err" id="e-pay" role="alert"></small>
         <button class="btn btn-p btn-lg btn-block" type="submit">${lang === 'bn' ? 'এখনই পেমেন্ট করুন' : 'Pay Now'}${ic('arrow')}</button>
         <div id="pay-note" aria-live="polite">${payNote()}</div>
-      </form>` : buyGate()}
+      </form>` : ''}${authUser() && buyBlock(c) ? blockGate(buyBlock(c)) : !authUser() ? buyGate() : ''}
       <aside class="checkout"><h3>${t('ck_summary')}</h3>
         <div class="cc-top ck-thumb" style="--cc:${progColor(c.program)}">${ckImg(c)}<span class="cc-shade"></span><span class="cc-code">${esc(byId(PROGRAMS, c.program).code)}</span><span class="cc-emb">${subjArt(c.subject)}</span></div>
         <div class="ck-c" style="--cc:${progColor(c.program)}"><span><b>${esc(L(c.title))}</b><small>${avatar(tc, 20)} ${esc(L(tc.n))}${instOf(tc) ? ' · ' + esc(instOf(tc)) : ''}</small></span></div>
@@ -1638,7 +1661,7 @@
     else if (act === 'wallet') { CO.wallet = a.checked ? 1e9 : 0; render(true); }
     else if (act === 'ytplay') { const id = a.dataset.yt; if (id) { a.outerHTML = `<div class="vp vp-on"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`; } }
     else if (act === 'receipt') { if (LASTRC && window.XL) XL.receipt(LASTRC); }
-    else if (act === 'enroll') { location.hash = '#checkout-' + CO.id; }
+    else if (act === 'enroll') { const r = buyBlock(byId(COURSES, CO.id)); if (r) { alert(r); return; } location.hash = '#checkout-' + CO.id; }
     else if (act === 'scroll-co') { const c = $('#checkout'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (act === 'scroll-form') { const c = $('#apply'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (act === 'close') closeModal();
@@ -1684,6 +1707,11 @@
     showErrors(f, errs); if (Object.keys(errs).length) return;
     if (dest) { location.hash = dest; return; }
     if ((kind === 'checkout' || kind === 'enroll' || kind === 'bcheckout') && payClosed()) { const e = $('#e-pay') || $('.m-box .err'); if (e) e.textContent = closedMsg(); else alert(closedMsg()); return; }
+    /* an admin, a teacher, or the course's own teacher never gets as far as paying (the server refuses it too) */
+    if (kind === 'checkout' || kind === 'enroll' || kind === 'bcheckout') {
+      let bl = ''; try { bl = kind === 'bcheckout' ? buyBlock((bundleCalc(byId(BUNDLES, f.dataset.id) || {}) || {}).cs || []) : buyBlock(byId(COURSES, CO.id)); } catch (e) { bl = ''; }
+      if (bl) { const e = $('#e-pay') || $('.m-box .err'); if (e) e.textContent = bl; else alert(bl); return; }
+    }
     const noOnline = () => { const e = $('#e-pay'); if (e) e.textContent = t('ck_online_err'); };
     if (kind === 'bcheckout') { if (epsOn()) startBundleEps(f); else noOnline(); return; }
     if (kind === 'checkout' || kind === 'enroll') {
