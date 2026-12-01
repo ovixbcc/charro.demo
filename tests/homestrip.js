@@ -1,5 +1,5 @@
 /* The banner strip on the home page: it sits just before the course section, carries two banners,
-   changes by itself every 5 seconds, and reads in both languages. */
+   changes by itself every 4 seconds, and reads in both languages. */
 const { execFileSync } = require('child_process');
 const path = require('path'), fs = require('fs');
 let pass = 0, fail = 0;
@@ -47,18 +47,18 @@ const CLICK2 = `const b = document.querySelector('.hw-dots button[data-i="1"]');
     dotNow: document.querySelector('.hw-dots button[data-i="1"]').getAttribute('aria-current'),
     marks: [...document.querySelectorAll('.hw-i[data-on="1"] mark')].map(m => t(m)) };`;
 
-/* the banner must turn over by itself: wait a little past five seconds */
+/* the banner must turn over by itself: wait a little past four seconds */
 const WAIT = `const first = [...document.querySelectorAll('.hw-i')].findIndex(x => x.dataset.on === '1');
-  await new Promise(r => setTimeout(r, 5600));
+  await new Promise(r => setTimeout(r, 4600));
   const later = [...document.querySelectorAll('.hw-i')].findIndex(x => x.dataset.on === '1');
-  await new Promise(r => setTimeout(r, 5200));
+  await new Promise(r => setTimeout(r, 4200));
   return { first, later, back: [...document.querySelectorAll('.hw-i')].findIndex(x => x.dataset.on === '1') };`;
 
 /* a mouse on the strip must stop it moving while it is being read */
 const HOVER = `const w = document.querySelector('.hw-w');
   w.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
   const first = [...document.querySelectorAll('.hw-i')].findIndex(x => x.dataset.on === '1');
-  await new Promise(r => setTimeout(r, 5600));
+  await new Promise(r => setTimeout(r, 4600));
   return { first, later: [...document.querySelectorAll('.hw-i')].findIndex(x => x.dataset.on === '1') };`;
 
 (() => {
@@ -94,7 +94,7 @@ const HOVER = `const w = document.querySelector('.hw-w');
 
   /* ---------- it moves by itself ---------- */
   const w = page(WAIT, 'bn', 180000);
-  ok('after five seconds the next banner comes by itself', w.first === 0 && w.later === 1, w);
+  ok('after four seconds the next banner comes by itself', w.first === 0 && w.later === 1, w);
   ok('and it keeps going round', w.back === 0, w);
 
   const h = page(HOVER, 'bn', 180000);

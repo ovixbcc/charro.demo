@@ -463,6 +463,7 @@
   /* pic = the picture that ships with the site; the admin panel can still put its own on top of it.
      go  = a plain link for the button; without it the button filters the course list instead. */
   const SLIDES_ALL = [
+    { k: 's4', cls: 'sl-4', pic: 'img/slide-s4.webp', prog: 'cadet' },
     { k: 's1', cls: 'sl-1', pic: 'img/slide-s1.webp' },
     { k: 's2', cls: 'sl-2', pic: 'img/slide-s2.webp', go: '#become-teacher' },
     { k: 's3', cls: 'sl-3', pic: 'img/slide-s3.webp' },
@@ -1698,11 +1699,11 @@
   function startSlides() {
     slide = 0;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    timer = setInterval(() => showSlide(slide + 1), 6500);
+    timer = setInterval(() => showSlide(slide + 1), 3000);   /* every 3 seconds; after the last slide it comes back to the first */
   }
   function stopSlides() { if (timer) { clearInterval(timer); timer = null; } }
 
-  /* হোম ব্যানার স্ট্রিপ: ৫ সেকেন্ড পরপর নিজে নিজে বদলায়; মাউস রাখলে বা কেউ হাত দিলে থেমে যায় */
+  /* হোম ব্যানার স্ট্রিপ: ৪ সেকেন্ড পরপর নিজে নিজে বদলায়; মাউস রাখলে বা কেউ হাত দিলে থেমে যায় */
   let hwAt = 0, hwTimer = null;
   function showHw(i) {
     const sl = $$('.hw-i'); if (!sl.length) return;
@@ -1714,7 +1715,7 @@
     hwAt = 0; stopHw();
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if ($$('.hw-i').length < 2) return;
-    hwTimer = setInterval(() => showHw(hwAt + 1), 5000);
+    hwTimer = setInterval(() => showHw(hwAt + 1), 4000);
   }
   function stopHw() { if (hwTimer) { clearInterval(hwTimer); hwTimer = null; } }
   /* পড়ার সময় যেন সরে না যায় */
@@ -1766,7 +1767,7 @@
     else if (act === 'logout') { Promise.resolve(window.CHAUTH && CHAUTH.signOut()).then(() => { if (route().name === 'portal') location.hash = '#home'; else render(true); }); }
     else if (act === 'menu') { menuOpen = !menuOpen; $('#hd').innerHTML = header(route()); }
     else if (act === 'umenu') { userMenu = !userMenu; CHUM.paint(a); }
-    else if (act === 'switchacct') { if (window.CHAUTH && CHAUTH.switchView) { CHAUTH.switchView(); const to = CHAUTH.home(); if (location.hash === to) render(false); else location.hash = to; } }
+    else if (act === 'switchacct') { e.preventDefault(); if (window.CHAUTH && CHAUTH.switchView) { CHAUTH.switchView(); const to = CHAUTH.home(); if (location.hash === to) render(false); else location.hash = to; } }
     else if (act === 'reset') { F = Object.assign({}, F0); const keepScroll = window.scrollY; render(true); window.scrollTo(0, keepScroll); }
     else if (act === 'next') { showSlide(slide + 1); stopSlides(); }
     else if (act === 'prev') { showSlide(slide - 1); stopSlides(); }
