@@ -25,6 +25,12 @@ const SB = {
   signUpload: async (b, p) => 'https://up/' + p, signDownload: async (b, p) => 'https://dl/' + p,
 };
 require.cache[path.join(ROOT, 'api/_sb.js')] = { id: 'x', filename: 'x', loaded: true, exports: SB };
+/* server/subs.js decides whether a student's instalment is overdue; the room only asks it. */
+let LOCKED = new Set();
+const subsPath = require.resolve(path.join(ROOT, 'server/subs.js'));
+require.cache[subsPath] = { id: subsPath, filename: subsPath, loaded: true, exports: {
+  lockedSet: async () => LOCKED, stateOf: async () => [], dueFor: async () => null,
+  grantKey: (u, c) => u + '__' + c, addMonths: () => '', addDays: () => '', GRACE_MAX_DAYS: 7 } };
 const C = require(path.join(ROOT, 'server/course.js'));
 const who = (id, name) => ({ user: { id, email: name + '@x.com' }, name });
 const T = who(TCH, 'Teacher'), S = who(STU, 'Rahim'), O = who(OUT, 'Outsider');
@@ -77,5 +83,15 @@ const t = async (name, fn, want) => { let got; try { const r = await fn(); got =
   await t('no tables yet: counts are zero', () => C.handle(S, { act: 'counts' }, 's', ['c1']), r => r.counts.c1.total === 0);
   await t('no tables yet: attendance empty', () => C.handle(S, { act: 'attendance' }, 's', ['c1']), r => r.attended.length === 0);
   await t('no tables yet: teacher attendance empty', () => C.handle(T, { act: 'attendance' }, 't', ['c1']), r => Object.keys(r.joined).length === 0);
+  /* ---- an overdue instalment closes that course for the student, and nobody else ---- */
+  LOCKED = new Set(['c1']);
+  await t('overdue instalment: the student cannot open the course', () => C.handle(S, { act: 'list', cid: 'c1' }, 's', ['c1']), 'SUB_DUE');
+  await t('overdue instalment: no upload either', () => C.handle(S, { act: 'upload', cid: 'c1', kind: 'chat', file: { name: 'a.pdf', size: 10, type: 'application/pdf' } }, 's', ['c1']), 'SUB_DUE');
+  await t('overdue instalment: no message either', () => C.handle(S, { act: 'send', cid: 'c1', body: 'hi' }, 's', ['c1']), 'SUB_DUE');
+  await t('the teacher of that course is never affected', () => C.handle(T, { act: 'list', cid: 'c1' }, 't', ['c1']), r => r.role === 't');
+  LOCKED = new Set();
+  await t('once it is paid the course opens again', () => C.handle(S, { act: 'list', cid: 'c1' }, 's', ['c1']), r => r.role === 's');
+
   console.log(pass + ' passed, ' + failN + ' failed');
+  process.exit(failN ? 1 : 0);
 })();

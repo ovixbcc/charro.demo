@@ -4,6 +4,7 @@
    Files live in the private "form-files" bucket under course/<course id>/...; the browser only ever gets a
    short-lived signed link, and only for a path inside a course the caller belongs to. */
 const SB = require('../api/_sb');
+const SUBS = require('./subs');
 const enc = encodeURIComponent;
 const fail = (status, code) => Object.assign(new Error(code), { status, code });
 const CID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -23,7 +24,14 @@ const roleIn = async (who, cid) => {
   if (o === null) throw fail(503, 'DB_ERROR');
   return o.length ? 's' : null;
 };
-const need = async (who, cid, only) => { const r = await roleIn(who, cid); if (!r || (only && r !== only)) throw fail(403, 'FORBIDDEN'); return r; };
+/* A student whose instalment is overdue loses this course until they pay: no class link, no files, no
+   messages. The teacher of the course is never affected, and the student's other courses are untouched.
+   SUB_DUE (not FORBIDDEN) so the portal can say why and offer the payment screen. */
+const need = async (who, cid, only) => {
+  const r = await roleIn(who, cid); if (!r || (only && r !== only)) throw fail(403, 'FORBIDDEN');
+  if (r === 's' && (await SUBS.lockedSet(who.user.id)).has(cid)) throw fail(402, 'SUB_DUE');
+  return r;
+};
 const pathOk = (cid, p) => typeof p === 'string' && CID.test(cid) && p.startsWith('course/' + cid + '/') && /^[a-z0-9]{8,40}\.[a-z0-9]{2,5}$/.test(p.slice(('course/' + cid + '/').length));
 
 /* ---------- files ---------- */
