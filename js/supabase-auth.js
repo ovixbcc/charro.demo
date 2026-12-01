@@ -182,7 +182,7 @@
     try {
       const sb = await load();
       if (!sb) { A.notify(tx('Google লগইন এখনও চালু হয়নি।', 'Google login is not set up yet.')); return; }
-      const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/' } });
+      const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/', queryParams: { prompt: 'select_account' } } });   /* always let the person choose the Google account: otherwise Google silently reuses the one already signed in in the browser */
       if (error) A.notify(tx('Google লগইন শুরু করা যায়নি: ', 'Could not start Google sign-in: ') + error.message);
     } catch (x) { A.notify(tx('Google লগইন শুরু করা যায়নি: ', 'Could not start Google sign-in: ') + String(x.message || x)); }
     finally { b.disabled = false; }
