@@ -1,5 +1,7 @@
-/* Meta Pixel. Loads only when the server says a Pixel ID is set (api/config.js reads NEXT_PUBLIC_META_PIXEL_ID, which is
-   set for Vercel's Production environment only, so staging never loads it). Without an ID this file does nothing.
+/* Site tracking: Meta Pixel and Google Tag Manager (which carries Google Analytics 4). Each loads only when the server says an
+   ID is set (api/config.js reads NEXT_PUBLIC_META_PIXEL_ID and NEXT_PUBLIC_GTM_ID, set for Vercel's Production environment
+   only, so staging never loads them). Without an ID this file does nothing. Every event below goes to both: the Pixel gets the
+   Meta name, the dataLayer gets the matching GA4 name (page_view, view_item, begin_checkout, purchase, sign_up).
 
    window.MP.track(name, params, eventId)   send a standard event (queued until the pixel has loaded)
    window.MP.once(key, name, params)        same, but only once per page navigation (a re-render must not repeat it)
@@ -9,7 +11,7 @@
    PageView is sent on the first page and on every hash change (this is a one-page site, so a "page" is a hash route).
    Admin, teacher and institution portal pages are never reported. No name, e-mail or phone is ever sent. */
 (function () {
-  var id = null, state = 'wait', queue = [], nav = 1, seen = {};
+  var id = null, gtm = null, pxOn = false, state = 'wait', queue = [], nav = 1, seen = {};
   var CUR = 'BDT';
   var skip = function () { return /^#(a|t|i)-/.test(location.hash || ''); };
   var store = function (k) { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } };
@@ -19,10 +21,25 @@
   function send(name, params, eid) {
     try { if (eid) window.fbq('track', name, params || {}, { eventID: eid }); else window.fbq('track', name, params || {}); } catch (e) { /* never break the site */ }
   }
+  /* the same event for Google Analytics 4, through the dataLayer that Tag Manager reads */
+  function ga(name, p, eid) {
+    try {
+      var dl = window.dataLayer = window.dataLayer || [];
+      p = p || {};
+      var item = function () { var it = { item_id: String((p.content_ids || [])[0] || ''), quantity: 1 }; if (p.content_name) it.item_name = String(p.content_name); if (p.value != null && name !== 'Purchase') it.price = Number(p.value); return it; };
+      var shop = function (ev, extra) { dl.push({ ecommerce: null }); dl.push({ event: ev, ecommerce: Object.assign({ currency: p.currency || CUR, value: Number(p.value) || 0, items: [item()] }, extra || {}) }); };
+      if (name === 'PageView') setTimeout(function () { dl.push({ event: 'page_view', page_path: location.hash || '#home', page_location: location.href, page_title: document.title }); }, 150);
+      else if (name === 'ViewContent') shop('view_item');
+      else if (name === 'InitiateCheckout') shop('begin_checkout');
+      else if (name === 'Purchase') shop('purchase', { transaction_id: String(eid || '').replace(/^purchase-/, '') });
+      else if (name === 'CompleteRegistration') dl.push({ event: 'sign_up', method: 'google' });
+    } catch (e) { /* never break the site */ }
+  }
+  function emit(name, params, eid) { if (pxOn) send(name, params, eid); if (gtm) ga(name, params, eid); }
   function track(name, params, eid) {
     if (state === 'off') return;
     if (state === 'wait') { queue.push([name, params, eid]); return; }
-    send(name, params, eid);
+    emit(name, params, eid);
   }
   function install() {
     (function (f, b, e, v, n, t, s) {
@@ -35,7 +52,8 @@
   function pageView() { if (!skip()) track('PageView'); }
 
   window.MP = {
-    get on() { return state === 'on'; },
+    get on() { return pxOn; },
+    get gtm() { return !!gtm; },
     track: track,
     once: function (key, name, params, eid) { if (seen[key] === nav) return; seen[key] = nav; track(name, params, eid); },
     purchase: function (txn, amount, cid) {
@@ -62,10 +80,16 @@
   window.addEventListener('hashchange', function () { nav++; pageView(); });
   pageView();
 
+  function loadGtm(i) {
+    (function (w, d, s, l) { w[l] = w[l] || []; w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' }); var f = d.getElementsByTagName(s)[0], j = d.createElement(s); j.async = true; j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i; f.parentNode.insertBefore(j, f); })(window, document, 'script', 'dataLayer');
+  }
   fetch('/api/config', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (c) {
-    var v = c && c.metaPixelId ? String(c.metaPixelId) : '';
-    if (!/^\d{6,20}$/.test(v)) { state = 'off'; queue = []; return; }
-    id = v; install(); state = 'on';
-    var q = queue; queue = []; q.forEach(function (x) { send(x[0], x[1], x[2]); });
+    var v = c && c.metaPixelId ? String(c.metaPixelId) : '', g = c && c.gtmId ? String(c.gtmId) : '';
+    if (/^\d{6,20}$/.test(v)) { id = v; install(); pxOn = true; }
+    if (/^GTM-[A-Z0-9]{4,10}$/.test(g)) { gtm = g; window.dataLayer = window.dataLayer || []; }
+    if (!pxOn && !gtm) { state = 'off'; queue = []; return; }
+    state = 'on';
+    var q = queue; queue = []; q.forEach(function (x) { emit(x[0], x[1], x[2]); });
+    if (gtm) loadGtm(gtm);
   }).catch(function () { state = 'off'; queue = []; });
 })();
