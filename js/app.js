@@ -1205,7 +1205,7 @@
   /* ---------- save public forms (/api/forms) ---------- */
   const HP = '<input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">';
   async function sendForm(type, data, files) {
-    const bn = lang === 'bn', fail = bn ? 'জমা হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন, না হলে support@chaatro.com-এ ইমেইল করুন।' : 'Not submitted. Please check your internet and try again, or email support@chaatro.com.';
+    const bn = lang === 'bn', fail = bn ? 'জমা হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন, না হলে hello@chaatro.com-এ ইমেইল করুন।' : 'Not submitted. Please check your internet and try again, or email hello@chaatro.com.';
     try {
       const h = { 'Content-Type': 'application/json' };
       try { const tk = window.CHAUTH && CHAUTH.token ? await CHAUTH.token() : null; if (tk) h.Authorization = 'Bearer ' + tk; } catch (e) {}
@@ -1258,7 +1258,7 @@
     if (!sent.ok) { btn.disabled = false; const e = $('#e-agree'); if (e) { e.textContent = sent.msg; e.scrollIntoView({ block: 'center' }); } return; }
     const id = sent.ref;
     const subs = $$('input[name=subjects]:checked', form).map(x => L(byId(SUBJECTS, x.value))).join(', ');
-    $('#bt-form-wrap').innerHTML = `<div class="done"><span class="done-i">${ic('check')}</span><h3>${t('done_t')}</h3><p>${t('done_d')}</p>${sent.upFail ? `<p class="err">${lang === 'bn' ? 'আপনার আবেদন জমা হয়েছে, কিন্তু ' + num(sent.upFail) + 'টি ফাইল আপলোড হয়নি। অনুগ্রহ করে ' + id + ' উল্লেখ করে support@chaatro.com-এ ফাইলগুলো ইমেইল করুন।' : 'Your application is saved, but ' + sent.upFail + ' file(s) did not upload. Please email them to support@chaatro.com quoting ' + id + '.'}</p>` : ''}
+    $('#bt-form-wrap').innerHTML = `<div class="done"><span class="done-i">${ic('check')}</span><h3>${t('done_t')}</h3><p>${t('done_d')}</p>${sent.upFail ? `<p class="err">${lang === 'bn' ? 'আপনার আবেদন জমা হয়েছে, কিন্তু ' + num(sent.upFail) + 'টি ফাইল আপলোড হয়নি। অনুগ্রহ করে ' + id + ' উল্লেখ করে hello@chaatro.com-এ ফাইলগুলো ইমেইল করুন।' : 'Your application is saved, but ' + sent.upFail + ' file(s) did not upload. Please email them to hello@chaatro.com quoting ' + id + '.'}</p>` : ''}
       <dl class="sum"><div><dt>${t('app_id')}</dt><dd>${id}</dd></div><div><dt>${t('f_name')}</dt><dd>${esc(v('fullName'))}</dd></div><div><dt>${t('f_subjects')}</dt><dd>${esc(subs)}</dd></div>
       <div><dt>${t('docs_n')}</dt><dd>${num(UP.cv.length + UP.idDoc.length + UP.certs.length + UP.photo.length)}</dd></div><div class="now"><dt>${t('status')}</dt><dd>${t('pending_v')}</dd></div></dl>
       <ol class="steps steps-s"><li><span class="sn">${num(1)}</span><b>${t('bt_s2t')}</b></li><li><span class="sn">${num(2)}</span><b>${t('bt_s3t')}</b></li><li><span class="sn">${num(3)}</span><b>${t('bt_s4t')}</b></li></ol>
@@ -1543,7 +1543,7 @@
         ${selFld({ name: 'c_topic', label: t('ct_topic'), opts: [['s', t('ct_t1')], ['t', t('ct_t2')], ['p', t('ct_t3')], ['o', t('ct_t4')]] })}
         ${areaFld({ name: 'c_msg', label: t('ct_msg'), req: true, rows: 5 })}
         <button class="btn btn-p btn-lg btn-block" type="submit">${t('ct_send')}</button></form></div>
-        <div class="info info-1"><div>${ic('mail')}<span><small>${t('ct_email')}</small><b>support@chaatro.com</b></span></div>
+        <div class="info info-1"><div>${ic('mail')}<span><small>${t('ct_email')}</small><b>hello@chaatro.com</b></span></div>
       </div></div>`);
   }
 
