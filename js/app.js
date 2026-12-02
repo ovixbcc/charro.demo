@@ -32,6 +32,7 @@
   /* a course whose program has since been retired still draws: it simply carries no program label */
   const NOPROG = { id: '', code: '', bn: '', en: '', s: { bn: '', en: '' }, d: { bn: '', en: '' } };
   const progOf = c => byId(PROGRAMS, c && c.program) || NOPROG;
+  const progRank = c => { const i = PROGRAMS.findIndex(p => p.id === (c && c.program)); return i < 0 ? 999 : i; };
   /* a live course should always come with its teacher; if one is ever missing, the card still draws */
   const NOTEACH = { id: '', n: { bn: '—', en: '—' }, inst: { bn: '', en: '' }, inst2: { bn: '', en: '' }, dept: { bn: '', en: '' }, yr: { bn: '', en: '' }, feat: {}, subs: [], exp: 0, bio: { bn: '', en: '' }, rating: 0, reviews: 0, students: 0, badges: [], certs: [], co: [], web: {}, photo: '' };
   const teacherOf = c => byId(TEACHERS, c && c.teacher) || NOTEACH;
@@ -158,7 +159,8 @@
       if (s === 'pd') return startPrice(b, F.format) - startPrice(a, F.format);
       if (s === 'rt') return b.rating - a.rating;
       if (s === 'dt') return a.start.localeCompare(b.start);
-      return (b.featured - a.featured) || (b.enrolled - a.enrolled);
+      /* the default order follows the program list (cadet college first), then featured, then the most enrolled */
+      return (progRank(a) - progRank(b)) || (b.featured - a.featured) || (b.enrolled - a.enrolled);
     });
     return l;
   }
