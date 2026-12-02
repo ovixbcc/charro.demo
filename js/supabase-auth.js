@@ -118,7 +118,7 @@
       if (!window.supabase) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
       client = window.supabase.createClient(c.url, c.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' } });
       window.SB = client;
-      client.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_OUT') setUser(null); else if (s && s.user) { setUser(s.user); setTimeout(A.loadRole, 0); } });
+      client.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_OUT') setUser(null); else if (s && s.user) { setUser(s.user); setTimeout(A.loadRole, 0); try { if (window.MP) MP.registered(s.user); } catch (e) { /* ignore */ } } });
       return client;
     } catch (e) { return null; }
   })());

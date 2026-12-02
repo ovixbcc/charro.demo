@@ -28,8 +28,11 @@ module.exports = async (req, res) => {
   const isAdmin = !!(w.ok && w.role === 'admin');
   if (!isAdmin && (!me || o.user_id !== me)) return fail(403, 'FORBIDDEN', 'This payment belongs to another account');
 
+  /* which course/bundle this order was for (the buyer's Pixel Purchase event names it); optional, never fails the check */
+  let cid = null; try { const x = await SB.rest('orders?txn=eq.' + enc(txn) + '&select=cid&limit=1'); if (Array.isArray(x) && x[0] && x[0].cid) cid = String(x[0].cid); } catch (e) { /* ignore */ }
+
   /* nothing to ask the gateway: either there was no payment, or it is already settled */
-  if (o.gateway === 'free' || o.status === 'SUCCESS') return res.status(200).json({ ok: true, txn, status: o.status, amount: Number(o.amount) });
+  if (o.gateway === 'free' || o.status === 'SUCCESS') return res.status(200).json({ ok: true, txn, status: o.status, amount: Number(o.amount), cid });
 
   const c = E.cfg(); if (E.missing(c).length) return fail(503, 'NOT_CONFIGURED', 'EPS is not configured');
   try {
@@ -40,6 +43,6 @@ module.exports = async (req, res) => {
       await SB.updateOrder(txn, { status: st });
       if (st === 'SUCCESS') { try { await REF.settle(txn); } catch (e) { console.error('referral settle failed', txn, String(e.message || e)); } }
     }
-    res.status(200).json({ ok: true, txn, status: st === 'UNKNOWN' ? o.status : st, amount: E.amountOf(d) });
+    res.status(200).json({ ok: true, txn, status: st === 'UNKNOWN' ? o.status : st, amount: E.amountOf(d), cid });
   } catch (e) { fail(502, 'GATEWAY', String(e.message || e)); }
 };

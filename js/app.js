@@ -808,6 +808,7 @@
     const topics = TOPICS[c.kind === 'crash' ? 'crash' : c.subject] || TOPICS.combined;
     const revs = REVIEWS.filter(r => r.course === c.id);
     const k = calc(c, CO);
+    try { if (window.MP) MP.once('vc:' + c.id, 'ViewContent', { content_name: (c.title && c.title.en) || L(c.title), content_ids: [c.id], content_type: 'product', value: k.total, currency: 'BDT' }); } catch (e) { /* ignore */ }
     const sameT = liveCourses().filter(x => x.id !== c.id && (x.program === c.program || x.teacher === c.teacher)).slice(0, 3);
     const outcomes = c.kind === 'crash' ? ['out_c1', 'out_c2', 'out_c3', 'out_c4'] : ['out_r1', 'out_r2', 'out_r3', 'out_r4'];
     const myNotices = (window.CHCAT && CHCAT.notices ? CHCAT.notices() : []).filter(no => no && no.cid === c.id);
@@ -1426,6 +1427,8 @@
     } catch (e) { d = { ok: false }; }
     if (!d.ok) { show('close', lang === 'bn' ? 'যাচাই করা যায়নি' : 'Could not verify', lang === 'bn' ? 'কিছুক্ষণ পর আবার চেষ্টা করুন বা সাপোর্টে যোগাযোগ করুন। লেনদেন আইডি: ' + txn : 'Try again shortly or contact support. Transaction ID: ' + txn); return; }
     if (d.status === 'SUCCESS') {
+      /* the payment is confirmed by EPS on the server; the pixel hears about it once per order (remembered across refreshes) */
+      try { if (window.MP) MP.purchase(txn, d.amount > 0 ? d.amount : (pend && pend.txn === txn ? pend.amount : 0), d.cid || (pend && pend.txn === txn ? (pend.cid || pend.bid) : '')); } catch (e) { /* ignore */ }
       if (pend && pend.txn === txn && pend.kind === 'sub') {
         if (d.amount != null && Math.abs(d.amount - pend.amount) > 0.5) { show('close', lang === 'bn' ? 'পরিমাণ মেলেনি' : 'Amount mismatch', (lang === 'bn' ? 'সাপোর্টে যোগাযোগ করুন। লেনদেন আইডি: ' : 'Please contact support. Transaction ID: ') + txn); return; }
         if (!pend.done) { try { const l = JSON.parse(localStorage.getItem('chaatro_eps_paid') || '[]'); if (!l.some(x => x.txn === txn)) l.push({ txn, cid: pend.cid, amount: pend.amount, date: new Date().toISOString().slice(0, 10) }); localStorage.setItem('chaatro_eps_paid', JSON.stringify(l)); pend.done = true; localStorage.setItem(PEND, JSON.stringify(pend)); } catch (e) {} }
@@ -1482,6 +1485,7 @@
     CO.pay = 'online'; /* online payment only; there is no cash option */
     const k = calc(c, CO), tc = teacherOf(c), rc = refCut(k.now);
     const afterRef = Math.max(0, k.now - rc);
+    try { if (window.MP) MP.once('ic:' + c.id, 'InitiateCheckout', { content_name: (c.title && c.title.en) || L(c.title), content_ids: [c.id], content_type: 'product', num_items: 1, value: afterRef, currency: 'BDT' }); } catch (e) { /* ignore */ }
     if (authUser() && WALLET.bal === null) setTimeout(loadWallet, 0);
     const wbal = WALLET.bal || 0, wAvail = wbal > 0 ? Math.min(wbal, Math.max(0, afterRef - 1)) : 0, wApp = CO.wallet > 0 ? wAvail : 0, payNow = Math.max(0, afterRef - wApp);
     return pagehead(t('ck_t'), t('ck_d'), `<span>/</span><a href="#course-${c.id}">${esc(L(c.title))}</a><span>/</span><span>${t('ck_t')}</span>`) +

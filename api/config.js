@@ -5,5 +5,6 @@ module.exports = (req, res) => {
   const url = ev('SUPABASE_URL'), key = ev('SUPABASE_ANON_KEY');
   const prod = ev('VERCEL_ENV') === 'production', sandbox = ev('EPS_SANDBOX').toLowerCase() === 'true';
   /* payBlocked: the live site must never take (or count) sandbox payments */
-  res.status(200).json({ ok: !!(url && key), url: url || null, anonKey: key || null, env: ev('VERCEL_ENV') || 'unknown', payBlocked: prod && sandbox });
+  const px = ev('NEXT_PUBLIC_META_PIXEL_ID');   /* Meta Pixel: set for Production only in Vercel; empty = the pixel is off */
+  res.status(200).json({ metaPixelId: /^\d{6,20}$/.test(px) ? px : null, ok: !!(url && key), url: url || null, anonKey: key || null, env: ev('VERCEL_ENV') || 'unknown', payBlocked: prod && sandbox });
 };
