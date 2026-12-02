@@ -28,7 +28,7 @@ const SUITES = [
   ['applyphone.js', 'a teacher who gave a phone number on the application is not asked for it again'],
   ['popularity.js', 'home order: cadet college first, then by number of courses (programs, subjects, teachers) and by enrolment'],
   ['progorder.js', 'program order: cadet college first; courses follow it'],
-  ['pixel.js', 'the Meta Pixel: off without an ID, PageView on every route, a purchase counted once, sign-up once per new account'],
+  ['pixel.js', 'Meta Pixel + Google Tag Manager (GA4): off without an ID, page views on every route, a purchase counted once, sign-up once per new account'],
   ['herotimer.js', 'the top banner: four slides (cadet college admission added), every 3 seconds, back to the first'],
   ['homestrip.js', 'the home banner strip: 1:1 vs 1:7 and the payment banner, turning over every 4 seconds'],
   ['tblog.js', "a teacher's profile shows their published posts; one price a card; English by default"],
