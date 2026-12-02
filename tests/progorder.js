@@ -6,5 +6,5 @@ const ids = new Function(data + ';return PROGRAMS.map(p => p.id)')();
 let fails = 0; const ok = (n, c, d) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(d))); if (!c) fails++; };
 ok('cadet college is first, then SSC, HSC, PSC, IELTS', ids.slice(0, 5).join() === 'cadet,ssc,hsc,psc,ielts', ids.slice(0, 5));
 ok('no program was lost or added', ids.length === 26 && new Set(ids).size === 26, ids.length);
-ok('the default course order follows the program list', /progRank\(a\) - progRank\(b\)\) \|\| \(b\.featured - a\.featured\)/.test(app));
+ok('the default course order follows the program order', /pr\(a\) - pr\(b\)\) \|\| \(b\.featured - a\.featured\)/.test(app));
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);
