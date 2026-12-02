@@ -2,17 +2,23 @@
 
 Bangladeshi online e-learning platform: 1-to-1 and 1-to-7 group live classes by top-university teachers.
 
-Static front-end demo (HTML, CSS, vanilla JS). All data is demo data kept in the browser; there is no backend yet.
+Single-page site (HTML, CSS, vanilla JS) with small serverless functions in `api/` on Vercel and a Supabase database.
 
-## Run locally
-Open `index.html`, or run `npx serve .`
+| Branch | Address | Supabase project |
+|---|---|---|
+| `main` | chaatro.com (live) | live project |
+| `staging` | staging.chaatro.com (test) | staging project |
 
-## Deploy (Vercel)
-Import this repo in Vercel: Framework "Other", leave Build Command and Output Directory empty.
+Rule: change `staging` first, test, then merge to `main`. See `STAGING.md` for what to test and `tests/README.md` for the automated checks (`cd tests && npm install && npm test`).
 
-## Demo portals
-Hub: `/#portal` (student `#s-home`, teacher `#t-home`, admin `#a-home`).
+## Portals
+Student, teacher and admin portals sit behind Google sign-in. A person's role (student / teacher / admin) is read on the server from the `profiles` table; the browser is never trusted for it. `supabase/` holds the SQL (see `live-update-all.sql` for everything the live database needs).
 
-## Before launch
-- Remove `noindex` (meta tag in `index.html` and the header in `vercel.json`).
-- Add a real backend: database, auth, payments (bKash / SSLCommerz), live-class links.
+## Share links
+The site is one page, so social networks only see the home page's preview. `/become-teacher` (file `become-teacher.html`) is a share link for the teacher application page with its own preview image; it sends visitors on to `/#become-teacher`.
+
+## Fonts
+Anek Bangla and Plus Jakarta Sans are self-hosted (`fonts/`, `css/fonts.css`), so they load even when Google Fonts is slow or blocked.
+
+## Payments
+EPS only (courses, bundles, subscriptions); prices are computed on the server. Sandbox payments are blocked on production.
