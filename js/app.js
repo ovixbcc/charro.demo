@@ -32,6 +32,18 @@
   /* a course whose program has since been retired still draws: it simply carries no program label */
   const NOPROG = { id: '', code: '', bn: '', en: '', s: { bn: '', en: '' }, d: { bn: '', en: '' } };
   const progOf = c => byId(PROGRAMS, c && c.program) || NOPROG;
+  /* ---------- popularity order: what has more courses / more students comes first ----------
+     Programs: the cadet college is pinned first, then the program with more courses, then the list's own order.
+     Subjects: more courses first ("Other" last). Teachers: more courses first, then more students.
+     Courses: by their program's place, then featured, then the most enrolled. */
+  const countBy = key => { const m = {}; liveCourses().forEach(c => { const k = c && c[key]; if (k) m[k] = (m[k] || 0) + 1; }); return m; };
+  const progOrder = () => { const n = countBy('program'); return PROGRAMS.map((p, i) => [p, i]).filter(x => !x[0].hidden)
+    .sort((a, b) => ((b[0].id === 'cadet') - (a[0].id === 'cadet')) || ((n[b[0].id] || 0) - (n[a[0].id] || 0)) || (a[1] - b[1])).map(x => x[0]); };
+  const subjOrder = () => { const n = countBy('subject'); return SUBJECTS.map((x, i) => [x, i]).filter(x => !x[0].hidden)
+    .sort((a, b) => ((a[0].id === 'other') - (b[0].id === 'other')) || ((n[b[0].id] || 0) - (n[a[0].id] || 0)) || (a[1] - b[1])).map(x => x[0]); };
+  const teachersRanked = () => { const n = {}, e = {}; liveCourses().forEach(c => { n[c.teacher] = (n[c.teacher] || 0) + 1; e[c.teacher] = (e[c.teacher] || 0) + (+c.enrolled || 0); });
+    return pubTeachers().map((x, i) => [x, i]).sort((a, b) => ((n[b[0].id] || 0) - (n[a[0].id] || 0)) || ((e[b[0].id] || 0) - (e[a[0].id] || 0)) || (a[1] - b[1])).map(x => x[0]); };
+  const progRankMap = () => { const m = {}; progOrder().forEach((p, i) => { m[p.id] = i; }); return m; };
   /* a live course should always come with its teacher; if one is ever missing, the card still draws */
   const NOTEACH = { id: '', n: { bn: '—', en: '—' }, inst: { bn: '', en: '' }, inst2: { bn: '', en: '' }, dept: { bn: '', en: '' }, yr: { bn: '', en: '' }, feat: {}, subs: [], exp: 0, bio: { bn: '', en: '' }, rating: 0, reviews: 0, students: 0, badges: [], certs: [], co: [], web: {}, photo: '' };
   const teacherOf = c => byId(TEACHERS, c && c.teacher) || NOTEACH;
@@ -152,13 +164,14 @@
       (F.format === 'all' || c.formats.includes(F.format)) &&
       (F.teacher === 'all' || c.teacher === F.teacher) &&
       startPrice(c, F.format) <= F.max);
-    const s = F.sort;
+    const s = F.sort, PR = progRankMap(), pr = c => (c.program in PR ? PR[c.program] : 999);
     l.sort((a, b) => {
       if (s === 'pa') return startPrice(a, F.format) - startPrice(b, F.format);
       if (s === 'pd') return startPrice(b, F.format) - startPrice(a, F.format);
       if (s === 'rt') return b.rating - a.rating;
       if (s === 'dt') return a.start.localeCompare(b.start);
-      return (b.featured - a.featured) || (b.enrolled - a.enrolled);
+      /* the default order follows the program list (cadet college first), then featured, then the most enrolled */
+      return (pr(a) - pr(b)) || (b.featured - a.featured) || (b.enrolled - a.enrolled);
     });
     return l;
   }
@@ -396,13 +409,13 @@
   function chips() {
     const cnt = id => liveCourses().filter(c => c.program === id).length;
     return `<button class="chip" data-pick="program" data-val="all" aria-pressed="${F.program === 'all'}">${t('all')}<em>${num(liveCourses().length)}</em></button>` +
-      PROGRAMS.filter(p => !p.hidden).map(p => `<button class="chip" data-pick="program" data-val="${p.id}" aria-pressed="${F.program === p.id}">${esc(L(p.s))}<em>${num(cnt(p.id))}</em></button>`).join('');
+      progOrder().map(p => `<button class="chip" data-pick="program" data-val="${p.id}" aria-pressed="${F.program === p.id}">${esc(L(p.s))}<em>${num(cnt(p.id))}</em></button>`).join('');
   }
   function filterBar(simple) {
     if (simple) { Object.assign(F, { q: '', kind: 'all', teacher: 'all', sort: 'rec' }); return `<div class="fb fb-s" id="filter" role="search">
       <div class="chips" id="chips" role="group" aria-label="${t('f_program')}">${chips()}</div>
       <div class="fb-row">
-        ${sel('subject', t('f_subject'), [['all', t('all')]].concat(subjOn().map(s => [s.id, L(s)])), F.subject)}
+        ${sel('subject', t('f_subject'), [['all', t('all')]].concat(subjOrder().map(s => [s.id, L(s)])), F.subject)}
         ${sel('medium', t('f_medium'), [['all', t('all')]].concat(VERSION_OPTS()), F.medium)}
         ${sel('format', t('f_format'), [['all', t('all')]].concat(CTYPES.filter(x => x.on).map(x => [x.id, L(x)])), F.format)}
         <label class="rng" for="f-max"><span>${t('f_price')} <b id="maxv">${money(F.max)}</b></span><input id="f-max" data-f="max" type="range" min="1500" max="${MAXP}" step="50" value="${F.max}"></label>
@@ -416,7 +429,7 @@
       </div>
       <div class="chips" id="chips" role="group" aria-label="${t('f_program')}">${chips()}</div>
       <div class="fb-row">
-        ${sel('subject', t('f_subject'), [['all', t('all')]].concat(subjOn().map(s => [s.id, L(s)])), F.subject)}
+        ${sel('subject', t('f_subject'), [['all', t('all')]].concat(subjOrder().map(s => [s.id, L(s)])), F.subject)}
         ${sel('medium', t('f_medium'), [['all', t('all')]].concat(VERSION_OPTS()), F.medium)}
         ${sel('kind', t('f_kind'), [['all', t('all')], ['regular', t('regular')], ['crash', t('crash')]], F.kind)}
         ${sel('format', t('f_format'), [['all', t('all')]].concat(CTYPES.filter(x => x.on).map(x => [x.id, L(x)])), F.format)}
@@ -654,7 +667,7 @@
 
     ${none ? soonSec() : ''}
 
-    ${none ? '' : sec('sec-soft', sechead(t('prog_t'), t('prog_d')), scroller(PROGRAMS.filter(p => !p.hidden).map(p => {
+    ${none ? '' : sec('sec-soft', sechead(t('prog_t'), t('prog_d')), scroller(progOrder().map(p => {
       const n = liveCourses().filter(c => c.program === p.id).length;
       return `<button class="scr-i pcard" data-pick="program" data-val="${p.id}" data-go="1">${p.thumb ? `<img class="pc-thumb" src="${p.thumb}" alt="">` : progArt(p.id)}<span class="pc-shade"></span><span class="pc-code">${esc(p.code)}</span><span class="pc-t">${esc(L(p))}</span><span class="pc-d">${esc(L(p.d))}</span><span class="pc-n">${num(n)} ${t('courses_n')}${ic('arrow')}</span></button>`;
     }).join(''), 'programs'))}
@@ -664,7 +677,7 @@
     ${none ? '' : sec('sec-filter', sechead(t('home_find_t'), t('home_find_d')), `${filterBar(true)}<div class="grid grid-c" id="results"></div>
       <div class="more" id="rmore" hidden><a class="btn btn-o" href="#courses">${t('see_all_courses')}${ic('arrow')}</a></div>`)}
 
-    ${none ? '' : sec('sec-soft', sechead(t('brt_t'), t('brt_d'), `<a class="btn btn-o" href="#teachers">${t('all_teachers')}${ic('arrow')}</a>`), scroller(pubTeachers().map(x => `<div class="scr-i scr-t1">${teacherCard(x)}</div>`).join(''), 'teachers'))}
+    ${none ? '' : sec('sec-soft', sechead(t('brt_t'), t('brt_d'), `<a class="btn btn-o" href="#teachers">${t('all_teachers')}${ic('arrow')}</a>`), scroller(teachersRanked().map(x => `<div class="scr-i scr-t1">${teacherCard(x)}</div>`).join(''), 'teachers'))}
 
     ${!REVIEWS.length ? '' : sec('', sechead(t('rev_t'), t('rev_d')), scroller(REVIEWS.slice(0, 10).map(r => `<div class="scr-i scr-r">${reviewCard(r)}</div>`).join(''), 'reviews'))}
 
@@ -904,7 +917,7 @@
   }
   function teachersFiltered() {
     const q = TF.q.toLowerCase().trim();
-    return pubTeachers().filter(x => (TF.inst === 'all' || instsOf(x).some(v => v.toLowerCase() === TF.inst.toLowerCase()))
+    return teachersRanked().filter(x => (TF.inst === 'all' || instsOf(x).some(v => v.toLowerCase() === TF.inst.toLowerCase()))
       && (TF.subject === 'all' || x.subs.includes(TF.subject))
       && (!q || [x.n.bn, x.n.en, x.inst.bn, x.inst.en, (x.inst2 || {}).bn, (x.inst2 || {}).en, x.dept.bn, x.dept.en].filter(Boolean).join(' ').toLowerCase().includes(q)));
   }
@@ -918,7 +931,7 @@
       (!pubTeachers().length ? soonSec() : sec('sec-filter', '', `<div class="fb"><div class="fb-top"><label class="srch" for="t-q">${ic('search')}<input id="t-q" data-tf="q" type="search" value="${esc(TF.q)}" placeholder="${t('t_ph')}" autocomplete="off"></label></div>
       <div class="fb-row">
         ${instChoices().length > 1 ? sel('t-inst', t('t_inst'), [['all', t('all')]].concat(instChoices().map(i => [i, i])), TF.inst).replace('data-f="t-inst"', 'data-tf="inst"') : ''}
-        ${sel('t-subj', t('f_subject'), [['all', t('all')]].concat(subjOn().map(s => [s.id, L(s)])), TF.subject).replace('data-f="t-subj"', 'data-tf="subject"')}
+        ${sel('t-subj', t('f_subject'), [['all', t('all')]].concat(subjOrder().map(s => [s.id, L(s)])), TF.subject).replace('data-f="t-subj"', 'data-tf="subject"')}
       </div></div><div class="rhead" aria-live="polite"><b id="tcount"></b></div><div class="grid grid-t" id="tresults"></div>`));
   }
 
@@ -1110,7 +1123,7 @@
   }
 
   const subjOn = () => SUBJECTS.filter(s => !s.hidden);   /* a subject the admin hid is not offered anywhere */
-  const SUBJ_OPTS = () => subjOn().map(s => [s.id, L(s)]);
+  const SUBJ_OPTS = () => subjOrder().map(s => [s.id, L(s)]);
   const PROG_OPTS = () => PROGRAMS.filter(p => !p.hidden).map(p => [p.id, L(p.s)]);
   /* the teacher application uses the same three values a course does (c.medium), so the two line up */
   const VERSION_OPTS = () => Object.keys(MEDIUMS).map(k => [k, lang === 'bn' ? MEDIUMS[k][0] : MEDIUMS[k][1]]);
