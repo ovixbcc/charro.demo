@@ -643,12 +643,17 @@ img.sc-art { object-fit: cover; }   /* a subject thumbnail uploaded by the admin
 .pcard { width: min(300px, 78vw); min-height: 270px; align-content: end; background: #17102B; padding: 1.1rem; isolation: isolate; }
 .pcard::after { display: none; }
 .pc-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
-.pc-shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, rgba(14, 11, 22, .94) 10%, rgba(14, 11, 22, .66) 52%, rgba(14, 11, 22, 0) 86%); }
+.pc-shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, rgba(40, 14, 92, .97) 0%, rgba(64, 24, 132, .9) 26%, rgba(96, 40, 190, .55) 52%, rgba(120, 60, 220, .18) 72%, rgba(120, 60, 220, 0) 88%); }
 .pc-code { position: absolute; top: .9rem; left: 1rem; background: rgba(255, 255, 255, .92); color: var(--pd); border-radius: 12px; padding: .15rem .7rem; font: 600 1.3rem/1.4 var(--f-d); }
 /* the words sit on photos of every colour: bigger, bolder, with a soft dark halo so the white always stands out */
 .pc-t { font-size: 1.4rem; font-weight: 800; line-height: 1.25; letter-spacing: .005em; text-shadow: 0 1px 2px rgba(0, 0, 0, .75), 0 2px 12px rgba(0, 0, 0, .6); -webkit-text-stroke: .25px rgba(0, 0, 0, .35); paint-order: stroke fill; }
 .pc-d { font-size: .88rem; font-weight: 500; opacity: 1; text-shadow: 0 1px 2px rgba(0, 0, 0, .7), 0 1px 8px rgba(0, 0, 0, .5); }
 .pc-n { text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
+/* layers, bottom to top: the picture, the purple shade, the words. (The picture used to sit above the name and the line under it, hiding them.) */
+.pcard .pc-thumb { z-index: -2; }
+.pc-t, .pc-d, .pc-n { position: relative; z-index: 1; }
+.pc-code { z-index: 1; }
+.pc-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pc-code { box-shadow: 0 2px 8px rgba(0, 0, 0, .28); font-weight: 700; }
 
 .cc-top { height: 158px; isolation: isolate; background: #17102B; }
