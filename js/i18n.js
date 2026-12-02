@@ -119,7 +119,7 @@ add('s3_c', 'ফ্রি কোর্স দেখুন', 'See free courses');
 add('s4_e', 'ক্যাডেট কলেজ অ্যাডমিশন', 'Cadet college admission');
 add('s4_t', 'সন্তানের জীবনের বড় একটি ধাপ', 'A big step in your child\u2019s life');
 add('s4_d', 'ক্যাডেট কলেজ অ্যাডমিশনের জন্য সেরা শিক্ষকের সাথে প্রস্তুতি নিন, শুরু করুন নতুন যাত্রা।', 'Prepare with the best teachers and start a new journey for cadet college admission.');
-add('s4_c', 'ক্যাডেট কলেজ অ্যাডমিশন কোর্স দেখুন', 'See cadet college admission courses');
+add('s4_c', 'ক্যাডেট ও প্রি-ক্যাডেট কোর্স', 'Cadet & Pre-cadet courses');
 add('tb1', 'টিচার হতে চান? আজই আবেদন করুন', 'Want to teach? Apply today');
 add('tb3', 'ক্লাস কীভাবে হয়, দেখে নিন', 'See how classes work');
 add('home_find_t', 'আপনার কোর্সটি খুঁজে নিন', 'Find your course');
