@@ -45,7 +45,7 @@
   /* ---- PDF: প্রিন্ট ডায়ালগে Save as PDF ---- */
   const CSS = 'body{font-family:"Plus Jakarta Sans","Anek Bangla",system-ui,sans-serif;font-weight:400;color:#1b1530;margin:24px}h1{font-size:20px;margin:0;font-weight:600}b,strong,th{font-weight:600}.br{color:#8C52FF;font-weight:600;font-size:13px;letter-spacing:.3px}.sub{color:#6b6482;font-size:12px;margin:2px 0 14px}table{border-collapse:collapse;width:100%;font-size:11px}th{background:#8C52FF;color:#fff;text-align:left;padding:6px 8px}td{border-bottom:1px solid #e5def5;padding:5px 8px;vertical-align:top}tr:nth-child(even) td{background:#faf8ff}.kv{display:grid;grid-template-columns:170px 1fr;gap:6px 14px;font-size:13px;margin:10px 0}.kv b{color:#6b6482;font-weight:600}.rc{max-width:620px;margin:0 auto;border:2px solid #8C52FF;border-radius:14px;padding:26px}.rc h1{font-size:22px}.rc-logo{display:block;width:180px;height:auto;margin:0 0 12px}.amt{font-size:26px;font-weight:600;color:#8C52FF;margin:12px 0}.ft{margin-top:20px;font-size:11px;color:#6b6482}.st{display:inline-block;padding:2px 10px;border-radius:99px;background:#efe8ff;color:#5a2fc2;font-weight:600;font-size:12px}@page{size:A4;margin:12mm}';
   /* the print window is a separate page, so it needs its own copy of the site fonts */
-  const FONTS = () => (document.querySelector('link[rel=stylesheet][href*="fonts.googleapis.com"]') || {}).href || '';
+  const FONTS = () => (document.querySelector('link[rel=stylesheet][href*="fonts.css"]') || {}).href || '';
   const fontsReady = d => {
     const l = d.getElementById('pf');
     if (!l || !d.fonts) return null;

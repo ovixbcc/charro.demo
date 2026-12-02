@@ -134,7 +134,7 @@ module.exports = async (req, res) => {
       /* the gateway's own words go to the server log, not to the buyer: they mean nothing to a student and can
          describe our setup. The buyer gets a plain message and the transaction id to quote to Support. */
       console.error('EPS init failed', txn, JSON.stringify(d).slice(0, 500));
-      res.status(502).json({ ok: false, code: 'GATEWAY', txn, error: 'The payment could not be started just now. Please try again in a few minutes, or contact support@chaatro.com with this id: ' + txn }); return;
+      res.status(502).json({ ok: false, code: 'GATEWAY', txn, error: 'The payment could not be started just now. Please try again in a few minutes, or contact hello@chaatro.com with this id: ' + txn }); return;
     }
     await SB.insertOrder({ order_id: String(b.orderId || '').slice(0, 40) || txn, txn, customer_name: name, customer_phone: phone, user_id: user ? user.id : null, kind: String(b.kind || '').slice(0, 12) || null, cid: pr.course ? pr.course.id : (pr.bundle ? pr.bundle.id : null), fmt: pr.course ? clean(b.fmt) : null, plan: pr.course ? clean(b.plan) : null, customer_email: String((user && user.email) || b.email || '').trim() || null, product: (String(b.product || '').slice(0, 90) + (pr.unverified ? ' [price not verified]' : '')).slice(0, 100), amount, sandbox: c.sandbox, status: 'PENDING' });
     /* remember what to settle when the payment succeeds (referrer bonus + wallet spend). Never block the redirect on this. */
