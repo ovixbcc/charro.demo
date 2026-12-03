@@ -580,6 +580,7 @@ add('hw2_a_3', '*৩ বা ৬ মাসের* প্ল্যান', '*3-mon
 add('hw2_b_s', 'যেকোনো কার্ড<br>বা মোবাইল ওয়ালেটে', 'Any card or<br>mobile wallet');
 add('hw2_b_1', '*ভিসা* ও *মাস্টারকার্ড*', '*Visa* and *Mastercard*');
 add('hw2_b_2', '*বিকাশ* ও *নগদ*', '*bKash* and *Nagad*');
+add('hw2_line', 'একবারে বা মাসিক, ৩ ও ৬ মাসের প্ল্যান — নিরাপদ পেমেন্ট গেটওয়ে', 'One-time or monthly, 3 and 6-month plans, secure payment gateway');
 add('hw2_b_3', '*নিরাপদ* পেমেন্ট গেটওয়ে', '*Secure* payment gateway');
 
 add('tp_blog', 'ব্লগ ও আর্টিকেল', 'Blog & articles');

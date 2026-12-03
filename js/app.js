@@ -627,12 +627,13 @@
     <rect x="30" y="52" width="40" height="7" rx="3.5" fill="#D8C6FB"/><rect x="30" y="64" width="24" height="7" rx="3.5" fill="#EBE1FF"/>
     <g transform="translate(96 44)"><rect x="-13" y="2" width="26" height="20" rx="4" fill="#8C52FF"/><path d="M-7 2V-3a7 7 0 0 1 14 0v5" fill="none" stroke="#8C52FF" stroke-width="3.4"/><circle cy="12" r="3" fill="#fff"/></g></svg>`;
   /* লোগোগুলো সাইটেরই EPS ব্যানার (img/pay-eps.png) থেকে কাটা — প্রস্থ আলাদা, তাই প্রতিটির মাপ আলাদা করে দেওয়া */
-  const PAYLOGOS = [['visa', 'Visa', 416], ['mastercard', 'Mastercard', 245], ['bkash', 'bKash', 175], ['nagad', 'Nagad', 146]];
-  const ARTLOGOS = `<div class="hw-logos">${PAYLOGOS.map(([f, n0, w]) => `<span><img src="img/pay/${f}.png" alt="${n0}" width="${w}" height="160" loading="lazy" decoding="async"></span>`).join('')}</div>`;
+  /* four equal logo tiles (the trimmed logos in img/pm-*), shared with the checkout page */
+  const PAYLOGOS = [['visa', 'Visa'], ['mastercard', 'Mastercard'], ['bkash', 'bKash'], ['nagad', 'Nagad']];
+  const ARTLOGOS = `<div class="hw-logos">${PAYLOGOS.map(([f, n0]) => `<span><picture><source srcset="img/pm-${f}.webp" type="image/webp"><img src="img/pm-${f}.png" alt="${n0}" height="24" loading="lazy" decoding="async"></picture></span>`).join('')}</div>`;
 
-  const hwCard = (big, sub, art, ticks, hi, cls) => `<div class="hw-c${hi ? ' hw-hi' : ''}">
+  const hwCard = (big, sub, art, ticks, hi, cls, line) => `<div class="hw-c${hi ? ' hw-hi' : ''}">
     <div class="hw-l"><span class="hw-n ${cls || ''}">${big}</span><b class="hw-s">${hl(sub)}</b><div class="hw-art">${art}</div></div>
-    <ul class="hw-ul">${ticks.map(hwTick).join('')}</ul></div>`;
+    <ul class="hw-ul">${ticks.map(hwTick).join('')}</ul>${line ? `<p class="hw-line">${esc(line)}</p>` : ''}</div>`;
 
   const HWSLIDES = [
     () => `<h2 class="hw-t">${esc(t('hw1_t'))}<span>${esc(t('hw1_t2'))}</span></h2>
@@ -642,7 +643,7 @@
     () => `<h2 class="hw-t">${esc(t('hw2_t'))}<span>${esc(t('hw2_t2'))}</span></h2>
       <div class="hw-g">${hwCard('৳', t('hw2_a_s'), ARTPAY, [t('hw2_a_1'), t('hw2_a_2'), t('hw2_a_3')], 0, 'hw-tk')}
         <span class="hw-or hw-plus">＋</span>
-        ${hwCard(ic('globe'), t('hw2_b_s'), ARTLOGOS, [t('hw2_b_1'), t('hw2_b_2'), t('hw2_b_3')], 1)}</div>`,
+        ${hwCard(ic('globe'), t('hw2_b_s'), ARTLOGOS, [t('hw2_b_1'), t('hw2_b_2'), t('hw2_b_3')], 1, '', t('hw2_line'))}</div>`,
   ];
   const hwStrip = () => `<section class="sec hw"><div class="wrap">
     <div class="hw-w" role="region" aria-roledescription="carousel" aria-label="${esc(t('hw_label'))}">
