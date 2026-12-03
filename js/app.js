@@ -807,9 +807,9 @@
     return `<p class="mute sm">${num(cnt[0])} ${bn ? 'মডিউল' : 'modules'} · ${num(cnt[1])} ${bn ? 'লেসন' : 'lessons'}</p><div class="acc">${cu.modules.map((m, i) => `<details ${i === 0 ? 'open' : ''}><summary><span class="an">${num(i + 1)}</span>${esc(m.title)}<small class="lsn-n">${num(m.lessons.length)} ${bn ? 'লেসন' : 'lessons'}</small></summary>${m.desc ? `<p>${esc(m.desc)}</p>` : ''}<ol class="lsn">${m.lessons.map(l => { const ty = TY[l.type] || TY.live; return `<li><span class="lsn-i">${ic(ty[0])}</span><div><b>${esc(l.title)}</b><em>${ty[1]}${l.when ? ' · ' + esc(l.when) : ''}${l.dur ? ' · ' + num(l.dur) + (bn ? ' মিনিট' : ' min') : ''}</em>${l.plan ? `<p>${esc(l.plan)}</p>` : ''}${l.file ? `<small class="mute">${ic('file')} ${esc(l.file)} ${bn ? '(এনরোলমেন্টের পর ডাউনলোড)' : '(download after enrollment)'}</small>` : ''}</div></li>`; }).join('') || `<li class="mute">${bn ? 'লেসন শিগগিরই যোগ হবে' : 'Lessons coming soon'}</li>`}</ol></details>`).join('')}</div>`;
   }
 
-  let CDT = { id: '', tab: 'content' };   /* the open tab of the course page (the course content by default) */
+  let CDT = { id: '', tab: 'sched' };   /* the open tab of the course page (the class schedule by default) */
   function viewCourse(id) {
-    if (CDT.id !== id) CDT = { id, tab: 'content' };
+    if (CDT.id !== id) CDT = { id, tab: 'sched' };
     const cdTab = CDT.tab;
     const c = byId(COURSES, id); if (!c || c.off || !progOn(c.program)) return view404();
     const tc = teacherOf(c), prog = progOf(c), sub = byId(SUBJECTS, c.subject);
@@ -838,7 +838,7 @@
       <div class="cd-main">
         ${myNotices.length ? `<section class="blk cd-notices"><h2>${lang === 'bn' ? 'কোর্স নোটিশ' : 'Course notices'}</h2><div class="notices">${myNotices.map(no => `<div class="notice-item"><div class="notice-h"><b>${esc(no.title)}</b><small>${fdate(no.date)}</small></div><p>${esc(no.body)}</p></div>`).join('')}</div></section>` : ''}
         <div class="cd-tw">
-        <nav class="cd-tabs" role="tablist" aria-label="${lang === 'bn' ? 'কোর্সের তথ্য' : 'Course information'}">${[['content', t('content')], ['details', lang === 'bn' ? 'কোর্স ডিটেইলস' : 'Course details'], ['sched', lang === 'bn' ? 'ক্লাস শিডিউল' : 'Class schedule'], ['reviews', t('reviews')], ['policy', t('policies')]].map(([k, l]) => `<button type="button" role="tab" class="cd-tab${cdTab === k ? ' on' : ''}" data-act="cdtab" data-tab="${k}" aria-selected="${cdTab === k}">${l}</button>`).join('')}</nav>
+        <nav class="cd-tabs" role="tablist" aria-label="${lang === 'bn' ? 'কোর্সের তথ্য' : 'Course information'}">${[['sched', lang === 'bn' ? 'ক্লাস শিডিউল' : 'Class schedule'], ['content', t('content')], ['details', lang === 'bn' ? 'কোর্স ডিটেইলস' : 'Course details'], ['reviews', t('reviews')], ['policy', t('policies')]].map(([k, l]) => `<button type="button" role="tab" class="cd-tab${cdTab === k ? ' on' : ''}" data-act="cdtab" data-tab="${k}" aria-selected="${cdTab === k}">${l}</button>`).join('')}</nav>
         <section class="blk" data-cdp="details"${cdTab === 'details' ? '' : ' hidden'}><h2>${t('about_course')}</h2>
           <div class="rich">${rich(L(c.short))}</div><p>${t(c.kind === 'crash' ? 'crash_about' : 'reg_about')}</p>
           <ul class="outs">${outcomes.map(o => `<li>${ic('check')}${t(o)}</li>`).join('')}</ul></section>
