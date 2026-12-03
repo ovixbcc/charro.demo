@@ -776,7 +776,6 @@
     if (!pending && (sec === 'new' || sec === 'edit')) setTimeout(restoreDraft, 0);   /* bring back any saved draft once the form is in the page */
     return `<div class="pt pt-t ${pending ? 'pt-pending' : ''} ${PX.S.collapsed ? 'pt-collapsed' : ''}"><aside class="pt-side ${PX.S.side ? 'open' : ''}" id="pt-side">
       <a class="pt-logo" href="#home"><img src="img/logo.png" alt="Chaatro.com" width="400" height="120"></a>
-      <div class="pt-role">${T('টিচার পোর্টাল', 'Teacher portal')}</div>
       <nav aria-label="teacher">${nav.map(x => `<a href="#t-${x.k}" ${x === cur ? 'aria-current="page"' : ''}>${CH.ic(x.i)}<span>${x.l}</span>${LIVE.includes(x.k) ? '' : `<small class="adm-soon">${T('শিগগির', 'Soon')}</small>`}</a>`).join('')}</nav>
       <div class="pt-foot"><a href="#home">${T('সাইটে ফিরুন', 'Back to site')}</a><a href="#home" data-act="logout">${T('লগআউট', 'Log out')}</a></div></aside>
       <div class="pt-main"><header class="pt-top"><button class="burger pt-burger" data-pa="side" aria-label="menu">${CH.ic('menu')}</button><h1>${title}</h1><div class="pt-tools"><button class="lang" data-act="lang">${CH.ic('globe')}<span>${bn() ? 'EN' : 'বাংলা'}</span></button>${window.CHUM ? CHUM.html(A.user.name, A.user.email, 32) : `<span class="pt-user"><span class="av" style="--s:32px;--c:#8C52FF">${esc(String(A.user.name || 'T').charAt(0).toUpperCase())}</span><b title="${esc(A.user.email || '')}">${esc(A.user.name || A.user.email || '')}</b></span>`}</div></header>

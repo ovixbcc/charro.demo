@@ -284,9 +284,11 @@
       const first = full.split(' ')[0] || (lang === 'bn' ? 'অ্যাকাউন্ট' : 'Account');
       const ltr = (full || 'U').charAt(0).toUpperCase();
       const pic = (window.CHAUTH && CHAUTH.photo && CHAUTH.photo()) || '';
+      const RL = { s: ['স্টুডেন্ট', 'Student'], t: ['টিচার', 'Teacher'], a: ['অ্যাডমিন', 'Admin'], i: ['প্রতিষ্ঠান', 'Institution'] }[(window.CHAUTH && CHAUTH.letter && CHAUTH.letter()) || ''];
+      const role = RL ? RL[lang === 'bn' ? 0 : 1] : '';
       const face = pic ? `<img class="av av-img" style="--s:${+size || 32}px" src="${esc(pic)}" alt="" referrerpolicy="no-referrer">` : `<span class="av" style="--s:${+size || 32}px;--c:#8C52FF">${esc(ltr)}</span>`;
       return `<div class="umw" data-n="${esc(full)}" data-e="${esc(email || '')}" data-s="${+size || 32}">
-        <button type="button" class="um-btn" data-act="umenu" aria-haspopup="true" aria-expanded="${userMenu}" title="${esc(email || '')}">${face}<b>${esc(first)}</b></button>
+        <button type="button" class="um-btn" data-act="umenu" aria-haspopup="true" aria-expanded="${userMenu}" title="${esc(email || '')}">${face}<span class="um-id"><b>${esc(first)}</b>${role ? `<small class="um-role">${esc(role)}</small>` : ''}</span></button>
         ${userMenu ? `<div class="um-pop" role="menu">
           <div class="um-head"><b>${esc(full)}</b>${email ? `<small>${esc(email)}</small>` : ''}</div>
           ${umLinks().map(([h, l, i]) => `<a href="${h}" role="menuitem">${ic(i)}<span>${l}</span></a>`).join('')}

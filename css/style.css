@@ -1139,3 +1139,17 @@ img.av-img { object-fit: cover; background: #ece7fb; }
   .cd-side > .checkout { order: 2; }
   .cd-main > .blk { order: 3; }
 }
+
+/* profile chip: round photo always; name with the role beneath it */
+.um-btn .av, .um-btn img.av-img { border-radius: 50%; width: var(--s); height: var(--s); aspect-ratio: 1 / 1; object-fit: cover; flex: none; }
+.um-id { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; min-width: 0; }
+.um-role { font-size: .7rem; color: var(--mu, #6b6b7b); font-weight: 500; }
+@media (min-width: 1021px) { .nav-end .um-role { display: none; } }
+@media (max-width: 1020px) {
+  .nav .nav-end .umw { display: block; width: 100%; border-top: 1px solid var(--line); margin-top: .4rem; padding-top: .6rem; }
+  .nav .nav-end .um-btn { width: 100%; border: 0; background: transparent; padding: .2rem; gap: .7rem; }
+  .nav .nav-end .um-btn b { display: block; font-size: 1rem; }
+  .nav .nav-end .um-role { display: block; font-size: .8rem; }
+  .nav .nav-end .um-pop { position: static; box-shadow: none; border: 0; margin-top: .3rem; }
+}
+@media (max-width: 560px) { .pt-top .um-role, .hd-tools .um-role { display: none; } }
