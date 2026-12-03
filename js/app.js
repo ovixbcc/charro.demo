@@ -878,17 +878,18 @@
 
   /* ---------- the "done" popup ----------
      One confirmation for every finished submit / upload / purchase, on the site and in the student and teacher
-     portals: a tick, what happened, and a way back home (the dashboard when signed in).
-     o: { title, home, homeLabel, extra (trusted html), keep: survive the page change that follows, only: no "stay" button } */
+     portals: a tick, what happened, and one OK button (it redraws the page, or goes where o.home says).
+     o: { title, home, homeLabel, extra (trusted html), keep: survive the page change that follows, only: unused } */
   window.CHOK = (msg, o) => {
     o = o || {};
     const bnL = lang === 'bn', signed = !!authUser();
-    const home = o.home || (signed ? homeHash() : '#home');
-    const homeLbl = o.homeLabel || (signed ? (bnL ? 'ড্যাশবোর্ডে ফিরুন' : 'Return to dashboard') : (bnL ? 'হোমে ফিরুন' : 'Return to home'));
+    /* One OK button. With a destination (o.home, e.g. "My courses" after a purchase) it goes there; otherwise it closes
+       the popup and redraws the page the person is on, so what they just changed shows straight away. */
+    const okLbl = o.homeLabel || (bnL ? 'ঠিক আছে' : 'OK');
     openModal(`<div class="okp" role="status"><span class="done-i">${ic('check')}</span>
       <h3>${esc(o.title || (bnL ? 'সফলভাবে সম্পন্ন হয়েছে' : 'Done successfully'))}</h3>
       <p>${esc(msg || '')}</p>${o.extra || ''}
-      <div class="btns"><a class="btn btn-p" href="${home}" data-act="close">${ic('home')}${homeLbl}</a>${o.only ? '' : `<button type="button" class="btn btn-o" data-act="close">${bnL ? 'এখানেই থাকুন' : 'Stay here'}</button>`}</div></div>`, 'm-ok');
+      <div class="btns">${o.home ? `<a class="btn btn-p" href="${o.home}" data-act="close">${okLbl}</a>` : `<button type="button" class="btn btn-p" data-act="okrefresh">${okLbl}</button>`}</div></div>`, 'm-ok');
     const m = $('#modal'); if (m && o.keep) m.dataset.keep = '1';
   };
   function enrollModal() {
@@ -1836,6 +1837,7 @@
     else if (act === 'enroll') { const r = buyBlock(byId(COURSES, CO.id)); if (r) { alert(r); return; } location.hash = '#checkout-' + CO.id; }
     else if (act === 'scroll-co') { const c = $('#checkout'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (act === 'scroll-form') { const c = $('#apply'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    else if (act === 'okrefresh') { closeModal(); if (window.PX && PX.refresh && /^#(s|t|a)(-|$)/.test(location.hash)) PX.refresh(); else render(true); }
     else if (act === 'close') closeModal();
     else if (act === 'rmfile') { UP[a.dataset.k].splice(+a.dataset.i, 1); $('#fl-' + a.dataset.k).innerHTML = fileList(a.dataset.k); }
     if (menuOpen && e.target.closest('#nav a')) { menuOpen = false; }
