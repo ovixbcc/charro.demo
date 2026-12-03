@@ -1041,9 +1041,8 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .hw-logos { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .7rem; max-width: 220px; }
 .hw-logos span { display: flex; align-items: center; justify-content: center; height: 48px; overflow: hidden;
   background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: .3rem .45rem; }
-.hw-logos img { height: 26px; width: auto; max-width: 100%; object-fit: contain; display: block; }
-/* bKash ও নগদের লোগো চৌকো, তাই একটু বড় না করলে ছোট দেখায় */
-.hw-logos span:nth-child(n+3) img { height: 32px; }
+.hw-logos img { max-height: 24px; height: auto; width: auto; max-width: 100%; object-fit: contain; display: block; }
+.hw-line { display: none; }
 
 .hw-dots { display: flex; justify-content: center; gap: .45rem; margin-top: 1.1rem; }
 .hw-dots button { width: 9px; height: 9px; padding: 0; border: 0; border-radius: 50%; background: var(--line); cursor: pointer; transition: width .2s, background .2s; }
@@ -1139,3 +1138,94 @@ img.av-img { object-fit: cover; background: #ece7fb; }
   .cd-side > .checkout { order: 2; }
   .cd-main > .blk { order: 3; }
 }
+
+/* profile chip: round photo always; name with the role beneath it */
+.um-btn .av, .um-btn img.av-img { border-radius: 50%; width: var(--s); height: var(--s); aspect-ratio: 1 / 1; object-fit: cover; flex: none; }
+.um-id { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; min-width: 0; }
+.um-role { font-size: .7rem; color: var(--mu, #6b6b7b); font-weight: 500; }
+@media (min-width: 1021px) { .nav-end .um-role { display: none; } }
+@media (max-width: 1020px) {
+  .nav .nav-end .umw { display: block; width: 100%; border-top: 1px solid var(--line); margin-top: .4rem; padding-top: .6rem; }
+  .nav .nav-end .um-btn { width: 100%; border: 0; background: transparent; padding: .2rem; gap: .7rem; }
+  .nav .nav-end .um-btn b { display: block; font-size: 1rem; }
+  .nav .nav-end .um-role { display: block; font-size: .8rem; }
+  .nav .nav-end .um-pop { position: static; box-shadow: none; border: 0; margin-top: .3rem; }
+}
+@media (max-width: 560px) { .pt-top .um-role, .hd-tools .um-role { display: none; } }
+
+/* payment-methods strip above Pay Now */
+.pay-logos { display: grid; gap: .5rem; padding: .7rem .8rem; border: 1.5px solid var(--line); border-radius: 14px; background: #fff; }
+.pay-logos .pl-t { font-size: .82rem; font-weight: 600; color: var(--mute); }
+.pay-logos .pl-o { font-size: .8rem; color: var(--mute); }
+.pl-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+.pl-tile { display: grid; place-items: center; height: 44px; padding: 0 .5rem; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
+.pl-tile img { display: block; max-width: 100%; max-height: 24px; width: auto; height: auto; object-fit: contain; }
+
+/* ---- phones: the two home cards become short landscape cards (class type | payment) ---- */
+@media (max-width: 860px) {
+  .hw-t { font-size: 1.15rem; margin-bottom: .8rem; }
+  .hw-art, .hw-or { display: none; }
+  .hw-ul li:nth-child(n+3) { display: none; }
+  .hw-c { grid-template-columns: 1fr; gap: .45rem; padding: .85rem .9rem; border-radius: 18px; }
+  .hw-n { font-size: 1.9rem; }
+  .hw-s { margin: .25rem 0 0; font-size: .85rem; }
+  .hw-ul { gap: .25rem; }
+  .hw-ul li { font-size: .74rem; line-height: 1.3; }
+  /* card 1: 1:1 and 1:7 side by side in ONE card */
+  .hw-i[data-hw="0"] .hw-g { grid-template-columns: 1fr 1fr; gap: 0; border: 1.5px solid var(--line); border-radius: 20px; overflow: hidden; position: relative;
+    background: radial-gradient(60% 80% at 0% 0%, rgba(181,140,255,.5), transparent 70%), radial-gradient(55% 75% at 100% 0%, rgba(127,214,255,.42), transparent 70%),
+      radial-gradient(60% 80% at 50% 100%, rgba(255,210,122,.45), transparent 70%), radial-gradient(55% 75% at 100% 100%, rgba(255,154,200,.45), transparent 70%), #F6F0FF; }
+  .hw-i[data-hw="0"] .hw-c { background: none; border: 0; border-radius: 0; }
+  .hw-i[data-hw="0"] .hw-c + .hw-or + .hw-c, .hw-i[data-hw="0"] .hw-g > .hw-c:last-child { border-left: 1px dashed #CBB9F5; }
+  /* card 2: payment only, colourful blurred lights behind */
+  .hw-i[data-hw="1"] .hw-g > .hw-c:first-child, .hw-i[data-hw="1"] .hw-plus { display: none; }
+  .hw-i[data-hw="1"] .hw-g { grid-template-columns: 1fr; }
+  .hw-i[data-hw="1"] .hw-c { border: 1.5px solid var(--line); gap: .55rem;
+    background: radial-gradient(55% 75% at 0% 0%, rgba(181,140,255,.55), transparent 70%), radial-gradient(50% 70% at 100% 0%, rgba(255,154,200,.5), transparent 70%),
+      radial-gradient(50% 70% at 40% 105%, rgba(255,210,122,.5), transparent 70%), radial-gradient(50% 70% at 100% 100%, rgba(127,214,255,.5), transparent 70%),
+      radial-gradient(14% 22% at 62% 14%, rgba(255,255,255,.6), transparent 100%), #F6F0FF; }
+  .hw-i[data-hw="1"] .hw-l { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .1rem .6rem; }
+  .hw-i[data-hw="1"] .hw-n { font-size: 1.2rem; width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: 9px; background: var(--p); color: #fff; }
+  .hw-i[data-hw="1"] .hw-n svg { width: 1.1rem; height: 1.1rem; }
+  .hw-i[data-hw="1"] .hw-s { margin: 0; font-size: .92rem; }
+  .hw-i[data-hw="1"] .hw-s br { display: none; }
+  .hw-i[data-hw="1"] .hw-art { display: block; grid-column: 1 / -1; margin: .5rem 0 0; }
+  .hw-i[data-hw="1"] .hw-logos { max-width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 0; }
+  .hw-i[data-hw="1"] .hw-logos span { height: 40px; }
+  .hw-i[data-hw="1"] .hw-ul { display: none; }
+  .hw-i[data-hw="1"] .hw-line { display: block; margin: 0; font-size: .74rem; line-height: 1.35; color: var(--ink2); }
+}
+
+/* the course page Enrol card: soft colourful blurred lights behind, kept pale so every word stays clear */
+.cd-side > .checkout { position: relative; border-color: #E4DAF7;
+  background:
+    radial-gradient(46% 38% at 0% 0%, rgba(181, 140, 255, .30), transparent 72%),
+    radial-gradient(44% 36% at 100% 4%, rgba(255, 154, 200, .26), transparent 72%),
+    radial-gradient(48% 36% at 6% 100%, rgba(127, 214, 255, .28), transparent 72%),
+    radial-gradient(46% 34% at 100% 98%, rgba(255, 210, 122, .30), transparent 72%),
+    radial-gradient(18% 14% at 70% 42%, rgba(255, 255, 255, .55), transparent 100%),
+    #FBF8FF; }
+.cd-side > .checkout .opt { background: rgba(255, 255, 255, .88); }
+
+/* checkout: three separate sections in one column — 1 order summary, 2 your details, 3 payment summary */
+.ck-wrap { display: flex; flex-direction: column; gap: 1.2rem; max-width: 760px; margin: 0 auto; grid-template-columns: none; }
+.ck-form { display: contents; }
+.ck-wrap > .checkout { order: 1; position: static; width: 100%; max-height: none; overflow: visible; font-size: .92rem; }
+.ck-wrap > .ck-d { order: 2; }
+.ck-wrap > .ck-r { order: 3; }
+.ck-wrap > .bt-form:not(.ck-form), .ck-wrap > .alert { order: 2; }
+.ck-wrap > .checkout .co-note { display: none; }
+.ck-wrap > .checkout .ck-thumb { height: 120px; }
+.ck-d, .ck-r, .ck-wrap > .checkout { border: 1.5px solid var(--line); border-radius: 22px; padding: 1.3rem; box-shadow: var(--sh); }
+.ck-wrap > .checkout { background: linear-gradient(135deg, #FFF3E6 0%, #FFF 45%, #E9F7F1 100%), radial-gradient(circle at 15% 20%, rgba(255,190,120,.35), transparent 40%), radial-gradient(circle at 85% 80%, rgba(120,200,170,.3), transparent 45%); border-color: #F3DFC8; }
+.ck-d { background: #F3EEFF; border-color: #E4DAF7; }
+.ck-r { background: #EEF6FF; border-color: #D3E4F7; }
+.ck-r .fs-t, .ck-d .fs-t { margin: 0; }
+.ck-terms { display: flex; gap: .6rem; align-items: flex-start; font-size: .92rem; line-height: 1.45; cursor: pointer; }
+.ck-terms input { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: #6C3FD9; }
+.ck-terms a { color: #6C3FD9; text-decoration: underline; font-weight: 600; }
+.m-box.tm-box { max-width: 560px; width: calc(100% - 2rem); display: grid; gap: .8rem; }
+.tm-h { margin: 0 2rem 0 0; }
+.tm-body { max-height: 52vh; overflow-y: auto; padding-right: .5rem; border-block: 1px solid var(--line); padding-block: .8rem; }
+.tm-hint { margin: 0; font-size: .82rem; color: var(--mute, #777); text-align: center; }
+.tm-box .btn:disabled { opacity: .45; cursor: not-allowed; }

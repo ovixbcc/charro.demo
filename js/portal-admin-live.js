@@ -23,7 +23,7 @@
   const can = k => CAN[k].includes(A.level);
   const LIVE = Object.keys(CAN);
 
-  const S = { students: { q: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '', open: {} }, teachers: { q: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '', open: {} },
+  const S = { students: { q: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '', open: {} }, teachers: { status: 'all', q: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '', open: {} },
     payments: { status: 'all', q: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '' }, summary: { data: null, loading: false, err: '' },
     crev: { status: 'pending', data: null, loading: false, err: '', needsSql: false } };
   const reset = k => { S[k].data = null; S[k].err = ''; };
@@ -40,7 +40,7 @@
     const s = S[k]; if (s.loading) return; s.loading = true; s.err = '';
     const paged = '?page=' + s.page + '&size=' + s.size;
     const find = (s.q ? '&q=' + encodeURIComponent(s.q) : '') + (s.from ? '&from=' + s.from : '') + (s.to ? '&to=' + s.to : '');
-    const url = k === 'students' ? 'students' + paged + find : k === 'payments' ? 'orders' + paged + '&status=' + s.status + find : k === 'summary' ? 'orders?view=summary' : 'teachers' + paged + find;
+    const url = k === 'students' ? 'students' + paged + find : k === 'payments' ? 'orders' + paged + '&status=' + s.status + find : k === 'summary' ? 'orders?view=summary' : 'teachers' + paged + find + (s.status && s.status !== 'all' ? '&status=' + s.status : '');
     const r = await api('/api/admin/' + url);
     s.loading = false;
     if (r.status === 200 && r.j && r.j.ok) s.data = r.j; else { s.data = null; s.err = errOf(r.status); }
@@ -81,21 +81,21 @@
     }).join('');
     return bars + `<div class="card"><div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('নাম', 'Name')}</th><th>${T('ফোন', 'Phone')}</th><th>${T('ইমেইল', 'Email')}</th><th>${T('যোগ দিয়েছেন', 'Joined')}</th><th>${T('অর্ডার', 'Orders')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${pager('students', d)}</div>`;
   };
-  /* student profile: full details + purchase/payment/enrolment history + editable admin notes with an update remark */
+  /* student profile: full details + purchase/payment/enrollment history + editable admin notes with an update remark */
   const stuProfile = id => {
     const d = S.students.data; if (!d) return;
     const u = d.students.find(x => x.id === id); if (!u) return;
     const fx = (PX.DB.stuNotes || {})[u.id] || {}, paid = u.orders.filter(o => o.status === 'SUCCESS');
     const editable = !!(PX.adminSync && PX.adminSync.may('student_notes'));
     const kvs = `<dl class="prof-kv">${u.sid ? kv(T('স্টুডেন্ট আইডি', 'Student ID'), '#' + num(u.sid)) : ''}${kv(T('নাম', 'Name'), esc(u.name || '—'))}${kv(T('ফোন', 'Phone'), esc(fx.phone || u.phone || '—'))}${kv(T('ইমেইল', 'Email'), esc(u.email || '—'))}${kv(T('যোগ দিয়েছেন', 'Joined'), dd(u.joined))}${kv(T('স্ট্যাটাস', 'Status'), fx.blocked ? chip(T('ব্লকড', 'Blocked'), 'bad') : chip(T('সক্রিয়', 'Active'), 'ok'))}</dl>`;
-    const enrol = paid.length ? `<ul class="prof-enr">${paid.map(o => `<li><b>${esc(o.product || o.cid || '—')}</b> <small>${[o.fmt, o.plan, dt(o.at)].filter(Boolean).map(esc).join(' · ')}</small></li>`).join('')}</ul>` : `<p class="mute">${T('কোনো এনরোলমেন্ট নেই।', 'No enrolments.')}</p>`;
+    const enroll = paid.length ? `<ul class="prof-enr">${paid.map(o => `<li><b>${esc(o.product || o.cid || '—')}</b> <small>${[o.fmt, o.plan, dt(o.at)].filter(Boolean).map(esc).join(' · ')}</small></li>`).join('')}</ul>` : `<p class="mute">${T('কোনো এনরোলমেন্ট নেই।', 'No enrollments.')}</p>`;
     const remarks = (fx.remarks || []).length ? `<ul class="prof-rem">${fx.remarks.map(r => `<li><small>${esc(r.at)}</small> ${esc(r.text)}</li>`).join('')}</ul>` : `<p class="mute">${T('কোনো রিমার্ক নেই।', 'No remarks yet.')}</p>`;
     const form = editable
       ? `<form data-pf="rsn" data-id="${esc(u.id)}" data-name="${esc(u.name || u.email || '')}" class="fgrid"><div class="fld half"><label for="rsn-ph">${T('ফোন (অ্যাডমিন)', 'Phone (admin)')}</label><input id="rsn-ph" name="phone" type="text" value="${esc(fx.phone || u.phone || '')}"></div><div class="fld half"><label class="ck"><input type="checkbox" name="blocked" value="1" ${fx.blocked ? 'checked' : ''}> ${T('এই স্টুডেন্ট ব্লক করুন', 'Block this student')}</label></div><div class="fld"><label for="rsn-note">${T('অ্যাডমিন নোট', 'Admin note')}</label><textarea id="rsn-note" name="note" rows="3">${esc(fx.note || '')}</textarea></div><div class="fld"><label for="rsn-rm">${T('আপডেট রিমার্ক (ঐচ্ছিক)', 'Update remark (optional)')}</label><input id="rsn-rm" name="remark" type="text" placeholder="${T('কী বদলালেন সংক্ষেপে', 'What changed, briefly')}"></div><div class="fld"><small class="err" role="alert"></small><button class="btn btn-p btn-sm">${T('সংরক্ষণ', 'Save')}</button></div></form>`
       : `<p class="mute">${T('আপনার লেভেলে এডিট করার অনুমতি নেই।', 'Your level cannot edit this.')}</p>${fx.note ? `<p>${esc(fx.note)}</p>` : ''}`;
     PX.modal(u.name || u.email || T('স্টুডেন্ট', 'Student'),
       kvs + `<h4 class="sub">${T('পারচেজ ও পেমেন্ট হিস্ট্রি', 'Purchase & payment history')}</h4>${ordersTbl(u.orders)}` +
-      `<h4 class="sub">${T('এনরোলমেন্ট হিস্ট্রি', 'Enrolment history')}</h4>${enrol}` +
+      `<h4 class="sub">${T('এনরোলমেন্ট হিস্ট্রি', 'Enrollment history')}</h4>${enroll}` +
       `<h4 class="sub">${T('অ্যাডমিন নোট ও আপডেট', 'Admin notes & update')}</h4>${form}` +
       `<h4 class="sub">${T('রিমার্ক লগ', 'Remark log')}</h4>${remarks}`);
   };
@@ -161,7 +161,8 @@
   const applicationsView = () => {
     const r = need('teachers'); if (r.html) return r.html; const d = r.d;
     const apps = d.applications.rows.length ? d.applications.rows.map(appCard).join('') + pager('teachers', { page: d.page, size: d.size, total: d.applications.total }) : msg(T('এখনও কোনো টিচার আবেদন আসেনি', 'No teacher applications yet'), T('"টিচার হন" ফর্মে কেউ আবেদন করলে এখানে দেখা যাবে।', 'Applications submitted through the "Become a teacher" form will appear here.'));
-    return `<div class="adm-bar"><span class="adm-count">${T('মোট আবেদন', 'Total applications')}: <b>${num(d.applications.total)}</b></span></div>${apps}`;
+    const tabs = `<div class="ptabs" role="tablist">${[['all', T('সব', 'All')], ['new', T('নতুন আবেদন', 'New')], ['pending', T('পেন্ডিং', 'Pending')], ['approved', T('অনুমোদিত', 'Approved')], ['rejected', T('বাতিল', 'Rejected')]].map(x => `<button type="button" role="tab" aria-selected="${S.teachers.status === x[0]}" data-ad="filter" data-k="teachers" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
+    return tabs + `<div class="adm-bar"><span class="adm-count">${T('মোট আবেদন', 'Total applications')}: <b>${num(d.applications.total)}</b></span></div>${apps}`;
   };
 
   const payTbl = os => `<div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('তারিখ', 'Date')}</th><th>${T('ক্রেতা', 'Buyer')}</th><th>${T('কোর্স / পণ্য', 'Course / item')}</th><th>${T('পরিমাণ', 'Amount')}</th><th>${T('অবস্থা', 'Status')}</th><th>${T('ধরন', 'Mode')}</th></tr></thead><tbody>${os.map(o => `<tr><td>${dt(o.at)}</td><td><b>${esc(o.name || '—')}</b><small class="adm-sm">${esc([o.phone, o.email].filter(Boolean).join(' · '))}</small></td><td>${esc(o.product || '—')}<small class="adm-sm">${esc(o.txn || o.orderId || '')}</small></td><td>${money(o.amount)}</td><td>${stChip(o.status)}</td><td>${modeChip(o.sandbox)}</td></tr>`).join('')}</tbody></table></div>`;
@@ -275,7 +276,6 @@
     const soon = x => (LIVE.includes(x.k) || (PX.adminSync && PX.adminSync.handles(x.k)) ? '' : `<small class="adm-soon">${T('শিগগির', 'Soon')}</small>`);
     return `<div class="pt pt-a ${PX.S.collapsed ? 'pt-collapsed' : ''}"><aside class="pt-side ${PX.S.side ? 'open' : ''}" id="pt-side">
       <a class="pt-logo" href="#home"><img src="img/logo.png" alt="Chaatro.com" width="400" height="120"></a>
-      <div class="pt-role">${T('অ্যাডমিন প্যানেল', 'Admin panel')}${lv ? ' · ' + esc(lv) : ''}</div>
       <nav aria-label="admin">${nav.map(x => {
         const link = y => `<a href="#a-${y.k}" ${y === cur ? 'aria-current="page"' : ''}>${CH.ic(y.i)}<span>${y.l}</span>${soon(y)}</a>`;
         if (!x.group) return link(x);
@@ -357,5 +357,5 @@
   });
   window.addEventListener('hashchange', () => { if (document.getElementById('pmodal')) PX.closeModal(); });
   /* sign-out or user change: drop everything that was loaded */
-  window.addEventListener('chauth', () => { if (!A.user || A.role !== 'admin') { Object.keys(S).forEach(k => { reset(k); S[k].open = {}; S[k].page = 1; }); S.students.q = ''; S.payments.status = 'all'; last = ''; } });
+  window.addEventListener('chauth', () => { if (!A.user || A.role !== 'admin') { Object.keys(S).forEach(k => { reset(k); S[k].open = {}; S[k].page = 1; }); S.students.q = ''; S.payments.status = 'all'; S.teachers.status = 'all'; last = ''; } });
 })();

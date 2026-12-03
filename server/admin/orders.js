@@ -40,7 +40,7 @@ module.exports = async (req, res) => {
   const who = await requireRole(req, res, ['admin'], isSum ? ['super', 'accounts', 'academic', 'dev'] : MONEY); if (!who) return;
   if (isSum) return summary(who.level, res);
   /* "Re-check pending payments": ask the gateway about every payment still waiting, and settle the ones that went
-     through. This is how a student who paid but never returned to the site gets their enrolment. */
+     through. This is how a student who paid but never returned to the site gets their enrollment. */
   if (req.method === 'POST') {
     const r = await ORD.reconcilePending(null, 50);
     return res.status(200).json({ ok: true, checked: r.checked, paid: r.paid, failed: r.failed, mismatched: r.mismatched });

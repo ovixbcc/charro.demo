@@ -321,7 +321,7 @@ const myStats = async (tid, courses) => {
   const live = String(process.env.VERCEL_ENV || '').trim() === 'production';
   if (!Array.isArray(courses)) courses = await myCourses(tid);
   const ids = courses.map(c => c.id).filter(x => ID.test(x || ''));
-  const out = { courses: courses.length, liveCourses: courses.filter(c => c.data && c.data.state !== 'off').length, students: 0, enrolments: 0, sales: 0, salesMonth: 0, orders: 0, sharePct: null, earned: null, paid: 0, due: null, requested: 0, perCourse: [] };
+  const out = { courses: courses.length, liveCourses: courses.filter(c => c.data && c.data.state !== 'off').length, students: 0, enrollments: 0, sales: 0, salesMonth: 0, orders: 0, sharePct: null, earned: null, paid: 0, due: null, requested: 0, perCourse: [] };
   const [payouts, preqs, st, tf] = await Promise.all([myPayouts(tid), myPayoutReqs(tid),
     SB.rest('admin_records?collection=eq.settings&id=eq.general&deleted_at=is.null&select=data&limit=1'),
     SB.rest('admin_records?collection=eq.teacher_flags&id=eq.' + encodeURIComponent(tid) + '&deleted_at=is.null&select=data&limit=1')]);
@@ -350,7 +350,7 @@ const myStats = async (tid, courses) => {
     });
     out.students = stu.size;
     out.perCourse = courses.map(c => { const pc = per[c.id]; return { cid: c.id, title: c.data.title || '', state: c.data.state || 'live', students: pc ? pc.students.size : 0, sales: pc ? Math.round(pc.sales) : 0 }; });
-    out.enrolments = out.perCourse.reduce((a, x) => a + x.students, 0);
+    out.enrollments = out.perCourse.reduce((a, x) => a + x.students, 0);
 
     /* Every payment, so the teacher can see who paid for what, on which basis, and how much. First names
        only — a teacher has no business with a student's full name, e-mail or phone number. */

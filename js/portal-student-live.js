@@ -91,7 +91,7 @@
     if (SC.loading || (!SC.loaded && !SC.err)) return UI.card(T('ক্লাস শিডিউল', 'Class schedule'), `<p class="soft">${T('লোড হচ্ছে…', 'Loading…')}</p>`);
     if (SC.err) return UI.card(T('ক্লাস শিডিউল', 'Class schedule'), `<div class="alert bad"><div><p>${SC.err === 'login' ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('লোড করা যায়নি।', 'Could not load.')} <button class="btn btn-o btn-sm" type="button" data-sl="schretry">${T('আবার চেষ্টা', 'Retry')}</button></p></div></div>`);
     const rows = SC.rows || [];
-    if (!rows.length) return UI.card(T('ক্লাস শিডিউল', 'Class schedule'), UI.empty(T('আপনার কোনো ক্লাস নেই। কোর্সে এনরোল করলে ক্লাসগুলো এখানে দেখাবে।', 'No classes yet. Once you enrol in a course, your classes appear here.')));
+    if (!rows.length) return UI.card(T('ক্লাস শিডিউল', 'Class schedule'), UI.empty(T('আপনার কোনো ক্লাস নেই। কোর্সে এনরোল করলে ক্লাসগুলো এখানে দেখাবে।', 'No classes yet. Once you enroll in a course, your classes appear here.')));
     const today = new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10);
     const row = s => {
       const when = fd(s.date) + (s.start_time ? ' · ' + (PX.t24to12(s.start_time) || s.start_time) : '');

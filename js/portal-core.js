@@ -22,7 +22,7 @@
     joined: '2026-10-' + String(3 + i * 2).padStart(2, '0'), courses: [], notes: [], blocked: false, ref: i % 3 === 0 ? 'TASNIM-7A2K' : '',
     guardian: { name: 'Guardian ' + nm.split(' ')[1], phone: '018' + String(10000000 + H(nm + 'g') % 89999999) },
   }));
-  /* the catalog starts EMPTY (no sample courses); sample enrolments are only generated when courses exist */
+  /* the catalog starts EMPTY (no sample courses); sample enrollments are only generated when courses exist */
   if (COURSES.length) crm.slice(1).forEach((u, i) => { [COURSES[(i * 3 + 1) % COURSES.length].id, COURSES[(i * 5 + 3) % COURSES.length].id].forEach(c => { if (!u.courses.includes(c)) u.courses.push(c); }); });
   if (COURSES.length) COURSES.forEach((c, k) => { let cnt = crm.filter(u => u.courses.includes(c.id)).length; for (let j = 1; cnt < 3 && j < crm.length; j++) { const u = crm[(k + j) % crm.length]; if (!u.courses.includes(c.id)) { u.courses.push(c.id); cnt++; } } });
 
@@ -253,7 +253,6 @@
     const lvSel = role === 'a' ? `<label class="lvsel"><span>${T('অ্যাক্সেস লেভেল (ডেমো)', 'Access level (demo)')}</span><select data-pc="level">${Object.keys(DB.levels).map(k => `<option value="${k}" ${PX.S.level === k ? 'selected' : ''}>${DB.levels[k].label}</option>`).join('')}</select></label>` : '';
     return `<div class="pt pt-${role} ${PX.S.collapsed ? 'pt-collapsed' : ''}"><aside class="pt-side ${PX.S.side ? 'open' : ''}" id="pt-side">
       <a class="pt-logo" href="#home"><img src="img/logo.png" alt="Chaatro.com" width="400" height="120"></a>
-      <div class="pt-role">${T(ROLE[role].bn, ROLE[role].en)}</div>
       <nav aria-label="portal">${navHtml}</nav>
       <div class="pt-foot">${window.CHAUTH && CHAUTH.canSwitch && CHAUTH.canSwitch() ? `<a href="#" data-act="switchacct">${CHAUTH.letter() === 't' ? T('স্টুডেন্ট পোর্টালে যান', 'Switch to student portal') : T('টিচার পোর্টালে যান', 'Switch to teacher portal')}</a>` : (window.CHAUTH && CHAUTH.user ? '' : `<a href="#portal">${T('পোর্টাল বদলান', 'Switch portal')}</a>`)}<a href="#home">${T('সাইটে ফিরুন', 'Back to site')}</a>${window.CHAUTH && CHAUTH.user ? `<a href="#home" data-act="logout">${T('লগআউট', 'Log out')}</a>` : ''}</div></aside>
       <div class="pt-main"><header class="pt-top"><button class="burger pt-burger" data-pa="side" aria-label="menu">${ic('menu')}</button><h1>${esc(PX.S.title)}</h1><div class="pt-tools"><label class="tsrch">${ic('search')}<input type="search" data-rs placeholder="${T('খুঁজুন…', 'Search…')}" autocomplete="off" aria-label="${T('এই পেজের টেবিলে খুঁজুন', 'Search this page')}"></label>${lvSel}<button class="lang" data-act="lang">${ic('globe')}<span>${CH.lang() === 'bn' ? 'EN' : 'বাংলা'}</span></button>${window.CHAUTH && CHAUTH.user && window.CHUM ? CHUM.html(CHAUTH.user.name || user.n, CHAUTH.user.email, 32) : `<span class="pt-user">${user.av || `<span class="av" style="--s:32px;--c:#8C52FF">${esc(user.n.slice(0, 1))}</span>`}<b>${esc(user.n)}</b></span>`}</div></header>

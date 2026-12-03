@@ -43,7 +43,7 @@ module.exports = async (req, res) => {
     }
   } catch (e) { /* ignore */ }
   let pr; try { pr = await P.price(b, user.id); } catch (e) { res.status(e.status || 400).json({ ok: false, code: e.code, error: e.message }); return; }
-  /* the same course cannot be bought twice: one paid enrolment per course per account (monthly instalments use kind 'sub') */
+  /* the same course cannot be bought twice: one paid enrollment per course per account (monthly instalments use kind 'sub') */
   if (String(b.kind || '') === 'course' && pr.course && pr.course.id) {
     const live0 = String(process.env.VERCEL_ENV || '') === 'production';
     const had = await SB.rest('orders?user_id=eq.' + encodeURIComponent(user.id) + '&status=eq.SUCCESS&cid=eq.' + encodeURIComponent(pr.course.id) + (live0 ? '&sandbox=eq.false' : '') + '&select=txn&limit=1');
@@ -64,7 +64,7 @@ module.exports = async (req, res) => {
       if (d.payable === false) { res.status(409).json({ ok: false, code: 'PAID_IN_FULL', error: 'Every instalment of this course is already paid.' }); return; }
     } catch (e) { /* if this cannot be checked, let the payment through rather than refusing a paying student */ }
   }
-  /* a student cannot enrol in two courses whose classes fall at the same time (shared weekday + overlapping time).
+  /* a student cannot enroll in two courses whose classes fall at the same time (shared weekday + overlapping time).
      Fail-open: any lookup problem never blocks a purchase. */
   if (pr.course && pr.course.id) {
     try {
@@ -109,7 +109,7 @@ module.exports = async (req, res) => {
   if (!(amount >= 0) || amount > 500000) { res.status(400).json({ ok: false, error: 'Invalid amount' }); return; }
   const name = String(b.name || (user && user.name) || '').trim().slice(0, 80); if (!name) { res.status(400).json({ ok: false, error: 'Name is required' }); return; }
   /* Nothing left to pay — a 100% coupon, or a referral discount as large as the price. There is no payment to make,
-     so the gateway is skipped and the enrolment is recorded straight away. Every figure here was worked out on the
+     so the gateway is skipped and the enrollment is recorded straight away. Every figure here was worked out on the
      server (api/_price.js plus the checks above), so a zero can only come from a real, approved discount. */
   if (amount <= 0) {
     const ftxn = 'FREE' + Date.now() + Math.floor(100 + Math.random() * 900);
@@ -117,13 +117,13 @@ module.exports = async (req, res) => {
       user_id: user.id, kind: String(b.kind || '').slice(0, 12) || null, cid: pr.course ? pr.course.id : (pr.bundle ? pr.bundle.id : null),
       fmt: pr.course ? clean(b.fmt) : null, plan: pr.course ? clean(b.plan) : null, product: String(b.product || 'Chaatro course').slice(0, 100),
       amount: 0, currency: 'BDT', gateway: 'free', sandbox: !!c.sandbox, status: 'SUCCESS' });
-    if (saved !== true) { res.status(503).json({ ok: false, code: 'SAVE_FAILED', error: 'Could not record the enrolment. Please try again.' }); return; }
+    if (saved !== true) { res.status(503).json({ ok: false, code: 'SAVE_FAILED', error: 'Could not record the enrollment. Please try again.' }); return; }
     /* the referrer's bonus and the coupon's use count are recorded the same way a paid order records them */
     if ((bonus > 0 && refInfo) || pr.coupon) {
       try {
         await REF.recordPending(ftxn, { coupon: pr.coupon || '', buyer: user.id, ref: refInfo ? refInfo.ref : '', ownerUid: refInfo ? refInfo.ownerUid : '', ownerRole: refInfo ? refInfo.ownerRole : '', bonus: refInfo ? bonus : 0, wallet: 0, order: String(b.orderId || '').slice(0, 40) || ftxn });
         await REF.settle(ftxn);
-      } catch (e) { console.error('free enrolment settle failed', ftxn, String(e.message || e)); }
+      } catch (e) { console.error('free enrollment settle failed', ftxn, String(e.message || e)); }
     }
     res.status(200).json({ ok: true, txn: ftxn, free: true });
     return;

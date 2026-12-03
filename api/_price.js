@@ -14,7 +14,7 @@ const bad = (error, code) => Object.assign(new Error(error), { status: 400, code
 const forbid = (error, code) => Object.assign(new Error(error), { status: 403, code });
 /* A teacher may never buy (or be enrolled free in) their own course: the sale would be counted as their own
    earning and would inflate the "enrolled" number on their course. uid = the signed-in buyer, when known. */
-const ownCourse = 'You cannot enrol in your own course.';
+const ownCourse = 'You cannot enroll in your own course.';
 
 /* b = অনুরোধের body, uid = signed-in buyer (optional). ফেরত: { amount, product } অথবা error ছোঁড়ে */
 const price = async (b, uid) => {

@@ -1,7 +1,7 @@
 /* Making a half-finished payment finish by itself.
    EPS redirects the browser back to /api/eps/return, which asks EPS for the real status and saves it. But if the
    student closes the tab, loses the network or the phone dies right after paying, that return never happens and the
-   order stays PENDING: money taken, no enrolment. So we ask EPS again later:
+   order stays PENDING: money taken, no enrollment. So we ask EPS again later:
      - whenever the student opens their portal (their own pending orders only), and
      - when an admin presses "Re-check pending payments".
    Nothing here trusts the browser: the status always comes from EPS, and the referral/wallet settlement is the same

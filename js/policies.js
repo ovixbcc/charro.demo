@@ -80,7 +80,7 @@
       points: [
         P('জয়েন লিংক ক্লাসের সময়ে এবং শুধু এনরোল করা স্টুডেন্টদের কাছে আসে।', 'The join link appears at class time and only to enrolled students.'),
         P('ঘোষিত ছুটির দিনে কোনো ক্লাস রাখা হয় না; ছুটি ক্যালেন্ডারে দেখানো হয়।', 'No class is scheduled on a declared holiday; holidays are shown on the calendar.'),
-        P('একজন টিচার একই সময়ে দুটি ক্লাস রাখতে পারেন না, এবং একজন স্টুডেন্ট সময়ে সংঘর্ষ হয় এমন দুটি কোর্সে এনরোল হতে পারেন না।', 'A teacher cannot hold two classes at the same time, and a student cannot enrol in two courses whose classes clash.'),
+        P('একজন টিচার একই সময়ে দুটি ক্লাস রাখতে পারেন না, এবং একজন স্টুডেন্ট সময়ে সংঘর্ষ হয় এমন দুটি কোর্সে এনরোল হতে পারেন না।', 'A teacher cannot hold two classes at the same time, and a student cannot enroll in two courses whose classes clash.'),
         P('ক্লাস রিশিডিউল/বাতিল হলে স্টুডেন্টদের পরিবর্তন দেখানো হয়; টিচারের যুক্তিসঙ্গত আগাম নোটিশ ও সম্ভব হলে মেকআপ ক্লাসের ব্যবস্থা করা উচিত।', 'If a class is rescheduled/cancelled, students are shown the change; teachers should give reasonable notice and arrange a make-up where possible.'),
         P('প্রতিটি ক্লাসের পর একটি সংক্ষিপ্ত রিভিউ দিতে হবে, তারপর পরের ক্লাস খোলে।', 'After each class a short review is required before the next class unlocks.'),
         P('ছুটি, জরুরি অবস্থা বা কারিগরি কারণে Chaatro সময়সূচি সমন্বয় করতে পারে এবং সংশ্লিষ্টদের জানাবে।', 'Chaatro may adjust schedules for holidays, emergencies, or technical reasons, and will notify affected users.'),

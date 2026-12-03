@@ -70,7 +70,7 @@ add('bd_incl', 'এই বান্ডেলের কোর্সগুলো',
 add('bd_summary', 'বান্ডেলের হিসাব', 'Bundle summary');
 add('bd_sep', 'আলাদা কিনলে', 'If bought separately');
 add('bd_disc', 'বান্ডেল ছাড়', 'Bundle discount');
-add('bd_enrol', 'বান্ডেলে এনরোল করুন', 'Enrol in bundle');
+add('bd_enrol', 'বান্ডেলে এনরোল করুন', 'Enroll in bundle');
 add('bd_note', 'সব কোর্স একসাথে চালু হবে। প্রতিটি কোর্সের ক্লাস আলাদা সময়ে।', 'All courses are activated together. Each has its own class schedule.');
 add('bd_coupon_note', 'বান্ডেলের সাথে কুপন প্রযোজ্য নয়।', 'Coupons do not apply to bundles.');
 
@@ -83,7 +83,7 @@ add('pref_time', 'পছন্দের ক্লাসের সময়', 'Pr
 add('pref_ph', 'যেমন: শনি, সোম, বুধ রাত ৯টা', 'e.g. Sat, Mon, Wed 9 PM');
 add('pref_hint', 'টিচারের সাথে মিলিয়ে আপনার সময় চূড়ান্ত করা হবে।', 'Your slots are confirmed with the teacher.');
 add('pref_none', 'পরে ঠিক হবে', 'To be decided');
-add('grp_note', 'ব্যাচে সর্বোচ্চ ৭ জন। সিট ভরে গেলে ভর্তি বন্ধ হবে।', 'Max 7 per batch. Enrolment closes when seats are full.');
+add('grp_note', 'ব্যাচে সর্বোচ্চ ৭ জন। সিট ভরে গেলে ভর্তি বন্ধ হবে।', 'Max 7 per batch. Enrollment closes when seats are full.');
 add('enroll_one', 'ওয়ান টু ওয়ান বুক করুন', 'Book 1-to-1 classes');
 add('enroll_grp', 'ব্যাচে সিট নিন', 'Join the batch');
 add('batch_l', 'ব্যাচ', 'Batch');
@@ -166,7 +166,7 @@ add('cta_d', 'একটি অ্যাকাউন্ট খুলুন, ক�
 add('courses_d', 'প্রোগ্রাম, বিষয় ও বাজেট দিয়ে আপনার কোর্স খুঁজুন।', 'Find your course by program, subject and budget.');
 
 /* course page */
-add('co_title', 'এনরোল করুন', 'Enrol');
+add('co_title', 'এনরোল করুন', 'Enroll');
 add('co_fmt', 'ক্লাসের ধরন', 'Class type');
 add('one_fmt_d', 'একজন টিচার, একজন শিক্ষার্থী', 'One teacher, one student');
 add('group_fmt_d', 'সাতজনের ব্যাচ', 'Batch of seven');
@@ -191,7 +191,7 @@ add('ref_login', 'রেফারেল ছাড় পেতে আগে ল�
 add('sum_total', 'মোট', 'Total');
 add('sum_now', 'এখন দিতে হবে', 'Pay now');
 add('sum_first', 'প্রথম কিস্তি', 'First instalment');
-add('enroll', 'এনরোল করুন', 'Enrol now');
+add('enroll', 'এনরোল করুন', 'Enroll now');
 add('co_note', 'প্রতিটি ক্লাসের রেকর্ডিং ২৪ ঘণ্টা দেখা যাবে।', 'Each class recording is available for 24 hours.');
 add('reviews', 'রিভিউ', 'Reviews');
 add('enrolled', 'জন ভর্তি', 'enrolled');
@@ -221,7 +221,7 @@ add('yrs_exp', 'বছরের অভিজ্ঞতা', 'years teaching');
 add('no_reviews', 'এই কোর্সের রিভিউ এখনও আসেনি।', 'No reviews for this course yet.');
 add('policies', 'পলিসি', 'Policies');
 add('related', 'আরও কোর্স', 'More courses');
-add('enroll_t', 'এনরোলমেন্ট নিশ্চিত করুন', 'Confirm enrolment');
+add('enroll_t', 'এনরোলমেন্ট নিশ্চিত করুন', 'Confirm enrollment');
 add('f_name', 'পুরো নাম', 'Full name');
 add('f_phone', 'মোবাইল নম্বর', 'Mobile number');
 add('f_cc', 'দেশের কোড', 'Country code');
@@ -525,6 +525,8 @@ add('ck_d', 'আপনার তথ্য দিন ও পেমেন্ট �
 add('ck_details', 'আপনার তথ্য', 'Your details');
 add('ck_fill', 'কোর্সটি কেনার জন্য অনুগ্রহ করে আপনার তথ্য দিন।', 'Please fill in your details to purchase the course.');
 add('ck_pay', 'পেমেন্ট পদ্ধতি', 'Payment method');
+add('ck_online', 'অনলাইনে পেমেন্ট করুন', 'Pay online with');
+add('ck_others', '+ অন্যান্য কার্ড ও ওয়ালেট', '+ other cards and wallets');
 add('ck_online', 'অনলাইন পেমেন্ট', 'Online payment');
 add('ck_online_d', 'বিকাশ, কার্ড ও মোবাইল ব্যাংকিং', 'bKash, card and mobile banking');
 add('ck_soon', 'এখনও চালু হয়নি', 'Not available yet');
@@ -578,6 +580,7 @@ add('hw2_a_3', '*৩ বা ৬ মাসের* প্ল্যান', '*3-mon
 add('hw2_b_s', 'যেকোনো কার্ড<br>বা মোবাইল ওয়ালেটে', 'Any card or<br>mobile wallet');
 add('hw2_b_1', '*ভিসা* ও *মাস্টারকার্ড*', '*Visa* and *Mastercard*');
 add('hw2_b_2', '*বিকাশ* ও *নগদ*', '*bKash* and *Nagad*');
+add('hw2_line', 'একবারে বা মাসিক, ৩ ও ৬ মাসের প্ল্যান — নিরাপদ পেমেন্ট গেটওয়ে', 'One-time or monthly, 3 and 6-month plans, secure payment gateway');
 add('hw2_b_3', '*নিরাপদ* পেমেন্ট গেটওয়ে', '*Secure* payment gateway');
 
 add('tp_blog', 'ব্লগ ও আর্টিকেল', 'Blog & articles');

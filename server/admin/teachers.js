@@ -70,7 +70,10 @@ module.exports = async (req, res) => {
 
   const size = FIND.size(qy.size), page = FIND.page(qy.page), from = (page - 1) * size;
   const aFind = FIND.idEq('user_id', term) || (term ? FIND.ilike(['full_name', 'email', 'phone', 'ref'], term) : '');
-  const apps = await SB.restPage('teacher_applications?select=*&order=created_at.desc' + aFind + span, from, from + size - 1);
+  /* filter tabs: new = still pending and sent in the last 3 days; pending / approved / rejected = that review status */
+  const st = String(qy.status || ''), aStat = st === 'new' ? '&review_status=eq.pending&created_at=gte.' + encodeURIComponent(new Date(Date.now() - 3 * 86400000).toISOString())
+    : ['pending', 'approved', 'rejected'].includes(st) ? '&review_status=eq.' + st : '';
+  const apps = await SB.restPage('teacher_applications?select=*&order=created_at.desc' + aFind + aStat + span, from, from + size - 1);
   const tch = await tPage(0, 999);
   if (!apps || !tch) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
   /* which account (if any) sent each application, so the admin can see who would become a teacher */
