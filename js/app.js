@@ -804,7 +804,7 @@
   function viewCourse(id) {
     const c = byId(COURSES, id); if (!c || c.off || !progOn(c.program)) return view404();
     const tc = teacherOf(c), prog = progOf(c), sub = byId(SUBJECTS, c.subject);
-    if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false, ref: '', refInput: '', refCfg: null, refErr: false, wallet: 0 };
+    if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false, ref: '', refInput: storedRef(), refCfg: null, refErr: false, wallet: 0 };
     const topics = TOPICS[c.kind === 'crash' ? 'crash' : c.subject] || TOPICS.combined;
     const revs = REVIEWS.filter(r => r.course === c.id);
     const k = calc(c, CO);
@@ -1429,6 +1429,7 @@
     if (d.status === 'SUCCESS') {
       /* the payment is confirmed by EPS on the server; the pixel hears about it once per order (remembered across refreshes) */
       try { if (window.MP) MP.purchase(txn, d.amount > 0 ? d.amount : (pend && pend.txn === txn ? pend.amount : 0), d.cid || (pend && pend.txn === txn ? (pend.cid || pend.bid) : '')); } catch (e) { /* ignore */ }
+      try { localStorage.removeItem(REFKEY); } catch (e) { /* ignore */ }
       if (pend && pend.txn === txn && pend.kind === 'sub') {
         if (d.amount != null && Math.abs(d.amount - pend.amount) > 0.5) { show('close', lang === 'bn' ? 'পরিমাণ মেলেনি' : 'Amount mismatch', (lang === 'bn' ? 'সাপোর্টে যোগাযোগ করুন। লেনদেন আইডি: ' : 'Please contact support. Transaction ID: ') + txn); return; }
         if (!pend.done) { try { const l = JSON.parse(localStorage.getItem('chaatro_eps_paid') || '[]'); if (!l.some(x => x.txn === txn)) l.push({ txn, cid: pend.cid, amount: pend.amount, date: new Date().toISOString().slice(0, 10) }); localStorage.setItem('chaatro_eps_paid', JSON.stringify(l)); pend.done = true; localStorage.setItem(PEND, JSON.stringify(pend)); } catch (e) {} }
@@ -1481,7 +1482,9 @@
 
   function viewCheckout(id) {
     const c = byId(COURSES, id); if (!c || c.off || !progOn(c.program)) return view404();
-    if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false, ref: '', refInput: '', refCfg: null, refErr: false, wallet: 0 };
+    if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false, ref: '', refInput: storedRef(), refCfg: null, refErr: false, wallet: 0 };
+    if (!CO.refInput && !CO.ref) CO.refInput = storedRef();
+    if (authUser() && CO.refInput && !CO.ref && !CO.refErr && !CO.autoRef) { CO.autoRef = true; setTimeout(() => { const b = $('[data-act=refapply]'); if (b && $('#refcode')) applyRef(b); }, 0); }
     CO.pay = 'online'; /* online payment only; there is no cash option */
     const k = calc(c, CO), tc = teacherOf(c), rc = refCut(k.now);
     const afterRef = Math.max(0, k.now - rc);
@@ -1622,6 +1625,20 @@
   }
 
   /* ---------- router / render ---------- */
+  /* a shared referral link (https://chaatro.com/?ref=CHT-XXXXX, or the older #courses?ref=...) saves its code for 30 days and then
+     shows a normal page; the checkout fills the code in. Without this the old link opened "page not found". */
+  const REFKEY = 'chaatro_ref';
+  const storedRef = () => { try { const o = JSON.parse(localStorage.getItem(REFKEY) || 'null'); return o && /^CHT-[A-Z0-9]{5}$/.test(o.code) && Date.now() - o.at < 30 * 864e5 ? o.code : ''; } catch (e) { return ''; } };
+  (function captureRef() {
+    try {
+      const re = /[?&]ref=([A-Za-z0-9-]{3,20})/, m = re.exec(location.search) || re.exec(location.hash);
+      if (!m) return;
+      const code = m[1].toUpperCase();
+      if (/^CHT-[A-Z0-9]{5}$/.test(code)) localStorage.setItem(REFKEY, JSON.stringify({ code, at: Date.now() }));
+      const hash = (location.hash || '').replace(/\?ref=[^&#]*/i, '');
+      history.replaceState(null, '', location.pathname + (hash && hash !== '#' ? hash : '#courses'));
+    } catch (e) { /* ignore */ }
+  })();
   function route() {
     const h = (location.hash || '#home').slice(1) || 'home';
     if (/^(access_token|refresh_token|error|error_description|error_code|code|type|provider_token)=/.test(h)) return { name: 'authcb' };

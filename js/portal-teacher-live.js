@@ -330,7 +330,7 @@
 
   /* Refer & Earn card (shared by the teacher coupons tab and the student referral tab via PX.referCard) */
   PX.referCard = code => {
-    const link = location.origin + '/#courses?ref=' + encodeURIComponent(code || '');
+    const link = location.origin + '/?ref=' + encodeURIComponent(code || '');
     const share = T('ছাত্র.com-এ আমার রেফারেল কোড দিয়ে কোর্স কিনে ছাড় পাও! কোড: ', 'Use my ছাত্র.com referral code for a discount on your course! Code: ') + (code || '') + ' — ' + link;
     return UI.card(T('রেফার করে আয় করুন (Refer & Earn)', 'Refer & Earn'), !code
       ? `<p class="mute">${T('আপনার কোড তৈরি হচ্ছে… একটু পর আবার দেখুন।', 'Your code is being created… check again shortly.')}</p>`
