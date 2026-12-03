@@ -1233,3 +1233,6 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .ck-wrap > .checkout { order: 1 !important; }
 .ck-wrap > .ck-d, .ck-wrap > .bt-form:not(.ck-form), .ck-wrap > .alert { order: 2 !important; }
 .ck-wrap > .ck-r { order: 3 !important; }
+/* checkout: the form must not be a box of its own (it was sorting above the summary on desktop), and all three sections share one width */
+.ck-wrap > form.ck-form { display: contents !important; }
+.ck-wrap > .checkout, .ck-wrap .ck-d, .ck-wrap .ck-r { width: 100%; max-width: none; box-sizing: border-box; margin: 0; }
