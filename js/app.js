@@ -185,7 +185,11 @@
   /* program/subject display name: a teacher's custom "Other" text when they chose Others, else the catalog name */
   const progName = c => (c.program === 'other' && c.programOther) ? c.programOther : L(progOf(c));
   const subName = c => (c.subject === 'other' && c.subjectOther) ? c.subjectOther : L(byId(SUBJECTS, c.subject) || { bn: '', en: '' });
-  const schedule = c => c.days.map(d => L(DAYS[d])).join(' · ') + ' · ' + L(c.time);
+  const schedule = c => {
+    const sl = c.slots || {};
+    if (c.days.some(d => sl[d])) return c.days.map(d => { const m = /^(\d{1,2}):(\d{2})$/.exec(sl[d] || ''); const h = m ? +m[1] : 0; return L(DAYS[d]) + (m ? ' ' + ((h % 12) || 12) + ':' + m[2] + ' ' + (h < 12 ? 'AM' : 'PM') : ''); }).join(' · ');
+    return c.days.map(d => L(DAYS[d])).join(' · ') + ' · ' + L(c.time);
+  };
 
   const fmtTag = c => c.formats[0] === 'one' ? `<span class="tag tag-one">${t('fmt_tag_one')}</span>` : `<span class="tag tag-grp">${esc(ctName(c.formats[0]))}</span>`;
   /* order summary picture: the course's own thumbnail, otherwise the same artwork the course card uses */
@@ -801,10 +805,13 @@
     return `<p class="mute sm">${num(cnt[0])} ${bn ? 'মডিউল' : 'modules'} · ${num(cnt[1])} ${bn ? 'লেসন' : 'lessons'}</p><div class="acc">${cu.modules.map((m, i) => `<details ${i === 0 ? 'open' : ''}><summary><span class="an">${num(i + 1)}</span>${esc(m.title)}<small class="lsn-n">${num(m.lessons.length)} ${bn ? 'লেসন' : 'lessons'}</small></summary>${m.desc ? `<p>${esc(m.desc)}</p>` : ''}<ol class="lsn">${m.lessons.map(l => { const ty = TY[l.type] || TY.live; return `<li><span class="lsn-i">${ic(ty[0])}</span><div><b>${esc(l.title)}</b><em>${ty[1]}${l.when ? ' · ' + esc(l.when) : ''}${l.dur ? ' · ' + num(l.dur) + (bn ? ' মিনিট' : ' min') : ''}</em>${l.plan ? `<p>${esc(l.plan)}</p>` : ''}${l.file ? `<small class="mute">${ic('file')} ${esc(l.file)} ${bn ? '(এনরোলমেন্টের পর ডাউনলোড)' : '(download after enrolment)'}</small>` : ''}</div></li>`; }).join('') || `<li class="mute">${bn ? 'লেসন শিগগিরই যোগ হবে' : 'Lessons coming soon'}</li>`}</ol></details>`).join('')}</div>`;
   }
 
+  let CDT = { id: '', tab: 'content' };   /* the open tab of the course page (the course content by default) */
   function viewCourse(id) {
+    if (CDT.id !== id) CDT = { id, tab: 'content' };
+    const cdTab = CDT.tab;
     const c = byId(COURSES, id); if (!c || c.off || !progOn(c.program)) return view404();
     const tc = teacherOf(c), prog = progOf(c), sub = byId(SUBJECTS, c.subject);
-    if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false, ref: '', refInput: '', refCfg: null, refErr: false, wallet: 0 };
+    if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false, ref: '', refInput: storedRef(), refCfg: null, refErr: false, wallet: 0 };
     const topics = TOPICS[c.kind === 'crash' ? 'crash' : c.subject] || TOPICS.combined;
     const revs = REVIEWS.filter(r => r.course === c.id);
     const k = calc(c, CO);
@@ -828,15 +835,17 @@
     <div class="wrap cd">
       <div class="cd-main">
         ${myNotices.length ? `<section class="blk cd-notices"><h2>${lang === 'bn' ? 'কোর্স নোটিশ' : 'Course notices'}</h2><div class="notices">${myNotices.map(no => `<div class="notice-item"><div class="notice-h"><b>${esc(no.title)}</b><small>${fdate(no.date)}</small></div><p>${esc(no.body)}</p></div>`).join('')}</div></section>` : ''}
-        <section class="blk"><h2>${t('about_course')}</h2>
+        <div class="cd-tw">
+        <nav class="cd-tabs" role="tablist" aria-label="${lang === 'bn' ? 'কোর্সের তথ্য' : 'Course information'}">${[['content', t('content')], ['details', lang === 'bn' ? 'কোর্স ডিটেইলস' : 'Course details'], ['sched', lang === 'bn' ? 'ক্লাস শিডিউল' : 'Class schedule'], ['reviews', t('reviews')], ['policy', t('policies')]].map(([k, l]) => `<button type="button" role="tab" class="cd-tab${cdTab === k ? ' on' : ''}" data-act="cdtab" data-tab="${k}" aria-selected="${cdTab === k}">${l}</button>`).join('')}</nav>
+        <section class="blk" data-cdp="details"${cdTab === 'details' ? '' : ' hidden'}><h2>${t('about_course')}</h2>
           <div class="rich">${rich(L(c.short))}</div><p>${t(c.kind === 'crash' ? 'crash_about' : 'reg_about')}</p>
           <ul class="outs">${outcomes.map(o => `<li>${ic('check')}${t(o)}</li>`).join('')}</ul></section>
 
-        <section class="blk"><h2>${t('content')}</h2>${(c.topics && c.topics.length)
+        <section class="blk" data-cdp="content"${cdTab === 'content' ? '' : ' hidden'}><h2>${t('content')}</h2>${(c.topics && c.topics.length)
           ? `<div class="acc">${c.topics.map((x, i) => `<details ${i === 0 ? 'open' : ''}><summary><span class="an">${num(i + 1)}</span>${esc(x.t)}${x.subs && x.subs.length ? `<small class="lsn-n">${num(x.subs.length)} ${lang === 'bn' ? 'সাব-টপিক' : 'sub-topics'}</small>` : ''}</summary>${x.subs && x.subs.length ? `<ul class="subs">${x.subs.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}</details>`).join('')}</div>`
           : (curriculumHtml(c.id) || `<div class="acc">${topics.map((x, i) => `<details ${i === 0 ? 'open' : ''}><summary><span class="an">${num(i + 1)}</span>${esc(L(x.t))}</summary><p>${esc(L(x.p))}</p></details>`).join('')}</div>`)}</section>
 
-        <section class="blk"><h2>${t('batch_sched')}</h2>
+        <section class="blk" data-cdp="sched"${cdTab === 'sched' ? '' : ' hidden'}><h2>${t('batch_sched')}</h2>
           <div class="info">
             <div>${ic('calendar')}<span><small>${t('starts')}</small><b>${fdate(c.start)}</b></span></div>
             <div>${ic('clock')}<span><small>${t('class_days')}</small><b>${esc(schedule(c))}</b></span></div>
@@ -846,12 +855,13 @@
           ${(() => { const today = new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10); const up = (window.CHHOL || []).filter(h => h && h.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8); return up.length ? `<div class="hol-note">${ic('calendar')}<div><b>${lang === 'bn' ? 'আসন্ন ছুটি — এই দিনগুলোতে ক্লাস বন্ধ' : 'Upcoming holidays — no class on these days'}</b><ul>${up.map(h => `<li><b>${fdate(h.date)}</b> — ${esc(h.name)}</li>`).join('')}</ul></div></div>` : ''; })()}
           <p class="mute sm">${t('sched_note')}</p></section>
 
-        <section class="blk"><h2>${t('reviews')}</h2>
+        <section class="blk" data-cdp="reviews"${cdTab === 'reviews' ? '' : ' hidden'}><h2>${t('reviews')}</h2>
           ${revs.length ? `<div class="grid grid-r2">${revs.map(reviewCard).join('')}</div>` : `<p class="mute">${t('no_reviews')}</p>`}</section>
 
-        <section class="blk pol"><h2>${t('policies')}</h2>
+        <section class="blk pol" data-cdp="policy"${cdTab === 'policy' ? '' : ' hidden'}><h2>${t('policies')}</h2>
           <div class="pol-g"><a href="#policy-refund">${t('p_refund')}${ic('arrow')}</a><a href="#policy-payment">${t('p_payment')}${ic('arrow')}</a><a href="#policy-terms">${t('p_terms')}${ic('arrow')}</a></div></section>
 
+        </div>
         ${sameT.length ? `<section class="blk"><h2>${t('related')}</h2><div class="grid grid-c2">${sameT.map(courseCard).join('')}</div></section>` : ''}
       </div>
       <aside class="cd-side"><div class="checkout" id="checkout">${checkoutCard(c)}</div></aside>
@@ -876,19 +886,50 @@
   }
   function closeModal(force) { const m = $('#modal'); if (!m) return; if (m.classList.contains('m-lock') && !force) return; m.remove(); document.body.classList.remove('noscroll'); }
 
+  /* ---------- "Updating…" popup ----------
+     While the portals save something (a write to /api/…) a small popup with a spinner says it is updating, so the page is never just blank.
+     It stays up through the page reload that follows a save (a read within a moment of the save), then goes away before the "done" popup.
+     Background reads, chat and attendance calls never show it. */
+  (function busy() {
+    const nf = window.fetch; if (!nf || window.__chBusy) return; window.__chBusy = true;
+    const SKIP = /"act":"(list|counts|attend|attendance|download|send|upload)"/;
+    let n = 0, showT = 0, hideT = 0, lastEnd = 0, el = null;
+    const draw = () => {
+      if (!el) { el = document.createElement('div'); el.id = 'ch-busy'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+      el.innerHTML = '<div class="ch-busy-b"><span class="ch-spin" aria-hidden="true"></span><b>' + (lang === 'bn' ? 'আপডেট হচ্ছে…' : 'Updating…') + '</b></div>';
+      el.className = 'on';
+    };
+    const hide = () => { if (el) el.className = ''; };
+    const begin = () => { n++; clearTimeout(hideT); if (n === 1 && !(el && el.className === 'on')) { clearTimeout(showT); showT = setTimeout(draw, 350); } };
+    const end = () => { n = Math.max(0, n - 1); lastEnd = Date.now(); if (n === 0) { clearTimeout(showT); hideT = setTimeout(hide, 700); } };
+    window.fetch = function (input, opt) {
+      let track = false;
+      try {
+        const m = String((opt && opt.method) || (input && input.method) || 'GET').toUpperCase();
+        const u = String((input && input.url) || input || '').replace(location.origin, '');
+        const inPortal = /^#[stai]-/.test(location.hash), api = /^\/api\//.test(u) && !/^\/api\/(eps|config|track|pixel)/.test(u);
+        if (inPortal && api) track = m !== 'GET' ? !(opt && typeof opt.body === 'string' && SKIP.test(opt.body)) : (Date.now() - lastEnd < 2500 && !!lastEnd);
+      } catch (e) { track = false; }
+      if (!track) return nf.apply(this, arguments);
+      begin();
+      return nf.apply(this, arguments).finally(end);
+    };
+  })();
+
   /* ---------- the "done" popup ----------
      One confirmation for every finished submit / upload / purchase, on the site and in the student and teacher
-     portals: a tick, what happened, and a way back home (the dashboard when signed in).
-     o: { title, home, homeLabel, extra (trusted html), keep: survive the page change that follows, only: no "stay" button } */
+     portals: a tick, what happened, and one OK button (it redraws the page, or goes where o.home says).
+     o: { title, home, homeLabel, extra (trusted html), keep: survive the page change that follows, only: unused } */
   window.CHOK = (msg, o) => {
     o = o || {};
     const bnL = lang === 'bn', signed = !!authUser();
-    const home = o.home || (signed ? homeHash() : '#home');
-    const homeLbl = o.homeLabel || (signed ? (bnL ? 'ড্যাশবোর্ডে ফিরুন' : 'Return to dashboard') : (bnL ? 'হোমে ফিরুন' : 'Return to home'));
+    /* One OK button. With a destination (o.home, e.g. "My courses" after a purchase) it goes there; otherwise it closes
+       the popup and redraws the page the person is on, so what they just changed shows straight away. */
+    const okLbl = o.homeLabel || (bnL ? 'ঠিক আছে' : 'OK');
     openModal(`<div class="okp" role="status"><span class="done-i">${ic('check')}</span>
       <h3>${esc(o.title || (bnL ? 'সফলভাবে সম্পন্ন হয়েছে' : 'Done successfully'))}</h3>
       <p>${esc(msg || '')}</p>${o.extra || ''}
-      <div class="btns"><a class="btn btn-p" href="${home}" data-act="close">${ic('home')}${homeLbl}</a>${o.only ? '' : `<button type="button" class="btn btn-o" data-act="close">${bnL ? 'এখানেই থাকুন' : 'Stay here'}</button>`}</div></div>`, 'm-ok');
+      <div class="btns">${o.home ? `<a class="btn btn-p" href="${o.home}" data-act="close">${okLbl}</a>` : `<button type="button" class="btn btn-p" data-act="okrefresh">${okLbl}</button>`}</div></div>`, 'm-ok');
     const m = $('#modal'); if (m && o.keep) m.dataset.keep = '1';
   };
   function enrollModal() {
@@ -1418,7 +1459,7 @@
     const box = $('#eps-res'); if (!box) return;
     let pend = null; try { pend = JSON.parse(localStorage.getItem(PEND) || 'null'); } catch (e) {}
     if (!txn && pend) txn = pend.txn;
-    const show = (ic0, ttl, msg, extra) => { box.innerHTML = `<div class="done"><span class="done-i">${ic(ic0)}</span><h3>${ttl}</h3><p>${msg}</p>${extra || ''}<div class="btns"><a class="btn btn-p" href="#courses">${t('nav_courses')}</a> <a class="btn btn-o" href="#home">${t('back_home')}</a></div></div>`;  if (ic0 === 'check') { const tmp = document.createElement('div'); tmp.innerHTML = msg; CHOK(tmp.textContent, { title: ttl, home: '#s-courses', homeLabel: lang === 'bn' ? 'আমার কোর্সে যান' : 'Go to my courses', only: true, keep: true, extra: extra ? '<div class="btns">' + (String(extra).replace(/^\s*<div class="btns">/, '').replace(/<\/div>\s*$/, '')) + '</div>' : '' }); if (authUser()) location.hash = '#s-courses'; } };
+    const show = (ic0, ttl, msg, extra) => { box.innerHTML = `<div class="done"><span class="done-i">${ic(ic0)}</span><h3>${ttl}</h3><p>${msg}</p>${extra || ''}<div class="btns"><a class="btn btn-p" href="#courses">${t('nav_courses')}</a> <a class="btn btn-o" href="#home">${t('back_home')}</a></div></div>`;  if (ic0 === 'check') { const tmp = document.createElement('div'); tmp.innerHTML = msg; CHOK(tmp.textContent, { title: ttl, home: '#s-courses', homeLabel: lang === 'bn' ? 'আমার কোর্সে যান' : 'Go to my courses', only: true, keep: true, extra: extra ? '<div class="btns">' + (String(extra).replace(/^\s*<div class="btns">/, '').replace(/<\/div>\s*$/, '')) + '</div>' : '' }); if (authUser()) location.replace('#s-courses'); } };
     if (!txn) { show('close', lang === 'bn' ? 'কোনো পেমেন্ট পাওয়া যায়নি' : 'No payment found', ''); return; }
     /* the result page asks about the buyer's own payment, so it must be signed in */
     let d; try {
@@ -1429,6 +1470,7 @@
     if (d.status === 'SUCCESS') {
       /* the payment is confirmed by EPS on the server; the pixel hears about it once per order (remembered across refreshes) */
       try { if (window.MP) MP.purchase(txn, d.amount > 0 ? d.amount : (pend && pend.txn === txn ? pend.amount : 0), d.cid || (pend && pend.txn === txn ? (pend.cid || pend.bid) : '')); } catch (e) { /* ignore */ }
+      try { localStorage.removeItem(REFKEY); } catch (e) { /* ignore */ }
       if (pend && pend.txn === txn && pend.kind === 'sub') {
         if (d.amount != null && Math.abs(d.amount - pend.amount) > 0.5) { show('close', lang === 'bn' ? 'পরিমাণ মেলেনি' : 'Amount mismatch', (lang === 'bn' ? 'সাপোর্টে যোগাযোগ করুন। লেনদেন আইডি: ' : 'Please contact support. Transaction ID: ') + txn); return; }
         if (!pend.done) { try { const l = JSON.parse(localStorage.getItem('chaatro_eps_paid') || '[]'); if (!l.some(x => x.txn === txn)) l.push({ txn, cid: pend.cid, amount: pend.amount, date: new Date().toISOString().slice(0, 10) }); localStorage.setItem('chaatro_eps_paid', JSON.stringify(l)); pend.done = true; localStorage.setItem(PEND, JSON.stringify(pend)); } catch (e) {} }
@@ -1481,7 +1523,9 @@
 
   function viewCheckout(id) {
     const c = byId(COURSES, id); if (!c || c.off || !progOn(c.program)) return view404();
-    if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false, ref: '', refInput: '', refCfg: null, refErr: false, wallet: 0 };
+    if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false, ref: '', refInput: storedRef(), refCfg: null, refErr: false, wallet: 0 };
+    if (!CO.refInput && !CO.ref) CO.refInput = storedRef();
+    if (authUser() && CO.refInput && !CO.ref && !CO.refErr && !CO.autoRef) { CO.autoRef = true; setTimeout(() => { const b = $('[data-act=refapply]'); if (b && $('#refcode')) applyRef(b); }, 0); }
     CO.pay = 'online'; /* online payment only; there is no cash option */
     const k = calc(c, CO), tc = teacherOf(c), rc = refCut(k.now);
     const afterRef = Math.max(0, k.now - rc);
@@ -1490,19 +1534,26 @@
     const wbal = WALLET.bal || 0, wAvail = wbal > 0 ? Math.min(wbal, Math.max(0, afterRef - 1)) : 0, wApp = CO.wallet > 0 ? wAvail : 0, payNow = Math.max(0, afterRef - wApp);
     return pagehead(t('ck_t'), t('ck_d'), `<span>/</span><a href="#course-${c.id}">${esc(L(c.title))}</a><span>/</span><span>${t('ck_t')}</span>`) +
       sec('', '', `<div class="ck-wrap" id="ck-wrap">
-      ${authUser() && !buyBlock(c) ? `<form class="bt-form" data-form="checkout" novalidate>
-        <h3 class="fs-t">${t('ck_details')}</h3>
+      ${authUser() && !buyBlock(c) ? `<form class="bt-form ck-form" data-form="checkout" novalidate>
+        <div class="ck-d"><h3 class="fs-t">${t('ck_details')}</h3>
+        <p class="soft ck-fill">${t('ck_fill')}</p>
         <div class="row">${fld({ name: 'en_name', label: t('f_name'), req: true, auto: 'name' })}${phoneFld({ name: 'en_phone', label: t('f_phone'), req: true })}</div>
         ${emailFld()}
+        </div>
+        <div class="ck-r">
         <div class="coupon"><label for="refcode">${t('f_ref')}</label>
           <div class="cp-row"><input id="refcode" name="en_ref" type="text" value="${esc(CO.refInput || '')}" placeholder="CHT-XXXXX" autocomplete="off" autocapitalize="characters"><button type="button" class="btn btn-o" data-act="refapply">${t('apply')}</button></div>
           <small class="${CO.refCfg ? 'okm' : CO.refErr ? 'err' : 'hint'}" role="status">${CO.refCfg ? t('ref_ok') : CO.refErr === 'login' ? t('ref_login') : CO.refErr === 'notnew' ? (lang === 'bn' ? 'রেফারেল ছাড় শুধু প্রথম কোর্স কেনার সময় পাওয়া যায়।' : 'The referral discount is only for your first course.') : CO.refErr === 'own' ? (lang === 'bn' ? 'নিজের কোড নিজে ব্যবহার করা যায় না।' : 'You cannot use your own code.') : CO.refErr ? t('ref_bad') : t('ref_hint')}</small></div>
+        <div class="coupon"><label for="cpn">${t('co_coupon')}</label>
+          <div class="cp-row"><input id="cpn" type="text" value="${esc(CO.input || '')}" placeholder="" autocomplete="off" autocapitalize="characters"><button type="button" class="btn btn-o" data-act="apply">${t('apply')}</button></div>
+          <small class="${CO.code ? 'okm' : CO.err ? 'err' : 'hint'}" role="status">${CO.code ? '✓ ' + t('co_coupon') : CO.err ? t('cp_bad') : t('cp_hint')}</small></div>
         ${wbal > 0 ? `<label class="wallet-opt"><input type="checkbox" data-act="wallet" ${wApp > 0 ? 'checked' : ''}><span>${t('wallet_use')} <b>${money(wbal)}</b>${wAvail < wbal ? ` <small class="mute">${lang === 'bn' ? '(এই কোর্সে সর্বোচ্চ ' + money(wAvail) + ')' : '(up to ' + money(wAvail) + ' here)'}</small>` : ''}</span></label>` : ''}
-        <h3 class="fs-t">${t('ck_pay')}</h3>
-        ${payBox()}
         <small class="err" id="e-pay" role="alert"></small>
         <button class="btn btn-p btn-lg btn-block" type="submit">${lang === 'bn' ? 'এখনই পেমেন্ট করুন' : 'Pay Now'}${ic('arrow')}</button>
         <div id="pay-note" aria-live="polite">${payNote()}</div>
+        <h3 class="fs-t">${t('ck_pay')}</h3>
+        ${payBox()}
+        </div>
       </form>` : ''}${authUser() && buyBlock(c) ? blockGate(buyBlock(c)) : !authUser() ? buyGate() : ''}
       <aside class="checkout"><h3>${t('ck_summary')}</h3>
         <div class="cc-top ck-thumb" style="--cc:${progColor(c.program)}">${ckImg(c)}<span class="cc-shade"></span><span class="cc-code">${esc(progOf(c).code)}</span><span class="cc-emb">${subjArt(c.subject)}</span></div>
@@ -1622,6 +1673,20 @@
   }
 
   /* ---------- router / render ---------- */
+  /* a shared referral link (https://chaatro.com/?ref=CHT-XXXXX, or the older #courses?ref=...) saves its code for 30 days and then
+     shows a normal page; the checkout fills the code in. Without this the old link opened "page not found". */
+  const REFKEY = 'chaatro_ref';
+  const storedRef = () => { try { const o = JSON.parse(localStorage.getItem(REFKEY) || 'null'); return o && /^CHT-[A-Z0-9]{5}$/.test(o.code) && Date.now() - o.at < 30 * 864e5 ? o.code : ''; } catch (e) { return ''; } };
+  (function captureRef() {
+    try {
+      const re = /[?&]ref=([A-Za-z0-9-]{3,20})/, m = re.exec(location.search) || re.exec(location.hash);
+      if (!m) return;
+      const code = m[1].toUpperCase();
+      if (/^CHT-[A-Z0-9]{5}$/.test(code)) localStorage.setItem(REFKEY, JSON.stringify({ code, at: Date.now() }));
+      const hash = (location.hash || '').replace(/\?ref=[^&#]*/i, '');
+      history.replaceState(null, '', location.pathname + (hash && hash !== '#' ? hash : '#courses'));
+    } catch (e) { /* ignore */ }
+  })();
   function route() {
     const h = (location.hash || '#home').slice(1) || 'home';
     if (/^(access_token|refresh_token|error|error_description|error_code|code|type|provider_token)=/.test(h)) return { name: 'authcb' };
@@ -1803,7 +1868,7 @@
       a.disabled = true;
       const cp = window.CHCAT && CHCAT.checkCoupon ? await CHCAT.checkCoupon(code, { cid: CO.id }) : null;
       if (cp) { CO.code = code; CO.err = false; } else { CO.code = ''; CO.err = !!code; }
-      refreshCheckout();
+      if ($('#ck-wrap')) render(true); else refreshCheckout();
     }
     else if (act === 'refapply') { applyRef(a); }
     else if (act === 'wallet') { CO.wallet = a.checked ? 1e9 : 0; render(true); }
@@ -1812,6 +1877,13 @@
     else if (act === 'enroll') { const r = buyBlock(byId(COURSES, CO.id)); if (r) { alert(r); return; } location.hash = '#checkout-' + CO.id; }
     else if (act === 'scroll-co') { const c = $('#checkout'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (act === 'scroll-form') { const c = $('#apply'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    else if (act === 'cdtab') {
+      const k = a.dataset.tab, w = a.closest('.cd-tw'); if (!w) return; CDT.tab = k;
+      w.querySelectorAll('[data-cdp]').forEach(x => { x.hidden = x.dataset.cdp !== k; });
+      w.querySelectorAll('.cd-tab').forEach(x => { const on = x.dataset.tab === k; x.classList.toggle('on', on); x.setAttribute('aria-selected', on ? 'true' : 'false'); });
+      try { a.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); } catch (e) { /* ignore */ }
+    }
+    else if (act === 'okrefresh') { closeModal(); if (window.PX && PX.refresh && /^#(s|t|a)(-|$)/.test(location.hash)) PX.refresh(); else render(true); }
     else if (act === 'close') closeModal();
     else if (act === 'rmfile') { UP[a.dataset.k].splice(+a.dataset.i, 1); $('#fl-' + a.dataset.k).innerHTML = fileList(a.dataset.k); }
     if (menuOpen && e.target.closest('#nav a')) { menuOpen = false; }

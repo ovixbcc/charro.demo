@@ -81,13 +81,13 @@ module.exports = async (req, res) => {
       const out = rows.map(s => {
         const payLocked = payDue.has(s.course_id) && s.status !== 'cancelled';
         const locked = payLocked || (!!blockFrom[s.course_id] && s.date > blockFrom[s.course_id] && s.status !== 'cancelled');
-        /* the link opens 5 minutes before the class starts (and closes 30 minutes after it ends) */
+        /* the link opens 15 minutes before the class starts (and closes 30 minutes after it ends) */
         const isToday = s.status === 'scheduled' && s.date === today;
         const canJoin = !locked && isToday && !!s.join_url && CLS.linkOpen(s, today);
         /* a review can be given as soon as the class has ended (same day); only a class from an earlier day locks the next one */
         const needsReview = s.status !== 'cancelled' && CLS.ended(s, today) && !reviewed.has(s.id);
         return {
-          id: s.id, course_id: s.course_id, title: s.title || '', date: s.date,
+          id: s.id, course_id: s.course_id, title: CLS.cleanTitle(s.title), makeup: CLS.isMakeup(s), date: s.date,
           start_time: s.start_time || '', duration_min: s.duration_min || null,
           status: s.status, join_source: s.join_source,
           reviewed: reviewed.has(s.id), needsReview, locked, payLocked, canJoin,

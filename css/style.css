@@ -767,14 +767,6 @@ img, video, iframe, svg, canvas, table { max-width: 100%; }
 @media (max-width: 1020px) {
   .cd { display: flex; flex-direction: column; gap: 2rem; }
   .cd-main, .cd-side { display: contents; }
-  .cd-main > .blk { order: 9; }
-  .cd-main > .blk:nth-of-type(1) { order: 1; }   /* About this course */
-  .cd-main > .blk:nth-of-type(2) { order: 2; }   /* Course content */
-  .cd-main > .blk:nth-of-type(3) { order: 3; }   /* Batch & schedule */
-  .cd-side > .checkout { order: 4; }             /* Enrol / pay — moved up here */
-  .cd-main > .blk:nth-of-type(4) { order: 5; }   /* Reviews */
-  .cd-main > .blk:nth-of-type(5) { order: 6; }   /* Policies */
-  .cd-main > .blk:nth-of-type(6) { order: 7; }   /* Related */
 }
 .fb-s .fb-row { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items: end; margin-top: .8rem; }
 .tag-one{background:#8C52FF;color:#fff}.tag-grp{background:#111;color:#fff}
@@ -1110,4 +1102,40 @@ img.av-img { object-fit: cover; background: #ece7fb; }
   .ck-wrap > .checkout { order: -1; width: 100%; }
   .ck-wrap > .checkout .ck-thumb { height: 110px; }
   .ck-wrap > .checkout .co-note { display: none; }
+}
+
+/* checkout form: details card, then (phones) the order summary, then referral, coupon, Pay Now and the EPS box */
+.ck-d, .ck-r { display: grid; gap: 1.1rem; min-width: 0; }
+.ck-fill { margin: -.3rem 0 0; font-size: .9rem; }
+.ck-wrap .checkout .sum > div, .ck-wrap .checkout .ck-l li { display: flex; justify-content: space-between; align-items: baseline; gap: .8rem; }
+.ck-wrap .checkout .sum dt, .ck-wrap .checkout .sum dd, .ck-wrap .checkout .ck-l span, .ck-wrap .checkout .ck-l b { font-size: .92rem; font-weight: 500; margin: 0; }
+.ck-wrap .checkout .sum .tot dd, .ck-wrap .checkout .sum .now dd, .ck-wrap .checkout .sum .now dt { font-size: .95rem; font-weight: 600; }
+@media (max-width: 1020px) {
+  .ck-form { display: contents; }
+  .ck-d, .ck-r { background: #fff; border: 1.5px solid var(--line); border-radius: 22px; padding: 1.1rem; box-shadow: var(--sh); }
+  .ck-wrap > .ck-d { order: 1; }
+  .ck-wrap > .checkout { order: 2; }
+  .ck-wrap > .ck-r { order: 3; }
+  .ck-wrap > .bt-form, .ck-wrap > .alert { order: 1; }
+}
+
+/* "Updating…" popup shown while a save is in progress */
+#ch-busy { position: fixed; inset: 0; z-index: 90; display: none; place-items: center; background: rgba(255,255,255,.55); pointer-events: none; }
+#ch-busy.on { display: grid; pointer-events: auto; }
+.ch-busy-b { display: flex; align-items: center; gap: .75rem; background: #fff; border: 1.5px solid var(--line); border-radius: 16px; padding: .9rem 1.3rem; box-shadow: var(--sh); font-size: 1rem; color: var(--pd); }
+.ch-spin { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--pl); border-top-color: var(--p); animation: ch-rot .8s linear infinite; }
+@keyframes ch-rot { to { transform: rotate(360deg); } }
+
+/* course page: a small tab menu (course content first) instead of one long scroll */
+.cd-tw { display: grid; gap: 1rem; min-width: 0; }
+.cd-tw [data-cdp][hidden] { display: none !important; }
+.cd-tabs { display: flex; gap: .5rem; overflow-x: auto; padding: .2rem .1rem .5rem; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.cd-tabs::-webkit-scrollbar { display: none; }
+.cd-tab { flex: 0 0 auto; min-height: 44px; padding: 0 1.1rem; border-radius: 99px; border: 1.5px solid var(--line); background: #fff; color: var(--ink2); font: 500 .95rem var(--f-d, inherit); cursor: pointer; white-space: nowrap; }
+.cd-tab.on { background: var(--p); border-color: var(--p); color: #fff; font-weight: 600; }
+@media (max-width: 1020px) {
+  .cd-main > .cd-notices { order: 0; }
+  .cd-main > .cd-tw { order: 1; }
+  .cd-side > .checkout { order: 2; }
+  .cd-main > .blk { order: 3; }
 }

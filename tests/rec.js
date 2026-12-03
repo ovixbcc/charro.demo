@@ -14,7 +14,7 @@ const SB={
     if(p.startsWith('admin_records?collection=eq.courses')) return [course];
     if(p.startsWith('class_sessions?course_id=eq.c1')) return rows.slice().sort((a,b)=>a.date.localeCompare(b.date)); return []; },
   write: async (m,p,b)=>{ writes.push(m); if(m==='POST'){ b.forEach(r=>rows.push(Object.assign({id:'id'+rows.length+Math.random(),created_by:null},r))); } if(m==='DELETE'){ const ids=/in\.\((.*)\)/.exec(p)[1].split(','); rows=rows.filter(r=>!ids.includes(r.id)); } return {ok:true,rows:[]}; },
-  patchRows: async (p,patch)=>{ rows.forEach(r=>{ if(!r.created_by&&r.status==='scheduled'&&r.date>today) Object.assign(r,patch); }); return true; },
+  patchRows: async (p,patch)=>{ const one=/id=eq\.([^&]+)/.exec(p); rows.forEach(r=>{ if(one&&r.id!==one[1]) return; if(!r.created_by&&r.status==='scheduled'&&r.date>today) Object.assign(r,patch); }); return true; },
 };
 require.cache[require.resolve(path+'api/_sb.js')]={id:'x',filename:'x',loaded:true,exports:SB};
 const C=require(path+'server/_classes.js');
@@ -52,8 +52,17 @@ const C=require(path+'server/_classes.js');
   const before = rows.length;
   await C.reconcile(['c1']);
   console.log('12) running again changes nothing:', rows.length===before);
+  /* per-day times: Saturday 19:30, Wednesday 20:00, 90 minutes each */
+  rows=[]; course.data.days=['sat','wed']; course.data.time='8:00 PM'; course.data.slots={sat:'19:30',wed:'20:00'}; course.data.dur=90; course.data.start=add(today,-3);
+  await C.reconcile(['c1']);
+  const dn=d=>['sun','mon','tue','wed','thu','fri','sat'][new Date(d+'T00:00:00Z').getUTCDay()];
+  const fut=rows.filter(r=>r.date>today);
+  console.log('14) each weekday has its own time:', fut.length>0 && fut.every(r=>r.start_time===(dn(r.date)==='sat'?'19:30':'20:00')), '| length 90:', rows.every(r=>r.duration_min===90));
+  course.data.slots={sat:'18:00',wed:'20:00'};
+  await C.reconcile(['c1']);
+  console.log('15) change only Saturday -> Saturdays move, Wednesdays stay:', rows.filter(r=>r.date>today).every(r=>r.start_time===(dn(r.date)==='sat'?'18:00':'20:00')));
   /* a course with no days or time: nothing is deleted, because there is no schedule to compare against */
-  course.data.days=[]; course.data.time='';
+  course.data.days=[]; course.data.time=''; course.data.slots={};
   rows.push({id:'onlyByHand',date:add(today,4),status:'scheduled',created_by:'teacher',start_time:'09:00',join_url:null});
   await C.reconcile(['c1']);
   console.log('13) course without days/time -> hand-made class kept:', rows.some(r=>r.id==='onlyByHand'));

@@ -523,6 +523,7 @@ add('post_cta', 'কোর্স দেখে নিজের প্রস্ত
 add('ck_t', 'চেকআউট', 'Checkout');
 add('ck_d', 'আপনার তথ্য দিন ও পেমেন্ট পদ্ধতি বেছে নিন।', 'Enter your details and choose a payment method.');
 add('ck_details', 'আপনার তথ্য', 'Your details');
+add('ck_fill', 'কোর্সটি কেনার জন্য অনুগ্রহ করে আপনার তথ্য দিন।', 'Please fill in your details to purchase the course.');
 add('ck_pay', 'পেমেন্ট পদ্ধতি', 'Payment method');
 add('ck_online', 'অনলাইন পেমেন্ট', 'Online payment');
 add('ck_online_d', 'বিকাশ, কার্ড ও মোবাইল ব্যাংকিং', 'bKash, card and mobile banking');

@@ -137,12 +137,21 @@ module.exports = async (req, res) => {
     const path = 'class_sessions?' + (flt ? flt + '&' : '') + 'select=*&order=date.desc&limit=3000';
     const rows = await SB.rest(path);
     if (rows === null) return fail(503, 'DB_ERROR');
-    return res.status(200).json({ ok: true, sessions: rows });
+    /* how each course gets its class link: 'zoom' (its own meeting per class), 'shared' (one link) or '' (none yet) */
+    const links = {}; const today0 = CLS.todayBD();
+    rows.forEach(r => {
+      if (CLS.isMakeup(r) || r.status === 'cancelled') return;
+      const l = links[r.course_id] = links[r.course_id] || { mode: '', url: '', date: '9999' };
+      if (r.join_source === 'zoom') l.mode = 'zoom';
+      else if (r.join_url && l.mode !== 'zoom' && r.date >= today0 && r.date < l.date) { l.mode = 'shared'; l.url = r.join_url; l.date = r.date; }
+    });
+    Object.values(links).forEach(l => { delete l.date; });
+    return res.status(200).json({ ok: true, links, sessions: rows.map(r => Object.assign({}, r, { makeup: CLS.isMakeup(r), title: CLS.cleanTitle(r.title) })) });
   }
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
   const op = b && b.op;
-  if (!['create', 'update', 'cancel', 'delete', 'generate', 'zoomcfg', 'setlink', 'reviewdecide'].includes(op)) return fail(400, 'BAD_BODY');
+  if (!['create', 'update', 'cancel', 'delete', 'generate', 'zoomcfg', 'setlink', 'setmode', 'makeup', 'reviewdecide'].includes(op)) return fail(400, 'BAD_BODY');
 
   /* One class link per course: the teacher (or an admin) gives the link once and every class from today onward uses it.
      Saving again replaces it. The classes themselves come from the course's start date, weekdays and time. */
@@ -170,6 +179,61 @@ module.exports = async (req, res) => {
     const okp = await SB.patchRows('class_sessions?course_id=eq.' + enc(cid) + '&status=eq.scheduled&date=gte.' + today, { join_url: url || null, join_source: 'manual', zoom_meeting_id: null, updated_at: new Date().toISOString() });
     if (okp !== true) return fail(503, 'DB_ERROR');
     return res.status(200).json({ ok: true, join_url: url });
+  }
+
+  /* one link system per course: 'shared' = one link on every class, 'zoom' = a Zoom meeting created for every class */
+  if (op === 'setmode') {
+    const cid = str(b.course_id, 61);
+    if (!CID.test(cid)) return fail(400, 'BAD_COURSE');
+    if (!(await mayTouch(cid))) return fail(403, 'FORBIDDEN');
+    if (b.mode !== 'zoom') return fail(400, 'BAD_MODE');
+    const cmap = await CLS.coursesById([cid]); const c = cmap[cid];
+    if (!c) return fail(404, 'NOT_FOUND');
+    if (!c.teacher || !(await ZOOM.hasConfig(c.teacher))) return fail(400, 'ZOOM_NOT_CONFIGURED');
+    await CLS.reconcile([cid]);
+    const today = CLS.todayBD();
+    const upcoming = await SB.rest('class_sessions?course_id=eq.' + enc(cid) + '&status=eq.scheduled&date=gte.' + today + '&select=id&limit=1');
+    if (upcoming === null) return fail(503, 'DB_ERROR');
+    if (!upcoming.length) return fail(400, 'NO_CLASSES');
+    const okp = await SB.patchRows('class_sessions?course_id=eq.' + enc(cid) + '&status=eq.scheduled&date=gte.' + today, { join_url: null, join_source: 'zoom', zoom_meeting_id: null, updated_at: new Date().toISOString() });
+    if (okp !== true) return fail(503, 'DB_ERROR');
+    const f = await CLS.fillZoom(cid, c, today, 40);
+    if (f.code && !f.made) return fail(f.code === 'ZOOM_NOT_CONFIGURED' ? 400 : 502, f.code);
+    return res.status(200).json({ ok: true, made: f.made, left: f.left });
+  }
+
+  /* a make-up class: one extra class on a chosen date/time, using the course's own link (or its own Zoom meeting) */
+  if (op === 'makeup') {
+    const cid = str(b.course_id, 61);
+    if (!CID.test(cid)) return fail(400, 'BAD_COURSE');
+    if (!(await mayTouch(cid))) return fail(403, 'FORBIDDEN');
+    const date = str(b.date, 10); if (!DATE.test(date)) return fail(400, 'BAD_DATE');
+    if (date < CLS.todayBD()) return fail(400, 'PAST_DATE');
+    const startTime = CLS.hhmm(str(b.start_time, 20)); if (!startTime) return fail(400, 'BAD_TIME');
+    const dur = Math.min(600, Math.max(15, parseInt(b.duration_min, 10) || 60));
+    const cmap = await CLS.coursesById([cid]); const c = cmap[cid];
+    if (!c) return fail(404, 'NOT_FOUND');
+    const tid = isTeacher ? w.user.id : (c.teacher || null);
+    if ((await holidaysIn([date])).size) return fail(409, 'HOLIDAY');
+    if (await clashes(tid, date, toMin(startTime), dur, null)) return fail(409, 'TIME_CONFLICT');
+    const rows = await SB.rest('class_sessions?course_id=eq.' + enc(cid) + '&status=neq.cancelled&select=title,join_url,join_source,date&order=date.asc&limit=2000');
+    if (rows === null) return fail(503, 'DB_ERROR');
+    const reg = rows.filter(r => !CLS.isMakeup(r));
+    const zoomMode = reg.some(r => r.join_source === 'zoom');
+    let source = 'manual', link = null, zid = null;
+    if (zoomMode) {
+      const mt = await ZOOM.createMeeting(tid, { topic: 'Makeup: ' + cid, startISO: iso(date, startTime), duration: dur });
+      if (!mt.ok) return fail(mt.code === 'ZOOM_NOT_CONFIGURED' ? 400 : 502, mt.code);
+      source = 'zoom'; link = mt.join_url; zid = mt.id;
+    } else {
+      const t0 = CLS.todayBD();
+      const wl = reg.filter(r => r.join_url);
+      link = ((wl.find(r => r.date >= t0) || wl[wl.length - 1]) || {}).join_url || null;
+    }
+    const row = { course_id: cid, teacher_id: tid, title: 'makeup:' + str(b.note, 140), date, start_time: startTime, duration_min: dur, join_source: source, join_url: link, zoom_meeting_id: zid, status: 'scheduled', created_by: w.user.id };
+    const r = await SB.write('POST', 'class_sessions?select=*', row);
+    if (!r.ok) return fail(503, 'DB_ERROR');
+    return res.status(200).json({ ok: true, session: r.rows[0] || null, hasLink: !!link });
   }
 
   /* save Zoom credentials for a teacher (a teacher sets their own; an admin may set them for a given teacher_id) */
