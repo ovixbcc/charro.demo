@@ -1229,3 +1229,7 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .tm-body { max-height: 52vh; overflow-y: auto; padding-right: .5rem; border-block: 1px solid var(--line); padding-block: .8rem; }
 .tm-hint { margin: 0; font-size: .82rem; color: var(--mute, #777); text-align: center; }
 .tm-box .btn:disabled { opacity: .45; cursor: not-allowed; }
+/* logged-out / blocked checkout: the sign-in box goes under the order summary, never above it */
+.ck-wrap > .checkout { order: 1 !important; }
+.ck-wrap > .ck-d, .ck-wrap > .bt-form:not(.ck-form), .ck-wrap > .alert { order: 2 !important; }
+.ck-wrap > .ck-r { order: 3 !important; }
