@@ -16,7 +16,7 @@
     if (A.user) { blank(); m.name = A.user.name || A.user.email; m.email = A.user.email; m.phone = ''; m.district = ''; m.realId = A.user.id; }
     else if (demo) { Object.assign(m, demo); delete m.realId; }
   };
-  /* A real student starts with an EMPTY dashboard: no sample enrolments, payments, tickets, notices, referrals or chats. */
+  /* A real student starts with an EMPTY dashboard: no sample enrollments, payments, tickets, notices, referrals or chats. */
   let blanked = false;
   const blank = () => {
     const D = PX.DB; if (blanked || !D) return; blanked = true;
@@ -34,7 +34,7 @@
   let synced = '', syncing = false, tries = 0, loaded = false;
   setTimeout(() => { if (!loaded) { loaded = true; if (PX.refresh && /^#s-/.test(location.hash)) PX.refresh(); } }, 6000);   /* never hang on the loading card */
   const addMonths = (d, m) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCMonth(x.getUTCMonth() + m); return x.toISOString().slice(0, 10); };
-  /* a paid bundle order (orders.cid = bundle id) enrols the student in every course of that bundle, paid in full */
+  /* a paid bundle order (orders.cid = bundle id) enrolls the student in every course of that bundle, paid in full */
   const addBundle = (D, r) => {
     const b = BUNDLES.find(x => x.id === r.cid); if (!b) return;
     const cs = b.courses.map(id => COURSES.find(c => c.id === id)).filter(Boolean); if (!cs.length) return;

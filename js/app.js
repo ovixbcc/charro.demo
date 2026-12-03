@@ -54,7 +54,7 @@
   const tx = (bn, en) => lang === 'bn' ? bn : en;
   const ctName = f => L(ctype(f)), isOneF = f => f === 'one';
   const fmtDesc = f => isOneF(f) ? t('one_fmt_d') : tx(`ব্যাচে সর্বোচ্চ ${num(ctSeats(f))} জন`, `Batch of up to ${ctSeats(f)}`);
-  const grpNote = f => tx(`ব্যাচে সর্বোচ্চ ${num(ctSeats(f))} জন। সিট ভরে গেলে ভর্তি বন্ধ হবে।`, `Max ${ctSeats(f)} per batch. Enrolment closes when seats are full.`);
+  const grpNote = f => tx(`ব্যাচে সর্বোচ্চ ${num(ctSeats(f))} জন। সিট ভরে গেলে ভর্তি বন্ধ হবে।`, `Max ${ctSeats(f)} per batch. Enrollment closes when seats are full.`);
   const progColor = id => PCOLOR[id] || '#8C52FF';
 
   const IC = {
@@ -796,15 +796,14 @@
         <div class="tot"><dt>${t('sum_total')}</dt><dd>${money(k.total)}</dd></div>
         <div class="now"><dt>${k.one ? t('sum_now') : t('sum_first')}</dt><dd>${money(k.now)}</dd></div>
       </dl>
-      ${buyBlock(c) ? buyNote(buyBlock(c)) : `<button class="btn btn-p btn-block btn-lg" data-act="enroll">${t(st.fmt === 'one' ? 'enroll_one' : 'enroll_grp')}${ic('arrow')}</button>`}
-      <p class="co-note">${ic('video')}${t('co_note')}</p>`;
+      ${buyBlock(c) ? buyNote(buyBlock(c)) : `<button class="btn btn-p btn-block btn-lg" data-act="enroll">${t(st.fmt === 'one' ? 'enroll_one' : 'enroll_grp')}${ic('arrow')}</button>`}`;
   }
 
   /* টিচারের যোগ করা মডিউল ও লেসন প্ল্যান — কোর্স পেজে কেনার আগে দেখায় */
   function curriculumHtml(cid) {
     const cu = window.PX && PX.currOf && PX.currOf(cid); if (!cu) return '';
     const bn = lang === 'bn', cnt = PX.currCount(cid), TY = { live: ['video', bn ? 'লাইভ ক্লাস' : 'Live class'], video: ['play', bn ? 'ভিডিও' : 'Video'], notes: ['file', bn ? 'নোট / পিডিএফ' : 'Notes / PDF'], quiz: ['award', bn ? 'কুইজ / মডেল টেস্ট' : 'Quiz / model test'], assign: ['book', bn ? 'অ্যাসাইনমেন্ট' : 'Assignment'] };
-    return `<p class="mute sm">${num(cnt[0])} ${bn ? 'মডিউল' : 'modules'} · ${num(cnt[1])} ${bn ? 'লেসন' : 'lessons'}</p><div class="acc">${cu.modules.map((m, i) => `<details ${i === 0 ? 'open' : ''}><summary><span class="an">${num(i + 1)}</span>${esc(m.title)}<small class="lsn-n">${num(m.lessons.length)} ${bn ? 'লেসন' : 'lessons'}</small></summary>${m.desc ? `<p>${esc(m.desc)}</p>` : ''}<ol class="lsn">${m.lessons.map(l => { const ty = TY[l.type] || TY.live; return `<li><span class="lsn-i">${ic(ty[0])}</span><div><b>${esc(l.title)}</b><em>${ty[1]}${l.when ? ' · ' + esc(l.when) : ''}${l.dur ? ' · ' + num(l.dur) + (bn ? ' মিনিট' : ' min') : ''}</em>${l.plan ? `<p>${esc(l.plan)}</p>` : ''}${l.file ? `<small class="mute">${ic('file')} ${esc(l.file)} ${bn ? '(এনরোলমেন্টের পর ডাউনলোড)' : '(download after enrolment)'}</small>` : ''}</div></li>`; }).join('') || `<li class="mute">${bn ? 'লেসন শিগগিরই যোগ হবে' : 'Lessons coming soon'}</li>`}</ol></details>`).join('')}</div>`;
+    return `<p class="mute sm">${num(cnt[0])} ${bn ? 'মডিউল' : 'modules'} · ${num(cnt[1])} ${bn ? 'লেসন' : 'lessons'}</p><div class="acc">${cu.modules.map((m, i) => `<details ${i === 0 ? 'open' : ''}><summary><span class="an">${num(i + 1)}</span>${esc(m.title)}<small class="lsn-n">${num(m.lessons.length)} ${bn ? 'লেসন' : 'lessons'}</small></summary>${m.desc ? `<p>${esc(m.desc)}</p>` : ''}<ol class="lsn">${m.lessons.map(l => { const ty = TY[l.type] || TY.live; return `<li><span class="lsn-i">${ic(ty[0])}</span><div><b>${esc(l.title)}</b><em>${ty[1]}${l.when ? ' · ' + esc(l.when) : ''}${l.dur ? ' · ' + num(l.dur) + (bn ? ' মিনিট' : ' min') : ''}</em>${l.plan ? `<p>${esc(l.plan)}</p>` : ''}${l.file ? `<small class="mute">${ic('file')} ${esc(l.file)} ${bn ? '(এনরোলমেন্টের পর ডাউনলোড)' : '(download after enrollment)'}</small>` : ''}</div></li>`; }).join('') || `<li class="mute">${bn ? 'লেসন শিগগিরই যোগ হবে' : 'Lessons coming soon'}</li>`}</ol></details>`).join('')}</div>`;
   }
 
   let CDT = { id: '', tab: 'content' };   /* the open tab of the course page (the course content by default) */
@@ -1387,7 +1386,7 @@
     const mine = x => !!(x && x.teacher && A.user.id === x.teacher);
     if (Array.isArray(c) ? c.some(mine) : mine(c)) return lang === 'bn'
       ? (Array.isArray(c) ? 'এই বান্ডলে আপনার নিজের কোর্স আছে, তাই এটি কেনা যাবে না।' : 'এটি আপনার নিজের কোর্স, নিজের কোর্সে ভর্তি হওয়া যায় না।')
-      : (Array.isArray(c) ? 'This bundle contains your own course, so you cannot buy it.' : 'This is your own course — you cannot enrol in it.');
+      : (Array.isArray(c) ? 'This bundle contains your own course, so you cannot buy it.' : 'This is your own course — you cannot enroll in it.');
     return '';
   }
   const buyNote = r => '<p class="paynote bad">' + ic('close') + esc(r) + '</p>';
@@ -1407,7 +1406,7 @@
       const d = await r.json().catch(() => ({}));
       if (!d.ok) throw new Error(d.code === 'NOT_CONFIGURED' ? (lang === 'bn' ? 'অনলাইন পেমেন্ট এখনও সম্পূর্ণ চালু হয়নি। অনুগ্রহ করে একটু পরে আবার চেষ্টা করুন।' : 'Online payment is not fully set up yet. Please try again later.') : d.code === 'ALREADY_ENROLLED' ? (lang === 'bn' ? 'আপনি এই কোর্সে আগে থেকেই এনরোল করা আছেন — একই কোর্স দুবার কেনা যায় না।' : 'You are already enrolled in this course — it cannot be bought twice.') : d.code === 'SEATS_FULL' ? t('seats_full') : d.code === 'TIME_CONFLICT' ? (lang === 'bn' ? 'এই কোর্সের ক্লাসের সময় আপনার আগের একটি কোর্সের সাথে মিলে যাচ্ছে — একই সময়ে দুটি কোর্সে এনরোল করা যাবে না।' : (d.error || 'This clashes with a course you are already enrolled in at the same time.')) : d.code === 'PROFILE_INCOMPLETE' ? (lang === 'bn' ? 'কোর্স কেনার আগে প্রোফাইলে আপনার মোবাইল নম্বর যোগ করুন।' : 'Please add your mobile number to your profile before buying a course.') : (d.error || 'Payment could not start'));
       try { localStorage.setItem(PEND, JSON.stringify({ txn: d.txn, cid: c.id, fmt: CO.fmt, pref: CO.pref || '', amount: payNow, ref: CO.ref || '', oid, name: nm, phone: ph, email: em, at: Date.now() })); } catch (e) {}
-      if (d.free) { location.hash = '#eps-return-' + d.txn; return; }   /* a 100% discount: nothing to pay, the enrolment is already recorded */
+      if (d.free) { location.hash = '#eps-return-' + d.txn; return; }   /* a 100% discount: nothing to pay, the enrollment is already recorded */
       location.href = d.redirectUrl;
     } catch (e) { er.textContent = e.message; btn.disabled = false; btn.innerHTML = lbl; }
   }
@@ -1450,7 +1449,7 @@
       const d = await r.json().catch(() => ({}));
       if (!d.ok) throw new Error(d.code === 'NOT_CONFIGURED' ? (lang === 'bn' ? 'অনলাইন পেমেন্ট এখনও সম্পূর্ণ চালু হয়নি। অনুগ্রহ করে একটু পরে আবার চেষ্টা করুন।' : 'Online payment is not fully set up yet. Please try again later.') : (d.error || 'Payment could not start'));
       try { localStorage.setItem(PEND, JSON.stringify({ kind: 'bundle', txn: d.txn, bid: b.id, member, amount: k.final, oid, name: nm, phone: ph, email: em, at: Date.now() })); } catch (e) {}
-      if (d.free) { location.hash = '#eps-return-' + d.txn; return; }   /* a 100% discount: nothing to pay, the enrolment is already recorded */
+      if (d.free) { location.hash = '#eps-return-' + d.txn; return; }   /* a 100% discount: nothing to pay, the enrollment is already recorded */
       location.href = d.redirectUrl;
     } catch (e) { er.textContent = e.message; btn.disabled = false; btn.innerHTML = lbl; }
   }
@@ -1500,7 +1499,7 @@
         pend.done = true; try { localStorage.setItem(PEND, JSON.stringify(pend)); } catch (e) {}
         LASTRC = { heading: t('rc_title'), no: pend.oid, date: new Date().toISOString().slice(0, 10), lines: [[t('f_name'), pend.name], [t('f_phone'), pend.phone], [t('f_email'), pend.email]].filter(x => x[1]).concat([[t('nav_courses'), L(c.title)], [t('rc_teacher'), L(teacherOf(c).n)], [t('rc_method'), 'EPS'], ['EPS Transaction ID', txn]]), amount: money(pend.amount), status: lang === 'bn' ? 'পরিশোধিত' : 'Paid', note: t('rc_note') };
       }
-      show('check', lang === 'bn' ? 'পেমেন্ট সফল হয়েছে' : 'Payment successful', (lang === 'bn' ? 'ধন্যবাদ! আপনার এনরোলমেন্ট নিশ্চিত হয়েছে। লেনদেন আইডি: ' : 'Thank you! Your enrolment is confirmed. Transaction ID: ') + txn, LASTRC && pend && pend.txn === txn ? `<div class="btns"><button type="button" class="btn btn-p" data-act="receipt">${ic('download')} ${t('rc_btn')}</button></div>` : '');
+      show('check', lang === 'bn' ? 'পেমেন্ট সফল হয়েছে' : 'Payment successful', (lang === 'bn' ? 'ধন্যবাদ! আপনার এনরোলমেন্ট নিশ্চিত হয়েছে। লেনদেন আইডি: ' : 'Thank you! Your enrollment is confirmed. Transaction ID: ') + txn, LASTRC && pend && pend.txn === txn ? `<div class="btns"><button type="button" class="btn btn-p" data-act="receipt">${ic('download')} ${t('rc_btn')}</button></div>` : '');
     } else if (d.status === 'CANCEL') show('close', lang === 'bn' ? 'পেমেন্ট বাতিল করা হয়েছে' : 'Payment cancelled', lang === 'bn' ? 'আপনার কোনো টাকা কাটা হয়নি।' : 'You have not been charged.');
     else if (d.status === 'PENDING') show('clock', lang === 'bn' ? 'পেমেন্ট প্রক্রিয়াধীন' : 'Payment pending', (lang === 'bn' ? 'কিছুক্ষণ পর আবার দেখুন। লেনদেন আইডি: ' : 'Please check again shortly. Transaction ID: ') + txn);
     else show('close', lang === 'bn' ? 'পেমেন্ট ব্যর্থ হয়েছে' : 'Payment failed', lang === 'bn' ? 'অনুগ্রহ করে আবার চেষ্টা করুন।' : 'Please try again.');
@@ -1647,7 +1646,7 @@
         <div class="fld"><label for="i_logo">${x('ইনস্টিটিউশনের লোগো', 'Institution logo')}</label><input id="i_logo" name="i_logo" type="file" accept="image/*"><small class="hint">PNG / JPG</small></div>
         ${areaFld({ name: 'i_msg', label: x('আপনাদের চাহিদা (ঐচ্ছিক)', 'Your requirements (optional)'), rows: 4 })}
         <button class="btn btn-p btn-lg btn-block" type="submit">${x('আবেদন জমা দিন', 'Submit application')}</button></form></div>
-        <div class="info info-1"><div>${ic('check')}<span><b>${x('কীভাবে কাজ করে', 'How it works')}</b><em class="mute sm">${x('১) আবেদন করুন। ২) আমরা যাচাই করে অনুমোদন দিই। ৩) আপনাদের সিট সংখ্যা ও কোর্স ঠিক করা হয়। ৪) আইডি-পাসওয়ার্ডসহ PDF ও ইনস্টিটিউশন ড্যাশবোর্ড পান। ৫) স্টুডেন্টদের ইমেইল/ফোন দিয়ে কোর্সে এনরোল করান।', '1) Apply. 2) We review and approve. 3) We set your seats and courses. 4) You get a PDF with your ID/password and an institution dashboard. 5) Enrol students by email/phone.')}</em></span></div></div></div>`);
+        <div class="info info-1"><div>${ic('check')}<span><b>${x('কীভাবে কাজ করে', 'How it works')}</b><em class="mute sm">${x('১) আবেদন করুন। ২) আমরা যাচাই করে অনুমোদন দিই। ৩) আপনাদের সিট সংখ্যা ও কোর্স ঠিক করা হয়। ৪) আইডি-পাসওয়ার্ডসহ PDF ও ইনস্টিটিউশন ড্যাশবোর্ড পান। ৫) স্টুডেন্টদের ইমেইল/ফোন দিয়ে কোর্সে এনরোল করান।', '1) Apply. 2) We review and approve. 3) We set your seats and courses. 4) You get a PDF with your ID/password and an institution dashboard. 5) Enroll students by email/phone.')}</em></span></div></div></div>`);
   }
   async function instSubmit(form) {
     const bn = lang === 'bn', v = n => (form.elements[n] ? form.elements[n].value.trim() : ''), errs = {};

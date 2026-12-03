@@ -22,7 +22,7 @@
     joined: '2026-10-' + String(3 + i * 2).padStart(2, '0'), courses: [], notes: [], blocked: false, ref: i % 3 === 0 ? 'TASNIM-7A2K' : '',
     guardian: { name: 'Guardian ' + nm.split(' ')[1], phone: '018' + String(10000000 + H(nm + 'g') % 89999999) },
   }));
-  /* the catalog starts EMPTY (no sample courses); sample enrolments are only generated when courses exist */
+  /* the catalog starts EMPTY (no sample courses); sample enrollments are only generated when courses exist */
   if (COURSES.length) crm.slice(1).forEach((u, i) => { [COURSES[(i * 3 + 1) % COURSES.length].id, COURSES[(i * 5 + 3) % COURSES.length].id].forEach(c => { if (!u.courses.includes(c)) u.courses.push(c); }); });
   if (COURSES.length) COURSES.forEach((c, k) => { let cnt = crm.filter(u => u.courses.includes(c.id)).length; for (let j = 1; cnt < 3 && j < crm.length; j++) { const u = crm[(k + j) % crm.length]; if (!u.courses.includes(c.id)) { u.courses.push(c.id); cnt++; } } });
 

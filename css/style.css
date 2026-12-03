@@ -1195,3 +1195,14 @@ img.av-img { object-fit: cover; background: #ece7fb; }
   .hw-i[data-hw="1"] .hw-ul { display: none; }
   .hw-i[data-hw="1"] .hw-line { display: block; margin: 0; font-size: .74rem; line-height: 1.35; color: var(--ink2); }
 }
+
+/* the course page Enrol card: soft colourful blurred lights behind, kept pale so every word stays clear */
+.cd-side > .checkout { position: relative; border-color: #E4DAF7;
+  background:
+    radial-gradient(46% 38% at 0% 0%, rgba(181, 140, 255, .30), transparent 72%),
+    radial-gradient(44% 36% at 100% 4%, rgba(255, 154, 200, .26), transparent 72%),
+    radial-gradient(48% 36% at 6% 100%, rgba(127, 214, 255, .28), transparent 72%),
+    radial-gradient(46% 34% at 100% 98%, rgba(255, 210, 122, .30), transparent 72%),
+    radial-gradient(18% 14% at 70% 42%, rgba(255, 255, 255, .55), transparent 100%),
+    #FBF8FF; }
+.cd-side > .checkout .opt { background: rgba(255, 255, 255, .88); }

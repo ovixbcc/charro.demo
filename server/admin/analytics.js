@@ -90,7 +90,7 @@ module.exports = async (req, res) => {
     });
     const top = (obj, n) => Object.values(obj).sort((a, b) => b.r - a.r).slice(0, n);
 
-    /* ---- students & enrolments ---- */
+    /* ---- students & enrollments ---- */
     const buyers = {}; orders.forEach(o => { if (o.user_id) buyers[o.user_id] = (buyers[o.user_id] || 0) + 1; });
     const payingStudents = Object.keys(buyers).length, repeatBuyers = Object.values(buyers).filter(x => x > 1).length;
     const installments = orders.filter(o => o.kind === 'sub' || (o.plan && o.plan !== 'full' && o.plan !== 'x')).length;
@@ -115,7 +115,7 @@ module.exports = async (req, res) => {
 
     const resp = {
       ok: true, level, range: { from, to, span },
-      students: { new: newStu, prevNew: prevNewStu, paying: payingStudents, repeat: repeatBuyers, enrolments: successN, installments },
+      students: { new: newStu, prevNew: prevNewStu, paying: payingStudents, repeat: repeatBuyers, enrollments: successN, installments },
       payments,
       ops: { pendingReqs, openTickets },
     };

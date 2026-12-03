@@ -632,7 +632,7 @@
     if (money && money.out != null) tiles.push(kpi(T('পেআউট (OUT)', 'Payouts (OUT)'), mny(money.out)));
     if (money && money.net != null) tiles.push(kpi(T('নিট (IN−OUT)', 'Net (IN−OUT)'), mny(money.net)));
     tiles.push(kpi(T('নতুন স্টুডেন্ট', 'New students'), n(S2.new), delta(S2.new, S2.prevNew)));
-    tiles.push(kpi(T('এনরোলমেন্ট', 'Enrolments'), n(S2.enrolments)));
+    tiles.push(kpi(T('এনরোলমেন্ট', 'Enrollments'), n(S2.enrollments)));
     tiles.push(kpi(T('পেমেন্ট সাকসেস', 'Payment success'), P.rate + '%', n(P.success) + '/' + n(P.success + P.failed + P.cancel)));
     if (money) tiles.push(kpi(T('এভারেজ অর্ডার', 'Avg order'), mny(money && d.pricing ? d.pricing.aov : 0)));
     const kpis = UI.card('', `<div class="an-kpis">${tiles.join('')}</div>`);

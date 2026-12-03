@@ -81,21 +81,21 @@
     }).join('');
     return bars + `<div class="card"><div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('নাম', 'Name')}</th><th>${T('ফোন', 'Phone')}</th><th>${T('ইমেইল', 'Email')}</th><th>${T('যোগ দিয়েছেন', 'Joined')}</th><th>${T('অর্ডার', 'Orders')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${pager('students', d)}</div>`;
   };
-  /* student profile: full details + purchase/payment/enrolment history + editable admin notes with an update remark */
+  /* student profile: full details + purchase/payment/enrollment history + editable admin notes with an update remark */
   const stuProfile = id => {
     const d = S.students.data; if (!d) return;
     const u = d.students.find(x => x.id === id); if (!u) return;
     const fx = (PX.DB.stuNotes || {})[u.id] || {}, paid = u.orders.filter(o => o.status === 'SUCCESS');
     const editable = !!(PX.adminSync && PX.adminSync.may('student_notes'));
     const kvs = `<dl class="prof-kv">${u.sid ? kv(T('স্টুডেন্ট আইডি', 'Student ID'), '#' + num(u.sid)) : ''}${kv(T('নাম', 'Name'), esc(u.name || '—'))}${kv(T('ফোন', 'Phone'), esc(fx.phone || u.phone || '—'))}${kv(T('ইমেইল', 'Email'), esc(u.email || '—'))}${kv(T('যোগ দিয়েছেন', 'Joined'), dd(u.joined))}${kv(T('স্ট্যাটাস', 'Status'), fx.blocked ? chip(T('ব্লকড', 'Blocked'), 'bad') : chip(T('সক্রিয়', 'Active'), 'ok'))}</dl>`;
-    const enrol = paid.length ? `<ul class="prof-enr">${paid.map(o => `<li><b>${esc(o.product || o.cid || '—')}</b> <small>${[o.fmt, o.plan, dt(o.at)].filter(Boolean).map(esc).join(' · ')}</small></li>`).join('')}</ul>` : `<p class="mute">${T('কোনো এনরোলমেন্ট নেই।', 'No enrolments.')}</p>`;
+    const enroll = paid.length ? `<ul class="prof-enr">${paid.map(o => `<li><b>${esc(o.product || o.cid || '—')}</b> <small>${[o.fmt, o.plan, dt(o.at)].filter(Boolean).map(esc).join(' · ')}</small></li>`).join('')}</ul>` : `<p class="mute">${T('কোনো এনরোলমেন্ট নেই।', 'No enrollments.')}</p>`;
     const remarks = (fx.remarks || []).length ? `<ul class="prof-rem">${fx.remarks.map(r => `<li><small>${esc(r.at)}</small> ${esc(r.text)}</li>`).join('')}</ul>` : `<p class="mute">${T('কোনো রিমার্ক নেই।', 'No remarks yet.')}</p>`;
     const form = editable
       ? `<form data-pf="rsn" data-id="${esc(u.id)}" data-name="${esc(u.name || u.email || '')}" class="fgrid"><div class="fld half"><label for="rsn-ph">${T('ফোন (অ্যাডমিন)', 'Phone (admin)')}</label><input id="rsn-ph" name="phone" type="text" value="${esc(fx.phone || u.phone || '')}"></div><div class="fld half"><label class="ck"><input type="checkbox" name="blocked" value="1" ${fx.blocked ? 'checked' : ''}> ${T('এই স্টুডেন্ট ব্লক করুন', 'Block this student')}</label></div><div class="fld"><label for="rsn-note">${T('অ্যাডমিন নোট', 'Admin note')}</label><textarea id="rsn-note" name="note" rows="3">${esc(fx.note || '')}</textarea></div><div class="fld"><label for="rsn-rm">${T('আপডেট রিমার্ক (ঐচ্ছিক)', 'Update remark (optional)')}</label><input id="rsn-rm" name="remark" type="text" placeholder="${T('কী বদলালেন সংক্ষেপে', 'What changed, briefly')}"></div><div class="fld"><small class="err" role="alert"></small><button class="btn btn-p btn-sm">${T('সংরক্ষণ', 'Save')}</button></div></form>`
       : `<p class="mute">${T('আপনার লেভেলে এডিট করার অনুমতি নেই।', 'Your level cannot edit this.')}</p>${fx.note ? `<p>${esc(fx.note)}</p>` : ''}`;
     PX.modal(u.name || u.email || T('স্টুডেন্ট', 'Student'),
       kvs + `<h4 class="sub">${T('পারচেজ ও পেমেন্ট হিস্ট্রি', 'Purchase & payment history')}</h4>${ordersTbl(u.orders)}` +
-      `<h4 class="sub">${T('এনরোলমেন্ট হিস্ট্রি', 'Enrolment history')}</h4>${enrol}` +
+      `<h4 class="sub">${T('এনরোলমেন্ট হিস্ট্রি', 'Enrollment history')}</h4>${enroll}` +
       `<h4 class="sub">${T('অ্যাডমিন নোট ও আপডেট', 'Admin notes & update')}</h4>${form}` +
       `<h4 class="sub">${T('রিমার্ক লগ', 'Remark log')}</h4>${remarks}`);
   };

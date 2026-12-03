@@ -184,7 +184,7 @@
   const A = PX.ACT, F = PX.FORMS;
   A.join = a => { const s = PX.session(a.dataset.sid); PX.modal(T('ক্লাসে যুক্ত হচ্ছেন', 'Joining class'), `<p>${esc(UI.sessLine(s))}</p><p class="soft">${T('ডেমোতে আসল ভিডিও কল চালু হবে না। বাস্তবে এখানে ক্লিক করলেই লাইভ ক্লাস রুম খুলবে।', 'In this demo no real video call opens. In production this opens the live class room.')}</p><button class="btn btn-p" data-pa="close">${T('ঠিক আছে', 'OK')}</button>`); };
   A.play = () => PX.toast(T('ডেমো: ভিডিও প্লেয়ার এখানে চালু হবে', 'Demo: video player opens here'));
-  A.paywd = a => { const p = DB.pays.find(x => x.id === a.dataset.id && x.sid === 'u1' && x.status === 'pending'); if (!p) return; p.status = 'withdrawn'; PX.toast(T('পেমেন্ট/এনরোলমেন্ট রিকোয়েস্ট প্রত্যাহার হয়েছে', 'Payment / enrolment request withdrawn')); PX.refresh(); };
+  A.paywd = a => { const p = DB.pays.find(x => x.id === a.dataset.id && x.sid === 'u1' && x.status === 'pending'); if (!p) return; p.status = 'withdrawn'; PX.toast(T('পেমেন্ট/এনরোলমেন্ট রিকোয়েস্ট প্রত্যাহার হয়েছে', 'Payment / enrollment request withdrawn')); PX.refresh(); };
   A.copy = () => PX.toast(T('কোড কপি হয়েছে', 'Code copied'));
   A.freein = a => { if (!DB.freeIn.includes(a.dataset.id)) DB.freeIn.push(a.dataset.id); PX.toast(T('ফ্রি কোর্সে এনরোল হয়েছে', 'Enrolled')); PX.refresh(); };
   const epsOn = () => !!(window.PGW && PGW.epsOn());
