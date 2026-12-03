@@ -190,7 +190,7 @@
     const art = c => (typeof c.thumb === 'string' && /^(data:image\/|https:\/\/)/.test(c.thumb)) ? `<img src="${esc(c.thumb)}" alt="" loading="lazy">` : `<span class="myc-ph">${esc((subj(c) || CH.L(c.title) || 'C').trim().charAt(0).toUpperCase())}</span>`;
     const card = c => {
       const rq = reqOf[c.id], pending = rq && rq.status === 'review';
-      const when = [days(c.days), c.time ? (typeof c.time === 'object' ? L(c.time) : esc(c.time)) : ''].filter(Boolean).join(' · ');
+      const when = PX.dayTimes(c) || [days(c.days), c.time ? (typeof c.time === 'object' ? L(c.time) : esc(c.time)) : ''].filter(Boolean).join(' · ');
       return `<div class="myc"><a class="myc-top" href="#t-course-${esc(c.id)}" title="${T('কোর্সটি খুলুন', 'Open this course')}">${art(c)}${c.state === 'off' ? `<em class="myc-off">${T('নতুন ভর্তি বন্ধ', 'Closed to new students')}</em>` : ''}</a>
         <div class="myc-body"><div class="tags">${tags(c)}</div><b class="myc-t"><a href="#t-course-${esc(c.id)}">${L(c.title)}</a></b>
           ${when ? `<small class="myc-w">${CH.ic('calendar')}${when}</small>` : ''}
@@ -505,7 +505,7 @@
     const prog = (c.program === 'other' && c.programOther) ? c.programOther : (typeof PROGRAMS !== 'undefined' ? nameIn(PROGRAMS, c.program) : '');
     const tags = [typeof CTYPES !== 'undefined' && nameIn(CTYPES, (c.formats || [])[0]), c.kind === 'crash' && T('ক্র্যাশ কোর্স', 'Crash course'), c.medium && MED[c.medium] && T(MED[c.medium][0], MED[c.medium][1]), prog, subj].filter(Boolean).map(x => `<span class="tag">${esc(x)}</span>`).join('');
     const art = (typeof c.thumb === 'string' && /^(data:image\/|https:\/\/)/.test(c.thumb)) ? `<img src="${esc(c.thumb)}" alt="" loading="lazy">` : `<span class="myc-ph">${esc((subj || CH.L(c.title) || 'C').trim().charAt(0).toUpperCase())}</span>`;
-    const when = [(c.days || []).map(x => L(DAYS[x])).join(', '), c.time ? (typeof c.time === 'object' ? L(c.time) : esc(c.time)) : ''].filter(Boolean).join(' · ');
+    const when = PX.dayTimes(c) || [(c.days || []).map(x => L(DAYS[x])).join(', '), c.time ? (typeof c.time === 'object' ? L(c.time) : esc(c.time)) : ''].filter(Boolean).join(' · ');
     const rq0 = {}; (d.requests || []).forEach(x => { if (x.data && x.data.liveId) rq0[x.data.liveId] = x.id; });
     const head = `<div class="card myc-head"><div class="myc-hart">${art}</div><div class="myc-hb"><div class="tags">${tags}</div><h2>${L(c.title)}</h2>
       ${when ? `<p class="myc-w">${CH.ic('calendar')}<span>${T('ক্লাসের সময়', 'Class time')}: <b>${when}</b></span></p>` : ''}
@@ -667,7 +667,7 @@
     const r = need(); if (r.html) return r.html; const d = r.d;
     const cs = (d.courses || []).filter(c => c.state !== 'off');
     if (!cs.length) return UI.card(sec === 'makeup' ? T('মেকআপ ক্লাস', 'Make-up class') : T('সেট ক্লাস লিংক', 'Set class link'), UI.empty(T('আগে অন্তত একটি অনুমোদিত লাইভ কোর্স থাকতে হবে।', 'You need at least one approved live course first.')));
-    const ctx = { admin: false, courses: cs, when: c => [(c.days || []).map(x => L(DAYS[x])).join(', '), c.time ? (typeof c.time === 'object' ? L(c.time) : c.time) : '', c.start ? T('শুরু ', 'starts ') + c.start : ''].filter(Boolean).join(' · ') };
+    const ctx = { admin: false, courses: cs, when: c => PX.dayTimes(c) || [(c.days || []).map(x => L(DAYS[x])).join(', '), c.time ? (typeof c.time === 'object' ? L(c.time) : c.time) : '', c.start ? T('শুরু ', 'starts ') + c.start : ''].filter(Boolean).join(' · ') };
     return sec === 'makeup' ? PX.classLink.makeupView(ctx) : PX.classLink.linkView(ctx);
   };
 
@@ -794,6 +794,7 @@
     /* same client-side checks the demo form does, so the teacher sees friendly messages before the server replies */
     d.formats = [].concat(d.formats || []).slice(0, 1);
     const plans = PX.buildPlans(d);
+    const SL = PX.slotsOf(d); if (SL.err) { PX.toast(SL.err); return; }
     if (!(d.days || []).length || !(d.formats || []).length) { PX.toast(T('ক্লাসের দিন ও ধরন বেছে নিন', 'Pick class days and a class type')); return; }
     if (!(d.formats || []).every(x => plans[x])) { PX.toast(T('বেছে নেওয়া ধরনের জন্য অন্তত একটি মেয়াদের দাম দিন', 'Add at least one priced tenure for the chosen class type')); return; }
     const ye = PX.ytCheck(d.video); if (ye) { const e = f.querySelector('[data-yte]'); if (e) e.textContent = ye; PX.toast(ye); return; }
@@ -802,7 +803,7 @@
     const id = (f.dataset.id || '').trim();
     const version = id && editVer.id === id ? editVer.version : undefined;
     const op = d.status === 'review' ? 'submit' : 'save';
-    const data = { title: d.title, program: d.program, subject: d.subject, programOther: d.program === 'other' ? (d.program_other || '').trim().slice(0, 80) : '', subjectOther: d.subject === 'other' ? (d.subject_other || '').trim().slice(0, 80) : '', kind: d.kind, medium: d.medium || 'bangla', weeks: +d.weeks, cpw: +d.cpw, days: d.days, time: PX.t24to12(d.time) || d.time, formats: d.formats, desc: d.desc || '', video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.ccTopics(d.topics_raw), start: (d.start || '').trim() };
+    const data = { title: d.title, program: d.program, subject: d.subject, programOther: d.program === 'other' ? (d.program_other || '').trim().slice(0, 80) : '', subjectOther: d.subject === 'other' ? (d.subject_other || '').trim().slice(0, 80) : '', kind: d.kind, medium: d.medium || 'bangla', weeks: +d.weeks, cpw: +d.cpw, days: SL.days, slots: SL.slots, dur: SL.dur, time: SL.time, formats: d.formats, desc: d.desc || '', video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.ccTopics(d.topics_raw), start: (d.start || '').trim() };
     if (id) data.id = id;
 
     const btn = f.querySelector('button[type=submit],button:not([type])');

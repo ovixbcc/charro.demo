@@ -716,7 +716,7 @@
     const tids = [...new Set(ADM.courses.map(c => c.teacher))];
     const nameOf = id => { const t = TEACHERS.find(x => x.pid === id || x.id === id); return t ? L(t.n) : id; };
     const teachers = tids.map(id => ({ id, name: nameOf(id) })).sort((a, b) => a.name.localeCompare(b.name));
-    return PX.classLink.adminView({ courses: ADM.courses, teachers, when: c => [(c.days || []).join(', '), c.time ? (typeof c.time === 'object' ? L(c.time) : c.time) : '', c.start ? T('শুরু ', 'starts ') + c.start : ''].filter(Boolean).join(' · ') });
+    return PX.classLink.adminView({ courses: ADM.courses, teachers, when: c => PX.dayTimes(c) || [(c.days || []).join(', '), c.time ? (typeof c.time === 'object' ? L(c.time) : c.time) : '', c.start ? T('শুরু ', 'starts ') + c.start : ''].filter(Boolean).join(' · ') });
   });
   A.clsretry = () => { if (!real()) return; ADM.err = ''; ADM.loaded = false; admLoad(); };
   window.addEventListener('chauth', () => { ADM.loaded = false; ADM.loading = false; ADM.courses = []; ADM.err = ''; });

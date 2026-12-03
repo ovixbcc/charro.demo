@@ -552,3 +552,9 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .pchip.mk, .chip-s.mk { background: #FFE3B3; color: #7A4300; }
 .cl-pts { margin: 0 0 .75rem 1.1rem; padding: 0; }
 .cl-pts li { margin-bottom: .25rem; }
+
+/* per-day class times on the course form */
+.dslots .dslot{display:flex;align-items:center;gap:10px;margin:6px 0}
+.dslots .dslot .ck{min-width:92px}
+.dslots .dslot select{flex:1;max-width:200px;padding:8px;border:1px solid var(--line,#ddd);border-radius:8px}
+.dslots .dslot:not(:has(input:checked)) select{opacity:.4}

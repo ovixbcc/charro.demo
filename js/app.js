@@ -185,7 +185,11 @@
   /* program/subject display name: a teacher's custom "Other" text when they chose Others, else the catalog name */
   const progName = c => (c.program === 'other' && c.programOther) ? c.programOther : L(progOf(c));
   const subName = c => (c.subject === 'other' && c.subjectOther) ? c.subjectOther : L(byId(SUBJECTS, c.subject) || { bn: '', en: '' });
-  const schedule = c => c.days.map(d => L(DAYS[d])).join(' · ') + ' · ' + L(c.time);
+  const schedule = c => {
+    const sl = c.slots || {};
+    if (c.days.some(d => sl[d])) return c.days.map(d => { const m = /^(\d{1,2}):(\d{2})$/.exec(sl[d] || ''); const h = m ? +m[1] : 0; return L(DAYS[d]) + (m ? ' ' + ((h % 12) || 12) + ':' + m[2] + ' ' + (h < 12 ? 'AM' : 'PM') : ''); }).join(' · ');
+    return c.days.map(d => L(DAYS[d])).join(' · ') + ' · ' + L(c.time);
+  };
 
   const fmtTag = c => c.formats[0] === 'one' ? `<span class="tag tag-one">${t('fmt_tag_one')}</span>` : `<span class="tag tag-grp">${esc(ctName(c.formats[0]))}</span>`;
   /* order summary picture: the course's own thumbnail, otherwise the same artwork the course card uses */

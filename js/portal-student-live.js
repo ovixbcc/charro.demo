@@ -181,7 +181,7 @@
   const subjName = c => (c.subject === 'other' && c.subjectOther) ? c.subjectOther : (typeof SUBJECTS !== 'undefined' ? nameIn(SUBJECTS, c.subject) : '');
   const progName = c => (c.program === 'other' && c.programOther) ? c.programOther : (typeof PROGRAMS !== 'undefined' ? nameIn(PROGRAMS, c.program) : '');
   const timeTxt = c => { const tm = c.time && typeof c.time === 'object' ? (bnL() ? c.time.bn : c.time.en) || c.time.en || c.time.bn : c.time; return tm || ''; };
-  const whenTxt = c => [(c.days || []).map(d => (DAYN[d] ? T(DAYN[d][0], DAYN[d][1]) : d)).join(', '), timeTxt(c)].filter(Boolean).join(' · ');
+  const whenTxt = c => PX.dayTimes(c) || [(c.days || []).map(d => (DAYN[d] ? T(DAYN[d][0], DAYN[d][1]) : d)).join(', '), timeTxt(c)].filter(Boolean).join(' · ');
   const myTags = c => [c.fmt && fmtName(c.fmt), c.courseKind === 'crash' && T('ক্র্যাশ কোর্স', 'Crash course'), c.medium && MED[c.medium] && T(MED[c.medium][0], MED[c.medium][1]), progName(c), subjName(c)].filter(Boolean).map(x => `<span class="tag">${esc(x)}</span>`).join('');
   const myArt = c => (c.thumb && /^(data:image\/|https:\/\/)/.test(c.thumb)) ? `<img src="${esc(c.thumb)}" alt="" loading="lazy">` : `<span class="myc-ph">${esc((subjName(c) || myTitle(c)).trim().charAt(0).toUpperCase())}</span>`;
   const courseCardMini = c => `<a class="myc" href="#s-course-${esc(c.cid)}"><span class="myc-top">${myArt(c)}${c.off ? `<em class="myc-off">${T('নতুন ভর্তি বন্ধ', 'Closed to new students')}</em>` : ''}</span>
