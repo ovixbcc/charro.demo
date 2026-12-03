@@ -14,8 +14,11 @@ module.exports = async (req, res) => {
   /* Production must not run sandbox payments: they are not real money. Staging/preview deployments are unaffected. */
   if (String(process.env.VERCEL_ENV || '') === 'production' && c.sandbox) { res.status(503).json({ ok: false, code: 'SANDBOX_BLOCKED', error: 'Online payment is not open yet. Please try again later.' }); return; }
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = {}; } } b = b || {};
-  const phone = String(b.phone || '').replace(/\D/g, '').replace(/^88/, '');
-  if (!/^01\d{9}$/.test(phone)) { res.status(400).json({ ok: false, error: 'Enter a valid mobile number (01XXXXXXXXX)' }); return; }
+  /* Bangladesh numbers stay 01XXXXXXXXX; any other country arrives as +<dial><number> and is kept in that form. */
+  const rawPh = String(b.phone || '').trim(), phDigits = rawPh.replace(/\D/g, '');
+  const isBd = !rawPh.startsWith('+') || /^\+?880/.test(rawPh);
+  const phone = isBd ? phDigits.replace(/^88/, '') : '+' + phDigits;
+  if (isBd ? !/^01\d{9}$/.test(phone) : !/^\+\d{6,15}$/.test(phone)) { res.status(400).json({ ok: false, error: 'Enter a valid mobile number' }); return; }
   /* A purchase must be made while logged in: the token is verified on the server and the order is tied to that
      account (orders.user_id), and the e-mail is taken from the account. Guest checkout is not allowed. */
   /* Only a student account buys courses. An admin and a teacher never do: an admin portal has no "My courses" at
@@ -134,7 +137,7 @@ module.exports = async (req, res) => {
     const d = await E.initialize(c, token, txn, {
       merchantId: c.mid, storeId: c.sid, CustomerOrderId: String(b.orderId || 'CHT-' + txn.slice(-6)).slice(0, 40), merchantTransactionId: txn, transactionTypeId: 1, totalAmount: amount,
       successUrl: o + '/api/eps/return', failUrl: o + '/api/eps/return', cancelUrl: o + '/api/eps/return',
-      customerName: name, customerEmail: String((user && user.email) || b.email || '').trim() || 'customer@chaatro.com', customerAddress: String(b.address || 'Dhaka').slice(0, 120), customerCity: 'Dhaka', customerState: 'Dhaka', customerPostcode: '1200', customerCountry: 'BD', customerPhone: phone,
+      customerName: name, customerEmail: String((user && user.email) || b.email || '').trim() || 'customer@chaatro.com', customerAddress: String(b.address || 'Dhaka').slice(0, 120), customerCity: 'Dhaka', customerState: 'Dhaka', customerPostcode: '1200', customerCountry: 'BD', customerPhone: phone.replace(/^\+/, ''),
       productName: String(b.product || 'Chaatro course').slice(0, 100), productProfile: 'general', productCategory: 'Education',
     });
     const url = d.RedirectURL || d.redirectURL || d.redirectUrl;
