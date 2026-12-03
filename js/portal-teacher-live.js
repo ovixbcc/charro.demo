@@ -617,36 +617,6 @@
     if (!SCH.loaded && !SCH.err && !SCH.loading) setTimeout(loadSessions, 0);
     const cname = cid => { const c = cs.find(x => x.id === cid); return c ? L(c.title) : esc(cid); };
     const today = new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10);
-    const form = UI.card(T('নতুন ক্লাস যোগ করুন', 'Add a class'),
-      `<form data-tlsch="1" class="fgrid">
-        ${UI.fi({ name: 'course_id', label: T('কোন কোর্স', 'Which course'), opts: cs.map(c => [c.id, L(c.title)]) })}
-        ${UI.fi({ name: 'title', label: T('ক্লাসের শিরোনাম (ঐচ্ছিক)', 'Class title (optional)'), half: 1 })}
-        ${UI.fi({ name: 'date', label: T('তারিখ', 'Date'), type: 'date', half: 1 })}
-        ${UI.fi({ name: 'start_time', label: T('সময়', 'Time'), half: 1, opts: [['', T('— সময় বাছুন —', '— pick time —')]].concat(PX.timeSlots()) })}
-        ${UI.fi({ name: 'duration_min', label: T('সময়কাল (মিনিট)', 'Duration (min)'), type: 'number', half: 1, val: 60, min: 1 })}
-        ${UI.fi({ name: 'join_mode', label: T('লিংক কীভাবে', 'Link'), half: 1, opts: [['manual', T('আমি লিংক দেব', 'I will paste a link')], ['zoom', T('Zoom অটো তৈরি', 'Zoom auto-create')]] })}
-        ${UI.fi({ name: 'join_url', label: T('ক্লাসের লিংক (ম্যানুয়াল হলে)', 'Class link (if manual)'), half: 1, ph: 'https://…' })}
-        <div class="fld"><small class="err" data-tlsche role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('ক্লাস যোগ করুন', 'Add class')}</button></div>
-      </form>
-      <p class="soft">${T('লিংকটি নিজে বসাচ্ছেন। Zoom দিয়ে অটো-লিংক পরের ধাপে যুক্ত হবে। শুধু এই কোর্সে এনরোল করা স্টুডেন্টরা লিংক দেখবে ও ক্লাসের সময়ে জয়েন করতে পারবে।', 'You are adding the link yourself. Auto-links via Zoom come next. Only students enrolled in this course see the link and can join at class time.')}</p>`);
-    const genForm = UI.card(T('কোর্সের শিডিউল থেকে ক্লাস তৈরি', 'Generate classes from the course schedule'),
-      `<form data-tlgen="1" class="fgrid">
-        ${UI.fi({ name: 'course_id', label: T('কোন কোর্স', 'Which course'), opts: cs.map(c => [c.id, L(c.title)]) })}
-        ${UI.fi({ name: 'join_mode', label: T('লিংক কীভাবে', 'Link'), half: 1, opts: [['manual', T('ডিফল্ট লিংক (নিচে)', 'Default link (below)')], ['zoom', T('Zoom অটো (এক রুম সব ক্লাসে)', 'Zoom auto (one room for all)')]] })}
-        ${UI.fi({ name: 'join_url', label: T('ডিফল্ট লিংক (ম্যানুয়াল হলে)', 'Default link (if manual)'), half: 1, ph: 'https://…' })}
-        <div class="fld"><small class="err" data-tlgene role="alert"></small><button class="btn btn-o btn-sm" type="submit">${T('শিডিউল থেকে ক্লাস তৈরি করুন', 'Generate classes')}</button></div>
-      </form>
-      <p class="soft">${T('কোর্সে দেওয়া দিন ও সময় অনুযায়ী ক্লাসগুলো একসাথে তৈরি হবে। যেসব তারিখে আগে থেকেই ক্লাস আছে বা সময়-সংঘর্ষ হয়, সেগুলো বাদ যাবে।', 'Classes are created from the course days and time. Dates that already have a class, or clash with another class, are skipped.')}</p>`);
-    const z = SCH.zoom || { configured: false };
-    const zoomCard = UI.card(T('Zoom কনফিগ (অটো-লিংকের জন্য)', 'Zoom config (for auto links)'),
-      `<form data-tlzoom="1" class="fgrid">
-        ${UI.fi({ name: 'account_id', label: 'Zoom Account ID', half: 1, val: z.account_id || '' })}
-        ${UI.fi({ name: 'client_id', label: 'Client ID', half: 1, val: z.client_id || '' })}
-        ${UI.fi({ name: 'client_secret', label: 'Client Secret', type: 'password', half: 1, ph: z.configured ? '•••••• (' + T('সেভ করা আছে', 'saved') + ')' : '' })}
-        <div class="fld half" style="align-self:end">${z.configured ? UI.chip(T('কনফিগার করা আছে ✓', 'Configured ✓'), 'ok') : UI.chip(T('কনফিগার করা নেই', 'Not configured'), '')}</div>
-        <div class="fld"><small class="err" data-tlzoome role="alert"></small><button class="btn btn-o btn-sm" type="submit">${T('Zoom সেভ করুন', 'Save Zoom')}</button></div>
-      </form>
-      <p class="soft">${T('Zoom-এ একটি Server-to-Server OAuth অ্যাপ বানিয়ে তার Account ID, Client ID ও Client Secret এখানে দিন। এরপর ক্লাস যোগ/জেনারেটের সময় "Zoom অটো" বাছলে সার্ভার নিজেই মিটিং বানিয়ে লিংক বসাবে। Secret কখনো ব্রাউজারে ফেরত দেখানো হয় না।', 'Create a Server-to-Server OAuth app in Zoom and enter its Account ID, Client ID and Client Secret here. Then pick "Zoom auto" when adding or generating classes and the server creates the meeting link. The secret is never shown back in the browser.')}</p>`);
     let listCard;
     if (SCH.err) listCard = msg(T('ক্লাস তালিকা লোড হয়নি', 'Could not load classes'), errMsg(SCH.err), SCH.err === 'load');
     else if (!SCH.loaded) listCard = LOADING();
@@ -656,7 +626,7 @@
         : s.date === today ? UI.chip(T('আজ', 'Today'), 'warn') : UI.chip(T('আসন্ন', 'Upcoming'), 'info');
       const all = SCH.rows.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.start_time || '').localeCompare(String(b.start_time || '')));
       const trow = s => [
-            esc(cname(s.course_id)) + (s.title ? `<small class="soft"> ${esc(s.title)}</small>` : '') + (s.date <= today && s.status !== 'cancelled' && SCH.joined ? `<br><small class="soft">${T('যোগ দিয়েছে', 'Joined')}: ${n(((SCH.joined || {})[s.id] || []).length)}</small>` : ''),
+            esc(cname(s.course_id)) + (s.makeup ? ' ' + UI.chip(T('মেকআপ', 'Make-up'), 'mk') : '') + (s.title ? `<small class="soft"> ${esc(s.title)}</small>` : '') + (s.date <= today && s.status !== 'cancelled' && SCH.joined ? `<br><small class="soft">${T('যোগ দিয়েছে', 'Joined')}: ${n(((SCH.joined || {})[s.id] || []).length)}</small>` : ''),
             fd(s.date), esc(PX.t24to12(s.start_time) || s.start_time || '—'),
             s.join_url ? `<a href="${esc(s.join_url)}" target="_blank" rel="noopener">${T('লিংক', 'Link')}</a>` : (s.join_source === 'zoom' ? 'Zoom' : '—'),
             chip(s),
@@ -676,7 +646,7 @@
       for (let dd = 1; dd <= dim; dd++) {
         const key = cal.y + '-' + String(cal.mo + 1).padStart(2, '0') + '-' + String(dd).padStart(2, '0'), ds = byDay[key] || [];
         const hol = (window.CHHOL || []).find(h => h && h.date === key);
-        cells.push(`<button type="button" class="cal-c cal-b ${key === today ? 'today' : ''}${key === sel ? ' sel' : ''}${hol ? ' holiday' : ''}" data-tl="schday" data-d="${key}"${hol ? ` title="${T('ছুটি', 'Holiday')}: ${esc(hol.name)}"` : ''}><span class="cal-d">${n(dd)}</span>${hol ? `<span class="cal-e holiday">${T('ছুটি', 'Holiday')}</span><span class="cal-e holiday hol-n" title="${esc(hol.name)}">${esc(hol.name)}</span>` : ''}${ds.slice(0, 3).map(x => `<span class="cal-e ${x.status === 'cancelled' ? 'cancelled' : x.date < today ? 'done' : 'upcoming'}">${x.start_time ? esc(PX.t24to12(x.start_time) || x.start_time) + ' ' : ''}${esc(cname(x.course_id))}</span>`).join('')}${ds.length > 3 ? `<span class="cal-e">+${n(ds.length - 3)}</span>` : ''}</button>`);
+        cells.push(`<button type="button" class="cal-c cal-b ${key === today ? 'today' : ''}${key === sel ? ' sel' : ''}${hol ? ' holiday' : ''}" data-tl="schday" data-d="${key}"${hol ? ` title="${T('ছুটি', 'Holiday')}: ${esc(hol.name)}"` : ''}><span class="cal-d">${n(dd)}</span>${hol ? `<span class="cal-e holiday">${T('ছুটি', 'Holiday')}</span><span class="cal-e holiday hol-n" title="${esc(hol.name)}">${esc(hol.name)}</span>` : ''}${ds.slice(0, 3).map(x => `<span class="cal-e ${x.makeup && x.status !== 'cancelled' ? 'mk ' : ''}${x.status === 'cancelled' ? 'cancelled' : x.date < today ? 'done' : 'upcoming'}">${x.makeup ? T('মেকআপ · ', 'Makeup · ') : ''}${x.start_time ? esc(PX.t24to12(x.start_time) || x.start_time) + ' ' : ''}${esc(cname(x.course_id))}</span>`).join('')}${ds.length > 3 ? `<span class="cal-e">+${n(ds.length - 3)}</span>` : ''}</button>`);
       }
       const MON = [['জানুয়ারি', 'January'], ['ফেব্রুয়ারি', 'February'], ['মার্চ', 'March'], ['এপ্রিল', 'April'], ['মে', 'May'], ['জুন', 'June'], ['জুলাই', 'July'], ['আগস্ট', 'August'], ['সেপ্টেম্বর', 'September'], ['অক্টোবর', 'October'], ['নভেম্বর', 'November'], ['ডিসেম্বর', 'December']];
       const grid = `<div class="cal"><div class="cal-h"><button class="btn btn-o btn-sm" data-pa="calp" aria-label="prev">${CH.ic('left')}</button><b>${T(MON[cal.mo][0], MON[cal.mo][1])} ${n(cal.y)}</b><button class="btn btn-o btn-sm" data-pa="caln" aria-label="next">${CH.ic('right')}</button></div>
@@ -688,31 +658,17 @@
           + (sel <= today ? dayRows.filter(x => x.status !== 'cancelled').map(x => { const who = (SCH.joined || {})[x.id] || []; return `<p class="soft"><b>${esc(cname(x.course_id))} — ${T('উপস্থিতি', 'Attendance')} (${n(who.length)}):</b> ${who.length ? who.map(esc).join(', ') : T('এখনো কোনো ডেটা নেই।', 'There is no data yet.')}</p>`; }).join('') : '')
           : UI.empty(T('এই দিনে কোনো ক্লাস নেই।', 'No class on this day.')));
     }
-    /* One class link per course. The classes themselves come from the course (start date, days, time), so there is
-       nothing to schedule: the teacher gives the link once, every class uses it, and it can be changed any time. */
-    const linkOf = cid => { const r0 = SCH.rows.filter(x => x.course_id === cid && x.join_url && x.status !== 'cancelled').sort((a, b) => String(a.date).localeCompare(String(b.date))); return ((r0.find(x => x.date >= today) || r0[r0.length - 1]) || {}).join_url || ''; };
-    const dayTxt = c => (c.days || []).map(x => L(DAYS[x])).join(', ');
-    const linkCards = UI.card(T('ক্লাস লিংক (প্রতি কোর্সে একটি)', 'Class link (one per course)'),
-      `<p class="soft">${T('প্রতিটি কোর্সের জন্য একবার ক্লাস লিংক দিন (Zoom / Google Meet)। কোর্সের দিন ও সময় অনুযায়ী সব ক্লাসে এই লিংকই ব্যবহার হবে। স্টুডেন্টরা ক্লাস শুরুর ৫ মিনিট আগে থেকে লিংকে ঢুকতে পারবে। যেকোনো সময় লিংক বদলাতে পারবেন। অ্যাডমিন কোনো দিন ছুটি ঘোষণা করলে সেদিন ক্লাস থাকবে না।', 'Give each course its class link once (Zoom / Google Meet). Every class of the course, on its days and time, uses this link. Students can enter from 5 minutes before the class starts. You can change the link any time. No class is held on a day the admin marks as a holiday.')}</p>`
-      + cs.filter(c => c.state !== 'off').map(c => {
-        const has = (c.days || []).length && c.time, cur = SCH.loaded ? linkOf(c.id) : '';
-        return `<form data-tllink="1" data-cid="${esc(c.id)}" class="lnk-row"><div class="lnk-c"><b>${L(c.title)}</b><small>${has ? esc(dayTxt(c)) + ' · ' + (c.time && typeof c.time === 'object' ? L(c.time) : esc(c.time || '')) + (c.start ? ' · ' + T('শুরু ', 'from ') + fd(c.start) : '') + (c.weeks ? ' · ' + n(c.weeks) + ' ' + T('সপ্তাহ', 'weeks') : '') : `<span class="err">${T('এই কোর্সে ক্লাসের দিন বা সময় দেওয়া নেই — কোর্স এডিট করে দিন।', 'This course has no class days or time yet — edit the course to add them.')}</span>`}</small></div>
-          <div class="lnk-f"><input type="url" name="url" value="${esc(cur)}" placeholder="https://zoom.us/j/… ${T('বা', 'or')} https://meet.google.com/…" aria-label="${T('ক্লাস লিংক', 'Class link')}" ${has ? '' : 'disabled'}><button class="btn btn-p btn-sm" type="submit" ${has ? '' : 'disabled'}>${cur ? T('লিংক বদলান', 'Change link') : T('লিংক সেভ করুন', 'Save link')}</button></div>
-          <small class="err" data-tllinke role="alert"></small></form>`;
-      }).join(''));
-    return linkCards + listCard;
+    /* How students join is set under "Set class link"; extra classes under "Create makeup class" (the classes themselves come from the course) */
+    const hint = UI.card(T('ক্লাস লিংক ও মেকআপ ক্লাস', 'Class link & make-up classes'), `<p class="soft">${T('ক্লাসগুলো কোর্সের শুরুর তারিখ, দিন ও সময় থেকে নিজে থেকেই তৈরি হয়। ক্লাসে ঢোকার লিংক / Zoom ঠিক করুন “সেট ক্লাস লিংক” থেকে, আর বাড়তি ক্লাস দিতে “মেকআপ ক্লাস” ব্যবহার করুন।', 'Classes are created automatically from the course start date, days and time. Set how students join under “Set class link”, and use “Make-up class” for extra classes.')}</p><p><a class="btn btn-p btn-sm" href="#t-classlink">${T('সেট ক্লাস লিংক', 'Set class link')}</a> <a class="btn btn-o btn-sm" href="#t-makeup">${T('মেকআপ ক্লাস', 'Make-up class')}</a></p>`);
+    return hint + listCard;
   };
-  /* class dates for a course from its weekly pattern (start date + weeks + days) */
-  const DMAP = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
-  const genDates = course => {
-    const days = (course.days || []).map(d => DMAP[d]).filter(x => x != null);
-    if (!days.length) return [];
-    const start = course.start && /^\d{4}-\d{2}-\d{2}$/.test(course.start) ? new Date(course.start + 'T00:00:00Z') : new Date();
-    const weeks = Math.min(52, Math.max(1, +course.weeks || 12));
-    const end = new Date(start.getTime()); end.setUTCDate(end.getUTCDate() + weeks * 7);
-    const out = [];
-    for (let d = new Date(start.getTime()); d < end; d.setUTCDate(d.getUTCDate() + 1)) { if (days.includes(d.getUTCDay())) out.push(d.toISOString().slice(0, 10)); }
-    return out;
+  /* "Set class link" and "Make-up class": the shared screens (js/portal-classlink.js), fed with this teacher's own live courses */
+  const clView = sec => {
+    const r = need(); if (r.html) return r.html; const d = r.d;
+    const cs = (d.courses || []).filter(c => c.state !== 'off');
+    if (!cs.length) return UI.card(sec === 'makeup' ? T('মেকআপ ক্লাস', 'Make-up class') : T('সেট ক্লাস লিংক', 'Set class link'), UI.empty(T('আগে অন্তত একটি অনুমোদিত লাইভ কোর্স থাকতে হবে।', 'You need at least one approved live course first.')));
+    const ctx = { admin: false, courses: cs, when: c => [(c.days || []).map(x => L(DAYS[x])).join(', '), c.time ? (typeof c.time === 'object' ? L(c.time) : c.time) : '', c.start ? T('শুরু ', 'starts ') + c.start : ''].filter(Boolean).join(' · ') };
+    return sec === 'makeup' ? PX.classLink.makeupView(ctx) : PX.classLink.linkView(ctx);
   };
 
   /* Students / Reviews / Policies: read-only lists from the teacher-scoped sessions endpoint */
@@ -759,6 +715,8 @@
     { k: 'courses', l: T('কোর্স', 'Courses'), i: 'book', also: ['edit', 'new', 'requests', 'course'] },
     { k: 'students', l: T('স্টুডেন্ট', 'Students'), i: 'users' },
     { k: 'schedule', l: T('শিডিউল', 'Schedule'), i: 'calendar' },
+    { k: 'classlink', l: T('সেট ক্লাস লিংক', 'Set class link'), i: 'phone' },
+    { k: 'makeup', l: T('মেকআপ ক্লাস', 'Make-up class'), i: 'calendar' },
     { k: 'notices', l: T('নোটিশ ও রেজাল্ট', 'Notices & results'), i: 'file' },
     { k: 'files', l: T('কোর্সের ফাইল', 'Course files'), i: 'file' },
     { k: 'messages', l: T('মেসেজ', 'Messages'), i: 'chat' },
@@ -770,7 +728,7 @@
     { k: 'policies', l: T('পলিসি', 'Policies'), i: 'shield' },
     { k: 'profile', l: T('প্রোফাইল ও ভেরিফিকেশন', 'Profile & verification'), i: 'user' },
   ];
-  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings', 'notices', 'support', 'schedule', 'students', 'reviews', 'policies', 'files', 'messages', 'blog', 'course'];
+  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings', 'notices', 'support', 'schedule', 'classlink', 'makeup', 'students', 'reviews', 'policies', 'files', 'messages', 'blog', 'course'];
   const comingSoon = title => `<div class="alert warn" style="margin-bottom:1rem"><div><b>${T('এই অংশটি এখনো চালু হয়নি', 'This section is not active yet')}</b><p>${T('টিচার পোর্টালের টুলগুলো ধাপে ধাপে আসল ডেটার সঙ্গে যুক্ত হচ্ছে। যুক্ত হলে এখানে আসল তথ্য দেখা যাবে — ততক্ষণ নকল কিছু দেখানো হচ্ছে না।', 'The teacher tools are being connected to real data step by step. Real information will appear here once connected — no sample data is shown in the meantime.')}</p></div></div>`
     + (title === T('সাপোর্ট', 'Support') ? UI.card(T('সাপোর্ট', 'Support'), `<p>${T('কোনো সমস্যা হলে যোগাযোগ করুন:', 'For any problem, contact us:')} <b>hello@chaatro.com</b></p>`) : '');
 
@@ -804,6 +762,7 @@
     else if (sec === 'messages') body = messagesView();
     else if (sec === 'blog') body = blogView();
     else if (sec === 'schedule') body = scheduleView();
+    else if (sec === 'classlink' || sec === 'makeup') body = clView(sec);
     else if (sec === 'students') body = studentsView();
     else if (sec === 'reviews') body = reviewsView();
     else if (sec === 'policies') body = policiesView();
@@ -989,66 +948,6 @@
     else { const c = r.j && r.j.code; if (er) er.textContent = c === 'BAD_SCOPE' ? T('শুধু নিজের কোর্সে নোটিশ দিতে পারবেন।', 'You can only post to your own course.') : c === 'BAD_DATA' ? T('তথ্য ঠিকভাবে পূরণ করুন।', 'Please check the fields.') : T('প্রকাশ করা যায়নি। আবার চেষ্টা করুন।', 'Could not publish. Please try again.'); }
   });
 
-  /* add a class to the schedule (teacher's own course; manual join link) */
-  document.addEventListener('submit', async e => {
-    if (!(A.user && A.role === 'teacher' && /^#t-schedule/.test(location.hash))) return;
-    const f = e.target.closest && e.target.closest('form[data-tlsch]'); if (!f) return;
-    e.preventDefault();
-    const er = f.querySelector('[data-tlsche]'), btn = f.querySelector('button[type=submit]');
-    const g = k => (f.elements[k] && f.elements[k].value || '').trim();
-    const course_id = g('course_id'), date = g('date'), url = g('join_url'), mode = g('join_mode') === 'zoom' ? 'zoom' : 'manual';
-    if (!course_id) { if (er) er.textContent = T('কোর্স বেছে নিন।', 'Pick a course.'); return; }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { if (er) er.textContent = T('তারিখ দিন।', 'Enter a date.'); return; }
-    if (mode === 'manual' && url && !/^https?:\/\//i.test(url)) { if (er) er.textContent = T('সঠিক লিংক দিন (https:// দিয়ে শুরু)।', 'Enter a valid link (starting https://).'); return; }
-    const body = { op: 'create', course_id, date, start_time: g('start_time'), duration_min: +g('duration_min') || 60, title: g('title'), join_source: mode, join_url: mode === 'manual' ? url : '' };
-    if (btn) btn.disabled = true;
-    const r = await api('/api/admin/sessions', body);
-    if (btn) btn.disabled = false;
-    if (r.status === 200 && r.j && r.j.ok) { OK(T('ক্লাস যোগ হয়েছে।', 'Class added.')); SCH.loaded = false; try { f.reset(); } catch (x) {} loadSessions(); }
-    else { const c = r.j && r.j.code; if (er) er.textContent = c === 'HOLIDAY' ? T('ওই দিন ছুটি — ছুটির দিনে ক্লাস রাখা যায় না।', 'That day is a holiday — no class can be scheduled on it.') : c === 'TIME_CONFLICT' ? T('এই সময়ে আপনার আরেকটি ক্লাস আছে — অন্য সময় বেছে নিন।', 'You already have another class at this time — pick a different time.') : c === 'ZOOM_NOT_CONFIGURED' ? T('Zoom কনফিগার করা নেই — উপরে Zoom চাবি সেভ করুন।', 'Zoom is not configured — save your Zoom credentials above first.') : c === 'ZOOM_AUTH' ? T('Zoom চাবি ঠিক নয় — Account/Client ID ও Secret মিলিয়ে দেখুন।', 'Zoom credentials rejected — check the Account/Client ID and Secret.') : c === 'ZOOM_FAILED' ? T('Zoom মিটিং তৈরি করা যায়নি। আবার চেষ্টা করুন।', 'Could not create the Zoom meeting. Please try again.') : c === 'FORBIDDEN' ? T('শুধু নিজের কোর্সে ক্লাস যোগ করতে পারবেন।', 'You can only add classes to your own course.') : c === 'BAD_DATE' ? T('তারিখ ঠিক নয়।', 'Invalid date.') : c === 'BAD_COURSE' ? T('কোর্স ঠিক নয়।', 'Invalid course.') : r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('যোগ করা যায়নি। আবার চেষ্টা করুন।', 'Could not add. Please try again.'); }
-  });
-
-  /* generate a course's recurring classes from its schedule (days + time + start + weeks) */
-  document.addEventListener('submit', async e => {
-    if (!(A.user && A.role === 'teacher' && /^#t-schedule/.test(location.hash))) return;
-    const f = e.target.closest && e.target.closest('form[data-tlgen]'); if (!f) return;
-    e.preventDefault();
-    const er = f.querySelector('[data-tlgene]'), btn = f.querySelector('button[type=submit]');
-    const cid = (f.elements.course_id && f.elements.course_id.value) || '';
-    const url = (f.elements.join_url && f.elements.join_url.value || '').trim();
-    const mode = (f.elements.join_mode && f.elements.join_mode.value) === 'zoom' ? 'zoom' : 'manual';
-    const course = (S.data && S.data.courses || []).find(c => c.id === cid);
-    if (!course) { if (er) er.textContent = T('কোর্স বেছে নিন।', 'Pick a course.'); return; }
-    if (mode === 'manual' && url && !/^https?:\/\//i.test(url)) { if (er) er.textContent = T('সঠিক লিংক দিন (https:// দিয়ে শুরু)।', 'Enter a valid link (starting https://).'); return; }
-    const dates = genDates(course);
-    if (!dates.length) { if (er) er.textContent = T('এই কোর্সে ক্লাসের দিন/শুরুর তারিখ সেট করা নেই। আগে কোর্সটি এডিট করে দিন ও সময় দিন।', 'This course has no class days / start date set. Edit the course to add days and time first.'); return; }
-    const start_time = PX.t12to24(course.time) || '';
-    if (btn) btn.disabled = true;
-    const r = await api('/api/admin/sessions', { op: 'generate', course_id: cid, dates, start_time, duration_min: 60, join_url: mode === 'manual' ? url : '', zoom: mode === 'zoom' });
-    if (btn) btn.disabled = false;
-    if (r.status === 200 && r.j && r.j.ok) {
-      OK(T(n(r.j.added) + 'টি ক্লাস তৈরি হয়েছে' + (r.j.skipped ? ', ' + n(r.j.skipped) + 'টি বাদ (আগে থেকেই ছিল/সংঘর্ষ)' : '') + '।', r.j.added + ' class(es) created' + (r.j.skipped ? ', ' + r.j.skipped + ' skipped (already there / clash)' : '') + '.'));
-      SCH.loaded = false; loadSessions();
-    } else { const c = r.j && r.j.code; if (er) er.textContent = c === 'ZOOM_NOT_CONFIGURED' ? T('Zoom কনফিগার করা নেই — উপরে Zoom চাবি সেভ করুন।', 'Zoom is not configured — save your Zoom credentials above first.') : c === 'ZOOM_AUTH' ? T('Zoom চাবি ঠিক নয়।', 'Zoom credentials rejected.') : c === 'ZOOM_FAILED' ? T('Zoom মিটিং তৈরি করা যায়নি।', 'Could not create the Zoom meeting.') : c === 'FORBIDDEN' ? T('শুধু নিজের কোর্সে ক্লাস তৈরি করতে পারবেন।', 'You can only generate for your own course.') : c === 'NO_DATES' ? T('তারিখ বের করা যায়নি।', 'Could not work out the dates.') : r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('তৈরি করা যায়নি। আবার চেষ্টা করুন।', 'Could not generate. Please try again.'); }
-  });
-
-  /* save the teacher's own Zoom credentials (for auto-created meeting links) */
-  document.addEventListener('submit', async e => {
-    if (!(A.user && A.role === 'teacher' && /^#t-schedule/.test(location.hash))) return;
-    const f = e.target.closest && e.target.closest('form[data-tlzoom]'); if (!f) return;
-    e.preventDefault();
-    const er = f.querySelector('[data-tlzoome]'), btn = f.querySelector('button[type=submit]');
-    const g = k => (f.elements[k] && f.elements[k].value || '').trim();
-    const body = { op: 'zoomcfg', account_id: g('account_id'), client_id: g('client_id') };
-    const sec = g('client_secret'); if (sec) body.client_secret = sec;   /* only send the secret when (re)entered */
-    if (!body.account_id || !body.client_id) { if (er) er.textContent = T('Account ID ও Client ID দিন।', 'Enter the Account ID and Client ID.'); return; }
-    if (btn) btn.disabled = true;
-    const r = await api('/api/admin/sessions', body);
-    if (btn) btn.disabled = false;
-    if (r.status === 200 && r.j && r.j.ok) { OK(T('Zoom কনফিগ সেভ হয়েছে।', 'Zoom config saved.')); SCH.loaded = false; loadSessions(); }
-    else if (er) er.textContent = r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.');
-  });
-
   /* save the teacher's intro video + bio (their public profile) */
   document.addEventListener('submit', async e => {
     if (!(A.user && A.role === 'teacher' && /^#t-profile/.test(location.hash))) return;
@@ -1073,20 +972,6 @@
     if (r.status === 200 && r.j && r.j.ok) profEdit = false;
     if (r.status === 200 && r.j && r.j.ok) { OK(T('প্রোফাইল হালনাগাদ হয়েছে। পাবলিক পেজে এক মিনিটের মধ্যে দেখাবে।', 'Profile updated. It shows on your public page within a minute.')); S.data = null; PX.refresh(); }
     else if (er) er.textContent = r.status === 404 ? T('আপনার অনুমোদিত টিচার আবেদন পাওয়া যায়নি।', 'No approved teacher application was found.') : r.status === 400 ? T('তথ্য ঠিকভাবে পূরণ করুন।', 'Please check the fields.') : r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : T('সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.');
-  });
-
-  /* save (or change) a course's class link */
-  document.addEventListener('submit', async e => {
-    if (!(A.user && A.role === 'teacher' && /^#t-schedule/.test(location.hash))) return;
-    const f = e.target.closest && e.target.closest('form[data-tllink]'); if (!f) return;
-    e.preventDefault();
-    const er = f.querySelector('[data-tllinke]'), btn = f.querySelector('button[type=submit]'), url = (f.elements.url.value || '').trim();
-    if (!/^https:\/\/\S{4,}$/.test(url)) { if (er) er.textContent = T('সঠিক লিংক দিন (https:// দিয়ে শুরু)।', 'Enter a valid link (starting with https://).'); return; }
-    if (btn) btn.disabled = true;
-    const r = await api('/api/admin/sessions', { op: 'setlink', course_id: f.dataset.cid, join_url: url });
-    if (btn) btn.disabled = false;
-    if (r.status === 200 && r.j && r.j.ok) { OK(T('ক্লাস লিংক সেভ হয়েছে। এই কোর্সের সব আসন্ন ক্লাসে এই লিংক ব্যবহার হবে।', 'Class link saved. Every upcoming class of this course uses it.'), { title: T('লিংক সেভ হয়েছে', 'Link saved') }); SCH.loaded = false; SCH.rows = []; PX.refresh(); }
-    else if (er) { const c = r.j && r.j.code; er.textContent = c === 'NO_CLASSES' ? T('এই কোর্সের কোনো আসন্ন ক্লাস নেই (শুরুর তারিখ/দিন দেখুন, বা কোর্স শেষ)।', 'This course has no upcoming classes (check its start date / days, or it has ended).') : c === 'BAD_URL' ? T('লিংকটি ঠিক নয়।', 'That link is not valid.') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'); }
   });
 
   /* create a coupon for the teacher's own course (saved pending until an admin approves it) */

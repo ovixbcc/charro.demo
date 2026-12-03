@@ -6,7 +6,12 @@
    Classes a person created by hand (created_by is set), past classes, cancelled classes and anything already
    reviewed are never touched. Used by the student schedule (api/me.js) and the teacher/admin schedule. */
 const SB = require('../api/_sb');
+const ZOOM = require('./_zoom');
 const enc = encodeURIComponent;
+/* a make-up class is an ordinary class row whose title starts with "makeup:" (no extra column needed) */
+const MK = /^makeup:/i;
+const isMakeup = s => !!(s && MK.test(String(s.title || '')));
+const cleanTitle = t => String(t || '').replace(MK, '').trim();
 const DM = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const todayBD = () => new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10);
@@ -49,18 +54,21 @@ const reconcileOne = async (cid, c, hol) => {
   try {
     if (!c || c.state === 'off') return;
     const today = todayBD();
-    const rows = await SB.rest('class_sessions?course_id=eq.' + enc(cid) + '&select=id,date,start_time,status,join_url,created_by&order=date.asc&limit=2000');
+    const rows = await SB.rest('class_sessions?course_id=eq.' + enc(cid) + '&select=id,date,title,start_time,status,join_url,join_source,created_by&order=date.asc&limit=2000');
     if (!Array.isArray(rows)) return;
     const start = DATE.test(String(c.start || '')) ? c.start : (rows[0] ? rows[0].date : today);
     const time = hhmm(c.time);
     const want = courseDates(c, start).filter(d => !hol.has(d));
     if (!want.length) return;
-    const wantSet = new Set(want), have = new Set(rows.map(r => r.date));
+    const regular = rows.filter(r => !isMakeup(r));
+    const wantSet = new Set(want), have = new Set(regular.map(r => r.date));
+    /* Zoom-auto course: its classes carry their own meeting instead of one shared link */
+    const zoomMode = regular.some(r => r.join_source === 'zoom' && r.status !== 'cancelled');
     /* the course's class link = the link on its next class that has one (else the most recent one) */
-    const withLink = rows.filter(r => r.join_url && r.status !== 'cancelled');
+    const withLink = regular.filter(r => r.join_url && r.status !== 'cancelled' && r.join_source !== 'zoom');
     const link = ((withLink.find(r => r.date >= today) || withLink[withLink.length - 1]) || {}).join_url || null;
     const add = want.filter(d => d >= today && !have.has(d)).slice(0, 800)
-      .map(d => ({ course_id: cid, teacher_id: c.teacher || null, title: null, date: d, start_time: time, duration_min: 60, join_source: 'manual', join_url: link, status: 'scheduled' }));
+      .map(d => ({ course_id: cid, teacher_id: c.teacher || null, title: null, date: d, start_time: time, duration_min: 60, join_source: zoomMode ? 'zoom' : 'manual', join_url: zoomMode ? null : link, status: 'scheduled' }));
     if (add.length) await SB.write('POST', 'class_sessions', add);
     /* Future classes the course no longer calls for go away. That now includes a class somebody added by hand:
        the schedule is meant to follow the course, so a leftover sitting on a day the course does not use, or at a
@@ -70,15 +78,34 @@ const reconcileOne = async (cid, c, hol) => {
        nothing is deleted while there is no schedule to compare against. */
     const seen = new Set(), drop = [];
     rows.forEach(r => {
+      if (isMakeup(r)) return;   /* a make-up class is never removed by the course schedule */
       if (r.status !== 'scheduled' || r.date <= today) { seen.add(r.date); return; }
       const strayByHand = !!r.created_by && (!wantSet.has(r.date) || (time && r.start_time !== time));
       if (!wantSet.has(r.date) || seen.has(r.date) || strayByHand) drop.push(r.id); else seen.add(r.date);
     });
     for (let i = 0; i < drop.length; i += 100) await SB.write('DELETE', 'class_sessions?id=in.(' + drop.slice(i, i + 100).join(',') + ')');
+    if (zoomMode) await fillZoom(cid, c, today);
     /* the class time follows the course */
     if (time && rows.some(r => !r.created_by && r.status === 'scheduled' && r.date > today && r.start_time !== time && !drop.includes(r.id)))
       await SB.patchRows('class_sessions?course_id=eq.' + enc(cid) + '&created_by=is.null&status=eq.scheduled&date=gt.' + today, { start_time: time });
   } catch (e) { console.error('class reconcile failed', cid, String(e.message || e)); }
+};
+/* give every upcoming Zoom-mode class that has no meeting yet its own Zoom meeting (a few per call; the rest follow on the next load) */
+const fillZoom = async (cid, c, today, max) => {
+  const rows = await SB.rest('class_sessions?course_id=eq.' + enc(cid) + '&status=eq.scheduled&join_source=eq.zoom&join_url=is.null&date=gte.' + today + '&select=id,date,start_time,duration_min&order=date.asc&limit=' + (max || 15));
+  if (!Array.isArray(rows) || !rows.length) return { made: 0, left: 0 };
+  const tid = c && c.teacher; let made = 0, code = '';
+  for (let i = 0; i < rows.length; i += 5) {
+    await Promise.all(rows.slice(i, i + 5).map(async r => {
+      const hm = hhmm(r.start_time) || '09:00';
+      const mt = await ZOOM.createMeeting(tid, { topic: (c && c.title && (c.title.en || c.title.bn || c.title)) || cid, startISO: r.date + 'T' + hm + ':00+06:00', duration: r.duration_min || 60 });
+      if (!mt.ok) { code = mt.code; return; }
+      const ok = await SB.patchRows('class_sessions?id=eq.' + enc(r.id) + '&join_url=is.null', { join_url: mt.join_url, zoom_meeting_id: mt.id, updated_at: new Date().toISOString() });
+      if (ok === true) made++;
+    }));
+    if (code) break;
+  }
+  return { made, left: rows.length - made, code };
 };
 const reconcile = async cids => {
   cids = [...new Set((cids || []).filter(Boolean))].slice(0, 60);
@@ -90,14 +117,14 @@ const reconcile = async cids => {
 
 /* the minute of the day right now in Bangladesh */
 const nowMinBD = () => { const d = new Date(Date.now() + 6 * 3600000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
-/* a class link opens 5 minutes before the class and stays open until 30 minutes after it ends (all day when no time is set) */
+/* a class link opens 15 minutes before the class and stays open until 30 minutes after it ends (all day when no time is set) */
 const linkOpen = (s, today) => {
   if (s.date !== today) return false;
   const st = toMin(s.start_time); if (st == null) return true;
-  const now = nowMinBD(); return now >= st - 5 && now <= st + (s.duration_min || 60) + 30;
+  const now = nowMinBD(); return now >= st - 15 && now <= st + (s.duration_min || 60) + 30;
 };
 /* has this class already finished? (a class with no time counts as finished only the day after) */
 const ended = (s, today) => { if (s.date < today) return true; if (s.date > today) return false; const st = toMin(s.start_time); return st != null && nowMinBD() >= st + (s.duration_min || 60); };
-const opensAt = s => { const st = toMin(s.start_time); if (st == null) return ''; const m = Math.max(0, st - 5); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+const opensAt = s => { const st = toMin(s.start_time); if (st == null) return ''; const m = Math.max(0, st - 15); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 
-module.exports = { reconcile, holidaySet, hhmm, toMin, courseDates, todayBD, linkOpen, opensAt, ended };
+module.exports = { isMakeup, cleanTitle, fillZoom, coursesById, reconcile, holidaySet, hhmm, toMin, courseDates, todayBD, linkOpen, opensAt, ended };

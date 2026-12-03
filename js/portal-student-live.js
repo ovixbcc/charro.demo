@@ -72,10 +72,10 @@
     return c ? L(c.title) : T('কোর্স', 'Course');
   };
   const SC = { loaded: false, loading: false, rows: [], err: '', day: '' };
-  /* the link opens 5 minutes before the class; until then say when (or that the teacher has not given one yet) */
+  /* the link opens 15 minutes before the class; until then say when (or that the teacher has not given one yet) */
   const waitTxt = s => `<small class="soft">${!s.hasLink ? T('টিচার এখনো ক্লাস লিংক দেননি', 'The teacher has not added the class link yet')
-    : s.opensAt ? T('লিংক খুলবে ', 'Link opens at ') + (PX.t24to12(s.opensAt) || s.opensAt) + T(' (ক্লাসের ৫ মিনিট আগে)', ' (5 minutes before class)')
-    : T('লিংক ক্লাস শুরুর ৫ মিনিট আগে খুলবে', 'Link opens 5 minutes before the class')}</small>`;
+    : s.opensAt ? T('লিংক খুলবে ', 'Link opens at ') + (PX.t24to12(s.opensAt) || s.opensAt) + T(' (ক্লাসের ১৫ মিনিট আগে)', ' (15 minutes before class)')
+    : T('লিংক ক্লাস শুরুর ১৫ মিনিট আগে খুলবে', 'Link opens 15 minutes before the class')}</small>`;
   /* while a class is due today, look again every minute so the Join button appears by itself */
   setInterval(() => { if (!isLive() || !SC.loaded || SC.loading || !/^#s-(home|schedule|course)/.test(location.hash)) return; const td = new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10); if ((SC.rows || []).some(x => x.date === td && x.status === 'scheduled')) loadSched(); }, 60000);
   const loadSched = async () => {
@@ -104,7 +104,7 @@
       else if (s.reviewed) right = UI.chip(T('রিভিউ হয়েছে', 'Reviewed'), 'ok');
       else if (s.date < today) right = UI.chip(T('হয়ে গেছে', 'Done'), 'ok');
       else right = UI.chip(s.today ? T('আজ', 'Today') : T('আসন্ন', 'Upcoming'), s.today ? 'warn' : 'info') + ' ' + waitTxt(s);
-      return `<div class="srow ${s.needsReview ? 'srow-rev' : ''}"><div class="srow-m"><b>${cname(s.course_id)}</b>${s.title ? ` — ${esc(s.title)}` : ''}<small>${when}</small></div><div class="srow-a">${right}</div></div>`;
+      return `<div class="srow ${s.needsReview ? 'srow-rev' : ''}"><div class="srow-m"><b>${cname(s.course_id)}</b>${s.makeup ? ' ' + UI.chip(T('মেকআপ ক্লাস', 'Make-up class'), 'mk') : ''}${s.title ? ` — ${esc(s.title)}` : ''}<small>${when}</small></div><div class="srow-a">${right}</div></div>`;
     };
     /* month grid: every day the student's courses have a class; click a day to see its classes and the Join button */
     if (!SC.calInit) { SC.calInit = true; PX.S.cal = { y: +today.slice(0, 4), mo: +today.slice(5, 7) - 1 }; }   /* open on the current month */
@@ -115,7 +115,7 @@
     for (let d = 1; d <= dim; d++) {
       const key = cal.y + '-' + String(cal.mo + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0'), ds = byDay[key] || [];
       const hol = (window.CHHOL || []).find(h => h && h.date === key);
-      cells.push(`<button type="button" class="cal-c cal-b ${key === today ? 'today' : ''}${key === sel ? ' sel' : ''}${hol ? ' holiday' : ''}" data-sl="schday" data-d="${key}"${hol ? ` title="${T('ছুটি', 'Holiday')}: ${esc(hol.name)}"` : ''}><span class="cal-d">${n(d)}</span>${hol ? `<span class="cal-e holiday">${T('ছুটি', 'Holiday')}</span><span class="cal-e holiday hol-n" title="${esc(hol.name)}">${esc(hol.name)}</span>` : ''}${ds.slice(0, 3).map(x => `<span class="cal-e ${x.status === 'cancelled' ? 'cancelled' : x.date < today ? 'done' : 'upcoming'}">${x.start_time ? esc(PX.t24to12(x.start_time) || x.start_time) + ' ' : ''}${cname(x.course_id)}</span>`).join('')}${ds.length > 3 ? `<span class="cal-e">+${n(ds.length - 3)}</span>` : ''}</button>`);
+      cells.push(`<button type="button" class="cal-c cal-b ${key === today ? 'today' : ''}${key === sel ? ' sel' : ''}${hol ? ' holiday' : ''}" data-sl="schday" data-d="${key}"${hol ? ` title="${T('ছুটি', 'Holiday')}: ${esc(hol.name)}"` : ''}><span class="cal-d">${n(d)}</span>${hol ? `<span class="cal-e holiday">${T('ছুটি', 'Holiday')}</span><span class="cal-e holiday hol-n" title="${esc(hol.name)}">${esc(hol.name)}</span>` : ''}${ds.slice(0, 3).map(x => `<span class="cal-e ${x.makeup && x.status !== 'cancelled' ? 'mk ' : ''}${x.status === 'cancelled' ? 'cancelled' : x.date < today ? 'done' : 'upcoming'}">${x.makeup ? T('মেকআপ · ', 'Makeup · ') : ''}${x.start_time ? esc(PX.t24to12(x.start_time) || x.start_time) + ' ' : ''}${cname(x.course_id)}</span>`).join('')}${ds.length > 3 ? `<span class="cal-e">+${n(ds.length - 3)}</span>` : ''}</button>`);
     }
     const MON = [['জানুয়ারি', 'January'], ['ফেব্রুয়ারি', 'February'], ['মার্চ', 'March'], ['এপ্রিল', 'April'], ['মে', 'May'], ['জুন', 'June'], ['জুলাই', 'July'], ['আগস্ট', 'August'], ['সেপ্টেম্বর', 'September'], ['অক্টোবর', 'October'], ['নভেম্বর', 'November'], ['ডিসেম্বর', 'December']];
     const grid = `<div class="cal"><div class="cal-h"><button class="btn btn-o btn-sm" data-pa="calp" aria-label="prev">${CH.ic('left')}</button><b>${T(MON[cal.mo][0], MON[cal.mo][1])} ${n(cal.y)}</b><button class="btn btn-o btn-sm" data-pa="caln" aria-label="next">${CH.ic('right')}</button></div>
@@ -145,7 +145,7 @@
       else if (s.locked) act = UI.chip('🔒 ' + T('আগের ক্লাসের রিভিউ দিন', 'Review the previous class'), 'warn');
       else if (s.canJoin) act = `<a class="btn btn-p btn-sm" data-sl="join" data-id="${esc(s.id)}" href="${esc(s.join_url)}" target="_blank" rel="noopener">${T('যোগ দিন', 'Join')}</a>`;
       else act = waitTxt(s);
-      return `<div class="srow"><div class="srow-m"><b>${cname(s.course_id)}</b>${s.title ? ` — ${esc(s.title)}` : ''}<small>${when}</small></div><div class="srow-a">${act}</div></div>`;
+      return `<div class="srow"><div class="srow-m"><b>${cname(s.course_id)}</b>${s.makeup ? ' ' + UI.chip(T('মেকআপ ক্লাস', 'Make-up class'), 'mk') : ''}${s.title ? ` — ${esc(s.title)}` : ''}<small>${when}</small></div><div class="srow-a">${act}</div></div>`;
     }).join('');
     return UI.card(T('আসন্ন ক্লাস', 'Upcoming classes'), items + `<p class="soft"><a href="#s-schedule">${T('সব ক্লাস দেখুন', 'See all classes')} →</a></p>`);
   };

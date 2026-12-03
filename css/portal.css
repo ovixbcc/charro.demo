@@ -546,3 +546,9 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .fbar input[type="date"], .fbar select { padding: .4rem .5rem; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; background: var(--bg); color: var(--ink); }
 .fbar .adm-count { margin-left: auto; align-self: center; font-size: .85rem; color: var(--mute); }
 @media (max-width: 560px) { .fbar input[type="search"] { flex: 1 1 100%; } .fbar .fb-d, .fbar .fb-n { flex: 1 1 30%; } .fbar .fb-d input, .fbar .fb-n select { width: 100%; } }
+
+/* make-up classes: their own colour in every calendar and list */
+.cal-e.mk { background: #FFE3B3; color: #7A4300; font-weight: 600; }
+.pchip.mk, .chip-s.mk { background: #FFE3B3; color: #7A4300; }
+.cl-pts { margin: 0 0 .75rem 1.1rem; padding: 0; }
+.cl-pts li { margin-bottom: .25rem; }
