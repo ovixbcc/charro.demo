@@ -1,6 +1,10 @@
-# Builds a TEST Android APK of the student app (the website inside an app). Run it by hand: Actions -> "Student app APK (test)" -> Run workflow.
+# Builds a TEST Android APK of the student app (the website inside an app). It runs by itself when apps/student changes on the staging branch (or by hand once it is on main).
 name: Student app APK (test)
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [staging]
+    paths: ['apps/student/**', '.github/workflows/student-apk.yml']
 jobs:
   apk:
     runs-on: ubuntu-latest
