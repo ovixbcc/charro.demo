@@ -876,6 +876,36 @@
   }
   function closeModal(force) { const m = $('#modal'); if (!m) return; if (m.classList.contains('m-lock') && !force) return; m.remove(); document.body.classList.remove('noscroll'); }
 
+  /* ---------- "Updating…" popup ----------
+     While the portals save something (a write to /api/…) a small popup with a spinner says it is updating, so the page is never just blank.
+     It stays up through the page reload that follows a save (a read within a moment of the save), then goes away before the "done" popup.
+     Background reads, chat and attendance calls never show it. */
+  (function busy() {
+    const nf = window.fetch; if (!nf || window.__chBusy) return; window.__chBusy = true;
+    const SKIP = /"act":"(list|counts|attend|attendance|download|send|upload)"/;
+    let n = 0, showT = 0, hideT = 0, lastEnd = 0, el = null;
+    const draw = () => {
+      if (!el) { el = document.createElement('div'); el.id = 'ch-busy'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+      el.innerHTML = '<div class="ch-busy-b"><span class="ch-spin" aria-hidden="true"></span><b>' + (lang === 'bn' ? 'আপডেট হচ্ছে…' : 'Updating…') + '</b></div>';
+      el.className = 'on';
+    };
+    const hide = () => { if (el) el.className = ''; };
+    const begin = () => { n++; clearTimeout(hideT); if (n === 1 && !(el && el.className === 'on')) { clearTimeout(showT); showT = setTimeout(draw, 350); } };
+    const end = () => { n = Math.max(0, n - 1); lastEnd = Date.now(); if (n === 0) { clearTimeout(showT); hideT = setTimeout(hide, 700); } };
+    window.fetch = function (input, opt) {
+      let track = false;
+      try {
+        const m = String((opt && opt.method) || (input && input.method) || 'GET').toUpperCase();
+        const u = String((input && input.url) || input || '').replace(location.origin, '');
+        const inPortal = /^#[stai]-/.test(location.hash), api = /^\/api\//.test(u) && !/^\/api\/(eps|config|track|pixel)/.test(u);
+        if (inPortal && api) track = m !== 'GET' ? !(opt && typeof opt.body === 'string' && SKIP.test(opt.body)) : (Date.now() - lastEnd < 2500 && !!lastEnd);
+      } catch (e) { track = false; }
+      if (!track) return nf.apply(this, arguments);
+      begin();
+      return nf.apply(this, arguments).finally(end);
+    };
+  })();
+
   /* ---------- the "done" popup ----------
      One confirmation for every finished submit / upload / purchase, on the site and in the student and teacher
      portals: a tick, what happened, and one OK button (it redraws the page, or goes where o.home says).
@@ -1419,7 +1449,7 @@
     const box = $('#eps-res'); if (!box) return;
     let pend = null; try { pend = JSON.parse(localStorage.getItem(PEND) || 'null'); } catch (e) {}
     if (!txn && pend) txn = pend.txn;
-    const show = (ic0, ttl, msg, extra) => { box.innerHTML = `<div class="done"><span class="done-i">${ic(ic0)}</span><h3>${ttl}</h3><p>${msg}</p>${extra || ''}<div class="btns"><a class="btn btn-p" href="#courses">${t('nav_courses')}</a> <a class="btn btn-o" href="#home">${t('back_home')}</a></div></div>`;  if (ic0 === 'check') { const tmp = document.createElement('div'); tmp.innerHTML = msg; CHOK(tmp.textContent, { title: ttl, home: '#s-courses', homeLabel: lang === 'bn' ? 'আমার কোর্সে যান' : 'Go to my courses', only: true, keep: true, extra: extra ? '<div class="btns">' + (String(extra).replace(/^\s*<div class="btns">/, '').replace(/<\/div>\s*$/, '')) + '</div>' : '' }); if (authUser()) location.hash = '#s-courses'; } };
+    const show = (ic0, ttl, msg, extra) => { box.innerHTML = `<div class="done"><span class="done-i">${ic(ic0)}</span><h3>${ttl}</h3><p>${msg}</p>${extra || ''}<div class="btns"><a class="btn btn-p" href="#courses">${t('nav_courses')}</a> <a class="btn btn-o" href="#home">${t('back_home')}</a></div></div>`;  if (ic0 === 'check') { const tmp = document.createElement('div'); tmp.innerHTML = msg; CHOK(tmp.textContent, { title: ttl, home: '#s-courses', homeLabel: lang === 'bn' ? 'আমার কোর্সে যান' : 'Go to my courses', only: true, keep: true, extra: extra ? '<div class="btns">' + (String(extra).replace(/^\s*<div class="btns">/, '').replace(/<\/div>\s*$/, '')) + '</div>' : '' }); if (authUser()) location.replace('#s-courses'); } };
     if (!txn) { show('close', lang === 'bn' ? 'কোনো পেমেন্ট পাওয়া যায়নি' : 'No payment found', ''); return; }
     /* the result page asks about the buyer's own payment, so it must be signed in */
     let d; try {

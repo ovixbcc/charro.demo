@@ -1126,3 +1126,10 @@ img.av-img { object-fit: cover; background: #ece7fb; }
   .ck-wrap > .ck-r { order: 3; }
   .ck-wrap > .bt-form, .ck-wrap > .alert { order: 1; }
 }
+
+/* "Updating…" popup shown while a save is in progress */
+#ch-busy { position: fixed; inset: 0; z-index: 90; display: none; place-items: center; background: rgba(255,255,255,.55); pointer-events: none; }
+#ch-busy.on { display: grid; pointer-events: auto; }
+.ch-busy-b { display: flex; align-items: center; gap: .75rem; background: #fff; border: 1.5px solid var(--line); border-radius: 16px; padding: .9rem 1.3rem; box-shadow: var(--sh); font-size: 1rem; color: var(--pd); }
+.ch-spin { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--pl); border-top-color: var(--p); animation: ch-rot .8s linear infinite; }
+@keyframes ch-rot { to { transform: rotate(360deg); } }
