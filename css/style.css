@@ -1099,3 +1099,15 @@ img.av-img { object-fit: cover; background: #ece7fb; }
   .phead-bt .bt-points { grid-template-columns: 1fr; }
   .phead-bt .bt-points li { flex-direction: row; }
 }
+
+/* checkout: a slimmer payment box on every screen; on phones/tablets the price card comes first, then the form, and Pay Now stays last */
+.ck-wrap .pay-one { padding: .6rem .85rem; gap: .3rem; }
+.ck-wrap .pay-one span { font-size: .85rem; }
+.ck-wrap .pay-chips li { padding: .05rem .55rem; font-size: .78rem; }
+.ck-wrap .pay-img { width: auto; max-width: 100%; max-height: 56px; margin: .3rem auto 0; }
+@media (max-width: 1020px) {
+  .ck-wrap { display: flex; flex-direction: column; gap: 1.2rem; }
+  .ck-wrap > .checkout { order: -1; width: 100%; }
+  .ck-wrap > .checkout .ck-thumb { height: 110px; }
+  .ck-wrap > .checkout .co-note { display: none; }
+}
