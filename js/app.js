@@ -595,6 +595,7 @@
         <div class="row">${emailFld()}${fld({ name: 'en_ref', label: t('f_ref'), ph: 'CHAATRO-XXXX' })}</div>
         ${payBox()}
         <small class="err" id="e-pay" role="alert"></small>
+        ${termsBox()}
         <button class="btn btn-p btn-lg btn-block" type="submit">${lang === 'bn' ? 'এখনই পেমেন্ট করুন' : 'Pay Now'}${ic('arrow')}</button>
         <div id="pay-note" aria-live="polite">${bpayNote()}</div>
       </form>` : ''}${authUser() && buyBlock(k.cs) ? blockGate(buyBlock(k.cs)) : !authUser() ? buyGate() : ''}
@@ -1542,7 +1543,7 @@
         <div class="row">${fld({ name: 'en_name', label: t('f_name'), req: true, auto: 'name' })}${phoneFld({ name: 'en_phone', label: t('f_phone'), req: true })}</div>
         ${emailFld()}
         </div>
-        <div class="ck-r">
+        <div class="ck-r"><h3 class="fs-t">${lang === 'bn' ? 'পেমেন্ট সামারি' : 'Payment summary'}</h3>
         <div class="coupon"><label for="refcode">${t('f_ref')}</label>
           <div class="cp-row"><input id="refcode" name="en_ref" type="text" value="${esc(CO.refInput || '')}" placeholder="CHT-XXXXX" autocomplete="off" autocapitalize="characters"><button type="button" class="btn btn-o" data-act="refapply">${t('apply')}</button></div>
           <small class="${CO.refCfg ? 'okm' : CO.refErr ? 'err' : 'hint'}" role="status">${CO.refCfg ? t('ref_ok') : CO.refErr === 'login' ? t('ref_login') : CO.refErr === 'notnew' ? (lang === 'bn' ? 'রেফারেল ছাড় শুধু প্রথম কোর্স কেনার সময় পাওয়া যায়।' : 'The referral discount is only for your first course.') : CO.refErr === 'own' ? (lang === 'bn' ? 'নিজের কোড নিজে ব্যবহার করা যায় না।' : 'You cannot use your own code.') : CO.refErr ? t('ref_bad') : t('ref_hint')}</small></div>
@@ -1552,6 +1553,7 @@
         ${wbal > 0 ? `<label class="wallet-opt"><input type="checkbox" data-act="wallet" ${wApp > 0 ? 'checked' : ''}><span>${t('wallet_use')} <b>${money(wbal)}</b>${wAvail < wbal ? ` <small class="mute">${lang === 'bn' ? '(এই কোর্সে সর্বোচ্চ ' + money(wAvail) + ')' : '(up to ' + money(wAvail) + ' here)'}</small>` : ''}</span></label>` : ''}
         ${payBox()}
         <small class="err" id="e-pay" role="alert"></small>
+        ${termsBox()}
         <button class="btn btn-p btn-lg btn-block" type="submit">${lang === 'bn' ? 'এখনই পেমেন্ট করুন' : 'Pay Now'} · ${money(payNow)}${ic('arrow')}</button>
         <div id="pay-note" aria-live="polite">${payNote()}</div>
         </div>
@@ -1621,6 +1623,19 @@
   const POL = slug => (window.POLICIES || {})[slug];
   const polTitle = slug => { const p = POL(slug); return p ? L(p.title) : ''; };
   const polOrder = () => window.POLICY_ORDER || Object.keys(window.POLICIES || {});
+  const termsBox = () => `<label class="ck-terms"><input type="checkbox" id="ck_terms" name="ck_terms"><span>${lang === 'bn' ? 'আমি ছাত্র.com-এর সব' : 'I agree to all the'} <a href="#policy-terms" data-act="terms">${lang === 'bn' ? 'শর্তাবলি' : 'Terms and Conditions'}</a>${lang === 'bn' ? ' মেনে নিচ্ছি' : ' of ছাত্র.com'}</span></label>`;
+  function openTerms() {
+    const p = POL('terms'); if (!p) return;
+    const bn = lang === 'bn';
+    openModal(`<button class="m-x" data-act="close" aria-label="${t('close')}">${ic('close')}</button>
+      <h3 class="tm-h">${esc(L(p.title))}</h3>
+      <div class="tm-body" id="tm-body"><p class="soft">${esc(L(p.intro))}</p><ol class="pol-list">${(p.points || []).map(pt => `<li>${esc(L(pt))}</li>`).join('')}</ol></div>
+      <p class="tm-hint" id="tm-hint">${bn ? 'নিচ পর্যন্ত স্ক্রল করলে সম্মতি দেওয়া যাবে' : 'Scroll to the bottom to agree'}</p>
+      <button type="button" class="btn btn-p btn-block" id="tm-ok" data-act="termsok" disabled>${ic('check')} ${bn ? 'আমি সম্মত' : 'I agree'}</button>`, 'tm-box');
+    const b = $('#tm-body'), ok = $('#tm-ok'), h = $('#tm-hint');
+    const chk = () => { if (b.scrollTop + b.clientHeight >= b.scrollHeight - 6) { ok.disabled = false; if (h) h.hidden = true; } };
+    b.addEventListener('scroll', chk); setTimeout(chk, 50);
+  }
   function viewPolicy(slug) {
     const p = POL(slug); if (!p) return view404();
     const x = (b, e) => lang === 'bn' ? b : e;
@@ -1872,6 +1887,8 @@
       if ($('#ck-wrap')) render(true); else refreshCheckout();
     }
     else if (act === 'refapply') { applyRef(a); }
+    else if (act === 'terms') { e.preventDefault(); openTerms(); }
+    else if (act === 'termsok') { closeModal(true); const tb = $('#ck_terms'); if (tb) { tb.checked = true; const er = $('#e-pay'); if (er) er.textContent = ''; } }
     else if (act === 'wallet') { CO.wallet = a.checked ? 1e9 : 0; render(true); }
     else if (act === 'ytplay') { const id = a.dataset.yt; if (id) { a.outerHTML = `<div class="vp vp-on"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`; } }
     else if (act === 'receipt') { if (LASTRC && window.XL) XL.receipt(LASTRC); }
@@ -1927,6 +1944,7 @@
     if (kind === 'login' || kind === 'signup') return;
     showErrors(f, errs); if (Object.keys(errs).length) return;
     if (dest) { location.hash = dest; return; }
+    if ((kind === 'checkout' || kind === 'bcheckout') && $('#ck_terms') && !$('#ck_terms').checked) { const e = $('#e-pay'); if (e) e.textContent = lang === 'bn' ? 'এগিয়ে যেতে শর্তাবলিতে টিক দিন' : 'Please tick the box to agree to the Terms and Conditions'; $('#ck_terms').focus(); return; }
     if ((kind === 'checkout' || kind === 'enroll' || kind === 'bcheckout') && payClosed()) { const e = $('#e-pay') || $('.m-box .err'); if (e) e.textContent = closedMsg(); else alert(closedMsg()); return; }
     /* an admin, a teacher, or the course's own teacher never gets as far as paying (the server refuses it too) */
     if (kind === 'checkout' || kind === 'enroll' || kind === 'bcheckout') {

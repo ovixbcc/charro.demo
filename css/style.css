@@ -1206,3 +1206,26 @@ img.av-img { object-fit: cover; background: #ece7fb; }
     radial-gradient(18% 14% at 70% 42%, rgba(255, 255, 255, .55), transparent 100%),
     #FBF8FF; }
 .cd-side > .checkout .opt { background: rgba(255, 255, 255, .88); }
+
+/* checkout: three separate sections in one column — 1 order summary, 2 your details, 3 payment summary */
+.ck-wrap { display: flex; flex-direction: column; gap: 1.2rem; max-width: 760px; margin: 0 auto; grid-template-columns: none; }
+.ck-form { display: contents; }
+.ck-wrap > .checkout { order: 1; position: static; width: 100%; max-height: none; overflow: visible; font-size: .92rem; }
+.ck-wrap > .ck-d { order: 2; }
+.ck-wrap > .ck-r { order: 3; }
+.ck-wrap > .bt-form:not(.ck-form), .ck-wrap > .alert { order: 2; }
+.ck-wrap > .checkout .co-note { display: none; }
+.ck-wrap > .checkout .ck-thumb { height: 120px; }
+.ck-d, .ck-r, .ck-wrap > .checkout { border: 1.5px solid var(--line); border-radius: 22px; padding: 1.3rem; box-shadow: var(--sh); }
+.ck-wrap > .checkout { background: linear-gradient(135deg, #FFF3E6 0%, #FFF 45%, #E9F7F1 100%), radial-gradient(circle at 15% 20%, rgba(255,190,120,.35), transparent 40%), radial-gradient(circle at 85% 80%, rgba(120,200,170,.3), transparent 45%); border-color: #F3DFC8; }
+.ck-d { background: #F3EEFF; border-color: #E4DAF7; }
+.ck-r { background: #EEF6FF; border-color: #D3E4F7; }
+.ck-r .fs-t, .ck-d .fs-t { margin: 0; }
+.ck-terms { display: flex; gap: .6rem; align-items: flex-start; font-size: .92rem; line-height: 1.45; cursor: pointer; }
+.ck-terms input { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: #6C3FD9; }
+.ck-terms a { color: #6C3FD9; text-decoration: underline; font-weight: 600; }
+.m-box.tm-box { max-width: 560px; width: calc(100% - 2rem); display: grid; gap: .8rem; }
+.tm-h { margin: 0 2rem 0 0; }
+.tm-body { max-height: 52vh; overflow-y: auto; padding-right: .5rem; border-block: 1px solid var(--line); padding-block: .8rem; }
+.tm-hint { margin: 0; font-size: .82rem; color: var(--mute, #777); text-align: center; }
+.tm-box .btn:disabled { opacity: .45; cursor: not-allowed; }
