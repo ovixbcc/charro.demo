@@ -801,7 +801,10 @@
     return `<p class="mute sm">${num(cnt[0])} ${bn ? 'মডিউল' : 'modules'} · ${num(cnt[1])} ${bn ? 'লেসন' : 'lessons'}</p><div class="acc">${cu.modules.map((m, i) => `<details ${i === 0 ? 'open' : ''}><summary><span class="an">${num(i + 1)}</span>${esc(m.title)}<small class="lsn-n">${num(m.lessons.length)} ${bn ? 'লেসন' : 'lessons'}</small></summary>${m.desc ? `<p>${esc(m.desc)}</p>` : ''}<ol class="lsn">${m.lessons.map(l => { const ty = TY[l.type] || TY.live; return `<li><span class="lsn-i">${ic(ty[0])}</span><div><b>${esc(l.title)}</b><em>${ty[1]}${l.when ? ' · ' + esc(l.when) : ''}${l.dur ? ' · ' + num(l.dur) + (bn ? ' মিনিট' : ' min') : ''}</em>${l.plan ? `<p>${esc(l.plan)}</p>` : ''}${l.file ? `<small class="mute">${ic('file')} ${esc(l.file)} ${bn ? '(এনরোলমেন্টের পর ডাউনলোড)' : '(download after enrolment)'}</small>` : ''}</div></li>`; }).join('') || `<li class="mute">${bn ? 'লেসন শিগগিরই যোগ হবে' : 'Lessons coming soon'}</li>`}</ol></details>`).join('')}</div>`;
   }
 
+  let CDT = { id: '', tab: 'content' };   /* the open tab of the course page (the course content by default) */
   function viewCourse(id) {
+    if (CDT.id !== id) CDT = { id, tab: 'content' };
+    const cdTab = CDT.tab;
     const c = byId(COURSES, id); if (!c || c.off || !progOn(c.program)) return view404();
     const tc = teacherOf(c), prog = progOf(c), sub = byId(SUBJECTS, c.subject);
     if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false, ref: '', refInput: storedRef(), refCfg: null, refErr: false, wallet: 0 };
@@ -828,15 +831,17 @@
     <div class="wrap cd">
       <div class="cd-main">
         ${myNotices.length ? `<section class="blk cd-notices"><h2>${lang === 'bn' ? 'কোর্স নোটিশ' : 'Course notices'}</h2><div class="notices">${myNotices.map(no => `<div class="notice-item"><div class="notice-h"><b>${esc(no.title)}</b><small>${fdate(no.date)}</small></div><p>${esc(no.body)}</p></div>`).join('')}</div></section>` : ''}
-        <section class="blk"><h2>${t('about_course')}</h2>
+        <div class="cd-tw">
+        <nav class="cd-tabs" role="tablist" aria-label="${lang === 'bn' ? 'কোর্সের তথ্য' : 'Course information'}">${[['content', t('content')], ['details', lang === 'bn' ? 'কোর্স ডিটেইলস' : 'Course details'], ['sched', lang === 'bn' ? 'ক্লাস শিডিউল' : 'Class schedule'], ['reviews', t('reviews')], ['policy', t('policies')]].map(([k, l]) => `<button type="button" role="tab" class="cd-tab${cdTab === k ? ' on' : ''}" data-act="cdtab" data-tab="${k}" aria-selected="${cdTab === k}">${l}</button>`).join('')}</nav>
+        <section class="blk" data-cdp="details"${cdTab === 'details' ? '' : ' hidden'}><h2>${t('about_course')}</h2>
           <div class="rich">${rich(L(c.short))}</div><p>${t(c.kind === 'crash' ? 'crash_about' : 'reg_about')}</p>
           <ul class="outs">${outcomes.map(o => `<li>${ic('check')}${t(o)}</li>`).join('')}</ul></section>
 
-        <section class="blk"><h2>${t('content')}</h2>${(c.topics && c.topics.length)
+        <section class="blk" data-cdp="content"${cdTab === 'content' ? '' : ' hidden'}><h2>${t('content')}</h2>${(c.topics && c.topics.length)
           ? `<div class="acc">${c.topics.map((x, i) => `<details ${i === 0 ? 'open' : ''}><summary><span class="an">${num(i + 1)}</span>${esc(x.t)}${x.subs && x.subs.length ? `<small class="lsn-n">${num(x.subs.length)} ${lang === 'bn' ? 'সাব-টপিক' : 'sub-topics'}</small>` : ''}</summary>${x.subs && x.subs.length ? `<ul class="subs">${x.subs.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}</details>`).join('')}</div>`
           : (curriculumHtml(c.id) || `<div class="acc">${topics.map((x, i) => `<details ${i === 0 ? 'open' : ''}><summary><span class="an">${num(i + 1)}</span>${esc(L(x.t))}</summary><p>${esc(L(x.p))}</p></details>`).join('')}</div>`)}</section>
 
-        <section class="blk"><h2>${t('batch_sched')}</h2>
+        <section class="blk" data-cdp="sched"${cdTab === 'sched' ? '' : ' hidden'}><h2>${t('batch_sched')}</h2>
           <div class="info">
             <div>${ic('calendar')}<span><small>${t('starts')}</small><b>${fdate(c.start)}</b></span></div>
             <div>${ic('clock')}<span><small>${t('class_days')}</small><b>${esc(schedule(c))}</b></span></div>
@@ -846,12 +851,13 @@
           ${(() => { const today = new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10); const up = (window.CHHOL || []).filter(h => h && h.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8); return up.length ? `<div class="hol-note">${ic('calendar')}<div><b>${lang === 'bn' ? 'আসন্ন ছুটি — এই দিনগুলোতে ক্লাস বন্ধ' : 'Upcoming holidays — no class on these days'}</b><ul>${up.map(h => `<li><b>${fdate(h.date)}</b> — ${esc(h.name)}</li>`).join('')}</ul></div></div>` : ''; })()}
           <p class="mute sm">${t('sched_note')}</p></section>
 
-        <section class="blk"><h2>${t('reviews')}</h2>
+        <section class="blk" data-cdp="reviews"${cdTab === 'reviews' ? '' : ' hidden'}><h2>${t('reviews')}</h2>
           ${revs.length ? `<div class="grid grid-r2">${revs.map(reviewCard).join('')}</div>` : `<p class="mute">${t('no_reviews')}</p>`}</section>
 
-        <section class="blk pol"><h2>${t('policies')}</h2>
+        <section class="blk pol" data-cdp="policy"${cdTab === 'policy' ? '' : ' hidden'}><h2>${t('policies')}</h2>
           <div class="pol-g"><a href="#policy-refund">${t('p_refund')}${ic('arrow')}</a><a href="#policy-payment">${t('p_payment')}${ic('arrow')}</a><a href="#policy-terms">${t('p_terms')}${ic('arrow')}</a></div></section>
 
+        </div>
         ${sameT.length ? `<section class="blk"><h2>${t('related')}</h2><div class="grid grid-c2">${sameT.map(courseCard).join('')}</div></section>` : ''}
       </div>
       <aside class="cd-side"><div class="checkout" id="checkout">${checkoutCard(c)}</div></aside>
@@ -1867,6 +1873,12 @@
     else if (act === 'enroll') { const r = buyBlock(byId(COURSES, CO.id)); if (r) { alert(r); return; } location.hash = '#checkout-' + CO.id; }
     else if (act === 'scroll-co') { const c = $('#checkout'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (act === 'scroll-form') { const c = $('#apply'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    else if (act === 'cdtab') {
+      const k = a.dataset.tab, w = a.closest('.cd-tw'); if (!w) return; CDT.tab = k;
+      w.querySelectorAll('[data-cdp]').forEach(x => { x.hidden = x.dataset.cdp !== k; });
+      w.querySelectorAll('.cd-tab').forEach(x => { const on = x.dataset.tab === k; x.classList.toggle('on', on); x.setAttribute('aria-selected', on ? 'true' : 'false'); });
+      try { a.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); } catch (e) { /* ignore */ }
+    }
     else if (act === 'okrefresh') { closeModal(); if (window.PX && PX.refresh && /^#(s|t|a)(-|$)/.test(location.hash)) PX.refresh(); else render(true); }
     else if (act === 'close') closeModal();
     else if (act === 'rmfile') { UP[a.dataset.k].splice(+a.dataset.i, 1); $('#fl-' + a.dataset.k).innerHTML = fileList(a.dataset.k); }
