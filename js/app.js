@@ -593,7 +593,6 @@
         <h3 class="fs-t">${t('ck_details')}</h3>
         <div class="row">${fld({ name: 'en_name', label: t('f_name'), req: true, auto: 'name' })}${phoneFld({ name: 'en_phone', label: t('f_phone'), req: true })}</div>
         <div class="row">${emailFld()}${fld({ name: 'en_ref', label: t('f_ref'), ph: 'CHAATRO-XXXX' })}</div>
-        <h3 class="fs-t">${t('ck_pay')}</h3>
         ${payBox()}
         <small class="err" id="e-pay" role="alert"></small>
         <button class="btn btn-p btn-lg btn-block" type="submit">${lang === 'bn' ? 'এখনই পেমেন্ট করুন' : 'Pay Now'}${ic('arrow')}</button>
@@ -1429,9 +1428,10 @@
     render(true);
   }
   /* payment methods and the EPS image: information only, nothing to select */
-  const payBox = () => `<div class="pay-one"><b>${lang === 'bn' ? 'অনলাইন পেমেন্ট (EPS)' : 'Online payment (EPS)'}</b><span>${lang === 'bn' ? 'যেসব মাধ্যমে পেমেন্ট করতে পারবেন:' : 'You can pay with:'}</span>
-          <ul class="pay-chips" aria-label="${lang === 'bn' ? 'পেমেন্ট মাধ্যম' : 'Payment methods'}">${(lang === 'bn' ? ['ভিসা কার্ড', 'মাস্টারকার্ড', 'বিকাশ', 'নগদ', 'উপায়', 'রকেট'] : ['Visa', 'Mastercard', 'bKash', 'Nagad', 'Upay', 'Rocket']).map(x => `<li>${x}</li>`).join('')}</ul>
-          <picture><source srcset="img/pay-info.webp" type="image/webp"><img class="pay-img" src="img/pay-info.png" alt="${lang === 'bn' ? 'EPS ইজি পেমেন্ট সিস্টেম' : 'EPS Easy Payment System'}" width="998" height="231"></picture></div>`;
+  /* the payment-methods strip: four equal logo tiles + a line for everything else (EPS handles them all at the next step) */
+  const payBox = () => `<div class="pay-logos"><span class="pl-t">${t('ck_online')}</span>
+    <div class="pl-row">${[['visa', 'Visa'], ['mastercard', 'Mastercard'], ['bkash', 'bKash'], ['nagad', 'Nagad']].map(x => `<span class="pl-tile"><picture><source srcset="img/pm-${x[0]}.webp" type="image/webp"><img src="img/pm-${x[0]}.png" alt="${x[1]}" height="24" loading="lazy"></picture></span>`).join('')}</div>
+    <span class="pl-o">${t('ck_others')}</span></div>`;
   function bpayNote() {
     if (payClosed()) return `<p class="paynote bad">${ic('close')}${closedMsg()}</p>`;
     if (epsOn()) return `<p class="paynote ok">${ic('check')}${lang === 'bn' ? 'পেমেন্ট সম্পন্ন করতে আপনাকে EPS-এর নিরাপদ পেজে নিয়ে যাওয়া হবে। কোর্সগুলো “আমার কোর্স”-এ দেখতে পেমেন্টের আগে Google দিয়ে লগইন করুন।' : 'You will be taken to the secure EPS page to complete the payment. To see the courses in “My courses”, log in with Google before you pay.'}</p>`;
@@ -1550,11 +1550,10 @@
           <div class="cp-row"><input id="cpn" type="text" value="${esc(CO.input || '')}" placeholder="" autocomplete="off" autocapitalize="characters"><button type="button" class="btn btn-o" data-act="apply">${t('apply')}</button></div>
           <small class="${CO.code ? 'okm' : CO.err ? 'err' : 'hint'}" role="status">${CO.code ? '✓ ' + t('co_coupon') : CO.err ? t('cp_bad') : t('cp_hint')}</small></div>
         ${wbal > 0 ? `<label class="wallet-opt"><input type="checkbox" data-act="wallet" ${wApp > 0 ? 'checked' : ''}><span>${t('wallet_use')} <b>${money(wbal)}</b>${wAvail < wbal ? ` <small class="mute">${lang === 'bn' ? '(এই কোর্সে সর্বোচ্চ ' + money(wAvail) + ')' : '(up to ' + money(wAvail) + ' here)'}</small>` : ''}</span></label>` : ''}
-        <small class="err" id="e-pay" role="alert"></small>
-        <button class="btn btn-p btn-lg btn-block" type="submit">${lang === 'bn' ? 'এখনই পেমেন্ট করুন' : 'Pay Now'}${ic('arrow')}</button>
-        <div id="pay-note" aria-live="polite">${payNote()}</div>
-        <h3 class="fs-t">${t('ck_pay')}</h3>
         ${payBox()}
+        <small class="err" id="e-pay" role="alert"></small>
+        <button class="btn btn-p btn-lg btn-block" type="submit">${lang === 'bn' ? 'এখনই পেমেন্ট করুন' : 'Pay Now'} · ${money(payNow)}${ic('arrow')}</button>
+        <div id="pay-note" aria-live="polite">${payNote()}</div>
         </div>
       </form>` : ''}${authUser() && buyBlock(c) ? blockGate(buyBlock(c)) : !authUser() ? buyGate() : ''}
       <aside class="checkout"><h3>${t('ck_summary')}</h3>

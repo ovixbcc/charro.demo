@@ -525,6 +525,8 @@ add('ck_d', 'আপনার তথ্য দিন ও পেমেন্ট �
 add('ck_details', 'আপনার তথ্য', 'Your details');
 add('ck_fill', 'কোর্সটি কেনার জন্য অনুগ্রহ করে আপনার তথ্য দিন।', 'Please fill in your details to purchase the course.');
 add('ck_pay', 'পেমেন্ট পদ্ধতি', 'Payment method');
+add('ck_online', 'অনলাইনে পেমেন্ট করুন', 'Pay online with');
+add('ck_others', '+ অন্যান্য কার্ড ও ওয়ালেট', '+ other cards and wallets');
 add('ck_online', 'অনলাইন পেমেন্ট', 'Online payment');
 add('ck_online_d', 'বিকাশ, কার্ড ও মোবাইল ব্যাংকিং', 'bKash, card and mobile banking');
 add('ck_soon', 'এখনও চালু হয়নি', 'Not available yet');
