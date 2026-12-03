@@ -136,9 +136,27 @@ const couponCheck = async (code, cid, bid) => {
   return { valid: true, code: k, type: c.type, v: c.v, bn: c.bn || '', en: c.en || '' };
 };
 
+/* seats already taken: one per paying student per course (a 1-to-1 class has no shared seats; a bundle takes a seat in each of its courses).
+   The saved course "seats" is the class size, so the seats left = that size minus the paid orders. Returns null when orders cannot be read. */
+const seatsTaken = async (bundles) => {
+  const live = String(process.env.VERCEL_ENV || '').trim() === 'production';
+  const rows = await SB.rest('orders?status=eq.SUCCESS' + (live ? '&sandbox=eq.false' : '') + '&select=user_id,kind,cid,fmt&limit=20000');
+  if (!Array.isArray(rows)) return null;
+  const inBundle = {}; (bundles || []).forEach(b => { inBundle[b.id] = Array.isArray(b.courses) ? b.courses : []; });
+  const m = new Map(), add = (cid, u) => { if (!cid) return; if (!m.has(cid)) m.set(cid, new Set()); m.get(cid).add(u); };
+  rows.forEach((r, i) => {
+    if (!r || !r.cid || r.fmt === 'one') return;
+    const u = r.user_id || ('guest' + i);
+    if (r.kind === 'bundle') (inBundle[r.cid] || []).forEach(id => add(id, u)); else add(r.cid, u);
+  });
+  return m;
+};
+
 /* what the website may show to anyone */
 const publicView = async () => {
   const k = await load(), t = await publicTeachers(k.courses.map(c => c.teacher), k.courses);
+  /* seats left = class size minus the students who have paid */
+  try { const tk = await seatsTaken(k.bundles); if (tk) k.courses = k.courses.map(c => (Array.isArray(c.formats) && c.formats.includes('one')) ? c : Object.assign({}, c, { seats: Math.max(0, (Number(c.seats) || 0) - (tk.has(c.id) ? tk.get(c.id).size : 0)) })); } catch (e) { /* keep the saved seats */ }
   /* coupon codes are NOT sent to the browser: the checkout asks the server to check one typed code (couponCheck) */
   return { courses: k.courses.filter(c => t[c.teacher]), teachers: Object.values(t), bundles: k.bundles, programs: k.programs, ctypes: k.ctypes, subjects: k.subjects };
 };
@@ -166,4 +184,4 @@ const ownView = async (userId, sandboxOk, liveCourses) => {
   return { courses: mine, teachers: Object.values(t), notices };
 };
 
-module.exports = { load, couponCheck, publicView, ownView, todayDhaka, fail };
+module.exports = { load, seatsTaken, couponCheck, publicView, ownView, todayDhaka, fail };

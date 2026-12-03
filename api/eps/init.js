@@ -4,6 +4,7 @@ const P = require('../_price');
 const REF = require('../../server/referral');
 const { identify } = require('../_auth');
 const SUBS = require('../../server/subs');
+const K = require('../../server/catalog');
 const clean = v => String(v || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20) || null;
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -47,6 +48,13 @@ module.exports = async (req, res) => {
     const live0 = String(process.env.VERCEL_ENV || '') === 'production';
     const had = await SB.rest('orders?user_id=eq.' + encodeURIComponent(user.id) + '&status=eq.SUCCESS&cid=eq.' + encodeURIComponent(pr.course.id) + (live0 ? '&sandbox=eq.false' : '') + '&select=txn&limit=1');
     if (Array.isArray(had) && had.length) { res.status(409).json({ ok: false, code: 'ALREADY_ENROLLED', error: 'You are already enrolled in this course.' }); return; }
+  }
+  /* a group class has a fixed number of seats: when they are all taken, no more payments are started (if this cannot be checked, the student is let through) */
+  if (String(b.kind || '') === 'course' && pr.course && pr.course.id && Array.isArray(pr.course.formats) && !pr.course.formats.includes('one')) {
+    try {
+      const kk = await K.load(), tk = await K.seatsTaken(kk.bundles);
+      if (tk) { const left = (Number(pr.course.seats) || 0) - (tk.has(pr.course.id) ? tk.get(pr.course.id).size : 0); if (left <= 0) { res.status(409).json({ ok: false, code: 'SEATS_FULL', error: 'All seats in this class are taken.' }); return; } }
+    } catch (e) { /* ignore */ }
   }
   /* paying an instalment of a course that is already fully paid would take money for nothing */
   if (String(b.kind || '') === 'sub' && pr.course && pr.course.id) {
