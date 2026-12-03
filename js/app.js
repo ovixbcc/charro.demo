@@ -1493,19 +1493,26 @@
     const wbal = WALLET.bal || 0, wAvail = wbal > 0 ? Math.min(wbal, Math.max(0, afterRef - 1)) : 0, wApp = CO.wallet > 0 ? wAvail : 0, payNow = Math.max(0, afterRef - wApp);
     return pagehead(t('ck_t'), t('ck_d'), `<span>/</span><a href="#course-${c.id}">${esc(L(c.title))}</a><span>/</span><span>${t('ck_t')}</span>`) +
       sec('', '', `<div class="ck-wrap" id="ck-wrap">
-      ${authUser() && !buyBlock(c) ? `<form class="bt-form" data-form="checkout" novalidate>
-        <h3 class="fs-t">${t('ck_details')}</h3>
+      ${authUser() && !buyBlock(c) ? `<form class="bt-form ck-form" data-form="checkout" novalidate>
+        <div class="ck-d"><h3 class="fs-t">${t('ck_details')}</h3>
+        <p class="soft ck-fill">${t('ck_fill')}</p>
         <div class="row">${fld({ name: 'en_name', label: t('f_name'), req: true, auto: 'name' })}${phoneFld({ name: 'en_phone', label: t('f_phone'), req: true })}</div>
         ${emailFld()}
+        </div>
+        <div class="ck-r">
         <div class="coupon"><label for="refcode">${t('f_ref')}</label>
           <div class="cp-row"><input id="refcode" name="en_ref" type="text" value="${esc(CO.refInput || '')}" placeholder="CHT-XXXXX" autocomplete="off" autocapitalize="characters"><button type="button" class="btn btn-o" data-act="refapply">${t('apply')}</button></div>
           <small class="${CO.refCfg ? 'okm' : CO.refErr ? 'err' : 'hint'}" role="status">${CO.refCfg ? t('ref_ok') : CO.refErr === 'login' ? t('ref_login') : CO.refErr === 'notnew' ? (lang === 'bn' ? 'রেফারেল ছাড় শুধু প্রথম কোর্স কেনার সময় পাওয়া যায়।' : 'The referral discount is only for your first course.') : CO.refErr === 'own' ? (lang === 'bn' ? 'নিজের কোড নিজে ব্যবহার করা যায় না।' : 'You cannot use your own code.') : CO.refErr ? t('ref_bad') : t('ref_hint')}</small></div>
+        <div class="coupon"><label for="cpn">${t('co_coupon')}</label>
+          <div class="cp-row"><input id="cpn" type="text" value="${esc(CO.input || '')}" placeholder="" autocomplete="off" autocapitalize="characters"><button type="button" class="btn btn-o" data-act="apply">${t('apply')}</button></div>
+          <small class="${CO.code ? 'okm' : CO.err ? 'err' : 'hint'}" role="status">${CO.code ? '✓ ' + t('co_coupon') : CO.err ? t('cp_bad') : t('cp_hint')}</small></div>
         ${wbal > 0 ? `<label class="wallet-opt"><input type="checkbox" data-act="wallet" ${wApp > 0 ? 'checked' : ''}><span>${t('wallet_use')} <b>${money(wbal)}</b>${wAvail < wbal ? ` <small class="mute">${lang === 'bn' ? '(এই কোর্সে সর্বোচ্চ ' + money(wAvail) + ')' : '(up to ' + money(wAvail) + ' here)'}</small>` : ''}</span></label>` : ''}
-        <h3 class="fs-t">${t('ck_pay')}</h3>
-        ${payBox()}
         <small class="err" id="e-pay" role="alert"></small>
         <button class="btn btn-p btn-lg btn-block" type="submit">${lang === 'bn' ? 'এখনই পেমেন্ট করুন' : 'Pay Now'}${ic('arrow')}</button>
         <div id="pay-note" aria-live="polite">${payNote()}</div>
+        <h3 class="fs-t">${t('ck_pay')}</h3>
+        ${payBox()}
+        </div>
       </form>` : ''}${authUser() && buyBlock(c) ? blockGate(buyBlock(c)) : !authUser() ? buyGate() : ''}
       <aside class="checkout"><h3>${t('ck_summary')}</h3>
         <div class="cc-top ck-thumb" style="--cc:${progColor(c.program)}">${ckImg(c)}<span class="cc-shade"></span><span class="cc-code">${esc(progOf(c).code)}</span><span class="cc-emb">${subjArt(c.subject)}</span></div>
@@ -1820,7 +1827,7 @@
       a.disabled = true;
       const cp = window.CHCAT && CHCAT.checkCoupon ? await CHCAT.checkCoupon(code, { cid: CO.id }) : null;
       if (cp) { CO.code = code; CO.err = false; } else { CO.code = ''; CO.err = !!code; }
-      refreshCheckout();
+      if ($('#ck-wrap')) render(true); else refreshCheckout();
     }
     else if (act === 'refapply') { applyRef(a); }
     else if (act === 'wallet') { CO.wallet = a.checked ? 1e9 : 0; render(true); }

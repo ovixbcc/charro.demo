@@ -1111,3 +1111,18 @@ img.av-img { object-fit: cover; background: #ece7fb; }
   .ck-wrap > .checkout .ck-thumb { height: 110px; }
   .ck-wrap > .checkout .co-note { display: none; }
 }
+
+/* checkout form: details card, then (phones) the order summary, then referral, coupon, Pay Now and the EPS box */
+.ck-d, .ck-r { display: grid; gap: 1.1rem; min-width: 0; }
+.ck-fill { margin: -.3rem 0 0; font-size: .9rem; }
+.ck-wrap .checkout .sum > div, .ck-wrap .checkout .ck-l li { display: flex; justify-content: space-between; align-items: baseline; gap: .8rem; }
+.ck-wrap .checkout .sum dt, .ck-wrap .checkout .sum dd, .ck-wrap .checkout .ck-l span, .ck-wrap .checkout .ck-l b { font-size: .92rem; font-weight: 500; margin: 0; }
+.ck-wrap .checkout .sum .tot dd, .ck-wrap .checkout .sum .now dd, .ck-wrap .checkout .sum .now dt { font-size: .95rem; font-weight: 600; }
+@media (max-width: 1020px) {
+  .ck-form { display: contents; }
+  .ck-d, .ck-r { background: #fff; border: 1.5px solid var(--line); border-radius: 22px; padding: 1.1rem; box-shadow: var(--sh); }
+  .ck-wrap > .ck-d { order: 1; }
+  .ck-wrap > .checkout { order: 2; }
+  .ck-wrap > .ck-r { order: 3; }
+  .ck-wrap > .bt-form, .ck-wrap > .alert { order: 1; }
+}
