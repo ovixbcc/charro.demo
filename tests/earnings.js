@@ -124,7 +124,7 @@ const ord = (o) => Object.assign({ cid: 'cf', user_id: S1, kind: 'course', plan:
     if (typeof j.after === 'string') throw new Error(j.after);
     return j.after;
   };
-  const P = `const m = document.querySelector('.pt-main') || document.body;
+  const P = tab => `PX.S.tab = Object.assign(PX.S.tab || {}, { tearn: '${tab}' }); PX.refresh(); const m = document.querySelector('.pt-main') || document.body;
     const t = (m.textContent || '').replace(/\\s+/g, ' ');
     const mxEl = m.querySelector('[name=amount]');
     return {
@@ -138,16 +138,18 @@ const ord = (o) => Object.assign({ cid: 'cf', user_id: S1, kind: 'course', plan:
       closed: /classes are closed|ক্লাস বন্ধ/i.test(t),
       ceiling: (t.match(/(?:withdraw up to|সর্বোচ্চ)\\s*৳\\s?([\\d,]+)/) || [])[1] || null,
       maxAttr: mxEl ? mxEl.getAttribute('max') : null,
-      tables: m.querySelectorAll('table').length };`;
-  const pg = page(P);
-  ok('the page shows the rate that applies, and says it was set for them', pg.rate && pg.rateForYou, pg);
-  ok("the page shows the platform's share beside theirs", pg.split, pg);
-  ok('the page shows earnings course by course', pg.byCourse && pg.tables >= 3, pg);
-  ok('the page lists the payments, with first names', pg.payments && pg.names, pg);
-  ok('and on what basis each was paid', pg.basis, pg);
-  ok('a student whose classes are closed is named on the page', pg.closed, pg);
-  ok('the page states the most they can withdraw', pg.ceiling === '7050', pg.ceiling);
-  ok('and the amount box will not accept more than that', pg.maxAttr === '7050', pg.maxAttr);
+      tables: m.querySelectorAll('table').length, text: t };`;
+  const pov = page(P('overview')), pco = page(P('courses')), pst = page(P('students')), ppo = page(P('payout')), phi = page(P('history'));
+  ok('Overview section: the rate, and that it was set for them', pov.rate && pov.rateForYou, pov);
+  ok("Overview section: the platform's share beside theirs", pov.split, pov);
+  ok('Earnings-by-course section has its own table', pco.byCourse && pco.tables === 1 && !pco.payments, pco);
+  ok('Students section: payments with first names', pst.payments && pst.names, pst);
+  ok('and on what basis each was paid', pst.basis, pst);
+  ok('a student whose classes are closed is named in that section', pst.closed && pst.tables >= 2, pst);
+  ok('Get-paid section states the most they can withdraw', ppo.ceiling === '7050', ppo.ceiling);
+  ok('and the amount box will not accept more than that', ppo.maxAttr === '7050', ppo.maxAttr);
+  ok('Requests & payouts section has the two history tables', /My payouts|আমার পরিশোধিত/.test(phi.text) && /payout requests|রিকোয়েস্ট/.test(phi.text), phi);
+  ok('each section shows only its own content', pov.tables === 0 && !ppo.payments && !phi.payments, { a: pov.tables, b: ppo.payments, c: phi.payments });
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
