@@ -19,7 +19,20 @@ module.exports = async (req, res) => {
   const byId = FIND.isShort(q) ? '&short_id=eq.' + FIND.shortOf(q) : FIND.idEq('id', q);
   const withPhone = byId || (q ? FIND.ilike(['full_name', 'email', 'phone'], q) : '');
   const noPhone = byId || (q ? FIND.ilike(['full_name', 'email'], q) : '');
-  const base = 'profiles?role=eq.student' + span + '&order=created_at.desc&select=';
+  /* course / section filter: only students with a paid order for that course (or that one section) */
+  const CID = /^[A-Za-z0-9_-]{1,60}$/, course = CID.test(String(qy.course || '')) ? String(qy.course) : '', sec = CID.test(String(qy.sec || '')) ? String(qy.sec) : '';
+  let only = '';
+  if (course || sec) {
+    let cids = [sec || course];
+    if (!sec) { const kids = await SB.rest('admin_records?collection=eq.courses&deleted_at=is.null&data->>parent=eq.' + encodeURIComponent(course) + '&select=id'); if (Array.isArray(kids)) cids = cids.concat(kids.map(k => k.id)); }
+    const live = String(process.env.VERCEL_ENV || '').trim() === 'production';
+    const os = await SB.rest('orders?cid=in.(' + cids.map(encodeURIComponent).join(',') + ')&status=eq.SUCCESS' + (live ? '&sandbox=eq.false' : '') + '&select=user_id&limit=2000');
+    if (os === null) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
+    const uids = [...new Set(os.map(o => o.user_id).filter(Boolean))].slice(0, 400);
+    if (!uids.length) return res.status(200).json({ ok: true, total: 0, page, size, q, course, sec, from: FIND.day(qy.from), to: FIND.day(qy.to), students: [] });
+    only = '&id=in.(' + uids.join(',') + ')';
+  }
+  const base = 'profiles?role=eq.student' + span + only + '&order=created_at.desc&select=';
   /* short_id and phone may not be applied yet: ask for them, then fall back, so the CRM never breaks */
   let pg = await SB.restPage(base + 'id,short_id,full_name,email,phone,role,created_at' + withPhone, from, from + size - 1);
   if (!pg) pg = await SB.restPage(base + 'id,full_name,email,phone,role,created_at' + withPhone, from, from + size - 1);
@@ -40,5 +53,5 @@ module.exports = async (req, res) => {
   }
   const by = {}, phoneOf = {};
   orders.forEach(o => { (by[o.user_id] = by[o.user_id] || []).push({ txn: o.txn, orderId: o.order_id, kind: o.kind || null, cid: o.cid || null, fmt: o.fmt || null, plan: o.plan || null, product: o.product || '', amount: Number(o.amount), currency: o.currency || 'BDT', status: o.status, sandbox: !!o.sandbox, at: o.created_at }); if (!phoneOf[o.user_id] && o.customer_phone) phoneOf[o.user_id] = o.customer_phone; });
-  res.status(200).json({ ok: true, total: pg.total, page, size, q, from: FIND.day(qy.from), to: FIND.day(qy.to), students: pg.rows.map(r => ({ id: r.id, sid: r.short_id || null, name: r.full_name || '', email: r.email || '', phone: (r.phone && String(r.phone).trim()) || phoneOf[r.id] || '', role: r.role, joined: r.created_at, orders: by[r.id] || [] })) });
+  res.status(200).json({ ok: true, total: pg.total, page, size, q, course, sec, from: FIND.day(qy.from), to: FIND.day(qy.to), students: pg.rows.map(r => ({ id: r.id, sid: r.short_id || null, name: r.full_name || '', email: r.email || '', phone: (r.phone && String(r.phone).trim()) || phoneOf[r.id] || '', role: r.role, joined: r.created_at, orders: by[r.id] || [] })) });
 };

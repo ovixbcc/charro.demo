@@ -688,15 +688,29 @@
   };
   const xNeed = (k, title) => { const x = XV[k]; if (!x.d && !x.err && !x.loading) setTimeout(() => xLoad(k), 0); if (x.err) return `<div class="card adm-msg"><h3>${esc(title)}</h3><p>${esc(errMsg(x.err))}</p><p><button class="btn btn-o" type="button" data-tl="xretry" data-k="${k}">${T('আবার চেষ্টা করুন', 'Try again')}</button></p></div>`; if (!x.d) return LOADING(); return null; };
   const courseName = cid => { const c = ((S.data && S.data.courses) || []).find(x => x.id === cid); return c ? L(c.title) : esc(cid); };
+  /* students: filter by course, then by section (the course itself is Section 1) */
+  const SF = { course: '', sec: '' };
   const studentsView = () => {
     const r = need(); if (r.html) return r.html;
     const w = xNeed('students', T('স্টুডেন্ট', 'Students')); if (w) return w;
-    const rows = XV.students.d;
+    const all = XV.students.d, cs = (S.data && S.data.courses) || [];
+    const info = id => { const c = cs.find(x => x.id === id) || {}; return { root: c.parent || id, no: c.parent ? (c.secNo || 2) : 1 }; };
+    const roots = cs.filter(c => !c.parent);
+    const secs = SF.course ? [{ id: SF.course, no: 1 }].concat(cs.filter(c => c.parent === SF.course).map(c => ({ id: c.id, no: c.secNo || 2 }))).sort((a, b) => a.no - b.no) : [];
+    const rows = all.filter(x => { const i = info(x.course_id); return (!SF.course || i.root === SF.course) && (!SF.sec || x.course_id === SF.sec); });
+    const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${l}</option>`;
+    const filt = `<div class="tfl"><label>${T('কোর্স', 'Course')}<select data-tfl="course">${opt('', T('সব কোর্স', 'All courses'), SF.course)}${roots.map(c => opt(c.id, L(c.title), SF.course)).join('')}</select></label>`
+      + `<label>${T('সেকশন', 'Section')}<select data-tfl="sec"${SF.course ? '' : ' disabled'}>${opt('', T('সব সেকশন', 'All sections'), SF.sec)}${secs.map(x => opt(x.id, T('সেকশন', 'Section') + ' ' + n(x.no), SF.sec)).join('')}</select></label></div>`;
     const body = rows.length
-      ? UI.tbl([T('স্টুডেন্ট', 'Student'), T('কোর্স', 'Course'), T('এনরোলের তারিখ', 'Enrolled on')], rows.map(x => [`<b>${esc(x.name || '—')}</b>`, courseName(x.course_id), fd(String(x.at || '').slice(0, 10))]))
-      : UI.empty(T('এখনো কেউ আপনার কোর্সে এনরোল করেনি।', 'No one has enrolled in your courses yet.'));
-    return UI.card(T('আমার কোর্সের স্টুডেন্ট', 'Students in my courses') + (rows.length ? ' (' + n(rows.length) + ')' : ''), body) + `<p class="soft">${T('গোপনীয়তার জন্য এখানে শুধু নাম দেখানো হয়; ফোন বা ইমেইল নয়।', 'For privacy only the name is shown here, not the phone or e-mail.')}</p>`;
+      ? UI.tbl([T('স্টুডেন্ট', 'Student'), T('কোর্স', 'Course'), T('সেকশন', 'Section'), T('এনরোলের তারিখ', 'Enrolled on')], rows.map(x => [`<b>${esc(x.name || '—')}</b>`, courseName(info(x.course_id).root), T('সেকশন', 'Section') + ' ' + n(info(x.course_id).no), fd(String(x.at || '').slice(0, 10))]))
+      : UI.empty(all.length ? T('এই ফিল্টারে কোনো স্টুডেন্ট নেই।', 'No students match this filter.') : T('এখনো কেউ আপনার কোর্সে এনরোল করেনি।', 'No one has enrolled in your courses yet.'));
+    return UI.card(T('আমার কোর্সের স্টুডেন্ট', 'Students in my courses') + (rows.length ? ' (' + n(rows.length) + ')' : ''), filt + body) + `<p class="soft">${T('গোপনীয়তার জন্য এখানে শুধু নাম দেখানো হয়; ফোন বা ইমেইল নয়।', 'For privacy only the name is shown here, not the phone or e-mail.')}</p>`;
   };
+  document.addEventListener('change', e => {
+    const t = e.target; if (!t || !t.matches || !t.matches('select[data-tfl]')) return;
+    if (t.dataset.tfl === 'course') { SF.course = t.value; SF.sec = ''; } else SF.sec = t.value;
+    if (PX.refresh) PX.refresh();
+  });
   const reviewsView = () => {
     const r = need(); if (r.html) return r.html;
     const w = xNeed('reviews', T('রিভিউ', 'Reviews')); if (w) return w;

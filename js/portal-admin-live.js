@@ -23,7 +23,7 @@
   const can = k => CAN[k].includes(A.level);
   const LIVE = Object.keys(CAN);
 
-  const S = { students: { q: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '', open: {} }, teachers: { status: 'all', q: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '', open: {} },
+  const S = { students: { q: '', course: '', sec: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '', open: {} }, teachers: { status: 'all', q: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '', open: {} },
     payments: { status: 'all', q: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '' }, summary: { data: null, loading: false, err: '' },
     crev: { status: 'pending', data: null, loading: false, err: '', needsSql: false } };
   const reset = k => { S[k].data = null; S[k].err = ''; };
@@ -39,7 +39,7 @@
   const load = async k => {
     const s = S[k]; if (s.loading) return; s.loading = true; s.err = '';
     const paged = '?page=' + s.page + '&size=' + s.size;
-    const find = (s.q ? '&q=' + encodeURIComponent(s.q) : '') + (s.from ? '&from=' + s.from : '') + (s.to ? '&to=' + s.to : '');
+    const find = (s.q ? '&q=' + encodeURIComponent(s.q) : '') + (s.from ? '&from=' + s.from : '') + (s.to ? '&to=' + s.to : '') + (k === 'students' ? (s.course ? '&course=' + encodeURIComponent(s.course) : '') + (s.sec ? '&sec=' + encodeURIComponent(s.sec) : '') : '');
     const url = k === 'students' ? 'students' + paged + find : k === 'payments' ? 'orders' + paged + '&status=' + s.status + find : k === 'summary' ? 'orders?view=summary' : 'teachers' + paged + find + (s.status && s.status !== 'all' ? '&status=' + s.status : '');
     const r = await api('/api/admin/' + url);
     s.loading = false;
@@ -70,10 +70,14 @@
     const s = S.students; if (!can('students')) return msg(T('এই অংশে প্রবেশাধিকার নেই', 'No access to this section'), T('আপনার অ্যাডমিন স্তর এটা দেখার অনুমতি দেয় না।', 'Your admin level is not allowed to see this.'));
     if (!s.data && !s.err && !s.loading) setTimeout(() => load('students'), 0);
     const d = s.data;
-    const bars = bar('students', T('স্টুডেন্ট আইডি, নাম, ফোন বা ইমেইল', 'Student id, name, phone or e-mail'), d ? d.total : null, T('মোট স্টুডেন্ট', 'Total students'));
+    const cs = COURSES || [], roots = cs.filter(c => !c.parent), cname = c => esc(c.title && typeof c.title === 'object' ? (bn() ? (c.title.bn || c.title.en) : (c.title.en || c.title.bn)) : String(c.title || c.id));
+    const secs = s.course ? [{ id: s.course, no: 1 }].concat(cs.filter(c => c.parent === s.course).map(c => ({ id: c.id, no: c.secNo || 2 }))).sort((a, b) => a.no - b.no) : [];
+    const op = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${l}</option>`;
+    const filt = `<div class="tfl"><label>${T('কোর্স', 'Course')}<select data-adf="course">${op('', T('সব কোর্স', 'All courses'), s.course)}${roots.map(c => op(c.id, cname(c), s.course)).join('')}</select></label><label>${T('সেকশন', 'Section')}<select data-adf="sec"${s.course ? '' : ' disabled'}>${op('', T('সব সেকশন', 'All sections'), s.sec)}${secs.map(x => op(x.id, T('সেকশন', 'Section') + ' ' + num(x.no), s.sec)).join('')}</select></label></div>`;
+    const bars = filt + bar('students', T('স্টুডেন্ট আইডি, নাম, ফোন বা ইমেইল', 'Student id, name, phone or e-mail'), d ? d.total : null, T('মোট স্টুডেন্ট', 'Total students'));
     if (s.err) return bars + errView('students', s);
     if (!d) return bars + `<div class="card adm-msg">${T('লোড হচ্ছে…', 'Loading…')}</div>`;
-    if (!d.students.length) return bars + msg(s.q || s.from || s.to ? T('কোনো স্টুডেন্ট মেলেনি', 'No students match') : T('এখনও কোনো স্টুডেন্ট নিবন্ধন করেননি', 'No students have registered yet'), s.q || s.from || s.to ? T('অন্য আইডি, নাম, ফোন বা অন্য তারিখ দিয়ে চেষ্টা করুন।', 'Try another id, name, phone or a different date.') : '');
+    if (!d.students.length) return bars + msg(s.q || s.from || s.to || s.course ? T('কোনো স্টুডেন্ট মেলেনি', 'No students match') : T('এখনও কোনো স্টুডেন্ট নিবন্ধন করেননি', 'No students have registered yet'), s.q || s.from || s.to || s.course ? T('অন্য আইডি, নাম, ফোন বা অন্য তারিখ দিয়ে চেষ্টা করুন।', 'Try another id, name, phone or a different date.') : '');
     const SN = PX.DB.stuNotes || {};
     const rows = d.students.map(u => {
       const fx = SN[u.id] || {}, paid = u.orders.filter(o => o.status === 'SUCCESS').length;
@@ -333,6 +337,11 @@
     f.querySelector('.rf-pct').hidden = !part; f.querySelector('[data-rf-p]').textContent = pct;
     const give = part ? Math.min(Math.max(0, paid - done), Math.round(paid * pct) / 100) : Math.max(0, paid - done);
     f.querySelector('[data-rf-amt]').textContent = T('ফেরত যাবে: ', 'Amount to refund: ') + money(give) + (done ? ' (' + T('আগে ফেরত: ', 'already refunded: ') + money(done) + ')' : ''); };
+  document.addEventListener('change', e => {
+    const t = e.target; if (!t || !t.matches || !t.matches('select[data-adf]')) return;
+    const s = S.students; if (t.dataset.adf === 'course') { s.course = t.value; s.sec = ''; } else s.sec = t.value;
+    s.page = 1; s.data = null; s.err = ''; s.open = {}; PX.refresh();
+  });
   document.addEventListener('input', e => { const f = e.target.closest('form[data-ad-form=refund]'); if (f) rfCalc(f); });
   document.addEventListener('change', e => { const f = e.target.closest('form[data-ad-form=refund]'); if (f) rfCalc(f); });
   /* ---------- sections: add a batch to any live course, or change one ---------- */
