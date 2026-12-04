@@ -72,6 +72,8 @@ w.fetch = async (u, o) => {
   let hit = API[u]; if (!hit) { const k = Object.keys(API).filter(k => u.startsWith(k)).sort((a, b) => b.length - a.length)[0]; hit = k && API[k]; }
   /* the admin panel reads its records through /api/admin/data; empty lists are enough to draw every page */
   /* ADMROWS={"<collection>":[{id,data}],...} puts real admin_records into a page; ADMORDERS=[order,...] paid orders */
+  /* ADMBAL={tid:{earned,...}} answers the payout page's single-ledger balances */
+  if (!hit && /^\/api\/admin\/data\?balances=1/.test(u)) hit = { ok: true, rows: process.env.ADMBAL ? JSON.parse(process.env.ADMBAL) : {}, failed: 0 };
   if (!hit && /^\/api\/admin\/data/.test(u)) {
     const m = /[?&]c=([a-z_]+)/.exec(u), c = m ? m[1] : '';
     const all = process.env.ADMROWS ? JSON.parse(process.env.ADMROWS) : {};

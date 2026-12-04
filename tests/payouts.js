@@ -10,6 +10,7 @@ const TEACH = Array.from({ length: 8 }, (_, i) => ({ id: 'tt' + (i + 1), name: '
 /* sync reverses the list, so tt8 gets pid 1001 … tt1 gets pid 1008 */
 const flags = {};
 TEACH.forEach((t, i) => { flags[t.id] = { id: t.id, name: t.name, share: null, banned: false, note: '', earned: 1000 * (i + 1) }; });
+const BAL = {}; TEACH.forEach((t, i) => { BAL[t.id] = { earned: 1000 * (i + 1), paid: 0, due: 0, over: 0, sharePct: 35 }; });
 const ADMROWS = {
   teacher_flags: TEACH.map(t => ({ id: t.id, data: flags[t.id] })),
   teacher_payouts: TEACH.map(t => ({ id: t.id, data: { id: t.id, method: 'wallet', walletType: 'bkash', walletNo: '0171000000' + t.id.slice(-1) } })),
@@ -43,7 +44,7 @@ ADMROWS.courses = CAT.courses.map(c => ({ id: c.id, data: c }));
 const page = (hash, probe, extra) => {
   const out = execFileSync(process.execPath, [path.join(__dirname, 'run.js'), 'student', hash, '16'],
     { encoding: 'utf8', timeout: 180000, maxBuffer: 1 << 26, env: Object.assign({}, process.env, {
-      AFTER: probe, ROLE: 'admin', ADMROWS: JSON.stringify(ADMROWS), ADMORDERS: JSON.stringify(ADMORDERS), ADMTEACH: JSON.stringify(TEACH), CAT: JSON.stringify(CAT) }, extra || {}) });
+      AFTER: probe, ROLE: 'admin', ADMROWS: JSON.stringify(ADMROWS), ADMORDERS: JSON.stringify(ADMORDERS), ADMBAL: JSON.stringify(BAL), ADMTEACH: JSON.stringify(TEACH), CAT: JSON.stringify(CAT) }, extra || {}) });
   const j = JSON.parse(out);
   if (j.errors && j.errors.length) throw new Error('page errors: ' + JSON.stringify(j.errors));
   if (typeof j.after === 'string') throw new Error(j.after);

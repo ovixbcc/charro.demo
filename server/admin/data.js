@@ -10,6 +10,7 @@
 const SB = require('../../api/_sb');
 const { requireRole } = require('../../api/_auth');
 const { C, check, has, ID } = require('../../api/admin/_collections');
+const TCH = require('../teacher');
 const PAGE = 20, PAGE_BYTES = 3000000, MAX_OPS = 25, ALL = ['super', 'accounts', 'academic', 'dev'];
 const int = (v, d) => { const n = parseInt(v, 10); return isFinite(n) && n >= 0 ? n : d; };
 const key = (c, id) => 'admin_records?collection=eq.' + c + '&id=eq.' + id;
@@ -39,6 +40,40 @@ const history = async (res, level) => {
   if (people === null) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
   const who = {}; people.forEach(p => { who[p.id] = p.full_name || p.email || ''; });
   res.status(200).json({ ok: true, next: null, rows: rows.map(r => ({ id: String(r.id), data: { id: String(r.id), c: r.collection, record: r.record_id, title: String(word(r.t) || word(r.n) || r.b || r.c || '').slice(0, 200), action: r.gone === 'true' ? 'delete' : r.action, reason: r.reason || '', by: who[r.by_user] || '', at: r.at } })) });
+};
+
+
+/* ---------- "never pay a teacher more than they earned" ----------
+   Checked here, on the server, for every way a payout can be written (create, approve a request, edit the amount),
+   so a wrong click, a stale page or two admins at once cannot over-pay. Course earnings come from one ledger
+   (server/teacher.js ledger, the very numbers the teacher portal shows). A referral cash-out is checked against its
+   own request instead, because it spends the referral balance. */
+const REF = '[REF]';
+const payoutInfo = async (data, oldData) => {
+  if (!data || data.voided) return null;   /* cancelling only ever lowers what was paid */
+  let req = null;
+  if (data.reqId) {
+    const r = await SB.rest(key('payout_requests', data.reqId) + '&deleted_at=is.null&select=data');
+    if (r === null) return { code: 'DB_ERROR' };
+    req = r[0] && r[0].data;
+    if (!req || req.tid !== data.tid) return { code: 'OVER_PAYOUT', available: 0, why: 'request' };
+  }
+  const oldAmt = oldData && !oldData.voided && oldData.tid === data.tid ? (+oldData.amount || 0) : 0;
+  if (oldAmt && data.amount <= oldAmt && data.reqId === oldData.reqId) return null;   /* lowering an amount only ever helps */
+  if (req && typeof req.note === 'string' && req.note.indexOf(REF) === 0) {
+    return data.amount > (+req.amount || 0) ? { code: 'OVER_PAYOUT', available: +req.amount || 0, why: 'referral' } : null;
+  }
+  let led; try { led = await TCH.ledger(data.tid); } catch (e) { return { code: e.code === 'NO_BALANCE' ? 'NO_BALANCE' : 'DB_ERROR' }; }
+  const available = Math.max(0, led.earned - (led.paid - oldAmt));
+  return data.amount > available ? { code: 'OVER_PAYOUT', available } : null;
+};
+
+/* true when this teacher's course payouts now add up to more than they earned (a referral cash-out is not part of that) */
+const paidOverEarned = async data => {
+  try {
+    if (data.reqId) { const q = await SB.rest(key('payout_requests', data.reqId) + '&deleted_at=is.null&select=data'); const n = q && q[0] && q[0].data.note; if (typeof n === 'string' && n.indexOf(REF) === 0) return false; }
+    const led = await TCH.ledger(data.tid); return led.paid > led.earned;
+  } catch (e) { return false; }
 };
 
 const apply = async (o, userId) => {
@@ -75,6 +110,17 @@ module.exports = async (req, res) => {
 
   if (req.method === 'GET') {
     if (req.query && req.query.history) return HISTORY.includes(who.level) ? history(res, who.level) : fail(403, 'FORBIDDEN');
+    if (req.query && req.query.balances) {
+      /* every teacher's course earnings, paid and due, from the single ledger. Money levels only. */
+      if (!['super', 'accounts'].includes(who.level)) return fail(403, 'FORBIDDEN');
+      const t = await SB.rest('profiles?role=eq.teacher&select=id&limit=500');
+      if (t === null) return fail(503, 'DB_ERROR');
+      const rows = {}; let failed = 0;
+      for (let i = 0; i < t.length; i += 8) {
+        await Promise.all(t.slice(i, i + 8).map(async x => { try { rows[x.id] = await TCH.ledger(x.id); } catch (e) { failed++; } }));
+      }
+      return res.status(200).json({ ok: true, rows, failed });
+    }
     const box = req.query && req.query.inbox;
     if (box) { if (!Object.prototype.hasOwnProperty.call(INBOX, box)) return fail(400, 'BAD_INBOX'); return INBOX[box].who.includes(who.level) ? inbox(res, box) : fail(403, 'FORBIDDEN'); }
     const c = req.query && req.query.c, from = int(req.query && req.query.from, 0);
@@ -112,7 +158,23 @@ module.exports = async (req, res) => {
   }
   const done = [];
   for (const o of clean) {
+    let before = null;
+    if (o.c === 'payouts' && o.op !== 'delete') {
+      if (o.op === 'update') { const q = await SB.rest(key('payouts', o.id) + '&deleted_at=is.null&select=data'); if (q === null) return fail(503, 'DB_ERROR', { done }); before = q[0] && q[0].data; }
+      const bad = await payoutInfo(o.data, before);
+      if (bad) return fail(bad.code === 'OVER_PAYOUT' ? 409 : 503, bad.code, { at: { c: o.c, id: o.id }, available: bad.available, done });
+    }
     const r = await apply(o, who.user.id);
+    /* a second admin may have paid at the same moment: look again after the write and take it back if the total went over */
+    if (!r.code && o.c === 'payouts' && o.op !== 'delete' && !o.data.voided && !(before && !before.voided && o.data.amount <= (+before.amount || 0))) {
+      const over = await paidOverEarned(o.data);
+      if (over) {
+        const t = new Date().toISOString();
+        if (o.op === 'create') await SB.write('PATCH', key('payouts', o.id) + '&select=version', { deleted_at: t, updated_by: who.user.id, updated_at: t, version: r.version + 1 });
+        else if (before) await SB.write('PATCH', key('payouts', o.id) + '&select=version', { data: before, updated_by: who.user.id, updated_at: t, version: r.version + 1 });
+        return fail(409, 'OVER_PAYOUT', { at: { c: o.c, id: o.id }, done });
+      }
+    }
     if (r.code) return fail(r.code === 'CONFLICT' || r.code === 'LOCKED' ? 409 : 503, r.code, { at: { c: o.c, id: o.id }, done });
     done.push({ c: o.c, id: o.id, version: r.version });
   }

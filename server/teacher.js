@@ -231,6 +231,14 @@ const payableNow = async tid => {
   return Math.max(0, Math.round(st.earned - st.paid - waiting));
 };
 
+/* One ledger of course earnings for a teacher: the SAME numbers the teacher portal shows. The admin pages and the
+   "never pay more than earned" lock in server/admin/data.js use this and nothing else. */
+const ledger = async tid => {
+  const st = await myStats(tid);
+  if (st.earned == null) throw fail(503, 'NO_BALANCE');
+  return { earned: st.earned, paid: st.paid, due: st.due, over: st.over || 0, sharePct: st.sharePct };
+};
+
 const createPayoutReq = async (tid, tname, raw, opts) => {
   const amount = Math.round(Number(raw && raw.amount) || 0);
   if (!(amount > 0) || amount > 1e7) throw fail(400, 'BAD_AMOUNT');
@@ -394,7 +402,10 @@ const myStats = async (tid, courses) => {
   const [payouts, preqs, st, tf] = await Promise.all([myPayouts(tid), myPayoutReqs(tid),
     SB.rest('admin_records?collection=eq.settings&id=eq.general&deleted_at=is.null&select=data&limit=1'),
     SB.rest('admin_records?collection=eq.teacher_flags&id=eq.' + encodeURIComponent(tid) + '&deleted_at=is.null&select=data&limit=1')]);
-  out.paid = payouts.filter(x => x && !x.voided).reduce((a, x) => a + (+x.amount || 0), 0);
+  /* A referral cash-out is paid through the same payout record, but it spends the teacher's referral balance, not the
+     course earnings: it must never count as "paid" against course earnings. */
+  const refReq = new Set(preqs.filter(x => x && typeof x.note === 'string' && x.note.indexOf('[REF]') === 0).map(x => x.id));
+  out.paid = payouts.filter(x => x && !x.voided && !(x.reqId && refReq.has(x.reqId))).reduce((a, x) => a + (+x.amount || 0), 0);
   out.requested = preqs.filter(x => x && x.status === 'pending').reduce((a, x) => a + (+x.amount || 0), 0);
   /* The company's share of a sale. Three steps, in order:
        1. a rate the admin set for THIS teacher (Teachers CRM) — it used to be saved and then ignored,
@@ -437,12 +448,23 @@ const myStats = async (tid, courses) => {
         fmt: o.fmt === 'one' ? 'one' : 'group', plan: (o.kind === 'sub' || o.plan === 'month') ? 'month' : 'full',
         amount: Math.round(Number(o.amount) || 0), ref: String(o.order_id || '') }));
   }
+  /* Money the platform confirmed outside the gateway (admin "manual payments") for this teacher's courses is a sale too:
+     without it a teacher whose students paid by hand could never be paid. Cancelled / pending entries and test orders do not count. */
+  out.manual = 0;
+  if (ids.length) {
+    const mp = await SB.rest('admin_records?collection=eq.manual_payments&deleted_at=is.null&select=data&limit=5000');
+    if (mp === null) throw fail(503, 'DB_ERROR');
+    mp.forEach(x => { const d = x && x.data; if (d && d.status === 'confirmed' && ids.includes(d.cid)) { const a = Number(d.amount) || 0; out.manual += a; out.sales += a;
+      if (String(d.date || '').slice(0, 7) === K.todayDhaka().slice(0, 7)) out.salesMonth += a;
+      const pc = out.perCourse.find(y => y.cid === d.cid); if (pc) pc.sales += a; } });
+  }
   out.sales = Math.round(out.sales); out.salesMonth = Math.round(out.salesMonth);
   out.company = null;
   if (out.sharePct != null) {
     out.earned = Math.round(out.sales * (100 - out.sharePct) / 100);
     out.company = out.sales - out.earned;                /* the platform's share, so the split adds up exactly */
     out.due = Math.max(0, out.earned - out.paid);
+    out.over = Math.max(0, out.paid - out.earned);   /* paid more than earned: shown as "over-paid", never hidden */
     /* the same split on each course, from that course's own sales */
     out.perCourse = out.perCourse.map(x => { const e = Math.round(x.sales * (100 - out.sharePct) / 100); return Object.assign({}, x, { earned: e, company: x.sales - e }); });
   }
@@ -469,4 +491,4 @@ const myStats = async (tid, courses) => {
   return out;
 };
 
-module.exports = { myContent, saveContent, onboarding, submitOnboarding, requireReady, driveOk, myWeb, saveWeb, payableNow, myStats, myRequests, myCourses, myProfile, updateProfile, myCoupons, createCoupon, createOne, updateOne, withdrawOne, deleteOne, myPayout, savePayout, myPayoutReqs, myPayouts, createPayoutReq, myNotices, createNotice, deleteNotice, fail };
+module.exports = { ledger, myContent, saveContent, onboarding, submitOnboarding, requireReady, driveOk, myWeb, saveWeb, payableNow, myStats, myRequests, myCourses, myProfile, updateProfile, myCoupons, createCoupon, createOne, updateOne, withdrawOne, deleteOne, myPayout, savePayout, myPayoutReqs, myPayouts, createPayoutReq, myNotices, createNotice, deleteNotice, fail };

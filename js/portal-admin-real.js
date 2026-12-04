@@ -76,9 +76,15 @@
   const accOf = id => (DB.tpayAcc || {})[id] || null;
   const WAL = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket', upay: 'Upay', gpay: 'GPay' };
   const accLine = a => a ? (a.method === 'bank' ? [a.bankName, a.accName, a.accNo, a.branch, a.routing ? T('রাউটিং ', 'Routing ') + a.routing : ''].filter(Boolean).join(' · ') : ((WAL[a.walletType] || String(a.walletType || '').toUpperCase()) + ' · ' + a.walletNo)) : '';
-  const earnedOf = id => { const f = (DB.tflags || {})[id]; return f && +f.earned || 0; };
-  const paidOf = id => DB.payouts.filter(p => p.tid === id && !p.voided).reduce((a, p) => a + (+p.amount || 0), 0);
+  /* Earned / paid / due come from ONE server ledger (the same numbers the teacher portal shows). Earned is never typed by hand. */
+  const balOf = id => (DB.bal || {})[id] || null;
+  const earnedOf = id => { const b = balOf(id); return b ? +b.earned || 0 : 0; };
+  const refReqIds = () => new Set((DB.payoutReqs || []).filter(r => typeof r.note === 'string' && r.note.indexOf('[REF]') === 0).map(r => r.id));
+  /* referral cash-outs are paid from the referral balance, so they are not "paid" against course earnings */
+  const paidOf = id => { const rf = refReqIds(); return DB.payouts.filter(p => p.tid === id && !p.voided && !(p.reqId && rf.has(p.reqId))).reduce((a, p) => a + (+p.amount || 0), 0); };
   const dueOf = id => Math.max(0, earnedOf(id) - paidOf(id));
+  const overOf = id => DB.bal ? Math.max(0, paidOf(id) - earnedOf(id)) : 0;   /* unknown balances are never shown as over-paid */
+  const dueCell = id => overOf(id) ? UI.chip(T('বেশি দেওয়া ', 'Over-paid ') + mny(overOf(id)), 'bad') : `<b>${mny(dueOf(id))}</b>`;
   const methodFor = acc => !acc ? '' : acc.method === 'bank' ? 'Bank transfer' : (WAL[acc.walletType] || 'Other');
   const isSuper = () => A_.level === 'super';   /* only a Super Admin may modify (edit / cancel) a recorded payout */
   /* a readable teacher name for a payout row, from the directory, their saved account, or the payout record itself */
@@ -109,22 +115,22 @@
     const reqOf = id => pend.filter(r => r.tid === id).reduce((a, r) => a + (+r.amount || 0), 0);
     const nameCell = id => { const t = teach(id); return `<b class="nm">${esc(nameOf(id))}</b>` + (t && t.pid ? small('ID ' + t.pid) : ''); };
     const accCell = id => { const acc = accOf(id); return acc ? esc(accLine(acc)) : UI.chip(T('নেই', 'None'), 'warn'); };
-    const acts = id => { const t = teach(id); return may('payouts') && t && t.pid ? btn('earnset', T('আয়', 'Earned'), `data-tid="${esc(id)}"`) + ' ' + btn('rpoform', T('পেআউট', 'Pay out'), `data-tid="${esc(id)}"`, 'btn-p') : ''; };
+    const acts = id => { const t = teach(id); return may('payouts') && t && t.pid ? btn('rpoform', T('পেআউট', 'Pay out'), `data-tid="${esc(id)}"`, 'btn-p') : ''; };
     const HEAD = [T('টিচার', 'Teacher'), T('পে-আউট অ্যাকাউন্ট', 'Payout account'), T('আয়', 'Earned'), T('পরিশোধিত', 'Paid'), T('বাকি', 'Due')];
 
     /* ---- 1. পেআউট টোটাল: সব টিচার, নাম বা আইডি দিয়ে খুঁজে টিচারভিত্তিক দেখা যায় ---- */
-    const totEarned = ids.reduce((a, id) => a + earnedOf(id), 0), totPaid = ids.reduce((a, id) => a + paidOf(id), 0), totDue = ids.reduce((a, id) => a + dueOf(id), 0);
-    const totRows = ids.slice().sort((a, b) => dueOf(b) - dueOf(a) || earnedOf(b) - earnedOf(a)).map(id => [nameCell(id), accCell(id), mny(earnedOf(id)), mny(paidOf(id)), `<b>${mny(dueOf(id))}</b>`, acts(id)]);
+    const totEarned = ids.reduce((a, id) => a + earnedOf(id), 0), totPaid = ids.reduce((a, id) => a + paidOf(id), 0), totDue = ids.reduce((a, id) => a + dueOf(id), 0), totOver = ids.reduce((a, id) => a + overOf(id), 0);
+    const totRows = ids.slice().sort((a, b) => dueOf(b) - dueOf(a) || earnedOf(b) - earnedOf(a)).map(id => [nameCell(id), accCell(id), mny(earnedOf(id)), mny(paidOf(id)), dueCell(id), acts(id)]);
     const card1 = UI.card(T('পেআউট টোটাল', 'Payout total'),
-      `<div class="kpis">${UI.kpi(T('মোট আয় (টিচারের প্রাপ্য)', 'Total earned'), mny(totEarned))}${UI.kpi(T('মোট পরিশোধিত', 'Total paid'), mny(totPaid), '', 'ok')}${UI.kpi(T('মোট বাকি', 'Total due'), mny(totDue), '', totDue ? 'warn' : '')}${UI.kpi(T('টিচার', 'Teachers'), n(ids.length))}</div>
+      `<div class="kpis">${UI.kpi(T('মোট আয় (টিচারের প্রাপ্য)', 'Total earned'), mny(totEarned))}${UI.kpi(T('মোট পরিশোধিত', 'Total paid'), mny(totPaid), '', 'ok')}${UI.kpi(T('মোট বাকি', 'Total due'), mny(totDue), '', totDue ? 'warn' : '')}${totOver ? UI.kpi(T('বেশি দেওয়া হয়েছে', 'Over-paid'), mny(totOver), '', 'bad') : ''}${UI.kpi(T('টিচার', 'Teachers'), n(ids.length))}</div>
       <div class="fld po-q"><label for="po-q">${T('টিচার খুঁজুন', 'Search teacher')}</label><input id="po-q" type="text" data-poq placeholder="${T('নাম বা টিচার আইডি', 'Name or Teacher ID')}" autocomplete="off"></div>
       <div class="po-total">${table(HEAD.concat(['']), totRows, T('এখনো কোনো টিচার নেই', 'No teacher yet'))}<p class="soft" data-ponone hidden>${T('এই নামে কোনো টিচার পাওয়া যায়নি।', 'No teacher matches that search.')}</p></div>
-      <p class="soft">${T('“আয়” অ্যাডমিন বসায় (এডিট করা যায়); বাকি = আয় − পরিশোধিত। পরিশোধিত স্বয়ংক্রিয়ভাবে পে-আউট রেকর্ড থেকে হিসাব হয়।', 'You set “Earned” (editable); Due = Earned − Paid. Paid is summed automatically from the payout records.')}</p>`);
+      <p class="soft">${T('“আয়” নিজে নিজে হিসাব হয়: সফল বিক্রি (গেটওয়ে + নিশ্চিত ম্যানুয়াল) − কোম্পানির শেয়ার, টিচার পোর্টালের হুবহু একই। বাকি = আয় − পরিশোধিত। বাকির বেশি পেআউট সেভ হয় না। রেফারেল ক্যাশ-আউট এখানে গোনা হয় না।', '“Earned” is worked out automatically: successful sales (gateway + confirmed manual) minus the company share, exactly as in the teacher portal. Due = Earned − Paid. A payout above Due cannot be saved. Referral cash-outs are not counted here.')}</p>`);
 
     /* ---- 2. পেআউট ডিউ: যাদের টাকা এখনো বাকি, পাতায় ৫টি ---- */
     const dueIds = ids.filter(id => dueOf(id) > 0).sort((a, b) => dueOf(b) - dueOf(a));
     const dPages = Math.max(1, Math.ceil(dueIds.length / PGSZ)), dPg = pgNum('podue', dPages);
-    const dueRows = dueIds.slice((dPg - 1) * PGSZ, dPg * PGSZ).map(id => [nameCell(id), accCell(id), mny(earnedOf(id)), mny(paidOf(id)), `<b>${mny(dueOf(id))}</b>`,
+    const dueRows = dueIds.slice((dPg - 1) * PGSZ, dPg * PGSZ).map(id => [nameCell(id), accCell(id), mny(earnedOf(id)), mny(paidOf(id)), dueCell(id),
       reqOf(id) ? UI.chip(T('রিকোয়েস্ট ', 'Requested ') + mny(reqOf(id)), 'warn') : '—', acts(id)]);
     const reqRows = reqs.map(r => { const acc = accOf(r.tid); return [date(r.date), `<b class="nm">${esc(nameOf(r.tid) !== '—' ? nameOf(r.tid) : (r.name || r.tid))}</b>`, mny(r.amount), acc ? esc(accLine(acc)) : UI.chip(T('অ্যাকাউন্ট নেই', 'No account'), 'warn'), stC(r.status), esc(r.ref || '—'),
       r.status === 'pending' ? (may('payouts') ? btn('preqok', T('পেমেন্ট করুন', 'Pay now'), `data-id="${esc(r.id)}"`, 'btn-p') + ' ' + btn('preqno', T('বাতিল', 'Reject'), `data-id="${esc(r.id)}"`, 'btn-o danger') : '')
@@ -191,6 +197,7 @@
     if (!ref) return bad(f, T('রেফারেন্স দিন', 'Enter the reference'));
     if (!cut(d.note, 1000)) return bad(f, T('নোট দিন', 'Enter a note'));
     if (refUsed(DB.payouts, ref)) return bad(f, T('এই রেফারেন্স আগেই ব্যবহৃত', 'This reference is already used'));
+    { const rq = reqId && (DB.payoutReqs || []).find(x => x.id === reqId), isRef = rq && typeof rq.note === 'string' && rq.note.indexOf('[REF]') === 0; if (!isRef && amount > dueOf(tid)) return bad(f, T('বাকি মাত্র ', 'Only ') + mny(dueOf(tid)) + T('; এর বেশি দেওয়া যাবে না।', ' is due; you cannot pay more than that.')); }
     PX.confirm('accept', `${nm} — ${mny(amount)} · ${ref}`, () => {
       const rec = { id: 'po' + PX.newId(), tid, name: nm, amount, method: d.method, ref, date: d.date, note: cut(d.note, 1000), voided: false, voidReason: '' };
       Object.assign(rec, reqId ? { source: 'request', reqId } : { source: 'admin' });

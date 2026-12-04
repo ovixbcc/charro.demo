@@ -15,7 +15,7 @@
   const DEF = { policies: clone(DB.policies), badges: clone(DB.badges), refS: clone(DB.settings.refS), refT: clone(DB.settings.refT), refDisc: clone(DB.settings.refDisc), share: DB.settings.share, channels: clone(DB.settings.channels) };
   /* batch 4 lists (the built-in sample entries are removed for a real admin, so these start empty) */
   const emptyLists = () => {
-    ['payouts', 'tickets', 'inst', 'resched', 'tgroups', 'manualPays', 'subOrders', 'payoutReqs', 'holidays', 'stickets'].forEach(k => { if (DB[k]) DB[k].length = 0; else DB[k] = []; });
+    ['payouts', 'tickets', 'inst', 'resched', 'tgroups', 'manualPays', 'subOrders', 'payoutReqs', 'holidays', 'stickets'].forEach(k => { DB.bal = null; if (DB[k]) DB[k].length = 0; else DB[k] = []; });
     DB.subFlags = {}; DB.stuNotes = {}; DB.tflags = {}; DB.tpayAcc = {}; DB.jsErrors = [];
   };
   DB.manualPays = []; DB.subOrders = []; DB.subFlags = {}; DB.stuNotes = {}; DB.tflags = {}; DB.jsErrors = [];
@@ -113,7 +113,9 @@
     },
     staff: { list: () => DB.employees, put: rows => { DB.employees = copies(rows); } },
     history: { list: () => [], put: rows => { DB.history = copies(rows).map(readable); } },   /* the decision log: read only */
-    payouts: { list: () => DB.payouts, put: rows => fill(DB.payouts, newestFirst(rows)) },
+    /* src: every teacher's earned / paid / due from the server's single ledger (never typed by hand) */
+    payouts: { list: () => DB.payouts, put: (rows, src) => { fill(DB.payouts, newestFirst(rows)); DB.bal = src || null; },
+      src: async () => (await get('/api/admin/data?balances=1')).rows },
     manual_payments: { list: () => DB.manualPays, put: rows => fill(DB.manualPays, newestFirst(rows)) },
     reschedules: { list: () => DB.resched, put: rows => fill(DB.resched, newestFirst(rows)), canDelete: true },
     teacher_groups: { list: () => DB.tgroups, put: rows => fill(DB.tgroups, copies(rows)), canDelete: true },
@@ -287,9 +289,11 @@
     return ops;
   };
 
-  const failText = r => r.status === 409 ? T('সেভ হয়নি: অন্য কেউ এটা আগে বদলেছেন। সর্বশেষ তথ্য দেখানো হচ্ছে।', 'Not saved: someone else changed this first. Showing the latest data.')
+  const failText = r => (r.status === 409 && !(r.j && r.j.code === 'OVER_PAYOUT')) ? T('সেভ হয়নি: অন্য কেউ এটা আগে বদলেছেন। সর্বশেষ তথ্য দেখানো হচ্ছে।', 'Not saved: someone else changed this first. Showing the latest data.')
     : r.status === 403 ? T('সেভ হয়নি: এই কাজের অনুমতি নেই।', 'Not saved: you are not allowed to do this.')
     : r.status === 401 ? T('সেভ হয়নি: সেশন শেষ। আবার লগইন করুন।', 'Not saved: session expired. Please log in again.')
+    : r.j && r.j.code === 'OVER_PAYOUT' ? T('সেভ হয়নি: বাকির বেশি পেআউট দেওয়া যায় না' + (r.j.available != null ? ' (বাকি মাত্র ৳' + r.j.available + ')' : '') + '। সর্বশেষ তথ্য দেখানো হচ্ছে।', 'Not saved: a payout cannot be more than what is due' + (r.j.available != null ? ' (only ৳' + r.j.available + ' is due)' : '') + '. Showing the latest data.')
+    : r.j && r.j.code === 'NO_BALANCE' ? T('সেভ হয়নি: টিচারের আয়ের হিসাব এখন পড়া যায়নি। একটু পরে আবার চেষ্টা করুন।', 'Not saved: the teacher\'s earnings could not be read right now. Please try again shortly.')
     : r.j && r.j.code === 'LOCKED' ? T('সেভ হয়নি: টাকার এই রেকর্ডটি আর বদলানো যায় না।', 'Not saved: this money record can no longer be changed.')
     : r.j && r.j.code === 'BAD_DATA' && /\.size$/.test(r.j.field || '') ? T('সেভ হয়নি: ছবি ও লেখা মিলিয়ে খুব বড় হয়ে গেছে। কিছু ছবি কমান।', 'Not saved: pictures and text together are too large. Remove some pictures.')
     : r.j && r.j.code === 'BAD_DATA' ? T('সেভ হয়নি: একটি ঘরের তথ্য গ্রহণযোগ্য নয় (', 'Not saved: a field was not accepted (') + (r.j.field || '') + ')'
