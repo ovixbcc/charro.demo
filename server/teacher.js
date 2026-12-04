@@ -44,7 +44,9 @@ const descWords = t => String(t == null ? '' : t).replace(/\*\*?/g, '').replace(
 const descOk = (raw, status) => { if (status !== 'review') return; const w = descWords(raw && raw.desc); if (w < 50 || w > 250) throw fail(400, 'BAD_DESC'); };
 const createOne = async (userId, raw, status) => {
   if (!OWN_STATUS.includes(status)) throw fail(400, 'BAD_STATUS');
+  await requireReady(userId);   /* a new course needs the teacher onboarding finished */
   descOk(raw, status);
+  if (status === 'review') throw fail(400, 'NEEDS_DRAFT_FIRST');   /* the course's Drive link is added to Teacher's Content after the draft exists */
   const data = Object.assign({}, raw, { tid: userId, status, date: K.todayDhaka(), liveId: undefined, reason: undefined });
   const v = check('course_requests', data);
   if (!v.ok) throw fail(400, 'BAD_DATA');
@@ -59,6 +61,13 @@ const updateOne = async (userId, id, version, raw, status) => {
   if (typeof version !== 'number' || version <= 0) throw fail(400, 'BAD_BODY');
   const old = await ownRow(userId, id);
   if (old.version !== version) throw fail(409, 'CONFLICT');
+  /* sending a NEW course (not an edit of a live one) for approval: onboarding done, the course's YouTube video and its Drive link in */
+  if (status === 'review' && !old.data.liveId) {
+    await requireReady(userId);
+    if (!YT.test(String((raw && raw.video) || '').trim())) throw fail(400, 'NEEDS_VIDEO');
+    const cont = await myContent(userId);
+    if (!driveOk(((cont.courses || []).find(x => x.cid === id) || {}).url)) throw fail(400, 'NEEDS_DRIVE');
+  }
   /* A teacher may edit their own live course: the edit re-enters review, and the admin's approval republishes it
      onto the same live course (its liveId is preserved from the database, never taken from the browser). The live
      course keeps showing its current content until the admin approves the change. */
@@ -281,6 +290,65 @@ const saveWeb = async (tid, raw) => {
   return { saved: true, version: w.rows[0].version };
 };
 
+/* ---------- teacher onboarding: private Google Drive links + "profile ready" ----------
+   Teacher's Content holds ONLY Google Drive links (the teacher's own intro video and one per course). It is stored as
+   admin_records "teacher_content" (id = the teacher's account id), read by admins, and is NEVER put into any public
+   payload (server/catalog.js does not read it). The YouTube links are the public ones: the web profile video and the
+   course video. A teacher is "ready" when the profile is complete AND they pressed Submit; only then can they
+   create a new course or add a new section (courses and sections that are already live are not touched). */
+const DRIVE = /^https:\/\/(drive|docs)\.google\.com\/[^\s"'<>`]{4,380}$/i;
+const driveOk = u => typeof u === 'string' && DRIVE.test(u.trim());
+const CKEY = tid => 'admin_records?collection=eq.teacher_content&id=eq.' + encodeURIComponent(tid);
+const myContent = async tid => {
+  const r = await SB.rest(CKEY(tid) + '&deleted_at=is.null&select=data,version');
+  if (r === null || !r.length) return { version: 0, intro: '', courses: [], submitted: false };
+  return Object.assign({ intro: '', courses: [], submitted: false }, r[0].data, { version: r[0].version });
+};
+const writeContent = async (tid, data) => {
+  const v = check('teacher_content', Object.assign({ id: tid }, data)); if (!v.ok) throw fail(400, 'BAD_DATA');
+  const cur = await SB.rest(CKEY(tid) + '&select=id,version,deleted_at');
+  if (cur === null) throw fail(503, 'DB_ERROR');
+  if (cur.length) {
+    const w = await SB.write('PATCH', CKEY(tid) + '&version=eq.' + cur[0].version + '&select=version', Object.assign({ data: v.data, deleted_at: null, version: cur[0].version + 1 }, stamp(tid)));
+    if (!w.ok) throw fail(503, 'DB_ERROR');
+    if (!w.rows.length) throw fail(409, 'CONFLICT');
+    return { version: w.rows[0].version };
+  }
+  const w = await SB.write('POST', 'admin_records?select=version', Object.assign({ collection: 'teacher_content', id: tid, data: v.data }, stamp(tid)));
+  if (!w.ok || !w.rows.length) throw fail(w.status === 409 ? 409 : 503, w.status === 409 ? 'CONFLICT' : 'DB_ERROR');
+  return { version: w.rows[0].version };
+};
+const saveContent = async (tid, raw) => {
+  const cur = await myContent(tid);
+  const intro = String((raw && raw.intro) || '').trim();
+  if (intro && !driveOk(intro)) throw fail(400, 'BAD_LINK');
+  const own = new Set([].concat((await myCourses(tid)).map(c => c.id), (await myRequests(tid)).map(c => c.id)));
+  const courses = [];
+  (Array.isArray(raw && raw.courses) ? raw.courses : []).slice(0, 100).forEach(x => {
+    const cid = String((x && x.cid) || ''), url = String((x && x.url) || '').trim();
+    if (!own.has(cid)) throw fail(403, 'BAD_SCOPE');
+    if (!url) return;
+    if (!driveOk(url)) throw fail(400, 'BAD_LINK');
+    courses.push({ cid, url });
+  });
+  const w = await writeContent(tid, { intro, courses, submitted: !!cur.submitted, submittedAt: cur.submittedAt || '' });
+  return { saved: true, version: w.version };
+};
+const onboarding = async tid => {
+  const [prof, web, cont] = await Promise.all([myProfile(tid), myWeb(tid), myContent(tid)]);
+  const checks = { video: YT.test(String(prof.video || '').trim()), bio: String(prof.bio || '').trim().length >= 10, headline: !!String(web.tagline || '').trim(), edu: (web.edu || []).length >= 1, drive: driveOk(cont.intro) };
+  const complete = Object.keys(checks).every(k => checks[k]);
+  return { checks, complete, submitted: !!cont.submitted, ready: complete && !!cont.submitted };
+};
+const submitOnboarding = async tid => {
+  const o = await onboarding(tid);
+  if (!o.complete) { const e = fail(400, 'INCOMPLETE'); e.checks = o.checks; throw e; }
+  const cur = await myContent(tid);
+  await writeContent(tid, { intro: cur.intro || '', courses: cur.courses || [], submitted: true, submittedAt: K.todayDhaka() });
+  return { submitted: true };
+};
+const requireReady = async tid => { const o = await onboarding(tid); if (!o.ready) throw fail(403, 'ONBOARD_REQUIRED'); };
+
 /* ---------- course notices (a teacher publishes a notice for one of their courses) ----------
    Stored in admin_records collection "course_notices". Enrolled students receive them through the catalog's
    "mine" payload (server/catalog.js ownView), so only a student who paid for the course sees its notices. */
@@ -401,4 +469,4 @@ const myStats = async (tid, courses) => {
   return out;
 };
 
-module.exports = { myWeb, saveWeb, payableNow, myStats, myRequests, myCourses, myProfile, updateProfile, myCoupons, createCoupon, createOne, updateOne, withdrawOne, deleteOne, myPayout, savePayout, myPayoutReqs, myPayouts, createPayoutReq, myNotices, createNotice, deleteNotice, fail };
+module.exports = { myContent, saveContent, onboarding, submitOnboarding, requireReady, driveOk, myWeb, saveWeb, payableNow, myStats, myRequests, myCourses, myProfile, updateProfile, myCoupons, createCoupon, createOne, updateOne, withdrawOne, deleteOne, myPayout, savePayout, myPayoutReqs, myPayouts, createPayoutReq, myNotices, createNotice, deleteNotice, fail };

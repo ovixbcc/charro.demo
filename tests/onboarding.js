@@ -1,0 +1,72 @@
+/* Teacher onboarding: private Drive links, "profile ready", and the gates on a new course / a new section.
+   Also: the Drive links and the KYC never appear in what the public site is given. */
+const path = require('path'), ROOT = path.join(__dirname, '..');
+process.chdir(ROOT);
+let pass = 0, fail = 0;
+const ok = (n, c, got) => { if (c) { pass++; console.log('PASS ' + n); } else { fail++; console.log('FAIL ' + n + '  got: ' + JSON.stringify(got)); } };
+const TID = '11111111-1111-4111-8111-111111111111';
+const DB = [];   /* admin_records */
+let APP = { video_url: '', bio: '' };
+const q = p => { const o = {}; p.split('?')[1].split('&').forEach(x => { const i = x.indexOf('='); o[decodeURIComponent(x.slice(0, i))] = decodeURIComponent(x.slice(i + 1)); }); return o; };
+const rows = p => { const o = q(p); return DB.filter(r => (!o.collection || r.collection === o.collection.replace('eq.', '')) && (!o.id || r.id === o.id.replace('eq.', '')) && !(o.deleted_at === 'is.null' && r.deleted_at)); };
+const sbPath = require.resolve(path.join(ROOT, 'api/_sb.js'));
+require.cache[sbPath] = { id: sbPath, filename: sbPath, loaded: true, exports: {
+  on: () => true,
+  restPage: async (p, from) => ({ rows: from > 0 ? [] : rows(p).map(r => ({ id: r.id, data: r.data })) }),
+  rest: async p => {
+    if (p.startsWith('teacher_applications')) return [APP];
+    if (p.startsWith('admin_records')) {
+      const o = q(p);
+      if (o['data->>teacher']) return DB.filter(r => r.collection === 'courses' && r.data.teacher === o['data->>teacher'].replace('eq.', '')).map(r => ({ id: r.id, data: r.data }));
+      if (o['data->>tid']) return DB.filter(r => r.collection === o.collection.replace('eq.', '') && r.data.tid === o['data->>tid'].replace('eq.', '')).map(r => ({ id: r.id, data: r.data, version: r.version }));
+      return rows(p).map(r => ({ id: r.id, data: r.data, version: r.version, deleted_at: r.deleted_at || null }));
+    }
+    return [];
+  },
+  write: async (m, p, body) => {
+    if (m === 'POST' && p.startsWith('admin_records')) { DB.push({ collection: body.collection, id: body.id, data: body.data, version: 1 }); return { ok: true, rows: [{ version: 1 }] }; }
+    if (m === 'PATCH' && p.startsWith('admin_records')) { const r = rows(p)[0]; if (!r) return { ok: true, rows: [] }; r.data = body.data; r.version = body.version; return { ok: true, rows: [{ version: r.version }] }; }
+    return { ok: true, rows: [{ user_id: TID }] };
+  }, patchRows: async () => true, insertRow: async () => ({ ok: true, rows: [] }), verifyUser: async () => null } };
+const SRV = require(path.join(ROOT, 'server/teacher.js'));
+const K = require(path.join(ROOT, 'server/catalog.js'));
+const code = async f => { try { await f(); return 'ok'; } catch (e) { return e.code || String(e.message); } };
+const DRIVE = 'https://drive.google.com/drive/folders/1AbCdEf';
+const course = { title: 'My course', program: 'ssc', subject: 'math', kind: 'regular', medium: 'bangla', weeks: 12, cpw: 2, days: ['sat'], formats: ['one'], desc: Array(60).fill('word').join(' '), video: 'https://youtu.be/abc', thumb: '', time: '', plans: {}, topics: [] };
+
+(async () => {
+  ok('only a Google Drive / Docs https link is accepted', SRV.driveOk(DRIVE) && SRV.driveOk('https://docs.google.com/document/d/x') && !SRV.driveOk('http://drive.google.com/x') && !SRV.driveOk('https://evil.com/drive.google.com/') && !SRV.driveOk('javascript:alert(1)') && !SRV.driveOk('https://youtu.be/x'), 0);
+  ok('a teacher with nothing done is not ready', (await SRV.onboarding(TID)).ready === false, 0);
+  ok('a new course is refused until onboarding is done', (await code(() => SRV.createOne(TID, Object.assign({ id: 'cr1' }, course), 'draft'))) === 'ONBOARD_REQUIRED', 0);
+  ok('a bad link is refused', (await code(() => SRV.saveContent(TID, { intro: 'https://example.com/x' }))) === 'BAD_LINK', 0);
+  ok('a link for a course that is not theirs is refused', (await code(() => SRV.saveContent(TID, { intro: DRIVE, courses: [{ cid: 'someone-elses', url: DRIVE }] }))) === 'BAD_SCOPE', 0);
+  await SRV.saveContent(TID, { intro: DRIVE });
+  ok('submitting an incomplete profile is refused', (await code(() => SRV.submitOnboarding(TID))) === 'INCOMPLETE', 0);
+  APP = { video_url: 'https://youtu.be/intro', bio: 'I teach mathematics for ten years.' };
+  DB.push({ collection: 'teacher_web', id: TID, data: { id: TID, tagline: 'Maths teacher', edu: [{ t: 'BSc', o: '', y: '', d: '' }] }, version: 1 });
+  const o1 = await SRV.onboarding(TID);
+  ok('everything filled but not submitted is complete, not ready', o1.complete && !o1.ready, o1);
+  ok('a new course is still refused before Submit', (await code(() => SRV.requireReady(TID))) === 'ONBOARD_REQUIRED', 0);
+  await SRV.submitOnboarding(TID);
+  ok('after Submit the teacher is ready', (await SRV.onboarding(TID)).ready === true, 0);
+  const dr = await code(() => SRV.createOne(TID, Object.assign({ id: 'cr1' }, course), 'draft')); ok('a draft of a new course can be saved now', dr === 'ok', dr);
+  ok('a new course cannot be sent straight for approval', (await code(() => SRV.createOne(TID, Object.assign({ id: 'cr2' }, course), 'review'))) === 'NEEDS_DRAFT_FIRST', 0);
+  const v = DB.find(r => r.id === 'cr1').version;
+  ok('sending it for approval without its Drive link is refused', (await code(() => SRV.updateOne(TID, 'cr1', v, course, 'review'))) === 'NEEDS_DRIVE', 0);
+  ok('and without its YouTube video is refused', (await code(() => SRV.updateOne(TID, 'cr1', v, Object.assign({}, course, { video: '' }), 'review'))) === 'NEEDS_VIDEO', 0);
+  await SRV.saveContent(TID, { intro: DRIVE, courses: [{ cid: 'cr1', url: DRIVE + '2' }] });
+  ok('with the video and the Drive link it goes to approval', (await code(() => SRV.updateOne(TID, 'cr1', v, course, 'review'))) === 'ok', 0);
+  /* editing a LIVE course is not a new course: no gate */
+  DB.push({ collection: 'course_requests', id: 'crLive', data: Object.assign({}, course, { id: 'crLive', tid: TID, status: 'draft', liveId: 'c1', date: '2026-01-01' }), version: 1 });
+  DB.find(r => r.collection === 'teacher_content').data.submitted = false;
+  ok('an edit of an already-live course is never blocked', (await code(() => SRV.updateOne(TID, 'crLive', 1, course, 'review'))) === 'ok', 0);
+
+  /* privacy: nothing of Teacher's Content or the KYC reaches the public payload */
+  DB.push({ collection: 'courses', id: 'c1', data: { id: 'c1', teacher: TID, state: 'live', pid: 1, program: 'ssc', subject: 'math' }, version: 1 });
+  let pub = ''; try { pub = JSON.stringify(await K.publicView()); } catch (e) { pub = 'ERR ' + e.message; }
+  ok('the public payload holds no Drive link', pub.indexOf('drive.google') < 0 && pub.indexOf('teacher_content') < 0 && !/^ERR/.test(pub), pub.slice(0, 80));
+  const src = require('fs').readFileSync(path.join(ROOT, 'server/catalog.js'), 'utf8') + require('fs').readFileSync(path.join(ROOT, 'api/public.js'), 'utf8') + require('fs').readFileSync(path.join(ROOT, 'api/catalog.js'), 'utf8');
+  ok('no public code reads the teacher_content collection', src.indexOf('teacher_content') < 0, 0);
+  console.log('\n' + pass + ' passed, ' + fail + ' failed');
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.log('FAIL (threw) ' + e.stack); process.exit(1); });

@@ -158,7 +158,7 @@
     const per = !st || !st.perCourse.length ? '' : UI.card(T('কোর্স অনুযায়ী', 'By course'),
       UI.tbl([T('কোর্স', 'Course'), T('অবস্থা', 'Status'), T('স্টুডেন্ট', 'Students'), T('বিক্রি', 'Sales')], st.perCourse.map(x => [`<b>${L(x.title)}</b>`, UI.stChip(x.state === 'off' ? 'off' : 'live'), n(x.students), mny(x.sales)])),
       `<a class="btn btn-o btn-sm" href="#t-earnings">${T('আয় ও পেআউট', 'Earnings & payouts')}</a>`);
-    return kpis + money + alerts + per;
+    return `<div class="onb-corner"><a class="btn btn-p btn-sm" href="#t-onboard">Teacher onboarding ↗</a></div>` + kpis + money + alerts + per;
   };
 
   const reqRow = c => {
@@ -174,7 +174,7 @@
 
   const coursesView = () => {
     const r = need(); if (r.html) return r.html; const d = r.d, cs = d.courses || [];
-    const createBtn = `<a class="btn btn-p btn-sm" href="#t-new">${PX.ic('plus')} ${T('নতুন কোর্স তৈরি', 'Create course')}</a>`;
+    const createBtn = obLocked() ? `<a class="btn btn-o btn-sm" href="#t-onboard" title="${T('আগে অনবোর্ডিং সম্পূর্ণ করুন', 'Finish your onboarding first')}">${PX.ic('shield')} ${T('অনবোর্ডিং সম্পূর্ণ করুন', 'Complete onboarding to create courses')}</a>` : `<a class="btn btn-p btn-sm" href="#t-new">${PX.ic('plus')} ${T('নতুন কোর্স তৈরি', 'Create course')}</a>`;
     const others = reqs(d).filter(x => x.status !== 'live');
     const reqCard = others.length ? UI.card(T('অনুমোদনের অপেক্ষায় / খসড়া / বাতিল', 'In review / drafts / rejected'), UI.tbl([T('কোর্স', 'Course'), T('তারিখ', 'Date'), T('অবস্থা', 'Status'), ''], others.map(reqRow))) : '';
     if (!cs.length) return UI.card(T('আমার কোর্স', 'My courses'), UI.empty(T('এখনো কোনো অনুমোদিত লাইভ কোর্স নেই। ডানের “নতুন কোর্স তৈরি” বাটন থেকে শুরু করুন।', 'No approved live courses yet. Start with the “Create course” button on the right.')), createBtn) + reqCard;
@@ -202,12 +202,13 @@
     const stu = {}; ((d.stats && d.stats.perCourse) || []).forEach(x => { stu[x.cid] = x.students || 0; });
     const cap = c => (c.formats || [])[0] === 'one' ? 1 : (+c.seats || 0);
     const secRow = (c, no, edit) => `<li><b>${T('সেকশন', 'Section')} ${n(no)}</b><span>${esc(PX.dayTimes(c) || [days(c.days), c.time ? (typeof c.time === 'object' ? L(c.time) : c.time) : ''].filter(Boolean).join(' · '))}</span><small>${T('শুরু', 'Starts')}: ${esc(c.start || '—')} · ${n(stu[c.id] || 0)} / ${n(cap(c))} ${T('জন', 'students')}</small>${edit ? `<button class="btn btn-o btn-sm" type="button" data-tl="secedit" data-id="${esc(c.id)}">${T('সম্পাদনা', 'Edit')}</button>` : ''}</li>`;
-    const secPanel = c => { const ks = (kids[c.id] || []).sort((a, b) => (a.secNo || 0) - (b.secNo || 0)); return `<div class="secbox"><h4>${T('সেকশন', 'Sections')}</h4><ul>${secRow(c, 1, false)}${ks.map(k => secRow(k, k.secNo, true)).join('')}</ul><button class="btn btn-p btn-sm" type="button" data-tl="secadd" data-id="${esc(c.id)}">${PX.ic('plus')} ${T('আরেকটি সেকশন যোগ করুন', 'Add another section')}</button><p class="soft sm">${T('নতুন সেকশন অ্যাডমিন অনুমোদন ছাড়াই সাথে সাথে লাইভ হয়। দাম সব সেকশনে এক।', 'A new section goes live at once, with no admin approval. The price is the same in every section.')}</p></div>`; };
+    const secPanel = c => { const ks = (kids[c.id] || []).sort((a, b) => (a.secNo || 0) - (b.secNo || 0)); return `<div class="secbox"><h4>${T('সেকশন', 'Sections')}</h4><ul>${secRow(c, 1, false)}${ks.map(k => secRow(k, k.secNo, true)).join('')}</ul>${obLocked() ? `<a class="btn btn-o btn-sm" href="#t-onboard">${T('সেকশন যোগ করতে অনবোর্ডিং সম্পূর্ণ করুন', 'Complete onboarding to add sections')}</a>` : `<button class="btn btn-p btn-sm" type="button" data-tl="secadd" data-id="${esc(c.id)}">${PX.ic('plus')} ${T('আরেকটি সেকশন যোগ করুন', 'Add another section')}</button>`}<p class="soft sm">${T('নতুন সেকশন অ্যাডমিন অনুমোদন ছাড়াই সাথে সাথে লাইভ হয়। দাম সব সেকশনে এক।', 'A new section goes live at once, with no admin approval. The price is the same in every section.')}</p></div>`; };
     return UI.card(T('অনুমোদিত লাইভ কোর্স', 'Approved live courses'), `<div class="mc-g">${cs.filter(c => !c.parent).map(c => `<div class="mc-cell">${card(c)}${secPanel(c)}</div>`).join('')}</div>`, createBtn) + reqCard
       + `<p class="soft">${T('লাইভ কোর্স এডিট করলে পরিবর্তন অ্যাডমিন অনুমোদনের পর সাইটে আপডেট হবে; ততক্ষণ আগের কোর্সটাই চালু থাকবে।', 'Editing a live course goes to admin approval; the current course stays live until the change is approved.')}</p>`;
   };
 
-  const newView = () => UI.card(T('নতুন কোর্স তৈরি', 'Create a course'), `<p class="soft">${T('জমা দেওয়ার পর অ্যাডমিন অনুমোদন দিলে কোর্স সাইটে লাইভ হবে। আপনি চাইলে খসড়া হিসেবেও রাখতে পারেন।', 'Once an admin approves, the course goes live on the site. You can also keep it as a draft.')}</p>` + PX.courseForm(null, false));
+  const newView = () => { const r0 = need(); if (r0.html) return r0.html; if (obLocked()) return UI.card(T('নতুন কোর্স তৈরি', 'Create a course'), `<div class="alert warn"><div><b>${T('আগে অনবোর্ডিং সম্পূর্ণ করুন', 'Please finish your onboarding first')}</b><p>${T('ওয়েব প্রোফাইল ও টিচার্স কন্টেন্ট পূরণ করে “জমা দিন” চাপলে নতুন কোর্স তৈরির অপশন খুলবে।', 'Complete your Web profile and Teacher’s Content and press Submit. Then creating courses opens.')}</p></div></div><p><a class="btn btn-p btn-sm" href="#t-onboard">${T('অনবোর্ডিং গাইড', 'Onboarding guide')}</a> <a class="btn btn-o btn-sm" href="#t-profile">${T('আমার প্রোফাইল', 'My profile')}</a></p>`); return newBody(); };
+  const newBody = () => UI.card(T('নতুন কোর্স তৈরি', 'Create a course'), `<p class="soft">${T('জমা দেওয়ার পর অ্যাডমিন অনুমোদন দিলে কোর্স সাইটে লাইভ হবে। আপনি চাইলে খসড়া হিসেবেও রাখতে পারেন।', 'Once an admin approves, the course goes live on the site. You can also keep it as a draft.')}</p>` + PX.courseForm(null, false));
   const editView = arg => {
     const r = need(); if (r.html) return r.html;
     const c = (r.d.requests || []).find(x => x.id === arg);
@@ -260,6 +261,37 @@
       + WB.map(x => wbBox(x[0], x[1], w[x[0]], x[4])).join('')
       + WORDS.map(x => `<div class="fld full"><label for="pf-${x[0]}">${x[1]}</label><textarea id="pf-${x[0]}" name="${x[0]}" rows="3" placeholder="${esc(x[2])}">${esc((Array.isArray(w[x[0]]) ? w[x[0]] : []).join('\n'))}</textarea></div>`).join('')
       + `<div class="fld full"><small class="err" data-tlwebe role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('সংরক্ষণ করুন', 'Save')}</button></div></form>`);
+  };
+
+  /* ---------- onboarding state, the "Teacher's Content" (private Drive links) tab and the Submit step ---------- */
+  const OB = () => (S.data && S.data.onboard) || null;
+  const obLocked = () => { const o = OB(); return !!(o && !o.ready); };   /* unknown (could not load) never locks the screen; the server is the real gate */
+  const obRows = () => [
+    ['video', T('ওয়েব প্রোফাইলে ইন্ট্রো ভিডিওর ইউটিউব লিংক', 'YouTube link of your intro video (Web profile)')],
+    ['bio', T('পরিচিতি (বায়ো), অন্তত ১০ অক্ষর', 'About you (bio), at least 10 characters')],
+    ['headline', T('এক লাইনের পরিচয়', 'One-line headline')],
+    ['edu', T('অন্তত একটি শিক্ষাগত যোগ্যতা', 'At least one educational qualification')],
+    ['drive', T('টিচার্স কন্টেন্টে ইন্ট্রো ভিডিওর গুগল ড্রাইভ লিংক', 'Google Drive link of your intro video (Teacher’s Content)')],
+  ];
+  const obCard = () => {
+    const o = OB(); if (!o) return '';
+    const li = obRows().map(([k, t]) => `<li class="obc-i ${o.checks && o.checks[k] ? 'ok' : ''}"><span aria-hidden="true">${o.checks && o.checks[k] ? '✓' : ''}</span><span>${t}</span></li>`).join('');
+    const status = o.ready ? UI.chip(T('প্রস্তুত', 'Ready'), 'ok') : o.submitted ? UI.chip(T('জমা দেওয়া আছে, তথ্য অসম্পূর্ণ', 'Submitted, details incomplete'), 'warn') : UI.chip(T('জমা দেওয়া হয়নি', 'Not submitted'), 'warn');
+    return UI.card(T('কোর্স লঞ্চের জন্য প্রস্তুতি', 'Ready to launch courses') + ' ' + status,
+      `<p class="soft">${T('সব ঘর পূরণ করে “জমা দিন” চাপলে নতুন কোর্স ও নতুন সেকশন যোগ করার অপশন খুলবে।', 'Complete every item and press Submit to unlock creating new courses and adding new sections.')}</p><ul class="obc">${li}</ul>`
+      + `<small class="err" data-tlobe role="alert"></small><p><button class="btn btn-p btn-sm" type="button" data-tl="onsubmit">${o.ready ? T('আবার জমা দিন', 'Submit again') : T('জমা দিন', 'Submit')}</button> <a class="btn btn-o btn-sm" href="#t-onboard">${T('অনবোর্ডিং গাইড', 'Onboarding guide')}</a></p>`);
+  };
+  const contentView = d => {
+    const ct = d.content || { intro: '', courses: [] }, byC = {}; (ct.courses || []).forEach(x => { byC[x.cid] = x.url; });
+    const live = (d.courses || []).filter(c => !c.parent), rq = (d.requests || []).filter(x => !x.data.liveId && x.data.status !== 'rejected');
+    const rows = live.map(c => ({ id: c.id, t: L(c.title), live: true })).concat(rq.map(x => ({ id: x.id, t: x.data.title || x.id, live: false })));
+    const fld = (name, label, hint, val) => `<div class="fld full"><label for="ct-${esc(name)}">${label}</label><input id="ct-${esc(name)}" name="${esc(name)}" type="url" inputmode="url" placeholder="https://drive.google.com/…" value="${esc(val || '')}" autocomplete="off"><small class="hint">${hint}</small></div>`;
+    const body = `<p class="soft">${T('ভিডিওগুলো গুগল ড্রাইভে রেখে (Share → Anyone with the link) লিংক এখানে দিন। এই অংশ ওয়েবসাইটে কেউ দেখে না, শুধু Chaatro টিম দেখে। ইউটিউবের লিংক বসবে ওয়েব প্রোফাইল ও কোর্স ফর্মে।', 'Keep your videos on Google Drive (Share → Anyone with the link) and paste the links here. Nobody sees this on the website; only the Chaatro team does. YouTube links go in your Web profile and the course form.')}</p>
+      <form data-tlct="1" class="fgrid">${fld('intro', T('আপনার ইন্ট্রো ভিডিও (ড্রাইভ লিংক) · বাধ্যতামূলক', 'Your intro video (Drive link) · required'), T('ভিডিও ১: আপনার নিজের পরিচিতি', 'Video 1: your own introduction'), ct.intro)}
+      ${rows.length ? `<div class="fld full"><b>${T('কোর্স ইন্ট্রো ভিডিও (প্রতিটি কোর্সের ড্রাইভ লিংক)', 'Course intro videos (Drive link for each course)')}</b></div>` : ''}
+      ${rows.map(r => fld('c_' + r.id, esc(r.t) + (r.live ? '' : ' · ' + T('খসড়া / জমা', 'draft / submitted')), T('ভিডিও ২: এই কোর্সের পরিচিতি', 'Video 2: introduction of this course'), byC[r.id])).join('')}
+      <div class="fld full"><small class="err" data-tlcte role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('সংরক্ষণ করুন', 'Save')}</button></div></form>`;
+    return UI.card(T('টিচার্স কন্টেন্ট', 'Teacher’s Content') + ' ' + UI.chip(T('শুধু অ্যাডমিন দেখে', 'Admin only'), ''), body);
   };
 
   const profileView = () => {
@@ -327,11 +359,12 @@
       ? `<dl class="adm-kv">${p.files.map(f => kv(esc(DOCN[f.key] || f.key), esc(f.name || '') + ' ' + UI.chip(T('জমা হয়েছে', 'Submitted'), 'ok'))).join('')}</dl><p class="mute">${T('ডকুমেন্ট বদলাতে হলে সাপোর্টে জানান।', 'Contact Support to replace a document.')}</p>`
       : UI.empty(T('কোনো ডকুমেন্ট পাওয়া যায়নি।', 'No documents on file.')));
     /* two tabs: the facts the admin verified (read-only) and the profile the teacher writes themselves */
-    const tk = 'tprof', tab = (PX.S.tab && PX.S.tab[tk]) || 'kyc';
-    const tabs = UI.tabs(tk, [['kyc', T('কেওয়াইসি ও তথ্য', 'KYC & information')], ['web', T('ওয়েব প্রোফাইল', 'Web profile')]], tab);
-    if (tab === 'web') return tabs + webForm(Object.assign({ video: p.video, bio: p.bio }, r.d.web || {})) + (PX.switchBlock ? PX.switchBlock() : '');
+    const tk = 'tprof', tab = (PX.S.tab && PX.S.tab[tk]) || 'web';
+    const tabs = UI.tabs(tk, [['web', T('ওয়েব প্রোফাইল', 'Web profile')], ['content', T('টিচার্স কন্টেন্ট', 'Teacher’s Content')], ['kyc', T('কেওয়াইসি ও তথ্য', 'KYC & information')]], tab);
+    if (tab === 'content') return '<div class="tprof">' + tabs + contentView(r.d) + obCard() + (PX.switchBlock ? PX.switchBlock() : '') + '</div>';
+    if (tab === 'web') return '<div class="tprof">' + tabs + webForm(Object.assign({ video: p.video, bio: p.bio }, r.d.web || {})) + obCard() + (PX.switchBlock ? PX.switchBlock() : '') + '</div>';
     const locked = `<div class="alert info"><div><p><b>${T('এই তথ্যগুলো এখান থেকে বদলানো যায় না।', 'These details cannot be changed here.')}</b> ${T('নাম, ইমেইল, মোবাইল নম্বর, পরিচয়পত্র ও ডকুমেন্ট যাচাই করে আপনার আবেদন অনুমোদন করা হয়েছে। কিছু বদলাতে হলে সাপোর্টে যোগাযোগ করুন।', 'Your name, e-mail, mobile number, ID and documents were checked when your application was approved. To change anything, please contact Support.')} <a href="#t-support">${T('সাপোর্ট', 'Support')}</a></p></div></div>`;
-    return tabs + account + locked + verified + docs + (PX.switchBlock ? PX.switchBlock() : '');
+    return '<div class="tprof">' + tabs + account + locked + verified + docs + (PX.switchBlock ? PX.switchBlock() : '') + '</div>';
   };
 
   /* Refer & Earn card (shared by the teacher coupons tab and the student referral tab via PX.referCard) */
@@ -688,15 +721,29 @@
   };
   const xNeed = (k, title) => { const x = XV[k]; if (!x.d && !x.err && !x.loading) setTimeout(() => xLoad(k), 0); if (x.err) return `<div class="card adm-msg"><h3>${esc(title)}</h3><p>${esc(errMsg(x.err))}</p><p><button class="btn btn-o" type="button" data-tl="xretry" data-k="${k}">${T('আবার চেষ্টা করুন', 'Try again')}</button></p></div>`; if (!x.d) return LOADING(); return null; };
   const courseName = cid => { const c = ((S.data && S.data.courses) || []).find(x => x.id === cid); return c ? L(c.title) : esc(cid); };
+  /* students: filter by course, then by section (the course itself is Section 1) */
+  const SF = { course: '', sec: '' };
   const studentsView = () => {
     const r = need(); if (r.html) return r.html;
     const w = xNeed('students', T('স্টুডেন্ট', 'Students')); if (w) return w;
-    const rows = XV.students.d;
+    const all = XV.students.d, cs = (S.data && S.data.courses) || [];
+    const info = id => { const c = cs.find(x => x.id === id) || {}; return { root: c.parent || id, no: c.parent ? (c.secNo || 2) : 1 }; };
+    const roots = cs.filter(c => !c.parent);
+    const secs = SF.course ? [{ id: SF.course, no: 1 }].concat(cs.filter(c => c.parent === SF.course).map(c => ({ id: c.id, no: c.secNo || 2 }))).sort((a, b) => a.no - b.no) : [];
+    const rows = all.filter(x => { const i = info(x.course_id); return (!SF.course || i.root === SF.course) && (!SF.sec || x.course_id === SF.sec); });
+    const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${l}</option>`;
+    const filt = `<div class="tfl"><label>${T('কোর্স', 'Course')}<select data-tfl="course">${opt('', T('সব কোর্স', 'All courses'), SF.course)}${roots.map(c => opt(c.id, L(c.title), SF.course)).join('')}</select></label>`
+      + `<label>${T('সেকশন', 'Section')}<select data-tfl="sec"${SF.course ? '' : ' disabled'}>${opt('', T('সব সেকশন', 'All sections'), SF.sec)}${secs.map(x => opt(x.id, T('সেকশন', 'Section') + ' ' + n(x.no), SF.sec)).join('')}</select></label></div>`;
     const body = rows.length
-      ? UI.tbl([T('স্টুডেন্ট', 'Student'), T('কোর্স', 'Course'), T('এনরোলের তারিখ', 'Enrolled on')], rows.map(x => [`<b>${esc(x.name || '—')}</b>`, courseName(x.course_id), fd(String(x.at || '').slice(0, 10))]))
-      : UI.empty(T('এখনো কেউ আপনার কোর্সে এনরোল করেনি।', 'No one has enrolled in your courses yet.'));
-    return UI.card(T('আমার কোর্সের স্টুডেন্ট', 'Students in my courses') + (rows.length ? ' (' + n(rows.length) + ')' : ''), body) + `<p class="soft">${T('গোপনীয়তার জন্য এখানে শুধু নাম দেখানো হয়; ফোন বা ইমেইল নয়।', 'For privacy only the name is shown here, not the phone or e-mail.')}</p>`;
+      ? UI.tbl([T('স্টুডেন্ট', 'Student'), T('কোর্স', 'Course'), T('সেকশন', 'Section'), T('এনরোলের তারিখ', 'Enrolled on')], rows.map(x => [`<b>${esc(x.name || '—')}</b>`, courseName(info(x.course_id).root), T('সেকশন', 'Section') + ' ' + n(info(x.course_id).no), fd(String(x.at || '').slice(0, 10))]))
+      : UI.empty(all.length ? T('এই ফিল্টারে কোনো স্টুডেন্ট নেই।', 'No students match this filter.') : T('এখনো কেউ আপনার কোর্সে এনরোল করেনি।', 'No one has enrolled in your courses yet.'));
+    return UI.card(T('আমার কোর্সের স্টুডেন্ট', 'Students in my courses') + (rows.length ? ' (' + n(rows.length) + ')' : ''), filt + body) + `<p class="soft">${T('গোপনীয়তার জন্য এখানে শুধু নাম দেখানো হয়; ফোন বা ইমেইল নয়।', 'For privacy only the name is shown here, not the phone or e-mail.')}</p>`;
   };
+  document.addEventListener('change', e => {
+    const t = e.target; if (!t || !t.matches || !t.matches('select[data-tfl]')) return;
+    if (t.dataset.tfl === 'course') { SF.course = t.value; SF.sec = ''; } else SF.sec = t.value;
+    if (PX.refresh) PX.refresh();
+  });
   const reviewsView = () => {
     const r = need(); if (r.html) return r.html;
     const w = xNeed('reviews', T('রিভিউ', 'Reviews')); if (w) return w;
@@ -716,8 +763,43 @@
       : UI.empty(T('এখনো কোনো পলিসি প্রকাশ করা হয়নি।', 'No policies have been published yet.')));
   };
 
+
+  /* ---------- Teacher onboarding guide (English only): shown to verified teachers, reachable from the menu and the dashboard corner ---------- */
+  const ONB_ART = {"1": ["#F1EAFF", "<svg width=\"170\" height=\"112\" viewBox=\"0 0 170 112\" aria-hidden=\"true\"><circle cx=\"30\" cy=\"22\" r=\"6\" fill=\"#FFC857\"/><circle cx=\"150\" cy=\"96\" r=\"5\" fill=\"#FF8FB1\"/><rect x=\"26\" y=\"26\" width=\"112\" height=\"64\" rx=\"10\" fill=\"#2A2347\"/><rect x=\"32\" y=\"32\" width=\"100\" height=\"52\" rx=\"6\" fill=\"#6C3FD9\"/><circle cx=\"82\" cy=\"58\" r=\"15\" fill=\"#fff\"/><path d=\"M77 50l14 8-14 8z\" fill=\"#6C3FD9\"/><circle cx=\"144\" cy=\"58\" r=\"3.5\" fill=\"#fff\"/><rect x=\"40\" y=\"94\" width=\"84\" height=\"6\" rx=\"3\" fill=\"#CDBDF5\"/><circle cx=\"148\" cy=\"30\" r=\"14\" fill=\"#FFC857\"/><circle cx=\"148\" cy=\"26\" r=\"5\" fill=\"#2A2347\"/><path d=\"M138 42c2-8 18-8 20 0z\" fill=\"#2A2347\"/></svg>"], "2": ["#E7F4FF", "<svg width=\"170\" height=\"112\" viewBox=\"0 0 170 112\" aria-hidden=\"true\"><circle cx=\"146\" cy=\"20\" r=\"5\" fill=\"#FFC857\"/><path d=\"M58 70a20 20 0 0 1 2-40 26 26 0 0 1 50 6 17 17 0 0 1-2 34z\" fill=\"#fff\" stroke=\"#3B82C4\" stroke-width=\"3\"/><path d=\"M84 62V44m-8 8l8-8 8 8\" fill=\"none\" stroke=\"#3B82C4\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"18\" y=\"74\" width=\"46\" height=\"30\" rx=\"8\" fill=\"#E5484D\"/><path d=\"M36 82l12 7-12 7z\" fill=\"#fff\"/><path d=\"M104 80h20l5 5h22a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6h-47a6 6 0 0 1-6-6V86a6 6 0 0 1 6-6z\" fill=\"#FFC857\"/></svg>"], "3": ["#FFF3E2", "<svg width=\"170\" height=\"112\" viewBox=\"0 0 170 112\" aria-hidden=\"true\"><circle cx=\"24\" cy=\"92\" r=\"6\" fill=\"#6C3FD9\"/><rect x=\"24\" y=\"14\" width=\"112\" height=\"82\" rx=\"12\" fill=\"#fff\" stroke=\"#F1A64A\" stroke-width=\"3\"/><circle cx=\"56\" cy=\"46\" r=\"14\" fill=\"#6C3FD9\"/><circle cx=\"56\" cy=\"42\" r=\"5\" fill=\"#fff\"/><path d=\"M46 54c3-7 17-7 20 0z\" fill=\"#fff\"/><rect x=\"78\" y=\"36\" width=\"44\" height=\"7\" rx=\"3.5\" fill=\"#E7C9A0\"/><rect x=\"78\" y=\"50\" width=\"32\" height=\"7\" rx=\"3.5\" fill=\"#EFD9BC\"/><rect x=\"38\" y=\"72\" width=\"84\" height=\"7\" rx=\"3.5\" fill=\"#EFD9BC\"/><circle cx=\"132\" cy=\"30\" r=\"15\" fill=\"#2FB67C\"/><path d=\"M125 30l5 5 9-10\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"], "4": ["#E6F6EE", "<svg width=\"170\" height=\"112\" viewBox=\"0 0 170 112\" aria-hidden=\"true\"><circle cx=\"26\" cy=\"26\" r=\"5\" fill=\"#FFC857\"/><circle cx=\"150\" cy=\"90\" r=\"6\" fill=\"#6C3FD9\"/><path d=\"M60 82l10-30 28-18c12-8 28-10 34-6 4 6 2 22-6 34L108 80l-30 10z\" fill=\"#fff\" stroke=\"#2FB67C\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"112\" cy=\"50\" r=\"9\" fill=\"#6C3FD9\"/><path d=\"M60 82l-12 12 20-2m10-8l-4 18-10-10\" fill=\"#FFC857\"/><rect x=\"20\" y=\"86\" width=\"40\" height=\"8\" rx=\"3\" fill=\"#6C3FD9\"/><rect x=\"26\" y=\"78\" width=\"30\" height=\"8\" rx=\"3\" fill=\"#FF8FB1\"/></svg>"], "5": ["#FDEBF2", "<svg width=\"170\" height=\"112\" viewBox=\"0 0 170 112\" aria-hidden=\"true\"><circle cx=\"150\" cy=\"22\" r=\"5\" fill=\"#FFC857\"/><circle cx=\"22\" cy=\"90\" r=\"6\" fill=\"#6C3FD9\"/><path d=\"M85 10l44 16v30c0 26-18 42-44 50-26-8-44-24-44-50V26z\" fill=\"#fff\" stroke=\"#D6457F\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"66\" y=\"52\" width=\"38\" height=\"30\" rx=\"7\" fill=\"#6C3FD9\"/><path d=\"M74 52v-8a11 11 0 0 1 22 0v8\" fill=\"none\" stroke=\"#6C3FD9\" stroke-width=\"5\"/><circle cx=\"85\" cy=\"66\" r=\"4\" fill=\"#fff\"/></svg>"]};
+  const ONB_ICON = {"0": "<svg width=\"56\" height=\"56\" viewBox=\"0 0 56 56\" aria-hidden=\"true\"><circle cx=\"28\" cy=\"28\" r=\"28\" fill=\"#fff\"/><circle cx=\"28\" cy=\"21\" r=\"9\" fill=\"#6C3FD9\"/><path d=\"M12 46c2-12 30-12 32 0z\" fill=\"#FFC857\"/><rect x=\"34\" y=\"30\" width=\"6\" height=\"12\" rx=\"3\" fill=\"#D6457F\"/></svg>", "1": "<svg width=\"56\" height=\"56\" viewBox=\"0 0 56 56\" aria-hidden=\"true\"><circle cx=\"28\" cy=\"28\" r=\"28\" fill=\"#fff\"/><rect x=\"10\" y=\"14\" width=\"36\" height=\"24\" rx=\"4\" fill=\"#2FB67C\"/><path d=\"M16 24h14M16 30h20\" stroke=\"#fff\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M22 38l-4 8M34 38l4 8\" stroke=\"#6C3FD9\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg>"};
+  const onbSec = (n, title, sub, body) => `<section class="onb-sec"><div class="onb-head" style="background:${ONB_ART[n][0]}"><div class="onb-t"><span class="onb-n">${n}</span><div><h2>${title}</h2><p>${sub}</p></div></div>${ONB_ART[n][1]}</div><div class="onb-body">${body}</div></section>`;
+  const onbTint = (title, items) => `<div class="onb-tint"><b>${title}</b><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul></div>`;
+  const onbNote = (t, warn) => `<div class="onb-note${warn ? ' warn' : ''}">${t}</div>`;
+  const onbVid = (icon, tag, title, pts) => `<div class="onb-vid"><div class="onb-vh">${ONB_ICON[icon]}<span class="onb-tag">${tag}</span></div><b>${title}</b><ul>${pts.map(i => `<li>${i}</li>`).join('')}</ul></div>`;
+  const onboardView = () => {
+    const play = '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M10 8.5l6 3.5-6 3.5z" fill="#fff"/></svg>';
+    const s1 = onbSec(1, 'Make two videos', 'About 2 minutes each, landscape',
+      `<div class="onb-land"><div class="onb-clip">${play}<span>16:9 · landscape · about 2 min</span></div>${onbNote('<b>A kind request, respected teacher:</b> to suit our platform, we are collecting the videos in <b>landscape</b> mode. If it is convenient, we humbly ask you to hold your phone sideways while recording. These videos are the most important part of your profile and your courses, and a little care here builds real trust with students and parents. Thank you for your time and effort.')}</div>`
+      + onbNote('<b>Language of the videos:</b> please use whichever suits each course: Bangla, English, or a comfortable mix of both. Speak the way you would naturally teach your students in class.')
+      + `<div class="onb-row">${onbVid(0, 'Video 1 · once', 'Your own introduction', ['Your name and what you teach', 'Educational background and work experience', 'Voluntary or extra-curricular experience', 'A short story of how you grew up', 'How you help students, and a success story if you like'])}${onbVid(1, 'Video 2 · one per course', 'Course introduction', ['What makes this course special', 'How students will benefit', 'Who this course is important for', 'The outcomes of the course', 'Your experience with this subject and why you teach it'])}</div>`);
+    const s2 = onbSec(2, 'Upload and share the links', 'On both YouTube and Google Drive',
+      `<div class="onb-row">${onbTint('On YouTube', ['Kindly upload the video to YouTube', 'Set visibility to <b>Public</b>', 'Copy the link'])}${onbTint('On Google Drive', ['Upload both videos into one folder', 'Share → General access: <b>Anyone with the link</b> (Viewer)', 'Copy the folder link'])}</div>`
+      + onbNote('<b>Where to paste the links:</b> the <b>YouTube</b> link of your intro video goes into your <b>Web profile</b> (video field), and the YouTube link of each course goes into the course form. The <b>Google Drive</b> links go into <b>Teacher’s Content</b> in your profile. Teacher’s Content is private: nobody on the website can see it, only the Chaatro team. Your intro video is mandatory, and each course needs its own video.')
+      + '<a class="btn btn-p btn-sm onb-go" href="#t-profile" data-onb-tab="content">Open Teacher’s Content</a>');
+    const s3 = onbSec(3, 'Get your web profile ready', 'Profile → Web profile tab',
+      '<p class="onb-p">We kindly request you to open your profile and complete the Web profile. The white boxes inside each card are the ones for you to fill in.</p>'
+      + `<div class="onb-row">${onbTint('What to fill in', ['One-line headline and bio', 'Education and experience', 'Certificates, achievements, specialities'])}${onbTint('Video', ['Paste the YouTube link of Video 1 (your introduction) into the Web profile video field', 'Paste the Google Drive link of Video 1 into <b>Teacher’s Content</b> (private)', 'When everything is filled, press <b>Submit</b>'])}</div>`
+      + onbNote('Your <b>course launch</b> option opens right after you submit. Until then the “New course” button stays closed, and we thank you for your patience.', true)
+      + '<a class="btn btn-p btn-sm onb-go" href="#t-profile">Open my profile</a>');
+    const s4 = onbSec(4, 'Launch your course', 'After your profile is submitted',
+      `<div class="onb-row">${onbTint('Create the course', ['Choose the course type', 'Select classes, timing and the rest of the form', 'Paste the YouTube link of the course intro video (Video 2) into the course form', 'Fill the rest briefly and precisely', 'Save it as a draft, add the course’s Google Drive link in <b>Teacher’s Content</b>, then submit it for approval'])}${onbTint('Add sections', ['Add one or two sections', 'Each section has its own days, time and start date', 'New sections go live without admin approval'])}</div>`
+      + onbNote('<b>Our gentle recommendation:</b> we suggest starting your first course as <b>1-to-1</b>. You are most welcome to add more sections and to launch <b>1-to-7</b> courses later. The system does not block this; it is only a suggestion for a good start.')
+      + onbNote('<b>Bundle courses:</b> if we would like to offer one of your courses as part of a bundle, we will always speak with you first, with respect, and then set up the bundle from the admin side.')
+      + '<a class="btn btn-p btn-sm onb-go" href="#t-new">Create a course</a>');
+    const s5 = onbSec(5, 'Video rights and data security', 'Protecting you and the platform',
+      `<div class="onb-row">${onbTint('Copyright', ['Copyright of the videos stays with both you and Chaatro.com', 'We may use them for our marketing and for selling courses'])}${onbTint('Data security', ['The videos will never be shared outside the platform', 'We keep data security strict, with great care', 'That is why these videos are an important asset for us'])}</div>`);
+    const glance = '<aside class="onb-side"><b>Five steps at a glance</b><ol><li>Make two videos</li><li>Upload and share links</li><li>Web profile ready</li><li>Launch your course</li><li>Rights and security</li></ol></aside>';
+    return `<div class="onb"><div class="onb-hero"><h1>Teacher onboarding: the path to your first course</h1><p>Respected Teacher, thank you for being with us. Your course launch opens once your web profile and two videos are ready. We kindly ask you to take the steps one by one, and we are always here to help.</p></div><div class="onb-grid"><div class="onb-main">${s1}${s2}${s3}${s4}${s5}</div>${glance}</div></div>`;
+  };
+
   const NAV = () => [
     { k: 'home', l: T('ড্যাশবোর্ড', 'Dashboard'), i: 'home' },
+    ...(isPending() ? [] : [{ k: 'onboard', l: 'Teacher onboarding', i: 'award' }]),
     { k: 'courses', l: T('কোর্স', 'Courses'), i: 'book', also: ['edit', 'new', 'requests', 'course'] },
     { k: 'students', l: T('স্টুডেন্ট', 'Students'), i: 'users' },
     { k: 'schedule', l: T('শিডিউল', 'Schedule'), i: 'calendar' },
@@ -734,7 +816,7 @@
     { k: 'policies', l: T('পলিসি', 'Policies'), i: 'shield' },
     { k: 'profile', l: T('প্রোফাইল ও ভেরিফিকেশন', 'Profile & verification'), i: 'user' },
   ];
-  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings', 'notices', 'support', 'schedule', 'classlink', 'makeup', 'students', 'reviews', 'policies', 'files', 'messages', 'blog', 'course'];
+  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings', 'notices', 'support', 'schedule', 'classlink', 'makeup', 'students', 'reviews', 'policies', 'files', 'messages', 'blog', 'course', 'onboard'];
   const comingSoon = title => `<div class="alert warn" style="margin-bottom:1rem"><div><b>${T('এই অংশটি এখনো চালু হয়নি', 'This section is not active yet')}</b><p>${T('টিচার পোর্টালের টুলগুলো ধাপে ধাপে আসল ডেটার সঙ্গে যুক্ত হচ্ছে। যুক্ত হলে এখানে আসল তথ্য দেখা যাবে — ততক্ষণ নকল কিছু দেখানো হচ্ছে না।', 'The teacher tools are being connected to real data step by step. Real information will appear here once connected — no sample data is shown in the meantime.')}</p></div></div>`
     + (title === T('সাপোর্ট', 'Support') ? UI.card(T('সাপোর্ট', 'Support'), `<p>${T('কোনো সমস্যা হলে যোগাযোগ করুন:', 'For any problem, contact us:')} <b>hello@chaatro.com</b></p>`) : '');
 
@@ -756,6 +838,7 @@
     if (pending && A.teacherStatus === 'rejected') body = pendingView() + (PX.switchBlock ? PX.switchBlock() : '');
     else if (pending && (sec === 'new' || sec === 'edit' || sec === 'course')) body = UI.card(T('নতুন কোর্স তৈরি', 'Create a course'), `<p class="soft">${T('ভেরিফিকেশন সম্পূর্ণ হলে আপনার পোর্টাল চালু হয়ে যাবে এবং এখান থেকেই আপনার কোর্স দিয়ে শুরু করতে পারবেন।', 'Once your verification is complete your portal goes live and you can start with your course right here.')}</p>`);
     else if (sec === 'home') body = homeView();
+    else if (sec === 'onboard') body = pending ? pendingView() : onboardView();
     else if (sec === 'requests') body = requestsView();
     else if (sec === 'new') body = newView();
     else if (sec === 'edit') body = editView(arg);
@@ -822,8 +905,18 @@
         S.data = null; editVer = { id: '', version: 0 }; location.hash = '#t-courses';
       } else {
         const c = r.j && r.j.code;
+        if (c === 'NEEDS_DRAFT_FIRST') {   /* a new course is saved as a draft first; its Drive link is added, then it is submitted */
+          api('/api/teacher', { op: 'save', data }).then(r2 => {
+            if (r2.status === 200 && r2.j && r2.j.ok) { clearDraft(f); S.data = null; editVer = { id: '', version: 0 }; PX.S.tab = PX.S.tab || {}; PX.S.tab.tprof = 'content'; location.hash = '#t-profile'; PX.toast(T('খসড়া সংরক্ষিত হয়েছে। এবার টিচার্স কন্টেন্টে এই কোর্সের গুগল ড্রাইভ লিংক দিন, তারপর আমার কোর্স থেকে জমা দিন।', 'Saved as a draft. Now add this course’s Google Drive link in Teacher’s Content, then submit it from your courses.'), true); }
+            else PX.toast(T('সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'), true);
+          });
+          return;
+        }
         PX.toast(
-          r.status === 409 && c === 'COURSE_LIVE' ? T('কোর্সটি ইতিমধ্যে লাইভ — আর পরিবর্তন করা যাবে না।', 'This course is already live and can no longer be changed.')
+          c === 'ONBOARD_REQUIRED' ? T('নতুন কোর্স যোগ করতে আগে অনবোর্ডিং সম্পূর্ণ করুন (প্রোফাইল → জমা দিন)।', 'Please finish your onboarding first (Profile → Submit) to add a new course.')
+          : c === 'NEEDS_VIDEO' ? T('কোর্সের ইউটিউব ভিডিও লিংক দিন।', 'Please add the course’s YouTube video link.')
+          : c === 'NEEDS_DRIVE' ? T('টিচার্স কন্টেন্টে এই কোর্সের গুগল ড্রাইভ লিংক আগে দিন।', 'Please add this course’s Google Drive link in Teacher’s Content first.')
+          : r.status === 409 && c === 'COURSE_LIVE' ? T('কোর্সটি ইতিমধ্যে লাইভ — আর পরিবর্তন করা যাবে না।', 'This course is already live and can no longer be changed.')
           : r.status === 409 ? T('এটি এর মধ্যে বদলে গেছে। পেজটি রিফ্রেশ করে আবার চেষ্টা করুন।', 'This changed in the meantime. Refresh the page and try again.')
           : r.status === 403 ? T('এই কাজের অনুমতি নেই।', 'You are not allowed to do this.')
           : r.status === 401 ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.')
@@ -965,6 +1058,32 @@
       if (!(rp.status === 200 && rp.j && rp.j.ok) && er) er.textContent = T('বাকি সব সেভ হয়েছে, কিন্তু ভিডিও ও বায়ো সেভ করা যায়নি।', 'Everything else was saved, but the video and bio could not be.');
       if (PX.refresh) PX.refresh();
     } else { const c = rw.j && rw.j.code; if (er) er.textContent = c === 'BAD_DATA' ? T('তথ্য ঠিকভাবে পূরণ করুন (HTML বা বিশেষ চিহ্ন বাদ দিন)।', 'Please check the fields (no HTML or odd characters).') : c === 'CONFLICT' ? T('এটি এর মধ্যে বদলে গেছে। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।', 'This changed in the meantime. Refresh and try again.') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'); }
+  });
+
+  /* Teacher's Content: save the private Drive links */
+  document.addEventListener('submit', async e => {
+    if (!(A.user && A.role === 'teacher' && /^#t-profile/.test(location.hash))) return;
+    const f = e.target.closest && e.target.closest('form[data-tlct]'); if (!f) return;
+    e.preventDefault();
+    const er = f.querySelector('[data-tlcte]'), btn = f.querySelector('button[type=submit]'); if (er) er.textContent = '';
+    const g = k => String((f.elements[k] && f.elements[k].value) || '').trim();
+    const courses = Array.prototype.filter.call(f.elements, el => el.name && el.name.indexOf('c_') === 0).map(el => ({ cid: el.name.slice(2), url: String(el.value || '').trim() }));
+    if (btn) btn.disabled = true;
+    const r = await api('/api/teacher', { op: 'content', data: { intro: g('intro'), courses } });
+    if (btn) btn.disabled = false;
+    if (r.status === 200 && r.j && r.j.ok) { OK(T('টিচার্স কন্টেন্ট সংরক্ষিত হয়েছে।', 'Teacher’s Content saved.')); S.data = null; if (PX.refresh) PX.refresh(); }
+    else if (er) { const c = r.j && r.j.code; er.textContent = c === 'BAD_LINK' ? T('শুধু গুগল ড্রাইভের লিংক দিন (https://drive.google.com/… বা https://docs.google.com/…)।', 'Please paste a Google Drive link only (https://drive.google.com/… or https://docs.google.com/…).') : c === 'CONFLICT' ? T('এটি এর মধ্যে বদলে গেছে। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।', 'This changed in the meantime. Refresh and try again.') : T('সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'); }
+  });
+  /* a link in the guide that opens a particular profile tab */
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('[data-onb-tab]'); if (!a) return; PX.S.tab = PX.S.tab || {}; PX.S.tab.tprof = a.dataset.onbTab; }, true);
+  /* the Submit step: the server checks that everything is really there */
+  document.addEventListener('click', async e => {
+    const b = e.target.closest && e.target.closest('[data-tl="onsubmit"]'); if (!b || !(A.user && A.role === 'teacher')) return;
+    e.preventDefault(); const er = document.querySelector('[data-tlobe]'); if (er) er.textContent = ''; b.disabled = true;
+    const r = await api('/api/teacher', { op: 'onsubmit' });
+    b.disabled = false;
+    if (r.status === 200 && r.j && r.j.ok) { OK(T('জমা হয়েছে। এখন নতুন কোর্স ও সেকশন যোগ করতে পারবেন।', 'Submitted. You can now create courses and add sections.'), { title: T('প্রস্তুত', 'Ready') }); S.data = null; if (PX.refresh) PX.refresh(); }
+    else if (er) er.textContent = r.j && r.j.code === 'INCOMPLETE' ? T('ওপরের তালিকার সবকিছু পূরণ করে আবার চেষ্টা করুন।', 'Please complete every item above, then try again.') : T('জমা দেওয়া যায়নি। আবার চেষ্টা করুন।', 'Could not submit. Please try again.');
   });
 
   /* publish a course notice (teacher's own course) */
