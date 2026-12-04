@@ -7,6 +7,7 @@
    reviewed are never touched. Used by the student schedule (api/me.js) and the teacher/admin schedule. */
 const SB = require('../api/_sb');
 const ZOOM = require('./_zoom');
+const SEC = require('./sections');
 const enc = encodeURIComponent;
 /* a make-up class is an ordinary class row whose title starts with "makeup:" (no extra column needed) */
 const MK = /^makeup:/i;
@@ -46,6 +47,13 @@ const coursesById = async cids => {
   const out = {}; if (!cids.length) return out;
   const rows = await SB.rest('admin_records?collection=eq.courses&deleted_at=is.null&id=in.(' + cids.map(enc).join(',') + ')&select=id,data');
   (Array.isArray(rows) ? rows : []).forEach(r => { out[r.id] = r.data || {}; });
+  /* a section follows its course for everything but its own days / time / start date */
+  const need = [...new Set(Object.values(out).map(c => c && c.parent).filter(x => x && !out[x]))];
+  if (need.length) {
+    const pr = await SB.rest('admin_records?collection=eq.courses&deleted_at=is.null&id=in.(' + need.map(enc).join(',') + ')&select=id,data');
+    const par = {}; (Array.isArray(pr) ? pr : []).forEach(r => { par[r.id] = r.data || {}; });
+    Object.keys(out).forEach(id => { const c = out[id]; if (c && c.parent) out[id] = SEC.expand(c, par[c.parent] || out[c.parent]); });
+  }
   return out;
 };
 

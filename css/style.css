@@ -1254,3 +1254,11 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .cd-tw > .sticky-tabs { order: 0; }
 .cd-tw > [data-cdp="sched"] { order: 1; } .cd-tw > [data-cdp="content"] { order: 2; } .cd-tw > [data-cdp="details"] { order: 3; } .cd-tw > [data-cdp="reviews"] { order: 4; } .cd-tw > [data-cdp="policy"] { order: 5; }
 .cd-tw > [data-cdp], .tp-main > .blk { scroll-margin-top: 130px; }
+
+/* course sections: one card per batch on the course page */
+.bsecs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: .7rem; }
+.bsec { display: grid; gap: .25rem; text-align: left; padding: .8rem .95rem; border: 1.5px solid var(--line); border-radius: 16px; background: #fff; color: var(--ink); font: inherit; cursor: pointer; min-width: 0; }
+.bsec b { font-size: 1rem; } .bsec span { font-size: .9rem; color: var(--ink2); } .bsec small { color: var(--mute); }
+.bsec em { font-style: normal; font-weight: 600; font-size: .85rem; color: #12805C; }
+.bsec.on { border-color: var(--p); background: var(--pl); box-shadow: 0 0 0 3px rgba(140, 82, 255, .12); }
+.bsec.full { opacity: .72; } .bsec.full em { color: #C0392B; }

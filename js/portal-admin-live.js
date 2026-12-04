@@ -335,11 +335,33 @@
     f.querySelector('[data-rf-amt]').textContent = T('ফেরত যাবে: ', 'Amount to refund: ') + money(give) + (done ? ' (' + T('আগে ফেরত: ', 'already refunded: ') + money(done) + ')' : ''); };
   document.addEventListener('input', e => { const f = e.target.closest('form[data-ad-form=refund]'); if (f) rfCalc(f); });
   document.addEventListener('change', e => { const f = e.target.closest('form[data-ad-form=refund]'); if (f) rfCalc(f); });
+  /* ---------- sections: add a batch to any live course, or change one ---------- */
+  const secOpen = (id, edit) => {
+    const c = edit ? (COURSES || []).find(x => x.id === id) : null, ds = c ? (c.days || []) : [], tm = c && c.time ? (typeof c.time === 'object' ? (c.time.en || c.time.bn) : c.time) : '';
+    const m = /^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?$/.exec(String(tm).trim()); let t24 = '';
+    if (m) { let h = +m[1]; if (m[3]) h = h % 12 + (/[Pp]/.test(m[3]) ? 12 : 0); t24 = String(h).padStart(2, '0') + ':' + m[2]; }
+    const DN = { sat: ['শনি', 'Sat'], sun: ['রবি', 'Sun'], mon: ['সোম', 'Mon'], tue: ['মঙ্গল', 'Tue'], wed: ['বুধ', 'Wed'], thu: ['বৃহ', 'Thu'], fri: ['শুক্র', 'Fri'] };
+    PX.modal(edit ? T('সেকশন সম্পাদনা', 'Edit section') : T('নতুন সেকশন যোগ', 'Add a section'), `<div class="fld"><label>${T('ক্লাসের দিন', 'Class days')}</label><div class="ck-g">${Object.keys(DN).map(d => `<label class="ck"><input type="checkbox" data-secday value="${d}" ${ds.includes(d) ? 'checked' : ''}><span>${T(DN[d][0], DN[d][1])}</span></label>`).join('')}</div></div>
+      <div class="row"><div class="fld"><label for="sec-time">${T('ক্লাসের সময়', 'Class time')}</label><input id="sec-time" type="time" value="${esc(t24)}"></div><div class="fld"><label for="sec-start">${T('শুরুর তারিখ', 'Start date')}</label><input id="sec-start" type="date" value="${esc((c && c.start) || '')}"></div></div>
+      <p class="soft sm">${T('সেকশন সাথে সাথে লাইভ হয়। দাম ও বিবরণ কোর্সের মতোই থাকে।', 'The section goes live at once. Its price and words are the same as the course.')}</p><small class="err" id="sec-err" role="alert"></small>
+      <button class="btn btn-p btn-block" type="button" data-ad="secsave" data-id="${esc(id)}" data-edit="${edit ? 1 : ''}">${T('সেভ করুন', 'Save')}</button>`);
+  };
+  const secSave = async b => {
+    const days = [...document.querySelectorAll('#pmodal [data-secday]:checked')].map(x => x.value), time = (document.getElementById('sec-time') || {}).value || '', start = (document.getElementById('sec-start') || {}).value || '';
+    const er = document.getElementById('sec-err'), say = x => { if (er) er.textContent = x; };
+    if (!days.length) return say(T('ক্লাসের অন্তত একটা দিন বেছে নিন', 'Pick at least one class day'));
+    if (!time || !start) return say(T('সময় ও শুরুর তারিখ দিন', 'Enter the time and the start date'));
+    const edit = !!b.dataset.edit, r = await api('/api/admin/sections', edit ? { op: 'edit', id: b.dataset.id, data: { days, time, start } } : { op: 'add', parent: b.dataset.id, data: { days, time, start } });
+    if (r.status === 200 && r.j && r.j.ok) { PX.closeModal(); A.notify(T('সেকশন সেভ হয়েছে। পেজ রিফ্রেশ করলে তালিকায় দেখা যাবে।', 'Section saved. Reload the page to see it in the list.'), false); return; }
+    const c = r.j && r.j.code; say(c === 'BAD_START' ? T('শুরুর তারিখ আজ বা তার পরে হতে হবে', 'The start date must be today or later') : c === 'TOO_MANY' ? T('এই কোর্সে আর সেকশন যোগ করা যাবে না', 'No more sections can be added') : c === 'COURSE_OFF' ? T('কোর্সটি বন্ধ আছে', 'The course is switched off') : r.status === 403 ? T('অনুমতি নেই', 'Not allowed') : T('সেভ হয়নি। আবার চেষ্টা করুন।', 'Could not save. Try again.'));
+  };
   document.addEventListener('click', async e => {
     if (e.target.closest('.pt-a .pt-side nav a')) PX.S.side = false;   /* phones: close the menu after choosing a page */
     const b = e.target.closest('[data-ad]'); if (!b || b.tagName === 'FORM') return;
     const a = b.dataset.ad, k = b.dataset.k, s = S[k];
     if (a === 'clear' || a === 'findclr') { const t = s || S.students; t.q = ''; t.from = ''; t.to = ''; t.page = 1; t.data = null; t.err = ''; t.open = {}; PX.refresh(); }
+    else if (a === 'secadd' || a === 'secedit') secOpen(b.dataset.id, a === 'secedit');
+    else if (a === 'secsave') secSave(b);
     else if (a === 'retry') { s.data = null; s.err = ''; PX.refresh(); }
     else if (a === 'page') { const p = parseInt(b.dataset.p, 10); if (p >= 1) { s.page = p; s.data = null; s.open = {}; PX.refresh(); window.scrollTo(0, 0); } }
     else if (a === 'filter') { if (!s.loading) { s.status = b.dataset.v; s.page = 1; reset(k); PX.refresh(); } }
