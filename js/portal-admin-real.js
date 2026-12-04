@@ -706,7 +706,9 @@
      Teacher first, then that teacher's course, then the same two link ways and the make-up form as the teacher sees
      (js/portal-classlink.js). The old "add a class / generate / zoom config" forms are gone: classes come from the course. */
   const ADM = { loaded: false, loading: false, err: '', courses: [] };
-  async function admLoad() { if (ADM.loading) return; ADM.loading = true; ADM.err = ''; try { const cs = await saved('courses'); ADM.courses = cs.filter(c => c && c.id && c.teacher && c.state !== 'off'); ADM.loaded = true; } catch (e) { ADM.err = e === 401 ? 'login' : e === 403 ? 'forbidden' : 'load'; } ADM.loading = false; if (/^#a-classes/.test(location.hash) && PX.refresh) PX.refresh(); }
+  async function admLoad() { if (ADM.loading) return; ADM.loading = true; ADM.err = ''; try { const cs = await saved('courses'); ADM.courses = cs.filter(c => c && c.id && c.teacher && c.state !== 'off');
+      try { const ids = [...new Set(ADM.courses.map(c => c.teacher))]; const j = ids.length ? await get('/api/admin/teachers?view=names&ids=' + ids.join(',')) : null; ADM.names = {}; ((j && j.teachers && j.teachers.rows) || []).forEach(x => { ADM.names[x.id] = x; }); } catch (e) { ADM.names = ADM.names || {}; }
+      ADM.loaded = true; } catch (e) { ADM.err = e === 401 ? 'login' : e === 403 ? 'forbidden' : 'load'; } ADM.loading = false; if (/^#a-classes/.test(location.hash) && PX.refresh) PX.refresh(); }
   page('classes', () => {
     const title = T('সেট ক্লাস লিংক ও মেকআপ ক্লাস', 'Set class link & make-up classes');
     if (!ADM.loaded && !ADM.err && !ADM.loading) setTimeout(admLoad, 0);
@@ -714,7 +716,7 @@
     if (!ADM.loaded) return UI.card(title, `<p class="soft" style="text-align:center;padding:24px">${T('লোড হচ্ছে…', 'Loading…')}</p>`);
     if (!ADM.courses.length) return UI.card(title, UI.empty(T('টিচারের কোনো লাইভ কোর্স নেই।', 'No live teacher courses yet.')));
     const tids = [...new Set(ADM.courses.map(c => c.teacher))];
-    const nameOf = id => { const t = TEACHERS.find(x => x.pid === id || x.id === id); return t ? L(t.n) : id; };
+    const nameOf = id => { const t = TEACHERS.find(x => x.pid === id || x.id === id), n = (ADM.names || {})[id], nm = n ? (n.name || n.email) : (t ? L(t.n) : ''); return (nm || String(id).slice(0, 8)) + (n && n.sid ? ' · ID ' + n.sid : ''); };
     const teachers = tids.map(id => ({ id, name: nameOf(id) })).sort((a, b) => a.name.localeCompare(b.name));
     return PX.classLink.adminView({ courses: ADM.courses, teachers, when: c => PX.dayTimes(c) || [(c.days || []).join(', '), c.time ? (typeof c.time === 'object' ? L(c.time) : c.time) : '', c.start ? T('শুরু ', 'starts ') + c.start : ''].filter(Boolean).join(' · ') });
   });
