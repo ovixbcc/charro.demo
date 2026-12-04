@@ -327,11 +327,11 @@
       ? `<dl class="adm-kv">${p.files.map(f => kv(esc(DOCN[f.key] || f.key), esc(f.name || '') + ' ' + UI.chip(T('জমা হয়েছে', 'Submitted'), 'ok'))).join('')}</dl><p class="mute">${T('ডকুমেন্ট বদলাতে হলে সাপোর্টে জানান।', 'Contact Support to replace a document.')}</p>`
       : UI.empty(T('কোনো ডকুমেন্ট পাওয়া যায়নি।', 'No documents on file.')));
     /* two tabs: the facts the admin verified (read-only) and the profile the teacher writes themselves */
-    const tk = 'tprof', tab = (PX.S.tab && PX.S.tab[tk]) || 'kyc';
-    const tabs = UI.tabs(tk, [['kyc', T('কেওয়াইসি ও তথ্য', 'KYC & information')], ['web', T('ওয়েব প্রোফাইল', 'Web profile')]], tab);
-    if (tab === 'web') return tabs + webForm(Object.assign({ video: p.video, bio: p.bio }, r.d.web || {})) + (PX.switchBlock ? PX.switchBlock() : '');
+    const tk = 'tprof', tab = (PX.S.tab && PX.S.tab[tk]) || 'web';
+    const tabs = UI.tabs(tk, [['web', T('ওয়েব প্রোফাইল', 'Web profile')], ['kyc', T('কেওয়াইসি ও তথ্য', 'KYC & information')]], tab);
+    if (tab === 'web') return '<div class="tprof">' + tabs + webForm(Object.assign({ video: p.video, bio: p.bio }, r.d.web || {})) + (PX.switchBlock ? PX.switchBlock() : '') + '</div>';
     const locked = `<div class="alert info"><div><p><b>${T('এই তথ্যগুলো এখান থেকে বদলানো যায় না।', 'These details cannot be changed here.')}</b> ${T('নাম, ইমেইল, মোবাইল নম্বর, পরিচয়পত্র ও ডকুমেন্ট যাচাই করে আপনার আবেদন অনুমোদন করা হয়েছে। কিছু বদলাতে হলে সাপোর্টে যোগাযোগ করুন।', 'Your name, e-mail, mobile number, ID and documents were checked when your application was approved. To change anything, please contact Support.')} <a href="#t-support">${T('সাপোর্ট', 'Support')}</a></p></div></div>`;
-    return tabs + account + locked + verified + docs + (PX.switchBlock ? PX.switchBlock() : '');
+    return '<div class="tprof">' + tabs + account + locked + verified + docs + (PX.switchBlock ? PX.switchBlock() : '') + '</div>';
   };
 
   /* Refer & Earn card (shared by the teacher coupons tab and the student referral tab via PX.referCard) */

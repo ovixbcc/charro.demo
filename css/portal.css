@@ -589,3 +589,10 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .tfl { display: flex; flex-wrap: wrap; gap: .7rem; margin: 0 0 1rem; }
 .tfl label { display: grid; gap: .25rem; font-size: .85rem; font-weight: 600; min-width: 0; flex: 1 1 200px; }
 .tfl select { width: 100%; min-width: 0; max-width: 100%; }
+
+/* teacher profile: every card has a light tint and each thing to fill in sits on its own white panel */
+.tprof .card { background: #F6F2FF; border: 1.5px solid #DDD2F8; }
+.tprof .card .fld, .tprof .card .adm-kv > div { background: #fff; border: 1px solid #E4DBF6; border-radius: 12px; padding: .6rem .75rem; }
+.tprof .card .fld.full { grid-column: 1 / -1; }
+.tprof .card .wb-row { background: #fff; }
+.tprof .card .fld .fld { padding: 0; border: 0; background: none; }
