@@ -1236,3 +1236,17 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 /* checkout: the form must not be a box of its own (it was sorting above the summary on desktop), and all three sections share one width */
 .ck-wrap > form.ck-form { display: contents !important; }
 .ck-wrap > .checkout, .ck-wrap .ck-d, .ck-wrap .ck-r { width: 100%; max-width: none; box-sizing: border-box; margin: 0; }
+/* teacher profile: the profile blocks as a left-to-right carousel of cards */
+.tp-car .scr-t { padding-bottom: 1rem; }
+.tp-card { width: min(340px, 84vw); background: #fff; border: 1.5px solid var(--line); border-radius: 20px; padding: 1.1rem 1.2rem; box-shadow: var(--sh); min-height: 190px; max-height: 360px; overflow-y: auto; }
+.tp-card h3 { margin: 0 0 .7rem; font-size: 1.05rem; }
+.tp-card:nth-child(4n+1) { background: #F6F2FF; } .tp-card:nth-child(4n+2) { background: #EEF6FF; } .tp-card:nth-child(4n+3) { background: #EFF9F3; } .tp-card:nth-child(4n+4) { background: #FFF5EA; }
+.tp-card .tl li { margin-bottom: .7rem; }
+.tp-rate { display: grid; align-content: center; justify-items: center; text-align: center; gap: .3rem; background: #FFF8E1 !important; }
+.tp-big { display: flex; align-items: center; gap: .4rem; font-size: 2.6rem; } .tp-big .ic { width: 2.4rem; height: 2.4rem; }
+/* course and teacher pages: one long page with a tab bar that stays under the header (tap = scroll there) */
+.sticky-tabs { position: sticky; top: 64px; z-index: 20; background: rgba(255, 255, 255, .97); backdrop-filter: blur(8px); margin: 0 -.2rem 1rem; padding: .5rem .2rem; border-bottom: 1px solid var(--line); }
+.cd-tw { display: flex; flex-direction: column; }
+.cd-tw > .sticky-tabs { order: 0; }
+.cd-tw > [data-cdp="sched"] { order: 1; } .cd-tw > [data-cdp="content"] { order: 2; } .cd-tw > [data-cdp="details"] { order: 3; } .cd-tw > [data-cdp="reviews"] { order: 4; } .cd-tw > [data-cdp="policy"] { order: 5; }
+.cd-tw > [data-cdp], .tp-main > .blk { scroll-margin-top: 130px; }

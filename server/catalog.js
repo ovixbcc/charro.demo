@@ -152,9 +152,30 @@ const seatsTaken = async (bundles) => {
   return m;
 };
 
+/* The real numbers behind each course's card and its teacher's profile: how many students have paid (a 1-to-1 student counts too),
+   and the average of the star ratings an admin has approved (class reviews, table session_reviews). Returns { enrolled: Map, rating: Map } or null. */
+const courseStats = async (bundles) => {
+  const live = String(process.env.VERCEL_ENV || '').trim() === 'production';
+  const [rows, rv, ses] = await Promise.all([
+    SB.rest('orders?status=eq.SUCCESS' + (live ? '&sandbox=eq.false' : '') + '&select=user_id,kind,cid&limit=20000'),
+    SB.rest('session_reviews?review_status=eq.approved&select=session_id,rating&limit=20000'),
+    SB.rest('class_sessions?select=id,course_id&limit=50000'),
+  ]);
+  if (!Array.isArray(rows)) return null;
+  const inBundle = {}; (bundles || []).forEach(b => { inBundle[b.id] = Array.isArray(b.courses) ? b.courses : []; });
+  const en = new Map(), add = (cid, u) => { if (!cid) return; if (!en.has(cid)) en.set(cid, new Set()); en.get(cid).add(u); };
+  rows.forEach((r, i) => { if (!r || !r.cid) return; const u = r.user_id || ('guest' + i); if (r.kind === 'bundle') (inBundle[r.cid] || []).forEach(id => add(id, u)); else add(r.cid, u); });
+  const cOf = {}; (Array.isArray(ses) ? ses : []).forEach(x => { cOf[x.id] = x.course_id; });
+  const ra = new Map(); (Array.isArray(rv) ? rv : []).forEach(x => { const c = cOf[x.session_id]; const n = +x.rating; if (!c || !(n >= 1 && n <= 5)) return; const o = ra.get(c) || { sum: 0, n: 0 }; o.sum += n; o.n++; ra.set(c, o); });
+  return { enrolled: en, rating: ra };
+};
+const withStats = (courses, st) => !st ? courses : courses.map(c => { const e = st.enrolled.get(c.id), r = st.rating.get(c.id); return Object.assign({}, c, { enrolled: e ? e.size : 0, reviews: r ? r.n : 0, rating: r ? Math.round(r.sum / r.n * 10) / 10 : 0 }); });
+
 /* what the website may show to anyone */
 const publicView = async () => {
-  const k = await load(), t = await publicTeachers(k.courses.map(c => c.teacher), k.courses);
+  const k = await load();
+  try { k.courses = withStats(k.courses, await courseStats(k.bundles)); } catch (e) { /* keep the saved numbers */ }
+  const t = await publicTeachers(k.courses.map(c => c.teacher), k.courses);
   /* seats left = class size minus the students who have paid */
   try { const tk = await seatsTaken(k.bundles); if (tk) k.courses = k.courses.map(c => (Array.isArray(c.formats) && c.formats.includes('one')) ? c : Object.assign({}, c, { seats: Math.max(0, (Number(c.seats) || 0) - (tk.has(c.id) ? tk.get(c.id).size : 0)) })); } catch (e) { /* keep the saved seats */ }
   /* coupon codes are NOT sent to the browser: the checkout asks the server to check one typed code (couponCheck) */
@@ -184,4 +205,4 @@ const ownView = async (userId, sandboxOk, liveCourses) => {
   return { courses: mine, teachers: Object.values(t), notices };
 };
 
-module.exports = { load, seatsTaken, couponCheck, publicView, ownView, todayDhaka, fail };
+module.exports = { courseStats, withStats, load, seatsTaken, couponCheck, publicView, ownView, todayDhaka, fail };

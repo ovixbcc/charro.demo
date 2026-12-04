@@ -92,7 +92,7 @@
   /* multi-colour Google "G" on a white tile, for every "Log in with Google" button */
   const gIcon = `<span class="g-ic" aria-hidden="true"><svg viewBox="0 0 18 18" width="16" height="16"><path fill="#EA4335" d="M9 3.48c1.69 0 2.83.73 3.48 1.34l2.54-2.48C13.46.89 11.43 0 9 0 5.48 0 2.44 2.02.96 4.96l2.91 2.26C4.6 5.05 6.62 3.48 9 3.48z"/><path fill="#4285F4" d="M17.64 9.2c0-.74-.06-1.28-.19-1.84H9v3.34h4.96c-.1.83-.64 2.08-1.84 2.92l2.84 2.2c1.7-1.57 2.68-3.88 2.68-6.62z"/><path fill="#FBBC05" d="M3.87 10.78A5.4 5.4 0 0 1 3.58 9c0-.62.11-1.22.29-1.78L.96 4.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.04l2.91-2.26z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.84-2.2c-.76.53-1.78.9-3.12.9-2.38 0-4.4-1.57-5.13-3.74L.96 13.04C2.44 15.98 5.48 18 9 18z"/></svg></span>`;
   const star = '<svg class="ic star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.7 6.1 20.8l1.2-6.5L2.5 9.7l6.6-.9z"/></svg>';
-  const rate = r => `<span class="rate" aria-label="${num(r)} / ${num(5)}">${star}<b>${num(r.toFixed ? r.toFixed(1) : r)}</b></span>`;
+  const rate = r => !(+r > 0) ? '<span class="rate mute">—</span>' : `<span class="rate" aria-label="${num(r)} / ${num(5)}">${star}<b>${num(r.toFixed ? r.toFixed(1) : r)}</b></span>`;
 
   const initials = n => {
     const s = L(n).trim().split(/\s+/); return lang === 'bn' ? (s[0] || '').slice(0, 1) + (s[1] ? s[1].slice(0, 1) : '') : (s[0] || '').slice(0, 1) + (s[1] ? s[1].slice(0, 1) : '');
@@ -838,16 +838,16 @@
       <div class="cd-main">
         ${myNotices.length ? `<section class="blk cd-notices"><h2>${lang === 'bn' ? 'কোর্স নোটিশ' : 'Course notices'}</h2><div class="notices">${myNotices.map(no => `<div class="notice-item"><div class="notice-h"><b>${esc(no.title)}</b><small>${fdate(no.date)}</small></div><p>${esc(no.body)}</p></div>`).join('')}</div></section>` : ''}
         <div class="cd-tw">
-        <nav class="cd-tabs" role="tablist" aria-label="${lang === 'bn' ? 'কোর্সের তথ্য' : 'Course information'}">${[['sched', lang === 'bn' ? 'ক্লাস শিডিউল' : 'Class schedule'], ['content', t('content')], ['details', lang === 'bn' ? 'কোর্স ডিটেইলস' : 'Course details'], ['reviews', t('reviews')], ['policy', t('policies')]].map(([k, l]) => `<button type="button" role="tab" class="cd-tab${cdTab === k ? ' on' : ''}" data-act="cdtab" data-tab="${k}" aria-selected="${cdTab === k}">${l}</button>`).join('')}</nav>
-        <section class="blk" data-cdp="details"${cdTab === 'details' ? '' : ' hidden'}><h2>${t('about_course')}</h2>
+        <nav class="cd-tabs sticky-tabs" role="tablist" aria-label="${lang === 'bn' ? 'কোর্সের তথ্য' : 'Course information'}">${[['sched', lang === 'bn' ? 'ক্লাস শিডিউল' : 'Class schedule'], ['content', t('content')], ['details', lang === 'bn' ? 'কোর্স ডিটেইলস' : 'Course details'], ['reviews', t('reviews')], ['policy', t('policies')]].map(([k, l]) => `<button type="button" role="tab" class="cd-tab${cdTab === k ? ' on' : ''}" data-act="cdtab" data-tab="${k}" aria-selected="${cdTab === k}">${l}</button>`).join('')}</nav>
+        <section class="blk" data-cdp="details"><h2>${t('about_course')}</h2>
           <div class="rich">${rich(L(c.short))}</div><p>${t(c.kind === 'crash' ? 'crash_about' : 'reg_about')}</p>
           <ul class="outs">${outcomes.map(o => `<li>${ic('check')}${t(o)}</li>`).join('')}</ul></section>
 
-        <section class="blk" data-cdp="content"${cdTab === 'content' ? '' : ' hidden'}><h2>${t('content')}</h2>${(c.topics && c.topics.length)
+        <section class="blk" data-cdp="content"><h2>${t('content')}</h2>${(c.topics && c.topics.length)
           ? `<div class="acc">${c.topics.map((x, i) => `<details ${i === 0 ? 'open' : ''}><summary><span class="an">${num(i + 1)}</span>${esc(x.t)}${x.subs && x.subs.length ? `<small class="lsn-n">${num(x.subs.length)} ${lang === 'bn' ? 'সাব-টপিক' : 'sub-topics'}</small>` : ''}</summary>${x.subs && x.subs.length ? `<ul class="subs">${x.subs.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}</details>`).join('')}</div>`
           : (curriculumHtml(c.id) || `<div class="acc">${topics.map((x, i) => `<details ${i === 0 ? 'open' : ''}><summary><span class="an">${num(i + 1)}</span>${esc(L(x.t))}</summary><p>${esc(L(x.p))}</p></details>`).join('')}</div>`)}</section>
 
-        <section class="blk" data-cdp="sched"${cdTab === 'sched' ? '' : ' hidden'}><h2>${t('batch_sched')}</h2>
+        <section class="blk" data-cdp="sched"><h2>${t('batch_sched')}</h2>
           <div class="info">
             <div>${ic('calendar')}<span><small>${t('starts')}</small><b>${fdate(c.start)}</b></span></div>
             <div>${ic('clock')}<span><small>${t('class_days')}</small><b>${esc(schedule(c))}</b></span></div>
@@ -857,10 +857,10 @@
           ${(() => { const today = new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10); const up = (window.CHHOL || []).filter(h => h && h.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8); return up.length ? `<div class="hol-note">${ic('calendar')}<div><b>${lang === 'bn' ? 'আসন্ন ছুটি — এই দিনগুলোতে ক্লাস বন্ধ' : 'Upcoming holidays — no class on these days'}</b><ul>${up.map(h => `<li><b>${fdate(h.date)}</b> — ${esc(h.name)}</li>`).join('')}</ul></div></div>` : ''; })()}
           <p class="mute sm">${t('sched_note')}</p></section>
 
-        <section class="blk" data-cdp="reviews"${cdTab === 'reviews' ? '' : ' hidden'}><h2>${t('reviews')}</h2>
+        <section class="blk" data-cdp="reviews"><h2>${t('reviews')}</h2>
           ${revs.length ? `<div class="grid grid-r2">${revs.map(reviewCard).join('')}</div>` : `<p class="mute">${t('no_reviews')}</p>`}</section>
 
-        <section class="blk pol" data-cdp="policy"${cdTab === 'policy' ? '' : ' hidden'}><h2>${t('policies')}</h2>
+        <section class="blk pol" data-cdp="policy"><h2>${t('policies')}</h2>
           <div class="pol-g"><a href="#policy-refund">${t('p_refund')}${ic('arrow')}</a><a href="#policy-payment">${t('p_payment')}${ic('arrow')}</a><a href="#policy-terms">${t('p_terms')}${ic('arrow')}</a></div></section>
 
         </div>
@@ -870,6 +870,27 @@
     </div>
     ${buyBlock(c) ? '' : `<div class="mbar"><div><small>${planLabel(k.opt)}</small><b id="mbar-p">${money(k.now)}</b></div><button class="btn btn-p" data-act="enroll">${t(c.formats[0] === 'one' ? 'enroll_one' : 'enroll_grp')}</button></div>`}`;
   }
+
+  /* the tab bar follows the page: the tab of the part you are reading is the lit one */
+  let spyBusy = false;
+  function spyTabs() {
+    if (spyBusy) return; spyBusy = true;
+    requestAnimationFrame(() => {
+      spyBusy = false;
+      const nav = document.querySelector('.sticky-tabs'); if (!nav) return;
+      const hd = $('.hd'); nav.style.top = (hd ? hd.offsetHeight : 64) + 'px';
+      const line = (hd ? hd.offsetHeight : 64) + nav.offsetHeight + 24; let cur = null;
+      nav.querySelectorAll('.cd-tab').forEach(b => {
+        const k = b.dataset.tab, el = b.dataset.act === 'cdtab' ? document.querySelector('[data-cdp="' + k + '"]') : document.getElementById(k);
+        if (!el) return; const r = el.getBoundingClientRect(); const seen = !el.classList.contains('tp-card') || (r.left < window.innerWidth - 40 && r.right > 40); if (r.top <= line && seen) cur = b;
+      });
+      if (!cur) cur = nav.querySelector('.cd-tab');
+      nav.querySelectorAll('.cd-tab').forEach(b => { const on = b === cur; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+      try { const sc = nav; const l = cur.offsetLeft - (sc.clientWidth - cur.offsetWidth) / 2; if (Math.abs(sc.scrollLeft - l) > 4) sc.scrollLeft = l; } catch (e) { /* ignore */ }
+    });
+  }
+  window.addEventListener('scroll', spyTabs, { passive: true });
+  window.addEventListener('resize', spyTabs);
 
   function refreshCheckout() {
     const c = byId(COURSES, CO.id); const box = $('#checkout'); if (!box) return;
@@ -998,19 +1019,29 @@
     </div></div>
     <div class="wrap tp">
       <div class="tp-main">
+        <nav class="cd-tabs sticky-tabs tp-tabs" role="tablist" aria-label="${lang === 'bn' ? 'টিচারের তথ্য' : 'Teacher information'}">${[['tp-over', lang === 'bn' ? 'ওভারভিউ' : 'Overview'], ['tp-prof', lang === 'bn' ? 'প্রোফাইল' : 'Profile'], ['tp-rate-' + tc.id, lang === 'bn' ? 'রেটিং' : 'Ratings'], ['tp-crs', lang === 'bn' ? 'ব্যাচ ও কোর্স' : 'Batches & courses']].map(([k, l], i) => `<button type="button" role="tab" class="cd-tab${i === 0 ? ' on' : ''}" data-act="gotab" data-tab="${k}">${l}</button>`).join('')}</nav>
+        <div id="tp-over"></div>
         ${tc.video && ytId(tc.video) ? `<section class="blk"><h2>${t('intro2')}</h2>${player(tc.video, '', L(tc.n))}</section>` : `<section class="blk"><div class="video"><span class="vplay">${ic('play')}</span><div><b>${t('intro2')}</b><small>${t('video_note_t')}</small></div></div></section>`}
         <section class="blk"><h2>${t('about_teacher')}</h2><p>${esc(L(tc.bio))}</p>
           <div class="tags">${tc.subs.map(s => `<span class="tag">${esc(L(byId(SUBJECTS, s)))}</span>`).join('')}</div></section>
-        ${tpBlocks(tc)}
-        <section class="blk"><h2>${t('batches')}</h2><div class="bt">${cs.map(c => `<a href="#course-${c.id}"><span><b>${esc(L(c.title))}</b><small>${esc(schedule(c))}</small></span><span class="bt-r"><small>${t('upcoming')}</small><b>${fdate(c.start)}</b></span></a>`).join('')}</div></section>
+        <div id="tp-prof"></div>${tpCarousel(tc, revs)}
+        <section class="blk" id="tp-crs"><h2>${t('batches')}</h2><div class="bt">${cs.map(c => `<a href="#course-${c.id}"><span><b>${esc(L(c.title))}</b><small>${esc(schedule(c))}</small></span><span class="bt-r"><small>${t('upcoming')}</small><b>${fdate(c.start)}</b></span></a>`).join('')}</div></section>
         <section class="blk"><h2>${t('t_courses')}</h2><div class="grid grid-c2">${cs.map(courseCard).join('')}</div></section>
-        ${revs.length ? `<section class="blk"><h2>${t('reviews')}</h2><div class="grid grid-r2">${revs.map(reviewCard).join('')}</div></section>` : ''}
         ${posts.length ? `<section class="blk tp-blog"><h2>${t('tp_blog')}</h2><div class="grid grid-c2">${posts.map(blogCard).join('')}</div></section>` : ''}
       </div>
       <aside class="tp-side"><div class="checkout"><h3>${t('start_learning')}</h3><p class="mute sm">${t('start_learning_d')}</p>
         <a class="btn btn-p btn-block" href="#course-${cs[0].id}">${t('see_course')}${ic('arrow')}</a>
         <ul class="facts"><li><small>${t('feat_pending')}</small></li></ul></div></aside>
     </div>`;
+  }
+
+  /* the teacher's profile blocks as one left-to-right carousel: specialty, education, teaching, work, certificates,
+     activities, interests, hobbies, and last the rating with the reviews students gave */
+  function tpCarousel(tc, revs) {
+    const cards = tpBlocks(tc);
+    const rv = (tc.rating > 0 || revs.length) ? `<div class="scr-i tp-card tp-rate" id="tp-rate-${tc.id}"><h3>${t('reviews')}</h3><div class="tp-big">${star}<b>${num((+tc.rating || 0).toFixed(1))}</b></div><small>${revs.length ? num(revs.length) + ' ' + t('reviews') : ''}</small></div>`
+      + revs.map(r => `<div class="scr-i scr-r">${reviewCard(r)}</div>`).join('') : '';
+    return (cards + rv) ? `<section class="blk tp-car">${scroller(cards + rv, 'tp-' + tc.id)}</section>` : '';
   }
 
   /* where a teacher studies or works: both organisations on one line */
@@ -1024,19 +1055,20 @@
     const rows = v => (Array.isArray(v) ? v : []).filter(x => x && x.t);
     const words = v => (Array.isArray(v) ? v : []).filter(Boolean);
     const line = x => `<li><b>${esc(x.t)}</b>${x.o ? `<span>${esc(x.o)}</span>` : ''}${x.y ? `<em>${esc(x.y)}</em>` : ''}${x.d ? `<p>${esc(x.d)}</p>` : ''}</li>`;
-    const timeline = (key, list) => !list.length ? '' : `<section class="blk"><h2>${t(key)}</h2><ol class="tl tl-w">${list.map(line).join('')}</ol></section>`;
-    const chips = (key, list, icn) => !list.length ? '' : `<section class="blk"><h2>${t(key)}</h2><div class="tags tags-lg">${list.map(x => `<span class="tag">${icn ? ic(icn) : ''}${esc(x)}</span>`).join('')}</div></section>`;
+    const card = (key, inner) => `<div class="scr-i tp-card"><h3>${t(key)}</h3>${inner}</div>`;
+    const timeline = (key, list) => !list.length ? '' : card(key, `<ol class="tl tl-w">${list.map(line).join('')}</ol>`);
+    const chips = (key, list, icn) => !list.length ? '' : card(key, `<div class="tags tags-lg">${list.map(x => `<span class="tag">${icn ? ic(icn) : ''}${esc(x)}</span>`).join('')}</div>`);
     const edu = rows(w.edu), work = rows(w.work), teach = rows(w.teach), certs = rows(w.certs);
     const co = words(w.co), interests = words(w.interests), hobbies = words(w.hobbies), special = words(w.special);
     /* no entries of their own: fall back to the institution on the approved application, so the page is never bare */
     const eduBlock = edu.length ? timeline('education', edu)
-      : (L(tc.inst) ? `<section class="blk"><h2>${t('education')}</h2><ol class="tl tl-w"><li><b>${esc(L(tc.inst))}</b>${L(tc.dept) ? `<span>${esc(L(tc.dept))}</span>` : ''}${L(tc.yr) ? `<em>${esc(L(tc.yr))}</em>` : ''}</li></ol></section>` : '');
+      : (L(tc.inst) ? card('education', `<ol class="tl tl-w"><li><b>${esc(L(tc.inst))}</b>${L(tc.dept) ? `<span>${esc(L(tc.dept))}</span>` : ''}${L(tc.yr) ? `<em>${esc(L(tc.yr))}</em>` : ''}</li></ol>`) : '');
     return chips('tp_special', special, 'award')
       + eduBlock
       + timeline('tp_teach', teach)
       + timeline('tp_work', work)
-      + (certs.length ? `<section class="blk"><h2>${t('certs')}</h2><div class="cgrid">${certs.map(x => `<div class="ccert">${ic('award')}<div><b>${esc(x.t)}</b>${x.o ? `<small>${esc(x.o)}</small>` : ''}${x.y ? `<em>${esc(x.y)}</em>` : ''}</div></div>`).join('')}</div></section>` : '')
-      + (co.length ? `<section class="blk"><h2>${t('cocur')}</h2><ul class="outs">${co.map(x => `<li>${ic('check')}${esc(x)}</li>`).join('')}</ul></section>` : '')
+      + (certs.length ? card('certs', `<div class="cgrid">${certs.map(x => `<div class="ccert">${ic('award')}<div><b>${esc(x.t)}</b>${x.o ? `<small>${esc(x.o)}</small>` : ''}${x.y ? `<em>${esc(x.y)}</em>` : ''}</div></div>`).join('')}</div>`) : '')
+      + (co.length ? card('cocur', `<ul class="outs">${co.map(x => `<li>${ic('check')}${esc(x)}</li>`).join('')}</ul>`) : '')
       + chips('tp_interest', interests)
       + chips('tp_hobby', hobbies);
   }
@@ -1895,11 +1927,12 @@
     else if (act === 'enroll') { const r = buyBlock(byId(COURSES, CO.id)); if (r) { alert(r); return; } location.hash = '#checkout-' + CO.id; }
     else if (act === 'scroll-co') { const c = $('#checkout'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (act === 'scroll-form') { const c = $('#apply'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-    else if (act === 'cdtab') {
-      const k = a.dataset.tab, w = a.closest('.cd-tw'); if (!w) return; CDT.tab = k;
-      w.querySelectorAll('[data-cdp]').forEach(x => { x.hidden = x.dataset.cdp !== k; });
-      w.querySelectorAll('.cd-tab').forEach(x => { const on = x.dataset.tab === k; x.classList.toggle('on', on); x.setAttribute('aria-selected', on ? 'true' : 'false'); });
-      try { a.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); } catch (e) { /* ignore */ }
+    else if (act === 'cdtab' || act === 'gotab') {
+      /* Daraz-style tab bar: a tap scrolls to that part of the page; the active tab follows the scroll (spyTabs) */
+      const k = a.dataset.tab; let tg = act === 'cdtab' ? document.querySelector('[data-cdp="' + k + '"]') : document.getElementById(k); if (!tg) return;
+      if (tg.classList.contains('tp-card')) { const sc = tg.closest('.scr-t'); if (sc) sc.scrollTo({ left: tg.offsetLeft - sc.offsetLeft, behavior: 'smooth' }); tg = tg.closest('.blk') || tg; }
+      const nav = a.closest('.sticky-tabs'), off = (nav ? nav.offsetHeight : 48) + ($('.hd') ? $('.hd').offsetHeight : 64) + 8;
+      window.scrollTo({ top: tg.getBoundingClientRect().top + window.pageYOffset - off, behavior: 'smooth' });
     }
     else if (act === 'okrefresh') { closeModal(); if (window.PX && PX.refresh && /^#(s|t|a)(-|$)/.test(location.hash)) PX.refresh(); else render(true); }
     else if (act === 'close') closeModal();

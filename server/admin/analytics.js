@@ -6,6 +6,7 @@
    Field-level roles: Super sees everything (incl. OUT, Net, amount due). Accounts sees revenue/sales but NOT
    payouts/net/due. Academic/dev see counts only (no money). Enforced here, not just in the UI. */
 const SB = require('../../api/_sb');
+const NET = require('../_net');
 const { requireRole } = require('../../api/_auth');
 
 const MONEY = ['super', 'accounts'];
@@ -24,7 +25,7 @@ const count = async path => { const r = await SB.restPage(path, 0, 0); return r 
 /* every SUCCESS order in [from, toEx) — paginated, capped so one slow query never hangs the page */
 const paidOrders = async (from, toEx, sb) => {
   const out = []; const sel = 'orders?status=eq.SUCCESS' + sb + '&created_at=gte.' + from + 'T00:00:00&created_at=lt.' + toEx + 'T00:00:00&select=amount,kind,cid,fmt,plan,user_id,created_at,product&order=created_at.asc';
-  for (let f = 0; f < 20000;) { const r = await SB.restPage(sel, f, f + 999); if (!r) return null; out.push(...r.rows); if (r.rows.length < 1000 || f + 1000 >= r.total) break; f += 1000; }
+  for (let f = 0; f < 20000;) { const r = await NET.restPage(sel, f, f + 999); if (!r) return null; out.push(...r.rows); if (r.rows.length < 1000 || f + 1000 >= r.total) break; f += 1000; }
   return out;
 };
 
@@ -47,7 +48,7 @@ module.exports = async (req, res) => {
   try {
     const [orders, prevOrders, failN, cancelN, pendN, manual, payouts, refs, courses, teachers, programs, flags, preqs, tickets, newStu, prevNewStu] = await Promise.all([
       paidOrders(from, toEx, sb),
-      SB.restPage('orders?status=eq.SUCCESS' + sb + '&created_at=gte.' + pFrom + 'T00:00:00&created_at=lt.' + pTo + 'T00:00:00&select=amount', 0, 19999),
+      NET.restPage('orders?status=eq.SUCCESS' + sb + '&created_at=gte.' + pFrom + 'T00:00:00&created_at=lt.' + pTo + 'T00:00:00&select=amount', 0, 19999),
       count('orders?status=eq.FAILED' + sb + '&created_at=gte.' + from + 'T00:00:00&created_at=lt.' + toEx + 'T00:00:00&select=order_id'),
       count('orders?status=eq.CANCEL' + sb + '&created_at=gte.' + from + 'T00:00:00&created_at=lt.' + toEx + 'T00:00:00&select=order_id'),
       count('orders?status=eq.PENDING' + sb + '&created_at=gte.' + from + 'T00:00:00&created_at=lt.' + toEx + 'T00:00:00&select=order_id'),

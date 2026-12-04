@@ -566,3 +566,4 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .pt-main .pc:nth-of-type(4n+4) { background: #FFF5EA; border-color: #F3DFC8; }
 .pt-main .pc > header { border-bottom-color: rgba(120, 100, 170, .15); }
 .pt-main .pc input, .pt-main .pc select, .pt-main .pc textarea { background-color: #fff; }
+.rf-pct[hidden], .rf-mode + .rf-pct[hidden] { display: none !important; } .rf-mode { display: grid; gap: .4rem; } .rf-amt { margin: 0; padding: .5rem .8rem; background: #FFF5EA; border-radius: 10px; }

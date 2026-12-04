@@ -3,3 +3,6 @@ tests
 .github
 *.md
 !README.md
+
+# Android app projects (not part of the website)
+apps
