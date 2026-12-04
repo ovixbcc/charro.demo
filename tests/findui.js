@@ -94,19 +94,6 @@ const CLEARIT = k => CARD + `
   r = page('#a-payments', GOPAGE('manual', '3'));
   ok('page 3 shows the last three', r.rows.length === 3 && r.on === '3', [r.rows.length, r.on]);
 
-  /* ---------- payments by package ---------- */
-  r = page('#a-payments', LOOK('subpay'));
-  ok('the package table also shows 10 a page', r.rows.length === 10, r.rows.length);
-  ok('and names what can be searched there', /transaction/i.test(r.ph) && /student/i.test(r.ph), r.ph);
-  r = page('#a-payments', FIND('subpay', 'TXN12'));
-  ok('a payment can be found by its transaction id', r.rows.length === 1 && /TXN12/.test(r.rows[0]), r.rows);
-  r = page('#a-payments', FIND('subpay', 'uu3'));
-  ok('or by the payer’s account id', r.rows.length === 1 && /Payer 3/.test(r.rows[0]), r.rows);
-  r = page('#a-payments', FIND('subpay', '', '2026-11-01', '2026-11-30'));
-  ok('or by the month it was paid in', r.rows.length === 8 && /8/.test(r.count), [r.rows.length, r.count]);
-  r = page('#a-payments', CLEARIT('subpay'));
-  ok('Clear brings everything back', r.narrowed === 1 && r.rows.length === 10 && /17/.test(r.count) && r.clear === false, [r.narrowed, r.rows.length, r.count, r.clear]);
-
   /* ---------- subscriptions ---------- */
   r = page('#a-payments', LOOK('subs'));
   ok('the subscription table has its own bar', r.hasQ && r.hasFrom, r);

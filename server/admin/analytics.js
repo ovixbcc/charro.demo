@@ -137,7 +137,13 @@ module.exports = async (req, res) => {
       Object.values(dayMap).forEach(x => { x.out = 0; });
       payoutRows.forEach(p => { if (dayMap[p.date]) dayMap[p.date].out += num(p.amount); });
       const paidByTeacher = {}; payouts.filter(p => !p.voided).forEach(p => { paidByTeacher[p.tid] = (paidByTeacher[p.tid] || 0) + num(p.amount); });
-      const dueTotal = (flags || []).reduce((a, f) => a + Math.max(0, num(f.earned) - (paidByTeacher[f.id] || 0)), 0);
+      /* amount due now = what the single ledger says every teacher is still owed (the same numbers as the teacher portal) */
+      let dueTotal = 0;
+      try {
+        const TCH = require('../teacher');
+        const ids = (teachers || []).map(t => t.id);
+        for (let i = 0; i < ids.length; i += 8) await Promise.all(ids.slice(i, i + 8).map(async id => { const l = await TCH.ledger(id); dueTotal += l.due; }));
+      } catch (e) { dueTotal = 0; }
       resp.money.out = outTotal; resp.money.net = inTotal - outTotal; resp.ops.dueTotal = dueTotal;
     }
     res.status(200).json(resp);

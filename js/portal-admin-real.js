@@ -76,9 +76,15 @@
   const accOf = id => (DB.tpayAcc || {})[id] || null;
   const WAL = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket', upay: 'Upay', gpay: 'GPay' };
   const accLine = a => a ? (a.method === 'bank' ? [a.bankName, a.accName, a.accNo, a.branch, a.routing ? T('রাউটিং ', 'Routing ') + a.routing : ''].filter(Boolean).join(' · ') : ((WAL[a.walletType] || String(a.walletType || '').toUpperCase()) + ' · ' + a.walletNo)) : '';
-  const earnedOf = id => { const f = (DB.tflags || {})[id]; return f && +f.earned || 0; };
-  const paidOf = id => DB.payouts.filter(p => p.tid === id && !p.voided).reduce((a, p) => a + (+p.amount || 0), 0);
+  /* Earned / paid / due come from ONE server ledger (the same numbers the teacher portal shows). Earned is never typed by hand. */
+  const balOf = id => (DB.bal || {})[id] || null;
+  const earnedOf = id => { const b = balOf(id); return b ? +b.earned || 0 : 0; };
+  const refReqIds = () => new Set((DB.payoutReqs || []).filter(r => typeof r.note === 'string' && r.note.indexOf('[REF]') === 0).map(r => r.id));
+  /* referral cash-outs are paid from the referral balance, so they are not "paid" against course earnings */
+  const paidOf = id => { const rf = refReqIds(); return DB.payouts.filter(p => p.tid === id && !p.voided && !(p.reqId && rf.has(p.reqId))).reduce((a, p) => a + (+p.amount || 0), 0); };
   const dueOf = id => Math.max(0, earnedOf(id) - paidOf(id));
+  const overOf = id => DB.bal ? Math.max(0, paidOf(id) - earnedOf(id)) : 0;   /* unknown balances are never shown as over-paid */
+  const dueCell = id => overOf(id) ? UI.chip(T('বেশি দেওয়া ', 'Over-paid ') + mny(overOf(id)), 'bad') : `<b>${mny(dueOf(id))}</b>`;
   const methodFor = acc => !acc ? '' : acc.method === 'bank' ? 'Bank transfer' : (WAL[acc.walletType] || 'Other');
   const isSuper = () => A_.level === 'super';   /* only a Super Admin may modify (edit / cancel) a recorded payout */
   /* a readable teacher name for a payout row, from the directory, their saved account, or the payout record itself */
@@ -109,22 +115,22 @@
     const reqOf = id => pend.filter(r => r.tid === id).reduce((a, r) => a + (+r.amount || 0), 0);
     const nameCell = id => { const t = teach(id); return `<b class="nm">${esc(nameOf(id))}</b>` + (t && t.pid ? small('ID ' + t.pid) : ''); };
     const accCell = id => { const acc = accOf(id); return acc ? esc(accLine(acc)) : UI.chip(T('নেই', 'None'), 'warn'); };
-    const acts = id => { const t = teach(id); return may('payouts') && t && t.pid ? btn('earnset', T('আয়', 'Earned'), `data-tid="${esc(id)}"`) + ' ' + btn('rpoform', T('পেআউট', 'Pay out'), `data-tid="${esc(id)}"`, 'btn-p') : ''; };
+    const acts = id => { const t = teach(id); return may('payouts') && t && t.pid ? btn('rpoform', T('পেআউট', 'Pay out'), `data-tid="${esc(id)}"`, 'btn-p') : ''; };
     const HEAD = [T('টিচার', 'Teacher'), T('পে-আউট অ্যাকাউন্ট', 'Payout account'), T('আয়', 'Earned'), T('পরিশোধিত', 'Paid'), T('বাকি', 'Due')];
 
     /* ---- 1. পেআউট টোটাল: সব টিচার, নাম বা আইডি দিয়ে খুঁজে টিচারভিত্তিক দেখা যায় ---- */
-    const totEarned = ids.reduce((a, id) => a + earnedOf(id), 0), totPaid = ids.reduce((a, id) => a + paidOf(id), 0), totDue = ids.reduce((a, id) => a + dueOf(id), 0);
-    const totRows = ids.slice().sort((a, b) => dueOf(b) - dueOf(a) || earnedOf(b) - earnedOf(a)).map(id => [nameCell(id), accCell(id), mny(earnedOf(id)), mny(paidOf(id)), `<b>${mny(dueOf(id))}</b>`, acts(id)]);
+    const totEarned = ids.reduce((a, id) => a + earnedOf(id), 0), totPaid = ids.reduce((a, id) => a + paidOf(id), 0), totDue = ids.reduce((a, id) => a + dueOf(id), 0), totOver = ids.reduce((a, id) => a + overOf(id), 0);
+    const totRows = ids.slice().sort((a, b) => dueOf(b) - dueOf(a) || earnedOf(b) - earnedOf(a)).map(id => [nameCell(id), accCell(id), mny(earnedOf(id)), mny(paidOf(id)), dueCell(id), acts(id)]);
     const card1 = UI.card(T('পেআউট টোটাল', 'Payout total'),
-      `<div class="kpis">${UI.kpi(T('মোট আয় (টিচারের প্রাপ্য)', 'Total earned'), mny(totEarned))}${UI.kpi(T('মোট পরিশোধিত', 'Total paid'), mny(totPaid), '', 'ok')}${UI.kpi(T('মোট বাকি', 'Total due'), mny(totDue), '', totDue ? 'warn' : '')}${UI.kpi(T('টিচার', 'Teachers'), n(ids.length))}</div>
+      `<div class="kpis">${UI.kpi(T('মোট আয় (টিচারের প্রাপ্য)', 'Total earned'), mny(totEarned))}${UI.kpi(T('মোট পরিশোধিত', 'Total paid'), mny(totPaid), '', 'ok')}${UI.kpi(T('মোট বাকি', 'Total due'), mny(totDue), '', totDue ? 'warn' : '')}${totOver ? UI.kpi(T('বেশি দেওয়া হয়েছে', 'Over-paid'), mny(totOver), '', 'bad') : ''}${UI.kpi(T('টিচার', 'Teachers'), n(ids.length))}</div>
       <div class="fld po-q"><label for="po-q">${T('টিচার খুঁজুন', 'Search teacher')}</label><input id="po-q" type="text" data-poq placeholder="${T('নাম বা টিচার আইডি', 'Name or Teacher ID')}" autocomplete="off"></div>
       <div class="po-total">${table(HEAD.concat(['']), totRows, T('এখনো কোনো টিচার নেই', 'No teacher yet'))}<p class="soft" data-ponone hidden>${T('এই নামে কোনো টিচার পাওয়া যায়নি।', 'No teacher matches that search.')}</p></div>
-      <p class="soft">${T('“আয়” অ্যাডমিন বসায় (এডিট করা যায়); বাকি = আয় − পরিশোধিত। পরিশোধিত স্বয়ংক্রিয়ভাবে পে-আউট রেকর্ড থেকে হিসাব হয়।', 'You set “Earned” (editable); Due = Earned − Paid. Paid is summed automatically from the payout records.')}</p>`);
+      <p class="soft">${T('“আয়” নিজে নিজে হিসাব হয়: সফল বিক্রি (গেটওয়ে + নিশ্চিত ম্যানুয়াল) − কোম্পানির শেয়ার, টিচার পোর্টালের হুবহু একই। বাকি = আয় − পরিশোধিত। বাকির বেশি পেআউট সেভ হয় না। রেফারেল ক্যাশ-আউট এখানে গোনা হয় না।', '“Earned” is worked out automatically: successful sales (gateway + confirmed manual) minus the company share, exactly as in the teacher portal. Due = Earned − Paid. A payout above Due cannot be saved. Referral cash-outs are not counted here.')}</p>`);
 
     /* ---- 2. পেআউট ডিউ: যাদের টাকা এখনো বাকি, পাতায় ৫টি ---- */
     const dueIds = ids.filter(id => dueOf(id) > 0).sort((a, b) => dueOf(b) - dueOf(a));
     const dPages = Math.max(1, Math.ceil(dueIds.length / PGSZ)), dPg = pgNum('podue', dPages);
-    const dueRows = dueIds.slice((dPg - 1) * PGSZ, dPg * PGSZ).map(id => [nameCell(id), accCell(id), mny(earnedOf(id)), mny(paidOf(id)), `<b>${mny(dueOf(id))}</b>`,
+    const dueRows = dueIds.slice((dPg - 1) * PGSZ, dPg * PGSZ).map(id => [nameCell(id), accCell(id), mny(earnedOf(id)), mny(paidOf(id)), dueCell(id),
       reqOf(id) ? UI.chip(T('রিকোয়েস্ট ', 'Requested ') + mny(reqOf(id)), 'warn') : '—', acts(id)]);
     const reqRows = reqs.map(r => { const acc = accOf(r.tid); return [date(r.date), `<b class="nm">${esc(nameOf(r.tid) !== '—' ? nameOf(r.tid) : (r.name || r.tid))}</b>`, mny(r.amount), acc ? esc(accLine(acc)) : UI.chip(T('অ্যাকাউন্ট নেই', 'No account'), 'warn'), stC(r.status), esc(r.ref || '—'),
       r.status === 'pending' ? (may('payouts') ? btn('preqok', T('পেমেন্ট করুন', 'Pay now'), `data-id="${esc(r.id)}"`, 'btn-p') + ' ' + btn('preqno', T('বাতিল', 'Reject'), `data-id="${esc(r.id)}"`, 'btn-o danger') : '')
@@ -191,6 +197,7 @@
     if (!ref) return bad(f, T('রেফারেন্স দিন', 'Enter the reference'));
     if (!cut(d.note, 1000)) return bad(f, T('নোট দিন', 'Enter a note'));
     if (refUsed(DB.payouts, ref)) return bad(f, T('এই রেফারেন্স আগেই ব্যবহৃত', 'This reference is already used'));
+    { const rq = reqId && (DB.payoutReqs || []).find(x => x.id === reqId), isRef = rq && typeof rq.note === 'string' && rq.note.indexOf('[REF]') === 0; if (!isRef && amount > dueOf(tid)) return bad(f, T('বাকি মাত্র ', 'Only ') + mny(dueOf(tid)) + T('; এর বেশি দেওয়া যাবে না।', ' is due; you cannot pay more than that.')); }
     PX.confirm('accept', `${nm} — ${mny(amount)} · ${ref}`, () => {
       const rec = { id: 'po' + PX.newId(), tid, name: nm, amount, method: d.method, ref, date: d.date, note: cut(d.note, 1000), voided: false, voidReason: '' };
       Object.assign(rec, reqId ? { source: 'request', reqId } : { source: 'admin' });
@@ -209,16 +216,21 @@
 
   /* ================= manual payments (shown under the online orders) ================= */
   const mpChip = p => (p.status === 'voided' ? voidChip(p.voidReason) : p.status === 'confirmed' ? UI.chip(T('নিশ্চিত', 'Confirmed'), 'ok') : UI.chip(T('অপেক্ষমাণ', 'Pending'), 'warn'));
+  /* Manual payments (money taken outside the gateway): a slim one/two-line strip at the top of the page. Open it to see
+     the list; every entry says it was added by hand. */
   const manualCard = () => {
     const l = DB.manualPays, ok = l.filter(p => p.status === 'confirmed');
     /* searched on the student's name, contact (phone or e-mail), course and reference, within a date range */
     const r = findRows('manual', l, p => [p.name, p.contact, p.course, p.ref, p.note].filter(Boolean).join(' '), p => p.date);
-    const rows = r.rows.map(p => [date(p.date), `<b class="nm">${esc(p.name)}</b>${small(p.contact)}`, esc(p.course), mny(p.amount) + (p.discount ? small(T('ছাড় ', 'Discount ') + mny(p.discount)) : ''), esc(method(p.method)) + small(p.ref) + small(p.note), mpChip(p),
+    const hand = UI.chip(T('ম্যানুয়ালি যোগ করা হয়েছে', 'Added manually'), 'warn');
+    const rows = r.rows.map(p => [date(p.date), `<b class="nm">${esc(p.name)}</b>${small(p.contact)}`, esc(p.course), mny(p.amount) + (p.discount ? small(T('ছাড় ', 'Discount ') + mny(p.discount)) : ''), esc(method(p.method)) + small(p.ref) + small(p.note), hand + ' ' + mpChip(p),
       may('manual_payments') && p.status !== 'voided' ? (p.status === 'pending' ? btn('rmpok', T('নিশ্চিত করুন', 'Confirm'), `data-id="${esc(p.id)}"`, 'btn-p') + ' ' : '') + btn('rmpvoid', T('বাতিল', 'Cancel'), `data-id="${esc(p.id)}"`) : '']);
-    return UI.card(T('ম্যানুয়াল পেমেন্ট (গেটওয়ের বাইরে)', 'Manual payments (outside the gateway)'), `<div class="bar-t"><span class="soft">${T('নিশ্চিত মোট', 'Confirmed total')}: <b>${mny(ok.reduce((a, p) => a + p.amount, 0))}</b></span><span class="bar-b">${may('manual_payments') ? btn('rmpform', ic('plus') + ' ' + T('নতুন এন্ট্রি', 'New entry'), '', 'btn-p') : ''} ${PX.exportBtns('a', 'manual')}</span></div>` +
+    return `<div class="card mstrip"><details><summary><b>${T('ম্যানুয়াল পেমেন্ট (গেটওয়ের বাইরে)', 'Manual payments (outside the gateway)')}</b> <span class="soft">${n(l.length)} ${T('টি এন্ট্রি', 'entries')} · ${T('নিশ্চিত মোট', 'Confirmed total')} ${mny(ok.reduce((a, p) => a + p.amount, 0))} · ${T('প্রতিটি ম্যানুয়ালি যোগ করা', 'each one added by hand')}</span></summary>
+      <div class="mstrip-body">` +
       findBar('manual', T('স্টুডেন্টের নাম, ফোন, ইমেইল বা রেফারেন্স', 'Student name, phone, e-mail or reference'), r.total) +
       table([T('তারিখ', 'Date'), T('স্টুডেন্ট', 'Student'), T('কোর্স / পণ্য', 'Course / item'), T('পরিমাণ', 'Amount'), T('মাধ্যম ও রেফারেন্স', 'Method and reference'), T('অবস্থা', 'Status'), ''], rows,
-        r.q || r.f.from || r.f.to ? T('এই খোঁজে কিছু মেলেনি', 'Nothing matches that search') : T('এখনো কোনো ম্যানুয়াল এন্ট্রি নেই', 'No manual entry yet')) + findPager('manual', r));
+        r.q || r.f.from || r.f.to ? T('এই খোঁজে কিছু মেলেনি', 'Nothing matches that search') : T('এখনো কোনো ম্যানুয়াল এন্ট্রি নেই', 'No manual entry yet')) + findPager('manual', r) +
+      `</div></details><div class="mstrip-b">${may('manual_payments') ? btn('rmpform', ic('plus') + ' ' + T('নতুন এন্ট্রি', 'New entry'), '', 'btn-p') : ''} ${PX.exportBtns('a', 'manual')}</div></div>`;
   };
   A.rmpform = writer('manual_payments', () => PX.modal(T('ম্যানুয়াল পেমেন্ট এন্ট্রি', 'Manual payment entry'), `<form data-pf="rmp" class="fgrid">
     ${UI.fi({ name: 'name', label: T('স্টুডেন্টের নাম', 'Student name'), req: 1, half: 1 })}
@@ -381,11 +393,11 @@
   const planLab = m => m === 0 ? T('একবারে পুরো', 'One-time') : m === 1 ? T('মাসিক', 'Monthly') : T(n(m) + ' মাসে একবার', 'Every ' + m + ' months');
   const fmtLab = f => f === 'one' ? T('১-টু-১', 'One-to-one') : f === 'group' ? T('গ্রুপ', 'Group') : (f ? esc(f) : '—');
   /* সাবস্ক্রিপশন ও স্টুডেন্ট পেমেন্ট — একই পাতায়, প্যাকেজ ধরে ধরে দেখা যায় */
-  const subsPayView = () => {
+  const subsPayView = only => {
     const orders = DB.subOrders.slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const ms = []; orders.forEach(o => { const m = months(o); if (!ms.includes(m)) ms.push(m); });
     ms.sort((a, b) => a - b);
-    const cur = PX.S.tab.spf || 'all', sel = cur === 'all' ? null : +cur.slice(1);
+    const cur = (only ? 'all' : PX.S.tab.spf) || 'all', sel = cur === 'all' ? null : +cur.slice(1);
     const mine = o => sel === null || months(o) === sel;
     const subsList = subscriptions();
     const closedNow = subsList.filter(x => { const f = DB.subFlags[x.id] || {}; const waived = Math.max(0, +f.waived || 0); const nextReal = waived && x.last ? addMonths(x.next, waived * x.m) : x.next; return f.blocked || (nextReal && nextReal <= today() && !(f.graceTo && f.graceTo >= today())); }).length;
@@ -423,6 +435,8 @@
       table([T('স্টুডেন্ট', 'Student'), T('কোর্স', 'Course'), T('প্যাকেজ', 'Package'), T('পেমেন্ট', 'Payments'), T('শেষ পেমেন্ট', 'Last payment'), T('পরের ডিউ (আনুমানিক)', 'Next due (estimate)'), T('ধরন', 'Mode'), T('নোট', 'Note')], rows,
         sr.q || sr.f.from || sr.f.to ? T('এই খোঁজে কিছু মেলেনি', 'Nothing matches that search') : T('এই প্যাকেজে এখনো কোনো কিস্তির পেমেন্ট নেই', 'No instalment payment in this package yet')) + findPager('subs', sr));
 
+    /* on the Subscriptions & payments page only the class-status table is kept here (its "Decide" buttons); payments live in the one table above */
+    if (only === 'status') return `<details class="card mstrip subst"><summary><b>${T('সাবস্ক্রিপশন ও ক্লাসের অবস্থা', 'Subscriptions & class status')}</b> <span class="soft">${n(subsList.length)} ${T('চলমান — কিস্তি বাকি থাকলে ক্লাস বন্ধ/সময় বাড়ানোর সিদ্ধান্ত এখানে', 'active — close classes or extend time for late instalments here')}</span></summary>${roCard('sub_flags')}${subCard}</details>`;
     return roCard('sub_flags') +
       `<div class="kpis">${UI.kpi(T('প্যাকেজ', 'Packages'), n(ms.length))}${UI.kpi(T('সফল পেমেন্ট', 'Paid payments'), n(orders.length))}${UI.kpi(T('চলমান সাবস্ক্রিপশন', 'Active subscriptions'), n(subsList.length))}${UI.kpi(T('ক্লাস বন্ধ আছে', 'Classes closed'), n(closedNow), '', closedNow ? 'bad' : '')}</div>` +
       payCard + subCard;
@@ -723,7 +737,7 @@
   A.clsretry = () => { if (!real()) return; ADM.err = ''; ADM.loaded = false; admLoad(); };
   window.addEventListener('chauth', () => { ADM.loaded = false; ADM.loading = false; ADM.courses = []; ADM.err = ''; });
 
-  PX.adminReal = { manualCard, stuCell, subsPackages: subsPayView };
+  PX.adminReal = { manualCard, stuCell, subsPackages: subsPayView, subsStatus: () => subsPayView('status') };
 
   /* এক অ্যাডমিনের বাম মেনুতে “পেমেন্ট” আর “সাবস্ক্রিপশন” দুটো আলাদা নয় — একটাই সেকশন */
   (function () {
