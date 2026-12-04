@@ -1544,13 +1544,13 @@
     <p>${lang === 'bn' ? 'কোর্স কিনতে হলে আগে আপনার Google অ্যাকাউন্ট দিয়ে লগইন করুন। তাহলে কোর্সটি আপনার অ্যাকাউন্টে যুক্ত হবে ও “আমার কোর্স”-এ দেখা যাবে, আর আপনার ইমেইল স্বয়ংক্রিয়ভাবে নেওয়া হবে।' : 'To buy, log in with your Google account first. The course is then linked to your account and shown in “My courses”, and your e-mail is taken from it automatically.'}</p>
     <div class="btns"><button class="btn btn-p btn-lg" type="button" data-google>${gIcon}${lang === 'bn' ? 'Google দিয়ে লগইন করুন' : 'Log in with Google'}</button></div>
     <p class="mute sm">${lang === 'bn' ? 'লগইনের পর আবার এখানে ফিরে এসে কিনুন।' : 'After logging in, come back here to buy.'}</p>
-  </div></div>`;
+  </div></div></div>`;
   /* shown in place of the payment form when this account may not buy (admin, teacher, or their own course) */
   const blockGate = r => `<div class="bt-form"><div class="done-w"><div class="done"><span class="done-i">${ic('close')}</span>
     <h3>${lang === 'bn' ? 'এই অ্যাকাউন্ট দিয়ে কেনা যাবে না' : 'This account cannot buy'}</h3>
     <p>${esc(r)}</p>
     <div class="btns"><a class="btn btn-o btn-lg" href="#courses">${lang === 'bn' ? 'কোর্স দেখুন' : 'Browse courses'}</a></div>
-  </div></div>`;
+  </div></div></div>`;
   /* e-mail field: for a signed-in buyer it is their account e-mail, read-only (auto-taken); otherwise the normal input */
   const emailFld = () => { const u = authUser(); return u
     ? `<div class="fld"><label for="en_email">${t('f_email')}</label><input id="en_email" name="en_email" type="email" value="${esc(u.email || '')}" readonly aria-describedby="e-en_email"><small class="hint">${lang === 'bn' ? 'আপনার লগইন করা অ্যাকাউন্ট থেকে' : 'From your signed-in account'}</small><small class="err" id="e-en_email" role="alert"></small></div>`
