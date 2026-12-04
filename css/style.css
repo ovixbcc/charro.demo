@@ -1244,3 +1244,9 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .tp-card .tl li { margin-bottom: .7rem; }
 .tp-rate { display: grid; align-content: center; justify-items: center; text-align: center; gap: .3rem; background: #FFF8E1 !important; }
 .tp-big { display: flex; align-items: center; gap: .4rem; font-size: 2.6rem; } .tp-big .ic { width: 2.4rem; height: 2.4rem; }
+/* course and teacher pages: one long page with a tab bar that stays under the header (tap = scroll there) */
+.sticky-tabs { position: sticky; top: 64px; z-index: 20; background: rgba(255, 255, 255, .97); backdrop-filter: blur(8px); margin: 0 -.2rem 1rem; padding: .5rem .2rem; border-bottom: 1px solid var(--line); }
+.cd-tw { display: flex; flex-direction: column; }
+.cd-tw > .sticky-tabs { order: 0; }
+.cd-tw > [data-cdp="sched"] { order: 1; } .cd-tw > [data-cdp="content"] { order: 2; } .cd-tw > [data-cdp="details"] { order: 3; } .cd-tw > [data-cdp="reviews"] { order: 4; } .cd-tw > [data-cdp="policy"] { order: 5; }
+.cd-tw > [data-cdp], .tp-main > .blk { scroll-margin-top: 130px; }
