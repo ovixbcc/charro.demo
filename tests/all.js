@@ -6,6 +6,7 @@ const path = require('path');
 
 /* 1) the server suites: each one prints "N passed, M failed" and exits non-zero on a failure */
 const SUITES = [
+  ['sections.js', 'course sections: add a batch, its own days/time/start, same price, 7 seats (1 for 1-to-1), full batch closed'],
   ['room.js', 'course room: files, messages, attendance, who may see what'],
   ['rec.js', 'class schedule: a class added by hand is kept only while it matches the course'],
   ['ord.js', 'payments left hanging are settled with the gateway'],

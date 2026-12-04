@@ -144,6 +144,8 @@ module.exports = async (req, res) => {
       const meta = {}; ords.forEach(o => { if (!meta[o.cid]) meta[o.cid] = o; });
       const cr = await SB.rest('admin_records?collection=eq.courses&deleted_at=is.null&id=' + inC + '&select=id,data');
       const cmap = {}; (Array.isArray(cr) ? cr : []).forEach(r => { cmap[r.id] = r.data || {}; });
+      /* a student who bought a later section sees which section it is */
+      Object.keys(cmap).forEach(k => { const c = cmap[k]; if (c.parent && c.title && typeof c.title === 'object') cmap[k] = Object.assign({}, c, { title: { bn: String(c.title.bn || '') + ' · সেকশন ' + c.secNo, en: String(c.title.en || '') + ' · Section ' + c.secNo } }); });
       const tids = [...new Set(Object.values(cmap).map(c => c.teacher).filter(Boolean))];
       const tmap = {}, imap = {};
       if (tids.length) { const pr = await SB.rest('profiles?id=in.(' + tids.map(enc).join(',') + ')&select=id,full_name'); (Array.isArray(pr) ? pr : []).forEach(p => { tmap[p.id] = p.full_name || ''; });

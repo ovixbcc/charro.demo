@@ -25,11 +25,11 @@ module.exports = async (req, res) => {
     if (m) {
       user = await SB.verifyUser(m[1].trim());
       if (!user) { res.setHeader('Cache-Control', 'no-store'); return res.status(401).json({ ok: false, code: 'AUTH_INVALID' }); }
-      mine = await K.ownView(user.id, String(process.env.VERCEL_ENV || '') !== 'production', v.courses);
+      mine = await K.ownView(user.id, String(process.env.VERCEL_ENV || '') !== 'production', v.courses.concat(v.sections || []));
     }
     /* the public part may be cached for a minute; anything for a logged-in student never is */
     res.setHeader('Cache-Control', user ? 'private, no-store' : 'public, s-maxage=60, stale-while-revalidate=300');
-    res.status(200).json({ ok: true, courses: v.courses, teachers: v.teachers, bundles: v.bundles, programs: v.programs, ctypes: v.ctypes, subjects: v.subjects || [], mine });
+    res.status(200).json({ ok: true, courses: v.courses, sections: v.sections || [], teachers: v.teachers, bundles: v.bundles, programs: v.programs, ctypes: v.ctypes, subjects: v.subjects || [], mine });
   } catch (e) {
     res.setHeader('Cache-Control', 'no-store');
     res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' });

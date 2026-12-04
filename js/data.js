@@ -257,6 +257,8 @@ const TEACHERS = [];
 
 /* kind: regular | crash — formats: one (১-টু-১), group (১-টু-৭) */
 const COURSES = [];
+/* the extra sections (batches) of courses: full course records that are not listed on their own; the first section is the course itself */
+const SECS = [];
 
 const TOPICS = {
   bangla: [

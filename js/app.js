@@ -28,7 +28,7 @@
     en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   };
   const fdate = iso => { const [y, m, d] = iso.split('-').map(Number); return num(d) + ' ' + MON[lang][m - 1] + (lang === 'bn' ? ' ' : ', ') + num(y); };
-  const byId = (arr, id) => arr.find(x => x.id === id);
+  const byId = (arr, id) => arr.find(x => x.id === id) || (arr === COURSES && typeof SECS !== 'undefined' ? SECS.find(x => x.id === id) : undefined);
   /* a course whose program has since been retired still draws: it simply carries no program label */
   const NOPROG = { id: '', code: '', bn: '', en: '', s: { bn: '', en: '' }, d: { bn: '', en: '' } };
   const progOf = c => byId(PROGRAMS, c && c.program) || NOPROG;
@@ -93,6 +93,8 @@
   const gIcon = `<span class="g-ic" aria-hidden="true"><svg viewBox="0 0 18 18" width="16" height="16"><path fill="#EA4335" d="M9 3.48c1.69 0 2.83.73 3.48 1.34l2.54-2.48C13.46.89 11.43 0 9 0 5.48 0 2.44 2.02.96 4.96l2.91 2.26C4.6 5.05 6.62 3.48 9 3.48z"/><path fill="#4285F4" d="M17.64 9.2c0-.74-.06-1.28-.19-1.84H9v3.34h4.96c-.1.83-.64 2.08-1.84 2.92l2.84 2.2c1.7-1.57 2.68-3.88 2.68-6.62z"/><path fill="#FBBC05" d="M3.87 10.78A5.4 5.4 0 0 1 3.58 9c0-.62.11-1.22.29-1.78L.96 4.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.04l2.91-2.26z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.84-2.2c-.76.53-1.78.9-3.12.9-2.38 0-4.4-1.57-5.13-3.74L.96 13.04C2.44 15.98 5.48 18 9 18z"/></svg></span>`;
   const star = '<svg class="ic star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.7 6.1 20.8l1.2-6.5L2.5 9.7l6.6-.9z"/></svg>';
   const rate = r => !(+r > 0) ? '<span class="rate mute">—</span>' : `<span class="rate" aria-label="${num(r)} / ${num(5)}">${star}<b>${num(r.toFixed ? r.toFixed(1) : r)}</b></span>`;
+  /* the average of the approved student ratings AND how many ratings it is made of; with none yet it says so */
+  const rateN = (r, n) => !(+r > 0) ? `<span class="rate mute">${lang === 'bn' ? 'এখনো কোনো রেটিং নেই' : 'No ratings yet'}</span>` : `${rate(r)}<span class="mute rate-n">(${num(n || 0)} ${lang === 'bn' ? 'টি রেটিং' : (+n === 1 ? 'rating' : 'ratings')})</span>`;
 
   const initials = n => {
     const s = L(n).trim().split(/\s+/); return lang === 'bn' ? (s[0] || '').slice(0, 1) + (s[1] ? s[1].slice(0, 1) : '') : (s[0] || '').slice(0, 1) + (s[1] ? s[1].slice(0, 1) : '');
@@ -215,7 +217,7 @@
         <ul class="meta">
           <li>${ic('calendar')}${num(c.cpw)} ${t('cls_week')}</li>
           <li>${ic('clock')}${num(c.weeks)} ${t('weeks')}</li>
-          <li>${rate(c.rating)}<span class="mute">(${num(c.reviews)})</span></li>
+          <li>${rateN(c.rating, c.reviews)}</li>
         </ul>
         <p class="cc-start">${ic('play')}${t(g ? 'starts' : 'starts_one')} <b>${fdate(c.start)}</b>${seats != null ? ` · <span class="${seats <= 3 ? 'warn' : ''}">${t('seats_left')} ${num(seats)}/${num(ctSeats(gf))}</span>` : ''}</p>
         <div class="cc-price">
@@ -235,7 +237,7 @@
       <p class="tc-dept">${esc(L(tc.dept))} · ${esc(L(tc.yr))}</p>
       <div class="tags">${tc.subs.map(s => `<span class="tag">${esc(L(byId(SUBJECTS, s)))}</span>`).join('')}</div>
       <ul class="meta">
-        <li>${rate(tc.rating)}</li>
+        <li>${rateN(tc.rating, tc.reviews)}</li>
         <li>${ic('users')}${num(tc.stu)} ${t('students')}</li>
         <li>${ic('book')}${num(cs.length)} ${t('courses_n')}</li>
       </ul>
@@ -797,7 +799,7 @@
         <div class="tot"><dt>${t('sum_total')}</dt><dd>${money(k.total)}</dd></div>
         <div class="now"><dt>${k.one ? t('sum_now') : t('sum_first')}</dt><dd>${money(k.now)}</dd></div>
       </dl>
-      ${buyBlock(c) ? buyNote(buyBlock(c)) : `<button class="btn btn-p btn-block btn-lg" data-act="enroll">${t(st.fmt === 'one' ? 'enroll_one' : 'enroll_grp')}${ic('arrow')}</button>`}`;
+      ${buyBlock(byId(COURSES, secPick(c)) || c) ? buyNote(buyBlock(byId(COURSES, secPick(c)) || c)) : `<button class="btn btn-p btn-block btn-lg" data-act="enroll">${t(st.fmt === 'one' ? 'enroll_one' : 'enroll_grp')}${ic('arrow')}</button>`}`;
   }
 
   /* টিচারের যোগ করা মডিউল ও লেসন প্ল্যান — কোর্স পেজে কেনার আগে দেখায় */
@@ -814,8 +816,11 @@
     const c = byId(COURSES, id); if (!c || c.off || !progOn(c.program)) return view404();
     const tc = teacherOf(c), prog = progOf(c), sub = byId(SUBJECTS, c.subject);
     if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false, ref: '', refInput: storedRef(), refCfg: null, refErr: false, wallet: 0 };
+    const secs = c.secs || [];
+    if (secs.length > 1) { if (!secs.some(x => x.id === CO.sec)) CO.sec = (secs.find(x => !x.full) || secs[0]).id; } else CO.sec = c.id;
+    const ss = secs.find(x => x.id === CO.sec) || { start: c.start, days: c.days, slots: c.slots, time: c.time, left: c.seats, cap: ctSeats(c.formats[0]) };
     const topics = TOPICS[c.kind === 'crash' ? 'crash' : c.subject] || TOPICS.combined;
-    const revs = REVIEWS.filter(r => r.course === c.id);
+    const revIds = new Set([c.id].concat(secs.map(x => x.id))), revs = REVIEWS.filter(r => revIds.has(r.course));
     const k = calc(c, CO);
     try { if (window.MP) MP.once('vc:' + c.id, 'ViewContent', { content_name: (c.title && c.title.en) || L(c.title), content_ids: [c.id], content_type: 'product', value: k.total, currency: 'BDT' }); } catch (e) { /* ignore */ }
     const sameT = liveCourses().filter(x => x.id !== c.id && (x.program === c.program || x.teacher === c.teacher)).slice(0, 3);
@@ -826,10 +831,10 @@
       <nav class="crumbs"><a href="#home">${t('nav_home')}</a><span>/</span><a href="#courses">${t('nav_courses')}</a><span>/</span><span>${esc(L(prog.s))}</span></nav>
       <div class="tags tags-w">${fmtTag(c)}${kindTag(c)}${mediumTag(c)}<span class="tag">${esc(progName(c))}</span><span class="tag">${esc(subName(c))}</span><span class="tag">ID ${c.pid}</span></div>
       <h1>${esc(L(c.title))}</h1><p class="phead-sub">${esc(plain(L(c.short)).slice(0, 150))}${plain(L(c.short)).length > 150 ? '…' : ''}</p>
-      <ul class="meta meta-w"><li>${ic('calendar')}${t('starts')}: ${fdate(c.start)}</li><li>${ic('clock')}${num(c.weeks)} ${t('weeks')} · ${num(c.cpw)} ${t('cls_week')}</li><li>${ic('users')}${num(c.enrolled)} ${t('enrolled')}</li><li>${rate(c.rating)}<span>(${num(c.reviews)})</span></li></ul>
+      <ul class="meta meta-w"><li>${ic('calendar')}${t('starts')}: ${fdate(c.start)}</li><li>${ic('clock')}${num(c.weeks)} ${t('weeks')} · ${num(c.cpw)} ${t('cls_week')}</li><li>${ic('users')}${num(c.enrolled)} ${t('enrolled')}</li><li>${rateN(c.rating, c.reviews)}</li></ul>
       <div class="cd-hero">
         <div class="cd-hero-v">${(c.video && ytId(c.video)) || c.thumb ? player(c.video, c.thumb, L(c.title)) : `<div class="video"><span class="vplay">${ic('play')}</span><div><b>${t('intro_video')}</b><small>${t('video_note')}</small></div></div>`}</div>
-        <div class="cd-hero-t"><a class="thl" href="#teacher-${tc.id}">${avatar(tc, 64)}<span><b>${esc(L(tc.n))}</b><small>${esc(instOf(tc))}${L(tc.dept) ? ' · ' + esc(L(tc.dept)) : ''}</small><span class="meta"><span>${rate(tc.rating)}</span><span>${ic('users')}${num(tc.stu)} ${t('students')}</span><span>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</span></span></span></a>
+        <div class="cd-hero-t"><a class="thl" href="#teacher-${tc.id}">${avatar(tc, 64)}<span><b>${esc(L(tc.n))}</b><small>${esc(instOf(tc))}${L(tc.dept) ? ' · ' + esc(L(tc.dept)) : ''}</small><span class="meta"><span>${rateN(tc.rating, tc.reviews)}</span><span>${ic('users')}${num(tc.stu)} ${t('students')}</span><span>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</span></span></span></a>
           <p>${esc(L(tc.bio))}</p><div class="vbadges">${verBadges(tc)}</div>${window.PXB ? PXB.strip(tc) : ''}
           <a class="btn btn-o btn-sm" href="#teacher-${tc.id}">${t('view_profile')}${ic('arrow')}</a></div>
       </div>
@@ -848,11 +853,12 @@
           : (curriculumHtml(c.id) || `<div class="acc">${topics.map((x, i) => `<details ${i === 0 ? 'open' : ''}><summary><span class="an">${num(i + 1)}</span>${esc(L(x.t))}</summary><p>${esc(L(x.p))}</p></details>`).join('')}</div>`)}</section>
 
         <section class="blk" data-cdp="sched"><h2>${t('batch_sched')}</h2>
+          ${secs.length > 1 ? `<div class="bsecs" role="radiogroup" aria-label="${lang === 'bn' ? 'সেকশন' : 'Sections'}">${secs.map(x => `<button type="button" class="bsec${x.id === CO.sec ? ' on' : ''}${x.full ? ' full' : ''}" role="radio" aria-checked="${x.id === CO.sec}" data-act="pick-sec" data-id="${esc(x.id)}"><b>${lang === 'bn' ? 'সেকশন' : 'Section'} ${num(x.no)}</b><span>${esc(schedule(x))}</span><small>${t('starts')}: ${fdate(x.start)}</small><em>${x.full ? (lang === 'bn' ? 'ভর্তি শেষ' : 'Full') : (c.formats.includes('one') ? (lang === 'bn' ? 'খালি আছে' : 'Open') : num(x.left) + ' ' + (lang === 'bn' ? 'সিট বাকি' : 'seats left'))}</em></button>`).join('')}</div>` : ''}
           <div class="info">
-            <div>${ic('calendar')}<span><small>${t('starts')}</small><b>${fdate(c.start)}</b></span></div>
-            <div>${ic('clock')}<span><small>${t('class_days')}</small><b>${esc(schedule(c))}</b></span></div>
+            <div>${ic('calendar')}<span><small>${t('starts')}</small><b>${fdate(ss.start)}</b></span></div>
+            <div>${ic('clock')}<span><small>${t('class_days')}</small><b>${esc(schedule(ss))}</b></span></div>
             ${c.kind === 'crash' ? `<div>${ic('award')}<span><small>${t('model_tests')}</small><b>${t('mt_val')}</b></span></div>` : `<div>${ic('book')}<span><small>${t('duration')}</small><b>${num(c.weeks)} ${t('weeks')}</b></span></div>`}
-            ${!c.formats.includes('one') ? `<div>${ic('users')}<span><small>${t('seats_left')}</small><b>${num(c.seats)} / ${num(ctSeats(c.formats[0]))}</b></span></div>` : `<div>${ic('users')}<span><small>${t('co_fmt')}</small><b>${t('priv_val')}</b></span></div>`}
+            ${!c.formats.includes('one') ? `<div>${ic('users')}<span><small>${t('seats_left')}</small><b>${num(ss.left)} / ${num(ctSeats(c.formats[0]))}</b></span></div>` : `<div>${ic('users')}<span><small>${t('co_fmt')}</small><b>${t('priv_val')}</b></span></div>`}
           </div>
           ${(() => { const today = new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10); const up = (window.CHHOL || []).filter(h => h && h.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8); return up.length ? `<div class="hol-note">${ic('calendar')}<div><b>${lang === 'bn' ? 'আসন্ন ছুটি — এই দিনগুলোতে ক্লাস বন্ধ' : 'Upcoming holidays — no class on these days'}</b><ul>${up.map(h => `<li><b>${fdate(h.date)}</b> — ${esc(h.name)}</li>`).join('')}</ul></div></div>` : ''; })()}
           <p class="mute sm">${t('sched_note')}</p></section>
@@ -868,7 +874,7 @@
       </div>
       <aside class="cd-side"><div class="checkout" id="checkout">${checkoutCard(c)}</div></aside>
     </div>
-    ${buyBlock(c) ? '' : `<div class="mbar"><div><small>${planLabel(k.opt)}</small><b id="mbar-p">${money(k.now)}</b></div><button class="btn btn-p" data-act="enroll">${t(c.formats[0] === 'one' ? 'enroll_one' : 'enroll_grp')}</button></div>`}`;
+    ${buyBlock(byId(COURSES, secPick(c)) || c) ? '' : `<div class="mbar"><div><small>${planLabel(k.opt)}</small><b id="mbar-p">${money(k.now)}</b></div><button class="btn btn-p" data-act="enroll">${t(c.formats[0] === 'one' ? 'enroll_one' : 'enroll_grp')}</button></div>`}`;
   }
 
   /* the tab bar follows the page: the tab of the part you are reading is the lit one */
@@ -1014,7 +1020,7 @@
         <p class="tp-inst">${esc([instOf(tc), L(tc.dept), L(tc.yr)].filter(Boolean).join(' · '))}</p>
         ${tc.web && tc.web.tagline ? `<p class="tp-tag">${esc(tc.web.tagline)}</p>` : ''}
         ${tc.feat ? `<span class="featinst">${ic('check')}${t('featured_inst')}: <b>${esc(L(tc.feat))}</b></span>` : ''}
-        <ul class="meta meta-w"><li>${rate(tc.rating)}</li><li>${ic('users')}${num(tc.stu)} ${t('students')}</li><li>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</li><li>${ic('book')}${num(cs.length)} ${t('courses_n')}</li></ul>
+        <ul class="meta meta-w"><li>${rateN(tc.rating, tc.reviews)}</li><li>${ic('users')}${num(tc.stu)} ${t('students')}</li><li>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</li><li>${ic('book')}${num(cs.length)} ${t('courses_n')}</li></ul>
         <div class="vbadges vb-w">${verBadges(tc)}</div>${window.PXB ? PXB.strip(tc) : ''}</div>
     </div></div>
     <div class="wrap tp">
@@ -1039,8 +1045,8 @@
      activities, interests, hobbies, and last the rating with the reviews students gave */
   function tpCarousel(tc, revs) {
     const cards = tpBlocks(tc);
-    const rv = (tc.rating > 0 || revs.length) ? `<div class="scr-i tp-card tp-rate" id="tp-rate-${tc.id}"><h3>${t('reviews')}</h3><div class="tp-big">${star}<b>${num((+tc.rating || 0).toFixed(1))}</b></div><small>${revs.length ? num(revs.length) + ' ' + t('reviews') : ''}</small></div>`
-      + revs.map(r => `<div class="scr-i scr-r">${reviewCard(r)}</div>`).join('') : '';
+    const rv = `<div class="scr-i tp-card tp-rate" id="tp-rate-${tc.id}"><h3>${lang === 'bn' ? 'রেটিং' : 'Rating'}</h3>${+tc.rating > 0 ? `<div class="tp-big">${star}<b>${num((+tc.rating || 0).toFixed(1))}</b></div><small>${num(tc.reviews || revs.length)} ${lang === 'bn' ? 'টি রেটিংয়ের গড়' : ((tc.reviews || revs.length) === 1 ? 'rating' : 'ratings') + ' on average'}</small>` : `<p class="mute">${lang === 'bn' ? 'এখনো কোনো রেটিং নেই' : 'No ratings yet'}</p>`}</div>`
+      + revs.map(r => `<div class="scr-i scr-r">${reviewCard(r)}</div>`).join('');
     return (cards + rv) ? `<section class="blk tp-car">${scroller(cards + rv, 'tp-' + tc.id)}</section>` : '';
   }
 
@@ -1412,7 +1418,13 @@
        - a teacher account: a teacher's course sales are their own earnings
        - any account that owns the course: the sale would be counted as their own earning
      While the role is still loading nothing is blocked: the server is the gate either way. */
+  /* sections: a course can run in several batches. COURSES holds the course (section 1) with c.secs = every section's days, time, start and seats left */
+  const secState = id => { for (const m of COURSES) { const x = (m.secs || []).find(y => y.id === id); if (x) return x; } return null; };
+  const secFull = id => { const x = secState(id); return !!(x && x.full); };
+  const fullMsg = () => lang === 'bn' ? 'এই সেকশনের সব সিট ভরে গেছে। অন্য সেকশন বেছে নিন।' : 'This section is full. Please choose another section.';
+  const secPick = c => (CO && CO.sec && (c.secs || []).some(x => x.id === CO.sec)) ? CO.sec : c.id;
   function buyBlock(c) {
+    if (c && !Array.isArray(c) && secFull(c.id)) return fullMsg();
     const A = window.CHAUTH; if (!A || !A.user || !A.roleLoaded) return '';
     if (A.role === 'admin') return lang === 'bn' ? 'অ্যাডমিন অ্যাকাউন্ট দিয়ে কোর্স কেনা যায় না। স্টুডেন্ট অ্যাকাউন্ট ব্যবহার করুন।' : 'An admin account cannot buy a course. Please use a student account.';
     if (A.role === 'teacher') return lang === 'bn' ? 'টিচার অ্যাকাউন্ট দিয়ে কোর্স কেনা যায় না। স্টুডেন্ট অ্যাকাউন্ট ব্যবহার করুন।' : 'A teacher account cannot buy a course. Please use a student account.';
@@ -1544,13 +1556,13 @@
     <p>${lang === 'bn' ? 'কোর্স কিনতে হলে আগে আপনার Google অ্যাকাউন্ট দিয়ে লগইন করুন। তাহলে কোর্সটি আপনার অ্যাকাউন্টে যুক্ত হবে ও “আমার কোর্স”-এ দেখা যাবে, আর আপনার ইমেইল স্বয়ংক্রিয়ভাবে নেওয়া হবে।' : 'To buy, log in with your Google account first. The course is then linked to your account and shown in “My courses”, and your e-mail is taken from it automatically.'}</p>
     <div class="btns"><button class="btn btn-p btn-lg" type="button" data-google>${gIcon}${lang === 'bn' ? 'Google দিয়ে লগইন করুন' : 'Log in with Google'}</button></div>
     <p class="mute sm">${lang === 'bn' ? 'লগইনের পর আবার এখানে ফিরে এসে কিনুন।' : 'After logging in, come back here to buy.'}</p>
-  </div></div>`;
+  </div></div></div>`;
   /* shown in place of the payment form when this account may not buy (admin, teacher, or their own course) */
   const blockGate = r => `<div class="bt-form"><div class="done-w"><div class="done"><span class="done-i">${ic('close')}</span>
-    <h3>${lang === 'bn' ? 'এই অ্যাকাউন্ট দিয়ে কেনা যাবে না' : 'This account cannot buy'}</h3>
+    <h3>${r === fullMsg() ? (lang === 'bn' ? 'এই সেকশন ভর্তি শেষ' : 'This section is full') : lang === 'bn' ? 'এই অ্যাকাউন্ট দিয়ে কেনা যাবে না' : 'This account cannot buy'}</h3>
     <p>${esc(r)}</p>
     <div class="btns"><a class="btn btn-o btn-lg" href="#courses">${lang === 'bn' ? 'কোর্স দেখুন' : 'Browse courses'}</a></div>
-  </div></div>`;
+  </div></div></div>`;
   /* e-mail field: for a signed-in buyer it is their account e-mail, read-only (auto-taken); otherwise the normal input */
   const emailFld = () => { const u = authUser(); return u
     ? `<div class="fld"><label for="en_email">${t('f_email')}</label><input id="en_email" name="en_email" type="email" value="${esc(u.email || '')}" readonly aria-describedby="e-en_email"><small class="hint">${lang === 'bn' ? 'আপনার লগইন করা অ্যাকাউন্ট থেকে' : 'From your signed-in account'}</small><small class="err" id="e-en_email" role="alert"></small></div>`
@@ -1592,7 +1604,7 @@
       </form>` : ''}${authUser() && buyBlock(c) ? blockGate(buyBlock(c)) : !authUser() ? buyGate() : ''}
       <aside class="checkout"><h3>${t('ck_summary')}</h3>
         <div class="cc-top ck-thumb" style="--cc:${progColor(c.program)}">${ckImg(c)}<span class="cc-shade"></span><span class="cc-code">${esc(progOf(c).code)}</span><span class="cc-emb">${subjArt(c.subject)}</span></div>
-        <div class="ck-c" style="--cc:${progColor(c.program)}"><span><b>${esc(L(c.title))}</b><small>${avatar(tc, 20)} ${esc(L(tc.n))}${instOf(tc) ? ' · ' + esc(instOf(tc)) : ''}</small></span></div>
+        <div class="ck-c" style="--cc:${progColor(c.program)}"><span><b>${esc(L(c.title))}${c.parent ? ` · ${lang === 'bn' ? 'সেকশন' : 'Section'} ${num(c.secNo)}` : ''}</b><small>${avatar(tc, 20)} ${esc(L(tc.n))}${instOf(tc) ? ' · ' + esc(instOf(tc)) : ''}</small></span></div>
         <ul class="ck-l"><li><span>${t('co_fmt')}</span><b>${esc(ctName(CO.fmt))}</b></li><li><span>${t('co_plan')}</span><b>${planLabel(k.opt)}</b></li><li><span>${t('starts')}</span><b>${fdate(c.start)}</b></li>${CO.fmt === 'one' ? `<li><span>${t('pref_time')}</span><b>${esc(CO.pref || t('pref_none'))}</b></li>` : `<li><span>${t('batch_l')}</span><b>${t('batch_v')}</b></li>`}</ul>
         <dl class="sum"><div><dt>${t('sum_price')}</dt><dd>${money(k.disc)}</dd></div>${k.cut ? `<div class="ok"><dt>${t('sum_cp')}</dt><dd>− ${money(k.cut)}</dd></div>` : ''}<div class="tot"><dt>${t('sum_total')}</dt><dd>${money(k.total)}</dd></div>${rc ? `<div class="ok"><dt>${t('sum_ref')}</dt><dd>− ${money(rc)}</dd></div>` : ''}${wApp ? `<div class="ok"><dt>${t('sum_wallet')}</dt><dd>− ${money(wApp)}</dd></div>` : ''}<div class="now"><dt>${k.one ? t('sum_now') : t('sum_first')}</dt><dd>${money(payNow)}</dd></div></dl>
         <a class="btn btn-o btn-block" href="#course-${c.id}">${t('ck_change')}</a>
@@ -1924,7 +1936,8 @@
     else if (act === 'wallet') { CO.wallet = a.checked ? 1e9 : 0; render(true); }
     else if (act === 'ytplay') { const id = a.dataset.yt; if (id) { a.outerHTML = `<div class="vp vp-on"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`; } }
     else if (act === 'receipt') { if (LASTRC && window.XL) XL.receipt(LASTRC); }
-    else if (act === 'enroll') { const r = buyBlock(byId(COURSES, CO.id)); if (r) { alert(r); return; } location.hash = '#checkout-' + CO.id; }
+    else if (act === 'enroll') { const sid = secPick(byId(COURSES, CO.id) || {}) || CO.id, r = buyBlock(byId(COURSES, sid)); if (r) { alert(r); return; } location.hash = '#checkout-' + sid; }
+    else if (act === 'pick-sec') { CO.sec = a.dataset.id; const sc = window.scrollY; render(true); window.scrollTo(0, sc); }
     else if (act === 'scroll-co') { const c = $('#checkout'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (act === 'scroll-form') { const c = $('#apply'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (act === 'cdtab' || act === 'gotab') {
@@ -1988,9 +2001,7 @@
     if (kind === 'bcheckout') { if (epsOn()) startBundleEps(f); else noOnline(); return; }
     if (kind === 'checkout' || kind === 'enroll') {
       const c0 = byId(COURSES, CO.id);
-      if (c0 && !c0.formats.includes('one')) {
-        if (c0.seats <= 0) { const e = $('#e-pay') || $('.m-box .err'); if (e) e.textContent = t('seats_full'); else alert(t('seats_full')); return; }
-      }
+      if (c0 && (secFull(c0.id) || (!c0.formats.includes('one') && !c0.parent && !(c0.secs && c0.secs.length) && c0.seats <= 0))) { const e = $('#e-pay') || $('.m-box .err'); if (e) e.textContent = t('seats_full'); else alert(t('seats_full')); return; }
     }
     if (kind === 'checkout') { if (epsOn()) startEps(f); else noOnline(); return; }
     if (kind === 'enroll') {

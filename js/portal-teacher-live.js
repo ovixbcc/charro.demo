@@ -197,7 +197,13 @@
           <small class="myc-w">${CH.ic('users')}${n(c.enrolled || 0)} ${T('জন এনরোলড', 'enrolled')}${c.weeks ? ' · ' + n(c.weeks) + ' ' + T('সপ্তাহ', 'weeks') : ''}</small>
           <div class="myc-acts">${UI.stChip(c.state === 'off' ? 'off' : 'live')}${pending ? ' ' + UI.chip(T('এডিট অনুমোদনের অপেক্ষায়', 'Edit awaiting approval'), 'warn') : ''}${rq ? ` <a class="btn btn-o btn-sm" href="#t-edit-${esc(rq.id)}">${PX.ic('edit')} ${T('এডিট', 'Edit')}</a>` : ''} <a class="btn btn-p btn-sm" href="#t-course-${esc(c.id)}">${T('ফাইল ও ক্লাস', 'Files & classes')}</a></div></div></div>`;
     };
-    return UI.card(T('অনুমোদিত লাইভ কোর্স', 'Approved live courses'), `<div class="mc-g">${cs.map(card).join('')}</div>`, createBtn) + reqCard
+    /* sections: the course itself is section 1; every other section is a course record that belongs to it */
+    const kids = {}; cs.filter(c => c.parent).forEach(c => { (kids[c.parent] = kids[c.parent] || []).push(c); });
+    const stu = {}; ((d.stats && d.stats.perCourse) || []).forEach(x => { stu[x.cid] = x.students || 0; });
+    const cap = c => (c.formats || [])[0] === 'one' ? 1 : (+c.seats || 0);
+    const secRow = (c, no, edit) => `<li><b>${T('সেকশন', 'Section')} ${n(no)}</b><span>${esc(PX.dayTimes(c) || [days(c.days), c.time ? (typeof c.time === 'object' ? L(c.time) : c.time) : ''].filter(Boolean).join(' · '))}</span><small>${T('শুরু', 'Starts')}: ${esc(c.start || '—')} · ${n(stu[c.id] || 0)} / ${n(cap(c))} ${T('জন', 'students')}</small>${edit ? `<button class="btn btn-o btn-sm" type="button" data-tl="secedit" data-id="${esc(c.id)}">${T('সম্পাদনা', 'Edit')}</button>` : ''}</li>`;
+    const secPanel = c => { const ks = (kids[c.id] || []).sort((a, b) => (a.secNo || 0) - (b.secNo || 0)); return `<div class="secbox"><h4>${T('সেকশন', 'Sections')}</h4><ul>${secRow(c, 1, false)}${ks.map(k => secRow(k, k.secNo, true)).join('')}</ul><button class="btn btn-p btn-sm" type="button" data-tl="secadd" data-id="${esc(c.id)}">${PX.ic('plus')} ${T('আরেকটি সেকশন যোগ করুন', 'Add another section')}</button><p class="soft sm">${T('নতুন সেকশন অ্যাডমিন অনুমোদন ছাড়াই সাথে সাথে লাইভ হয়। দাম সব সেকশনে এক।', 'A new section goes live at once, with no admin approval. The price is the same in every section.')}</p></div>`; };
+    return UI.card(T('অনুমোদিত লাইভ কোর্স', 'Approved live courses'), `<div class="mc-g">${cs.filter(c => !c.parent).map(c => `<div class="mc-cell">${card(c)}${secPanel(c)}</div>`).join('')}</div>`, createBtn) + reqCard
       + `<p class="soft">${T('লাইভ কোর্স এডিট করলে পরিবর্তন অ্যাডমিন অনুমোদনের পর সাইটে আপডেট হবে; ততক্ষণ আগের কোর্সটাই চালু থাকবে।', 'Editing a live course goes to admin approval; the current course stays live until the change is approved.')}</p>`;
   };
 
@@ -829,6 +835,37 @@
     });
   };
 
+  /* ---------- sections: add another batch of a live course, or change one ---------- */
+  const secForm = (c, parentId) => {
+    const ds = c ? (c.days || []) : [], tm = c && c.time ? (typeof c.time === 'object' ? (c.time.en || c.time.bn) : c.time) : '';
+    const m = /^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?$/.exec(String(tm).trim()); let t24 = '';
+    if (m) { let h = +m[1]; if (m[3]) { h = h % 12 + (/[Pp]/.test(m[3]) ? 12 : 0); } t24 = String(h).padStart(2, '0') + ':' + m[2]; }
+    return `<div class="fld"><label>${T('ক্লাসের দিন', 'Class days')}</label><div class="ck-g">${['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'].map(d => `<label class="ck"><input type="checkbox" data-secday value="${d}" ${ds.includes(d) ? 'checked' : ''}><span>${esc(L(DAYS[d]))}</span></label>`).join('')}</div></div>
+      <div class="row"><div class="fld"><label for="sec-time">${T('ক্লাসের সময়', 'Class time')}</label><input id="sec-time" type="time" value="${esc(t24)}"></div>
+      <div class="fld"><label for="sec-start">${T('শুরুর তারিখ', 'Start date')}</label><input id="sec-start" type="date" value="${esc((c && c.start) || '')}"></div></div>
+      <p class="soft sm">${T('সব ক্লাস দিনে একই সময়। আসন সংখ্যা কোর্সের ধরন থেকে আসে: ১-টু-১ হলে ১ জন, গ্রুপ হলে কোর্সের ব্যাচ সংখ্যা।', 'Every class day uses this time. Seats follow the course type: 1 student in a 1-to-1 course, the batch size in a group course.')}</p>
+      <small class="err" id="sec-err" role="alert"></small>
+      <button class="btn btn-p btn-block" type="button" data-tl="secsave" data-parent="${esc(parentId || '')}" data-id="${esc((c && c.id) || '')}">${T('সেভ করুন', 'Save')}</button>`;
+  };
+  const secOpen = (id, edit) => {
+    const cs = (S.data && S.data.courses) || [], c = edit ? cs.find(x => x.id === id) : null;
+    PX.modal(edit ? T('সেকশন সম্পাদনা', 'Edit section') : T('আরেকটি সেকশন যোগ করুন', 'Add another section'), secForm(c, edit ? (c && c.parent) : id));
+  };
+  const secSave = async b => {
+    if (S.saving) return;
+    const days = [...document.querySelectorAll('#pmodal [data-secday]:checked')].map(x => x.value), time = (document.getElementById('sec-time') || {}).value || '', start = (document.getElementById('sec-start') || {}).value || '';
+    const er = document.getElementById('sec-err'), say = x => { if (er) er.textContent = x; };
+    if (!days.length) return say(T('ক্লাসের অন্তত একটা দিন বেছে নিন', 'Pick at least one class day'));
+    if (!time) return say(T('ক্লাসের সময় দিন', 'Enter the class time'));
+    if (!start) return say(T('শুরুর তারিখ দিন', 'Enter the start date'));
+    S.saving = true;
+    const edit = !!b.dataset.id, r = await api('/api/teacher', edit ? { op: 'editsection', id: b.dataset.id, data: { days, time, start } } : { op: 'addsection', parent: b.dataset.parent, data: { days, time, start } });
+    S.saving = false;
+    if (r.status === 200 && r.j && r.j.ok) { PX.closeModal(); A.notify(edit ? T('সেকশন সেভ হয়েছে।', 'Section saved.') : T('নতুন সেকশন লাইভ হয়েছে।', 'The new section is live.'), false); S.data = null; PX.refresh(); return; }
+    const c = r.j && r.j.code;
+    say(c === 'BAD_START' ? T('শুরুর তারিখ আজ বা তার পরে হতে হবে', 'The start date must be today or later') : c === 'TOO_MANY' ? T('এই কোর্সে আর সেকশন যোগ করা যাবে না', 'No more sections can be added to this course') : c === 'COURSE_OFF' ? T('কোর্সটি এখন বন্ধ আছে', 'This course is switched off') : r.status === 403 ? T('এই কাজের অনুমতি নেই।', 'You are not allowed to do this.') : T('সেভ হয়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'));
+  };
+
   /* ---------- withdraw / delete, each behind a short confirm ---------- */
   const confirmAct = (op, id, version) => {
     const isDel = op === 'delete';
@@ -873,6 +910,9 @@
     if (a === 'wbadd') { const box = b.closest('.fld').querySelector('.wb'); if (box) { const d = document.createElement('div'); d.innerHTML = wbRow(box.dataset.wb, null, !!box.dataset.d); box.appendChild(d.firstChild); const inp = box.lastElementChild.querySelector('input'); if (inp) inp.focus(); } return; }
     if (a === 'wbdel') { const row = b.closest('.wb-row'); if (row) row.remove(); return; }
     if (a === 'retry') { S.data = null; S.err = ''; PX.refresh(); }
+    else if (a === 'secadd') secOpen(b.dataset.id, false);
+    else if (a === 'secedit') secOpen(b.dataset.id, true);
+    else if (a === 'secsave') secSave(b);
     else if (a === 'wd') confirmAct('withdraw', b.dataset.id, b.dataset.ver);
     else if (a === 'del') confirmAct('delete', b.dataset.id, b.dataset.ver);
     else if (a === 'do-withdraw') doAct('withdraw', b.dataset.id, b.dataset.ver);

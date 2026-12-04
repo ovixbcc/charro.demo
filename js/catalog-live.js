@@ -15,9 +15,9 @@
     if (!pub) return;
     if (!quiet && window.CHAUTH && CHAUTH.role === 'admin') return;   /* the admin panel is using these lists for its own data */
     overlay(PROGRAMS, pub.programs); for (let i = PROGRAMS.length - 1; i >= 0; i--) if (!(PROGRAMS[i].en || PROGRAMS[i].bn)) PROGRAMS.splice(i, 1); overlay(CTYPES, pub.ctypes); if (typeof SUBJECTS !== 'undefined') overlay(SUBJECTS, pub.subjects);
-    const have = new Set(pub.courses.map(c => c.id)), extraC = mine.courses.filter(c => !have.has(c.id));
+    const have = new Set(pub.courses.concat(pub.sections || []).map(c => c.id)), extraC = mine.courses.filter(c => !have.has(c.id));
     const seen = new Set(pub.teachers.map(t => t.id)), extraT = mine.teachers.filter(t => !seen.has(t.id)).map(t => Object.assign({}, t, { off: true }));
-    fill(TEACHERS, pub.teachers.concat(extraT)); fill(COURSES, pub.courses.concat(extraC)); fill(BUNDLES, pub.bundles);
+    fill(TEACHERS, pub.teachers.concat(extraT)); fill(COURSES, pub.courses.concat(extraC)); fill(SECS, pub.sections || []); fill(BUNDLES, pub.bundles);
     /* the usable coupons the checkout can honour (the server is still the authority on the final discount) */
     hooks.forEach(h => { try { h(); } catch (e) { /* a hook must never stop the site */ } });
     const el = document.activeElement, typing = el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
@@ -30,7 +30,7 @@
     return j;
   };
   const loadPublic = async () => {
-    try { const j = await get(); pub = { courses: j.courses || [], teachers: j.teachers || [], bundles: j.bundles || [], programs: j.programs || [], ctypes: j.ctypes || [], subjects: j.subjects || [], coupons: j.coupons || [] }; apply(); }
+    try { const j = await get(); pub = { courses: j.courses || [], sections: j.sections || [], teachers: j.teachers || [], bundles: j.bundles || [], programs: j.programs || [], ctypes: j.ctypes || [], subjects: j.subjects || [], coupons: j.coupons || [] }; apply(); }
     catch (e) { /* stay empty */ }
     resolveReady();
   };
@@ -42,7 +42,7 @@
       const tk = await A.token(); if (!tk) return;
       const j = await get(tk), m = j.mine || { courses: [], teachers: [] }, key = A.user.id + ':' + m.courses.map(c => c.id).join(',');
       if (key === mineKey) return; mineKey = key; mine = { courses: m.courses || [], teachers: m.teachers || [], notices: m.notices || [] };
-      if (!pub) pub = { courses: j.courses || [], teachers: j.teachers || [], bundles: j.bundles || [], programs: j.programs || [], ctypes: j.ctypes || [], subjects: j.subjects || [] };
+      if (!pub) pub = { courses: j.courses || [], sections: j.sections || [], teachers: j.teachers || [], bundles: j.bundles || [], programs: j.programs || [], ctypes: j.ctypes || [], subjects: j.subjects || [] };
       apply();
     } catch (e) { /* the public catalog is still shown */ }
   };

@@ -10,6 +10,7 @@ const H = {
   analytics: require('../../server/admin/analytics'),
   sessions: require('../../server/admin/sessions'),
   data: require('../../server/admin/data'),
+  sections: require('../../server/admin/sections'),
 };
 module.exports = (req, res) => {
   const op = String((req.query && req.query.op) || '');

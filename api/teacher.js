@@ -12,6 +12,7 @@ const SUP = require('../server/support');
 const ROOM = require('../server/course');
 const REF = require('../server/referral');
 const { ID } = require('./admin/_collections');
+const SEC = require('../server/sections');
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -23,15 +24,23 @@ module.exports = async (req, res) => {
     try {
       const [requests, courses, profile, web, coupons, payout, payoutReqs, payouts, notices, tickets, refcode, refBalance] = await Promise.all([SRV.myRequests(who.user.id), SRV.myCourses(who.user.id), SRV.myProfile(who.user.id), SRV.myWeb(who.user.id).catch(() => null), SRV.myCoupons(who.user.id), SRV.myPayout(who.user.id), SRV.myPayoutReqs(who.user.id), SRV.myPayouts(who.user.id), SRV.myNotices(who.user.id), SUP.myTickets(who.user.id), REF.getOrCreateCode(who.user.id, 't', who.user.name || who.user.email || '').catch(() => null), REF.refBalanceTeacher(who.user.id).catch(() => 0)]);
       let stats = null; try { stats = await SRV.myStats(who.user.id, courses); } catch (e) { stats = null; }   /* the dashboard still opens if the numbers cannot be read */
-      return res.status(200).json({ ok: true, teacher: { id: who.user.id, name: who.user.name || who.user.email || '' }, stats, requests, courses: courses.map(c => c.data), profile, web, coupons, payout, payoutReqs, payouts, notices, tickets, refcode: (refcode && refcode.id) || '', refBalance });
+      return res.status(200).json({ ok: true, teacher: { id: who.user.id, name: who.user.name || who.user.email || '' }, stats, requests, courses: SEC.labelled(courses.map(c => c.data)), profile, web, coupons, payout, payoutReqs, payouts, notices, tickets, refcode: (refcode && refcode.id) || '', refBalance });
     } catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
   }
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
   const op = b && b.op;
-  if (!['save', 'submit', 'withdraw', 'delete', 'profile', 'coupon', 'payout', 'payoutreq', 'refpayout', 'notice', 'noticedel', 'ticket', 'ticketreply', 'room', 'web'].includes(op)) return fail(400, 'BAD_BODY');
+  if (!['save', 'submit', 'withdraw', 'delete', 'profile', 'coupon', 'payout', 'payoutreq', 'refpayout', 'notice', 'noticedel', 'ticket', 'ticketreply', 'room', 'web', 'addsection', 'editsection'].includes(op)) return fail(400, 'BAD_BODY');
 
   try {
+    if (op === 'addsection') {   /* one more batch of a live course of this teacher: live at once, no admin approval */
+      const r = await SEC.add(b.parent, b.data, { tid: who.user.id });
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    }
+    if (op === 'editsection') {
+      const r = await SEC.update(b.id, b.data, { tid: who.user.id });
+      return res.status(200).json(Object.assign({ ok: true }, r));
+    }
     if (op === 'web') {   /* the teacher's own public profile: qualifications, experience, certifications, interests */
       const r = await SRV.saveWeb(who.user.id, (b && b.data) || {});
       return res.status(200).json(Object.assign({ ok: true }, r));

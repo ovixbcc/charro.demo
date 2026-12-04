@@ -6,6 +6,7 @@
    and its program and subject are known. The price formulas stay in js/data.js (one place for the website and the server). */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const SB = require('../api/_sb');
+const SEC = require('./sections');
 
 const fail = (status, code, message) => Object.assign(new Error(message || code), { status, code });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -81,7 +82,7 @@ const publicTeachers = async (ids, courses) => {
     out[p.id] = {
       id: p.id, n: two(p.full_name || 'Teacher'), inst: two(a.institution), inst2: two(a.institution2), dept: two(a.dept), yr: two(a.year),
       subs: Array.isArray(a.subjects) ? a.subjects.slice(0, 10) : [], exp: +a.experience_years || 0, bio: two(a.bio),
-      rating: rev ? Math.round(mine.reduce((s, c) => s + (+c.rating || 0) * (+c.reviews || 0), 0) / rev * 10) / 10 : 0, stu,
+      rating: rev ? Math.round(mine.reduce((s, c) => s + (+c.rating || 0) * (+c.reviews || 0), 0) / rev * 10) / 10 : 0, reviews: rev, stu,
       badges: { id: true, pay: true, doc: true }, color: '#8C52FF', video: ytOk(a.video_url),
       web: webRow(webOf[p.id]),
       /* the verified KYC photo from the approved application. Failing that, a picture stored ON THIS SITE
@@ -99,7 +100,8 @@ const todayDhaka = () => new Date(Date.now() + 6 * 3600000).toISOString().slice(
 /* -> { B: built-in sandbox, programs, ctypes, courses (for sale), bundles (active, every course for sale), coupons } */
 const load = async () => {
   const B = base();
-  const [programs, ctypes, subjects, courses, bundles, coupons, featured] = await Promise.all(['programs', 'course_types', 'subjects', 'courses', 'bundles', 'coupons', 'featured'].map(records));
+  const [programs, ctypes, subjects, courses0, bundles, coupons, featured] = await Promise.all(['programs', 'course_types', 'subjects', 'courses', 'bundles', 'coupons', 'featured'].map(records));
+  const courses = SEC.expandAll(courses0);   /* every section becomes a full course record (its own days/time/start, the course's price and words) */
   const star = new Set([].concat(...featured.map(f => (Array.isArray(f.courses) ? f.courses : []))));
   /* a saved item replaces the built-in one with the same id; new ones are added */
   const merge = (built, saved) => { const m = new Map(); built.forEach(x => m.set(x.id, x)); saved.forEach(x => m.set(x.id, Object.assign({}, m.get(x.id) || {}, x))); return [...m.values()]; };
@@ -145,7 +147,7 @@ const seatsTaken = async (bundles) => {
   const inBundle = {}; (bundles || []).forEach(b => { inBundle[b.id] = Array.isArray(b.courses) ? b.courses : []; });
   const m = new Map(), add = (cid, u) => { if (!cid) return; if (!m.has(cid)) m.set(cid, new Set()); m.get(cid).add(u); };
   rows.forEach((r, i) => {
-    if (!r || !r.cid || r.fmt === 'one') return;
+    if (!r || !r.cid) return;
     const u = r.user_id || ('guest' + i);
     if (r.kind === 'bundle') (inBundle[r.cid] || []).forEach(id => add(id, u)); else add(r.cid, u);
   });
@@ -175,11 +177,24 @@ const withStats = (courses, st) => !st ? courses : courses.map(c => { const e = 
 const publicView = async () => {
   const k = await load();
   try { k.courses = withStats(k.courses, await courseStats(k.bundles)); } catch (e) { /* keep the saved numbers */ }
-  const t = await publicTeachers(k.courses.map(c => c.teacher), k.courses);
-  /* seats left = class size minus the students who have paid */
-  try { const tk = await seatsTaken(k.bundles); if (tk) k.courses = k.courses.map(c => (Array.isArray(c.formats) && c.formats.includes('one')) ? c : Object.assign({}, c, { seats: Math.max(0, (Number(c.seats) || 0) - (tk.has(c.id) ? tk.get(c.id).size : 0)) })); } catch (e) { /* keep the saved seats */ }
+  /* seats left in every section (a section is a course record): class size minus the students who have paid */
+  let tk = null; try { tk = await seatsTaken(k.bundles); } catch (e) { tk = null; }
+  const left = c => { const cap = SEC.capacity(c); return Math.max(0, cap - (tk && tk.has(c.id) ? tk.get(c.id).size : 0)); };
+  const kids = k.courses.filter(SEC.isSection), mains = k.courses.filter(c => !SEC.isSection(c));
+  const byP = {}; kids.forEach(c => { (byP[c.parent] = byP[c.parent] || []).push(c); });
+  const secOf = (c, no) => ({ id: c.id, no, days: c.days || [], time: c.time, slots: c.slots || null, start: c.start || '', cap: SEC.capacity(c), left: tk ? left(c) : SEC.capacity(c), full: tk ? left(c) <= 0 : false });
+  const out = mains.map(c => {
+    const mine = (byP[c.id] || []).sort((a, b) => (a.secNo || 0) - (b.secNo || 0));
+    const all = [c].concat(mine);
+    const base = (Array.isArray(c.formats) && c.formats.includes('one')) ? c : Object.assign({}, c, { seats: tk ? left(c) : c.seats });
+    /* the course card counts every section's students and reviews together */
+    const en = all.reduce((n, x) => n + (+x.enrolled || 0), 0), rv = all.reduce((n, x) => n + (+x.reviews || 0), 0);
+    const rt = rv ? Math.round(all.reduce((n, x) => n + (+x.rating || 0) * (+x.reviews || 0), 0) / rv * 10) / 10 : 0;
+    return Object.assign({}, base, { enrolled: en, reviews: rv, rating: rt, secs: all.map((x, i) => secOf(x, i === 0 ? 1 : (x.secNo || i + 1))) });
+  });
+  const t = await publicTeachers(out.map(c => c.teacher), out);
   /* coupon codes are NOT sent to the browser: the checkout asks the server to check one typed code (couponCheck) */
-  return { courses: k.courses.filter(c => t[c.teacher]), teachers: Object.values(t), bundles: k.bundles, programs: k.programs, ctypes: k.ctypes, subjects: k.subjects };
+  return { courses: out.filter(c => t[c.teacher]), sections: kids.filter(c => t[c.teacher]), teachers: Object.values(t), bundles: k.bundles, programs: k.programs, ctypes: k.ctypes, subjects: k.subjects };
 };
 
 /* courses a student has PAID for, even when the course is switched off later, so "My courses" keeps working. { courses, teachers } */
@@ -190,7 +205,8 @@ const ownView = async (userId, sandboxOk, liveCourses) => {
   const wantC = new Set(), wantB = new Set();
   o.forEach(r => { if (r.cid) (r.kind === 'bundle' ? wantB : wantC).add(r.cid); });
   if (!wantC.size && !wantB.size) return { courses: [], teachers: [] };
-  const [all, bundles] = await Promise.all([records('courses'), wantB.size ? records('bundles') : []]);
+  const [all0, bundles] = await Promise.all([records('courses'), wantB.size ? records('bundles') : []]);
+  const all = SEC.expandAll(all0);
   bundles.filter(b => wantB.has(b.id)).forEach(b => (b.courses || []).forEach(id => wantC.add(id)));
   const have = new Set(liveCourses.map(c => c.id));
   const mine = all.filter(c => wantC.has(c.id) && !have.has(c.id)).map(c => Object.assign({}, c, { off: true }));

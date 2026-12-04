@@ -576,3 +576,11 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .rf-mode input[type=radio] { width: 20px; height: 20px; }
 .rf-pct input[type=range] { width: 100%; }
 .rf-mode label:has(input:checked) { border-color: #6C3FD9; background: #F6F2FF; }
+
+/* course sections in the teacher portal */
+.mc-cell { display: grid; gap: .6rem; align-content: start; min-width: 0; }
+.secbox { border: 1.5px solid var(--line); border-radius: 16px; padding: .8rem .95rem; background: #FBF9FF; display: grid; gap: .6rem; }
+.secbox h4 { margin: 0; font-size: .95rem; }
+.secbox ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.secbox li { display: grid; grid-template-columns: 1fr auto; gap: .1rem .6rem; align-items: center; padding: .5rem .6rem; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
+.secbox li span, .secbox li small { grid-column: 1; min-width: 0; } .secbox li b { grid-column: 1; } .secbox li .btn { grid-column: 2; grid-row: 1 / span 3; }

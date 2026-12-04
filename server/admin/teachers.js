@@ -60,6 +60,15 @@ module.exports = async (req, res) => {
   const tRow = x => ({ id: x.id, sid: x.short_id || null, name: x.full_name || x.email || '', email: x.email || '', joined: x.created_at });
   /* short_id may not be applied yet: ask for it, fall back without it, so the panel never breaks */
   const tPage = async (lo, hi) => (await SB.restPage(TSEL + find + span, lo, hi)) || (await SB.restPage(TSEL0 + (FIND.isShort(term) ? '' : find) + span, lo, hi));
+  if (names && qy.ids) {
+    /* names for specific account ids (any role): the class-link page lists the owner of every course, an admin who teaches included */
+    const ids = String(qy.ids).split(',').map(x => x.trim()).filter(x => UUID.test(x)).slice(0, 200);
+    if (!ids.length) return res.status(200).json({ ok: true, teachers: { total: 0, rows: [] } });
+    let p = await SB.rest('profiles?id=in.(' + ids.join(',') + ')&select=id,short_id,full_name,email');
+    if (p === null) p = await SB.rest('profiles?id=in.(' + ids.join(',') + ')&select=id,full_name,email');
+    if (p === null) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
+    return res.status(200).json({ ok: true, teachers: { total: p.length, rows: p.map(tRow) } });
+  }
   if (names) {
     /* asked without a size, this is the name list the payout and CRM pages need whole, not one page of it */
     const size = qy.size ? FIND.size(qy.size) : 500, page = FIND.page(qy.page), from = (page - 1) * size;
