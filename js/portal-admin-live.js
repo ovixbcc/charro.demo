@@ -61,7 +61,7 @@
     return `<div class="adm-pager"><button class="btn btn-o btn-sm" type="button" data-ad="page" data-k="${k}" data-p="${d.page - 1}" ${d.page <= 1 ? 'disabled' : ''}>‹ ${T('আগের', 'Prev')}</button><span>${T('পৃষ্ঠা', 'Page')} ${num(d.page)} / ${num(pages)}</span><button class="btn btn-o btn-sm" type="button" data-ad="page" data-k="${k}" data-p="${d.page + 1}" ${d.page >= pages ? 'disabled' : ''}>${T('পরের', 'Next')} ›</button></div>`;
   };
 
-  const stChip = s => ({ SUCCESS: chip(T('সফল', 'Paid'), 'ok'), PENDING: chip(T('অপেক্ষমাণ', 'Pending'), 'warn'), FAILED: chip(T('ব্যর্থ', 'Failed'), 'bad'), CANCEL: chip(T('বাতিল', 'Cancelled'), 'bad'), UNKNOWN: chip(T('অজানা', 'Unknown'), '') }[s] || chip(s || '—'));
+  const stChip = s => ({ REFUNDED: chip(T('রিফান্ড করা', 'Refunded'), 'bad'), SUCCESS: chip(T('সফল', 'Paid'), 'ok'), PENDING: chip(T('অপেক্ষমাণ', 'Pending'), 'warn'), FAILED: chip(T('ব্যর্থ', 'Failed'), 'bad'), CANCEL: chip(T('বাতিল', 'Cancelled'), 'bad'), UNKNOWN: chip(T('অজানা', 'Unknown'), '') }[s] || chip(s || '—'));
   const modeChip = sb => (sb ? chip(T('স্যান্ডবক্স (পরীক্ষা)', 'Sandbox (test)'), 'warn') : chip(T('লাইভ', 'Live'), 'ok'));
 
   const ordersTbl = os => os.length ? `<div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('কোর্স / পণ্য', 'Course / item')}</th><th>${T('পরিমাণ', 'Amount')}</th><th>${T('অবস্থা', 'Status')}</th><th>${T('ধরন', 'Mode')}</th><th>${T('তারিখ', 'Date')}</th></tr></thead><tbody>${os.map(o => `<tr><td>${esc(o.product || o.cid || '—')}<small>${esc(o.txn || '')}${o.kind ? ' · ' + esc(o.kind) : ''}</small></td><td>${money(o.amount)}</td><td>${stChip(o.status)}</td><td>${modeChip(o.sandbox)}</td><td>${dt(o.at)}</td></tr>`).join('')}</tbody></table></div>` : `<p class="mute">${T('এই স্টুডেন্টের কোনো অর্ডার নেই।', 'This student has no orders.')}</p>`;
@@ -162,10 +162,10 @@
     const r = need('teachers'); if (r.html) return r.html; const d = r.d;
     const apps = d.applications.rows.length ? d.applications.rows.map(appCard).join('') + pager('teachers', { page: d.page, size: d.size, total: d.applications.total }) : msg(T('এখনও কোনো টিচার আবেদন আসেনি', 'No teacher applications yet'), T('"টিচার হন" ফর্মে কেউ আবেদন করলে এখানে দেখা যাবে।', 'Applications submitted through the "Become a teacher" form will appear here.'));
     const tabs = `<div class="ptabs" role="tablist">${[['all', T('সব', 'All')], ['new', T('নতুন আবেদন', 'New')], ['pending', T('পেন্ডিং', 'Pending')], ['approved', T('অনুমোদিত', 'Approved')], ['rejected', T('বাতিল', 'Rejected')]].map(x => `<button type="button" role="tab" aria-selected="${S.teachers.status === x[0]}" data-ad="filter" data-k="teachers" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
-    return tabs + `<div class="adm-bar"><span class="adm-count">${T('মোট আবেদন', 'Total applications')}: <b>${num(d.applications.total)}</b></span></div>${apps}`;
+    return tabs + bar('teachers', T('নাম, ইমেইল, ফোন, আবেদন আইডি বা প্রতিষ্ঠান', 'Name, email, phone, application id or institution'), d.applications.total, T('মোট আবেদন', 'Total applications')) + apps;
   };
 
-  const payTbl = os => `<div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('তারিখ', 'Date')}</th><th>${T('ক্রেতা', 'Buyer')}</th><th>${T('কোর্স / পণ্য', 'Course / item')}</th><th>${T('পরিমাণ', 'Amount')}</th><th>${T('অবস্থা', 'Status')}</th><th>${T('ধরন', 'Mode')}</th></tr></thead><tbody>${os.map(o => `<tr><td>${dt(o.at)}</td><td><b>${esc(o.name || '—')}</b><small class="adm-sm">${esc([o.phone, o.email].filter(Boolean).join(' · '))}</small></td><td>${esc(o.product || '—')}<small class="adm-sm">${esc(o.txn || o.orderId || '')}</small></td><td>${money(o.amount)}</td><td>${stChip(o.status)}</td><td>${modeChip(o.sandbox)}</td></tr>`).join('')}</tbody></table></div>`;
+  const payTbl = os => `<div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('তারিখ', 'Date')}</th><th>${T('ক্রেতা', 'Buyer')}</th><th>${T('কোর্স / পণ্য', 'Course / item')}</th><th>${T('পরিমাণ', 'Amount')}</th><th>${T('অবস্থা', 'Status')}</th><th>${T('ধরন', 'Mode')}</th><th></th></tr></thead><tbody>${os.map(o => `<tr><td>${dt(o.at)}</td><td><b>${esc(o.name || '—')}</b><small class="adm-sm">${esc([o.phone, o.email].filter(Boolean).join(' · '))}</small></td><td>${esc(o.product || '—')}<small class="adm-sm">${esc(o.txn || o.orderId || '')}</small></td><td>${money(o.amount)}</td><td>${stChip(o.status)}${o.refund ? `<small class="adm-sm">${o.refund.full ? '' : T('আংশিক রিফান্ড: ', 'Partly refunded: ') + money(o.refund.amount) + ' · '}${esc(o.refund.reason || '')}${o.refund.ref ? ' · ' + esc(o.refund.ref) : ''}</small>` : ''}</td><td>${modeChip(o.sandbox)}</td><td>${o.status === 'SUCCESS' && o.txn ? `<button class="btn btn-o btn-sm" type="button" data-ad="refundask" data-txn="${esc(o.txn)}">${T('রিফান্ড', 'Refund')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
   /* ---------- class reviews waiting for approval ----------
      A student's review of a class is shown nowhere public until an admin approves it here; once approved it
      appears on the teacher's profile, on the course page and in the home-page carousel. */
@@ -197,7 +197,7 @@
 
   const paymentsView = () => {
     const s = S.payments;
-    const tabs = `<div class="ptabs" role="tablist">${[['all', T('সব', 'All')], ['paid', T('সফল', 'Paid')], ['pending', T('অপেক্ষমাণ', 'Pending')], ['failed', T('ব্যর্থ / বাতিল', 'Failed / cancelled')]].map(x => `<button type="button" role="tab" aria-selected="${s.status === x[0]}" data-ad="filter" data-k="payments" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
+    const tabs = `<div class="ptabs" role="tablist">${[['all', T('সব', 'All')], ['paid', T('সফল', 'Paid')], ['pending', T('অপেক্ষমাণ', 'Pending')], ['failed', T('ব্যর্থ / বাতিল', 'Failed / cancelled')], ['refunded', T('রিফান্ড', 'Refunded')]].map(x => `<button type="button" role="tab" aria-selected="${s.status === x[0]}" data-ad="filter" data-k="payments" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
     const r = need('payments'); if (r.html) return tabs + r.html; const d = r.d;
     /* a payment the student made but never came back from stays "Pending": this asks the gateway again and
        settles the ones that really went through, so they get the course they paid for */
@@ -304,7 +304,21 @@
   }, true));
 
   /* ---------- events ---------- */
-  document.addEventListener('submit', e => {
+  document.addEventListener('submit', async e => {
+    const rf = e.target.closest('form[data-ad-form=refund]');
+    if (rf) {
+      e.preventDefault(); e.stopPropagation();
+      const el = rf.elements, er = rf.querySelector('[data-rf-err]'), btn = rf.querySelector('button[type=submit]');
+      const reason = String(el.reason.value || '').trim();
+      if (reason.length < 3) { if (er) er.textContent = T('রিফান্ডের কারণ লিখুন।', 'Please write the reason for the refund.'); return; }
+      btn.disabled = true;
+      const part = rf.querySelector('input[name=mode]:checked').value === 'part';
+      const r = await api('/api/admin/orders', { op: 'refund', txn: rf.dataset.txn, percent: part ? Number(el.pct.value) : 100, reason, ref: el.ref.value, note: el.note.value });
+      btn.disabled = false;
+      if (r.status === 200 && r.j && r.j.ok) { PX.closeModal(); A.notify(T('রিফান্ড সম্পন্ন। আয় থেকে বাদ গেছে।', 'Refund recorded. The amount is off the revenue.'), false); S.payments.data = null; S.summary.data = null; PX.refresh(); }
+      else if (er) er.textContent = r.j && r.j.code === 'NEEDS_SQL' ? T('ডাটাবেসে রিফান্ডের SQL এখনও চালানো হয়নি (supabase/refunds.sql)।', 'The refund SQL has not been run on the database yet (supabase/refunds.sql).') : r.j && r.j.code === 'NOTHING_LEFT' ? T('এই পেমেন্টের সব টাকা আগেই ফেরত দেওয়া হয়েছে।', 'This payment has already been refunded in full.') : r.j && r.j.code === 'NOT_PAID' ? T('এই পেমেন্ট এখন আর সফল অবস্থায় নেই।', 'This payment is no longer in the paid state.') : r.status === 403 ? T('এই কাজের অনুমতি নেই।', 'You are not allowed to do this.') : T('রিফান্ড করা যায়নি। আবার চেষ্টা করুন।', 'Could not refund. Please try again.');
+      return;
+    }
     const f = e.target.closest('form[data-ad=search],form[data-ad=find]'); if (!f) return; e.preventDefault(); e.stopPropagation();
     const s = S[f.dataset.k] || S.students, el = f.elements;
     const day = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '');
@@ -314,6 +328,13 @@
     const sz = parseInt((el.size && el.size.value) || '', 10); if (PX.ui.SIZES.includes(sz)) s.size = sz;
     s.page = 1; s.data = null; s.err = ''; s.open = {}; PX.refresh();
   }, true);
+  /* the refund form: switch full / partial, and show the money that will go back */
+  const rfCalc = f => { const paid = +f.dataset.paid || 0, done = +f.dataset.done || 0, part = f.querySelector('input[name=mode]:checked').value === 'part', pct = +f.elements.pct.value;
+    f.querySelector('.rf-pct').hidden = !part; f.querySelector('[data-rf-p]').textContent = pct;
+    const give = part ? Math.min(Math.max(0, paid - done), Math.round(paid * pct) / 100) : Math.max(0, paid - done);
+    f.querySelector('[data-rf-amt]').textContent = T('ফেরত যাবে: ', 'Amount to refund: ') + money(give) + (done ? ' (' + T('আগে ফেরত: ', 'already refunded: ') + money(done) + ')' : ''); };
+  document.addEventListener('input', e => { const f = e.target.closest('form[data-ad-form=refund]'); if (f) rfCalc(f); });
+  document.addEventListener('change', e => { const f = e.target.closest('form[data-ad-form=refund]'); if (f) rfCalc(f); });
   document.addEventListener('click', async e => {
     if (e.target.closest('.pt-a .pt-side nav a')) PX.S.side = false;   /* phones: close the menu after choosing a page */
     const b = e.target.closest('[data-ad]'); if (!b || b.tagName === 'FORM') return;
@@ -334,6 +355,23 @@
           + (j.mismatched ? ' ' + T(num(j.mismatched) + 'টির টাকার অঙ্ক মেলেনি — দেখে নিন।', j.mismatched + ' had a mismatched amount — please check.') : ''), !!j.mismatched);
         S.payments.data = null; S.summary.data = null; PX.refresh();
       } else A.notify(r.status === 403 ? T('এই কাজের অনুমতি নেই।', 'You are not allowed to do this.') : T('যাচাই করা যায়নি। আবার চেষ্টা করুন।', 'Could not check. Please try again.'), true);
+    }
+    else if (a === 'refundask') {
+      const txn = b.dataset.txn, o = ((S.payments.data && S.payments.data.orders) || []).concat((S.summary.data && S.summary.data.money && S.summary.data.money.recent) || []).find(x => x.txn === txn); if (!o) return;
+      PX.modal(T('রিফান্ড করবেন?', 'Refund this payment?'),
+        `<p><b>${esc(o.name || '—')}</b> · ${esc(o.product || '')} · <b>${money(o.amount)}</b></p>
+        <p class="soft">${T('রিফান্ডের টাকা মোট আয়, কোর্সের আয় ও টিচারের আয় থেকে বাদ যাবে। ফুল রিফান্ডে স্টুডেন্টের কোর্স অ্যাক্সেসও বন্ধ হবে; পার্শিয়ালে কোর্স চালু থাকবে। এটা ফেরানো যাবে না।', 'The refunded amount is taken off total revenue, the course revenue and the teacher earnings. A full refund also ends the student’s access to the course; a partial refund keeps it. This cannot be undone.')}</p>
+        <form data-ad-form="refund" data-txn="${esc(txn)}" data-paid="${Number(o.amount) || 0}" data-done="${Number(o.refund && o.refund.amount) || 0}" class="fgrid">
+          <div class="fld rf-mode"><label><input type="radio" name="mode" value="full" checked> ${T('ফুল রিফান্ড (পুরো টাকা)', 'Full refund (the whole amount)')}</label><label><input type="radio" name="mode" value="part"> ${T('পার্শিয়াল রিফান্ড (শতাংশ)', 'Partial refund (percentage)')}</label></div>
+          <div class="fld rf-pct" hidden><label>${T('কত শতাংশ ফেরত?', 'What percentage to refund?')} <b data-rf-p>50</b>%</label><input type="range" name="pct" min="1" max="100" value="50"></div>
+          <p class="rf-amt"><b data-rf-amt></b></p>
+          <div class="fld"><label>${T('রিফান্ডের কারণ', 'Reason for the refund')} <b class="rq">*</b></label><input name="reason" maxlength="300" required></div>
+          <div class="fld"><label>${T('রেফারেন্স আইডি (গেটওয়ে / ব্যাংক রিফান্ড আইডি)', 'Reference ID (gateway / bank refund ID)')}</label><input name="ref" maxlength="120"></div>
+          <div class="fld"><label>${T('নোট', 'Note')}</label><textarea name="note" rows="3" maxlength="1000"></textarea></div>
+          <small class="err" data-rf-err role="alert"></small>
+          <div class="btns adm-confirm"><button class="btn btn-o" type="button" data-pa="close">${T('ফিরে যান', 'Go back')}</button><button class="btn btn-p" type="submit">${T('রিফান্ড নিশ্চিত করুন', 'Confirm refund')}</button></div>
+        </form>`);
+      const rf0 = document.querySelector('form[data-ad-form=refund]'); if (rf0) rfCalc(rf0);
     }
     else if (a === 'crevtab') { S.crev.status = b.dataset.v; S.crev.data = null; S.crev.err = ''; PX.refresh(); }
     else if (a === 'crevretry') { S.crev.data = null; S.crev.err = ''; PX.refresh(); }

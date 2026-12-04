@@ -69,7 +69,7 @@ module.exports = async (req, res) => {
   }
 
   const size = FIND.size(qy.size), page = FIND.page(qy.page), from = (page - 1) * size;
-  const aFind = FIND.idEq('user_id', term) || (term ? FIND.ilike(['full_name', 'email', 'phone', 'ref'], term) : '');
+  const aFind = FIND.idEq('user_id', term) || (term ? FIND.ilike(['full_name', 'email', 'phone', 'ref', 'institution'], term) : '');
   /* filter tabs: new = still pending and sent in the last 3 days; pending / approved / rejected = that review status */
   const st = String(qy.status || ''), aStat = st === 'new' ? '&review_status=eq.pending&created_at=gte.' + encodeURIComponent(new Date(Date.now() - 3 * 86400000).toISOString())
     : ['pending', 'approved', 'rejected'].includes(st) ? '&review_status=eq.' + st : '';

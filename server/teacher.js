@@ -8,6 +8,7 @@
    'live' or 'rejected', or write liveId. Editing a live course is allowed and re-enters review (its liveId is
    preserved from the database so the admin's approval republishes onto the same live course). */
 const SB = require('../api/_sb');
+const NET = require('./_net');
 const K = require('./catalog');
 const { check, ID } = require('../api/admin/_collections');
 const SUBS = require('./subs');
@@ -339,7 +340,7 @@ const myStats = async (tid, courses) => {
   if (own != null && isFinite(+own) && +own >= 0 && +own <= 100) { out.sharePct = +own; out.shareFrom = 'teacher'; }
   if (out.sharePct == null) out.sharePct = DEFAULT_SHARE;
   if (ids.length) {
-    const rows = await SB.rest('orders?status=eq.SUCCESS' + (live ? '&sandbox=eq.false' : '') + '&cid=in.(' + ids.map(encodeURIComponent).join(',') + ')&select=cid,amount,user_id,created_at,kind,plan,fmt,order_id&limit=5000');
+    const rows = await NET.rest('orders?status=eq.SUCCESS' + (live ? '&sandbox=eq.false' : '') + '&cid=in.(' + ids.map(encodeURIComponent).join(',') + ')&select=cid,amount,user_id,created_at,kind,plan,fmt,order_id&limit=5000');
     if (rows === null) throw fail(503, 'DB_ERROR');
     const month = K.todayDhaka().slice(0, 7), stu = new Set(), per = {};
     rows.forEach(o => {

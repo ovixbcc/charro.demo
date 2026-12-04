@@ -6,11 +6,12 @@
 const SB = require('../../api/_sb');
 const { requireRole } = require('../../api/_auth');
 const ORD = require('../_orders');
+const NET = require('../_net');
 const FIND = require('./_find');
 const num = (v, d, lo, hi) => { const n = parseInt(v, 10); return isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const MONEY = ['super', 'accounts'], PEOPLE = ['super', 'accounts', 'academic'], APPS = ['super', 'academic'];
-const FILTER = { all: '', paid: '&status=eq.SUCCESS', pending: '&status=eq.PENDING', failed: '&status=in.(FAILED,CANCEL,UNKNOWN)' };
-const row = o => ({ orderId: o.order_id, txn: o.txn, uid: o.user_id || '', name: o.customer_name || '', phone: o.customer_phone || '', email: o.customer_email || '', product: o.product || '', kind: o.kind || '', cid: o.cid || '', fmt: o.fmt || '', plan: o.plan || '', amount: Number(o.amount), status: o.status, sandbox: o.sandbox !== false, at: o.created_at });
+const FILTER = { all: '', paid: '&status=eq.SUCCESS', refunded: '&status=eq.REFUNDED', pending: '&status=eq.PENDING', failed: '&status=in.(FAILED,CANCEL,UNKNOWN)' };
+const row = o => ({ refund: (o.status === 'REFUNDED' || Number(o.refunded_amount) > 0) ? { amount: Number(o.refunded_amount) || Number(o.amount) || 0, full: o.status === 'REFUNDED', at: o.refunded_at || null, reason: o.refund_reason || '', ref: o.refund_ref || '', note: o.refund_note || '' } : null, orderId: o.order_id, txn: o.txn, uid: o.user_id || '', name: o.customer_name || '', phone: o.customer_phone || '', email: o.customer_email || '', product: o.product || '', kind: o.kind || '', cid: o.cid || '', fmt: o.fmt || '', plan: o.plan || '', amount: Number(o.amount), status: o.status, sandbox: o.sandbox !== false, at: o.created_at });
 
 const summary = async (level, res) => {
   const out = { ok: true, money: null, students: null, teachers: null, applications: null, courses: null };
@@ -18,7 +19,7 @@ const summary = async (level, res) => {
   try {
     const jobs = [];   /* run side by side so the dashboard opens quickly */
     if (MONEY.includes(level)) jobs.push(Promise.all([
-      SB.restPage('orders?status=eq.SUCCESS&sandbox=eq.false&select=amount', 0, 999),
+      NET.restPage('orders?status=eq.SUCCESS&sandbox=eq.false&select=amount', 0, 999),
       SB.restPage('orders?select=*&order=created_at.desc', 0, 4),
       count('orders?status=eq.PENDING&sandbox=eq.false&select=order_id'),
     ]).then(([paid, recent, pending]) => {
@@ -42,6 +43,28 @@ module.exports = async (req, res) => {
   /* "Re-check pending payments": ask the gateway about every payment still waiting, and settle the ones that went
      through. This is how a student who paid but never returned to the site gets their enrollment. */
   if (req.method === 'POST') {
+    let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = {}; } } b = b || {};
+    /* Refund: only a paid order can be refunded. It is marked REFUNDED with who/when/why, and from then on it no longer counts
+       as revenue, as a seat, as an enrollment or in the teacher's earnings (all of those read only SUCCESS orders). */
+    if (b.op === 'refund') {
+      const txn = String(b.txn || '').trim().slice(0, 80), reason = String(b.reason || '').trim().slice(0, 300), ref = String(b.ref || '').trim().slice(0, 120), note = String(b.note || '').trim().slice(0, 1000);
+      const pct = Math.round(Number(b.percent));
+      if (!txn) return res.status(400).json({ ok: false, code: 'BAD_TXN' });
+      if (reason.length < 3) return res.status(400).json({ ok: false, code: 'REASON_REQUIRED' });
+      if (!(pct >= 1 && pct <= 100)) return res.status(400).json({ ok: false, code: 'BAD_PERCENT' });
+      const o = await SB.rest('orders?txn=eq.' + encodeURIComponent(txn) + '&select=txn,status,amount,refunded_amount&limit=1');
+      if (!Array.isArray(o)) return res.status(503).json({ ok: false, code: 'NEEDS_SQL' });   /* the refund columns are not there yet: supabase/refunds.sql */
+      if (!o.length) return res.status(404).json({ ok: false, code: 'NOT_FOUND' });
+      if (o[0].status !== 'SUCCESS') return res.status(409).json({ ok: false, code: 'NOT_PAID' });
+      /* the percentage is of what the student paid; money already refunded before counts against it */
+      const paid = Number(o[0].amount) || 0, already = Number(o[0].refunded_amount) || 0, left = Math.max(0, paid - already);
+      const give = pct >= 100 ? left : Math.min(left, Math.round(paid * pct) / 100);
+      if (give <= 0) return res.status(409).json({ ok: false, code: 'NOTHING_LEFT' });
+      const total = Math.round((already + give) * 100) / 100, full = total >= paid - 0.005;
+      const done = await SB.patchRows('orders?txn=eq.' + encodeURIComponent(txn) + '&status=eq.SUCCESS', Object.assign({ refunded_amount: total, refunded_at: new Date().toISOString(), refund_reason: reason, refund_ref: ref || null, refund_note: note || null, refunded_by: who.user && who.user.id ? who.user.id : null }, full ? { status: 'REFUNDED' } : {}));
+      if (done !== true) return res.status(503).json({ ok: false, code: 'NEEDS_SQL' });
+      return res.status(200).json({ ok: true, txn, refunded: give, total, full });
+    }
     const r = await ORD.reconcilePending(null, 50);
     return res.status(200).json({ ok: true, checked: r.checked, paid: r.paid, failed: r.failed, mismatched: r.mismatched });
   }
