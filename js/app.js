@@ -93,6 +93,8 @@
   const gIcon = `<span class="g-ic" aria-hidden="true"><svg viewBox="0 0 18 18" width="16" height="16"><path fill="#EA4335" d="M9 3.48c1.69 0 2.83.73 3.48 1.34l2.54-2.48C13.46.89 11.43 0 9 0 5.48 0 2.44 2.02.96 4.96l2.91 2.26C4.6 5.05 6.62 3.48 9 3.48z"/><path fill="#4285F4" d="M17.64 9.2c0-.74-.06-1.28-.19-1.84H9v3.34h4.96c-.1.83-.64 2.08-1.84 2.92l2.84 2.2c1.7-1.57 2.68-3.88 2.68-6.62z"/><path fill="#FBBC05" d="M3.87 10.78A5.4 5.4 0 0 1 3.58 9c0-.62.11-1.22.29-1.78L.96 4.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.04l2.91-2.26z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.84-2.2c-.76.53-1.78.9-3.12.9-2.38 0-4.4-1.57-5.13-3.74L.96 13.04C2.44 15.98 5.48 18 9 18z"/></svg></span>`;
   const star = '<svg class="ic star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.7 6.1 20.8l1.2-6.5L2.5 9.7l6.6-.9z"/></svg>';
   const rate = r => !(+r > 0) ? '<span class="rate mute">—</span>' : `<span class="rate" aria-label="${num(r)} / ${num(5)}">${star}<b>${num(r.toFixed ? r.toFixed(1) : r)}</b></span>`;
+  /* the average of the approved student ratings AND how many ratings it is made of; with none yet it says so */
+  const rateN = (r, n) => !(+r > 0) ? `<span class="rate mute">${lang === 'bn' ? 'এখনো কোনো রেটিং নেই' : 'No ratings yet'}</span>` : `${rate(r)}<span class="mute rate-n">(${num(n || 0)} ${lang === 'bn' ? 'টি রেটিং' : (+n === 1 ? 'rating' : 'ratings')})</span>`;
 
   const initials = n => {
     const s = L(n).trim().split(/\s+/); return lang === 'bn' ? (s[0] || '').slice(0, 1) + (s[1] ? s[1].slice(0, 1) : '') : (s[0] || '').slice(0, 1) + (s[1] ? s[1].slice(0, 1) : '');
@@ -215,7 +217,7 @@
         <ul class="meta">
           <li>${ic('calendar')}${num(c.cpw)} ${t('cls_week')}</li>
           <li>${ic('clock')}${num(c.weeks)} ${t('weeks')}</li>
-          <li>${rate(c.rating)}<span class="mute">(${num(c.reviews)})</span></li>
+          <li>${rateN(c.rating, c.reviews)}</li>
         </ul>
         <p class="cc-start">${ic('play')}${t(g ? 'starts' : 'starts_one')} <b>${fdate(c.start)}</b>${seats != null ? ` · <span class="${seats <= 3 ? 'warn' : ''}">${t('seats_left')} ${num(seats)}/${num(ctSeats(gf))}</span>` : ''}</p>
         <div class="cc-price">
@@ -235,7 +237,7 @@
       <p class="tc-dept">${esc(L(tc.dept))} · ${esc(L(tc.yr))}</p>
       <div class="tags">${tc.subs.map(s => `<span class="tag">${esc(L(byId(SUBJECTS, s)))}</span>`).join('')}</div>
       <ul class="meta">
-        <li>${rate(tc.rating)}</li>
+        <li>${rateN(tc.rating, tc.reviews)}</li>
         <li>${ic('users')}${num(tc.stu)} ${t('students')}</li>
         <li>${ic('book')}${num(cs.length)} ${t('courses_n')}</li>
       </ul>
@@ -829,10 +831,10 @@
       <nav class="crumbs"><a href="#home">${t('nav_home')}</a><span>/</span><a href="#courses">${t('nav_courses')}</a><span>/</span><span>${esc(L(prog.s))}</span></nav>
       <div class="tags tags-w">${fmtTag(c)}${kindTag(c)}${mediumTag(c)}<span class="tag">${esc(progName(c))}</span><span class="tag">${esc(subName(c))}</span><span class="tag">ID ${c.pid}</span></div>
       <h1>${esc(L(c.title))}</h1><p class="phead-sub">${esc(plain(L(c.short)).slice(0, 150))}${plain(L(c.short)).length > 150 ? '…' : ''}</p>
-      <ul class="meta meta-w"><li>${ic('calendar')}${t('starts')}: ${fdate(c.start)}</li><li>${ic('clock')}${num(c.weeks)} ${t('weeks')} · ${num(c.cpw)} ${t('cls_week')}</li><li>${ic('users')}${num(c.enrolled)} ${t('enrolled')}</li><li>${rate(c.rating)}<span>(${num(c.reviews)})</span></li></ul>
+      <ul class="meta meta-w"><li>${ic('calendar')}${t('starts')}: ${fdate(c.start)}</li><li>${ic('clock')}${num(c.weeks)} ${t('weeks')} · ${num(c.cpw)} ${t('cls_week')}</li><li>${ic('users')}${num(c.enrolled)} ${t('enrolled')}</li><li>${rateN(c.rating, c.reviews)}</li></ul>
       <div class="cd-hero">
         <div class="cd-hero-v">${(c.video && ytId(c.video)) || c.thumb ? player(c.video, c.thumb, L(c.title)) : `<div class="video"><span class="vplay">${ic('play')}</span><div><b>${t('intro_video')}</b><small>${t('video_note')}</small></div></div>`}</div>
-        <div class="cd-hero-t"><a class="thl" href="#teacher-${tc.id}">${avatar(tc, 64)}<span><b>${esc(L(tc.n))}</b><small>${esc(instOf(tc))}${L(tc.dept) ? ' · ' + esc(L(tc.dept)) : ''}</small><span class="meta"><span>${rate(tc.rating)}</span><span>${ic('users')}${num(tc.stu)} ${t('students')}</span><span>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</span></span></span></a>
+        <div class="cd-hero-t"><a class="thl" href="#teacher-${tc.id}">${avatar(tc, 64)}<span><b>${esc(L(tc.n))}</b><small>${esc(instOf(tc))}${L(tc.dept) ? ' · ' + esc(L(tc.dept)) : ''}</small><span class="meta"><span>${rateN(tc.rating, tc.reviews)}</span><span>${ic('users')}${num(tc.stu)} ${t('students')}</span><span>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</span></span></span></a>
           <p>${esc(L(tc.bio))}</p><div class="vbadges">${verBadges(tc)}</div>${window.PXB ? PXB.strip(tc) : ''}
           <a class="btn btn-o btn-sm" href="#teacher-${tc.id}">${t('view_profile')}${ic('arrow')}</a></div>
       </div>
@@ -1018,7 +1020,7 @@
         <p class="tp-inst">${esc([instOf(tc), L(tc.dept), L(tc.yr)].filter(Boolean).join(' · '))}</p>
         ${tc.web && tc.web.tagline ? `<p class="tp-tag">${esc(tc.web.tagline)}</p>` : ''}
         ${tc.feat ? `<span class="featinst">${ic('check')}${t('featured_inst')}: <b>${esc(L(tc.feat))}</b></span>` : ''}
-        <ul class="meta meta-w"><li>${rate(tc.rating)}</li><li>${ic('users')}${num(tc.stu)} ${t('students')}</li><li>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</li><li>${ic('book')}${num(cs.length)} ${t('courses_n')}</li></ul>
+        <ul class="meta meta-w"><li>${rateN(tc.rating, tc.reviews)}</li><li>${ic('users')}${num(tc.stu)} ${t('students')}</li><li>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</li><li>${ic('book')}${num(cs.length)} ${t('courses_n')}</li></ul>
         <div class="vbadges vb-w">${verBadges(tc)}</div>${window.PXB ? PXB.strip(tc) : ''}</div>
     </div></div>
     <div class="wrap tp">
@@ -1043,8 +1045,8 @@
      activities, interests, hobbies, and last the rating with the reviews students gave */
   function tpCarousel(tc, revs) {
     const cards = tpBlocks(tc);
-    const rv = (tc.rating > 0 || revs.length) ? `<div class="scr-i tp-card tp-rate" id="tp-rate-${tc.id}"><h3>${t('reviews')}</h3><div class="tp-big">${star}<b>${num((+tc.rating || 0).toFixed(1))}</b></div><small>${revs.length ? num(revs.length) + ' ' + t('reviews') : ''}</small></div>`
-      + revs.map(r => `<div class="scr-i scr-r">${reviewCard(r)}</div>`).join('') : '';
+    const rv = `<div class="scr-i tp-card tp-rate" id="tp-rate-${tc.id}"><h3>${lang === 'bn' ? 'রেটিং' : 'Rating'}</h3>${+tc.rating > 0 ? `<div class="tp-big">${star}<b>${num((+tc.rating || 0).toFixed(1))}</b></div><small>${num(tc.reviews || revs.length)} ${lang === 'bn' ? 'টি রেটিংয়ের গড়' : ((tc.reviews || revs.length) === 1 ? 'rating' : 'ratings') + ' on average'}</small>` : `<p class="mute">${lang === 'bn' ? 'এখনো কোনো রেটিং নেই' : 'No ratings yet'}</p>`}</div>`
+      + revs.map(r => `<div class="scr-i scr-r">${reviewCard(r)}</div>`).join('');
     return (cards + rv) ? `<section class="blk tp-car">${scroller(cards + rv, 'tp-' + tc.id)}</section>` : '';
   }
 

@@ -82,7 +82,7 @@ const publicTeachers = async (ids, courses) => {
     out[p.id] = {
       id: p.id, n: two(p.full_name || 'Teacher'), inst: two(a.institution), inst2: two(a.institution2), dept: two(a.dept), yr: two(a.year),
       subs: Array.isArray(a.subjects) ? a.subjects.slice(0, 10) : [], exp: +a.experience_years || 0, bio: two(a.bio),
-      rating: rev ? Math.round(mine.reduce((s, c) => s + (+c.rating || 0) * (+c.reviews || 0), 0) / rev * 10) / 10 : 0, stu,
+      rating: rev ? Math.round(mine.reduce((s, c) => s + (+c.rating || 0) * (+c.reviews || 0), 0) / rev * 10) / 10 : 0, reviews: rev, stu,
       badges: { id: true, pay: true, doc: true }, color: '#8C52FF', video: ytOk(a.video_url),
       web: webRow(webOf[p.id]),
       /* the verified KYC photo from the approved application. Failing that, a picture stored ON THIS SITE
