@@ -567,3 +567,12 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .pt-main .pc > header { border-bottom-color: rgba(120, 100, 170, .15); }
 .pt-main .pc input, .pt-main .pc select, .pt-main .pc textarea { background-color: #fff; }
 .rf-pct[hidden], .rf-mode + .rf-pct[hidden] { display: none !important; } .rf-mode { display: grid; gap: .4rem; } .rf-amt { margin: 0; padding: .5rem .8rem; background: #FFF5EA; border-radius: 10px; }
+
+/* refund pop-up: radio buttons and the percentage bar must not be drawn like text boxes, and a tall pop-up scrolls */
+#pmodal .m-box { max-height: 92vh; overflow-y: auto; }
+.rf-mode { display: grid; gap: .5rem; margin-bottom: .6rem; }
+.rf-mode label { display: flex; align-items: center; gap: .6rem; margin: 0; padding: .6rem .8rem; border: 1.5px solid var(--line); border-radius: 12px; cursor: pointer; font-weight: 600; }
+.rf-mode input[type=radio], .rf-pct input[type=range] { width: auto; min-height: 0; height: auto; padding: 0; margin: 0; border: 0; background: none; box-shadow: none; flex: none; accent-color: #6C3FD9; }
+.rf-mode input[type=radio] { width: 20px; height: 20px; }
+.rf-pct input[type=range] { width: 100%; }
+.rf-mode label:has(input:checked) { border-color: #6C3FD9; background: #F6F2FF; }
