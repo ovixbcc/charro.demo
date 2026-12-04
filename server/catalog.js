@@ -205,4 +205,4 @@ const ownView = async (userId, sandboxOk, liveCourses) => {
   return { courses: mine, teachers: Object.values(t), notices };
 };
 
-module.exports = { load, seatsTaken, couponCheck, publicView, ownView, todayDhaka, fail };
+module.exports = { courseStats, withStats, load, seatsTaken, couponCheck, publicView, ownView, todayDhaka, fail };

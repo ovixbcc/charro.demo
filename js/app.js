@@ -92,7 +92,7 @@
   /* multi-colour Google "G" on a white tile, for every "Log in with Google" button */
   const gIcon = `<span class="g-ic" aria-hidden="true"><svg viewBox="0 0 18 18" width="16" height="16"><path fill="#EA4335" d="M9 3.48c1.69 0 2.83.73 3.48 1.34l2.54-2.48C13.46.89 11.43 0 9 0 5.48 0 2.44 2.02.96 4.96l2.91 2.26C4.6 5.05 6.62 3.48 9 3.48z"/><path fill="#4285F4" d="M17.64 9.2c0-.74-.06-1.28-.19-1.84H9v3.34h4.96c-.1.83-.64 2.08-1.84 2.92l2.84 2.2c1.7-1.57 2.68-3.88 2.68-6.62z"/><path fill="#FBBC05" d="M3.87 10.78A5.4 5.4 0 0 1 3.58 9c0-.62.11-1.22.29-1.78L.96 4.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.04l2.91-2.26z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.84-2.2c-.76.53-1.78.9-3.12.9-2.38 0-4.4-1.57-5.13-3.74L.96 13.04C2.44 15.98 5.48 18 9 18z"/></svg></span>`;
   const star = '<svg class="ic star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.7 6.1 20.8l1.2-6.5L2.5 9.7l6.6-.9z"/></svg>';
-  const rate = r => `<span class="rate" aria-label="${num(r)} / ${num(5)}">${star}<b>${num(r.toFixed ? r.toFixed(1) : r)}</b></span>`;
+  const rate = r => !(+r > 0) ? '<span class="rate mute">—</span>' : `<span class="rate" aria-label="${num(r)} / ${num(5)}">${star}<b>${num(r.toFixed ? r.toFixed(1) : r)}</b></span>`;
 
   const initials = n => {
     const s = L(n).trim().split(/\s+/); return lang === 'bn' ? (s[0] || '').slice(0, 1) + (s[1] ? s[1].slice(0, 1) : '') : (s[0] || '').slice(0, 1) + (s[1] ? s[1].slice(0, 1) : '');
@@ -1001,16 +1001,24 @@
         ${tc.video && ytId(tc.video) ? `<section class="blk"><h2>${t('intro2')}</h2>${player(tc.video, '', L(tc.n))}</section>` : `<section class="blk"><div class="video"><span class="vplay">${ic('play')}</span><div><b>${t('intro2')}</b><small>${t('video_note_t')}</small></div></div></section>`}
         <section class="blk"><h2>${t('about_teacher')}</h2><p>${esc(L(tc.bio))}</p>
           <div class="tags">${tc.subs.map(s => `<span class="tag">${esc(L(byId(SUBJECTS, s)))}</span>`).join('')}</div></section>
-        ${tpBlocks(tc)}
+        ${tpCarousel(tc, revs)}
         <section class="blk"><h2>${t('batches')}</h2><div class="bt">${cs.map(c => `<a href="#course-${c.id}"><span><b>${esc(L(c.title))}</b><small>${esc(schedule(c))}</small></span><span class="bt-r"><small>${t('upcoming')}</small><b>${fdate(c.start)}</b></span></a>`).join('')}</div></section>
         <section class="blk"><h2>${t('t_courses')}</h2><div class="grid grid-c2">${cs.map(courseCard).join('')}</div></section>
-        ${revs.length ? `<section class="blk"><h2>${t('reviews')}</h2><div class="grid grid-r2">${revs.map(reviewCard).join('')}</div></section>` : ''}
         ${posts.length ? `<section class="blk tp-blog"><h2>${t('tp_blog')}</h2><div class="grid grid-c2">${posts.map(blogCard).join('')}</div></section>` : ''}
       </div>
       <aside class="tp-side"><div class="checkout"><h3>${t('start_learning')}</h3><p class="mute sm">${t('start_learning_d')}</p>
         <a class="btn btn-p btn-block" href="#course-${cs[0].id}">${t('see_course')}${ic('arrow')}</a>
         <ul class="facts"><li><small>${t('feat_pending')}</small></li></ul></div></aside>
     </div>`;
+  }
+
+  /* the teacher's profile blocks as one left-to-right carousel: specialty, education, teaching, work, certificates,
+     activities, interests, hobbies, and last the rating with the reviews students gave */
+  function tpCarousel(tc, revs) {
+    const cards = tpBlocks(tc);
+    const rv = (tc.rating > 0 || revs.length) ? `<div class="scr-i tp-card tp-rate"><h3>${t('reviews')}</h3><div class="tp-big">${star}<b>${num((+tc.rating || 0).toFixed(1))}</b></div><small>${revs.length ? num(revs.length) + ' ' + t('reviews') : ''}</small></div>`
+      + revs.map(r => `<div class="scr-i scr-r">${reviewCard(r)}</div>`).join('') : '';
+    return (cards + rv) ? `<section class="blk tp-car">${scroller(cards + rv, 'tp-' + tc.id)}</section>` : '';
   }
 
   /* where a teacher studies or works: both organisations on one line */
@@ -1024,19 +1032,20 @@
     const rows = v => (Array.isArray(v) ? v : []).filter(x => x && x.t);
     const words = v => (Array.isArray(v) ? v : []).filter(Boolean);
     const line = x => `<li><b>${esc(x.t)}</b>${x.o ? `<span>${esc(x.o)}</span>` : ''}${x.y ? `<em>${esc(x.y)}</em>` : ''}${x.d ? `<p>${esc(x.d)}</p>` : ''}</li>`;
-    const timeline = (key, list) => !list.length ? '' : `<section class="blk"><h2>${t(key)}</h2><ol class="tl tl-w">${list.map(line).join('')}</ol></section>`;
-    const chips = (key, list, icn) => !list.length ? '' : `<section class="blk"><h2>${t(key)}</h2><div class="tags tags-lg">${list.map(x => `<span class="tag">${icn ? ic(icn) : ''}${esc(x)}</span>`).join('')}</div></section>`;
+    const card = (key, inner) => `<div class="scr-i tp-card"><h3>${t(key)}</h3>${inner}</div>`;
+    const timeline = (key, list) => !list.length ? '' : card(key, `<ol class="tl tl-w">${list.map(line).join('')}</ol>`);
+    const chips = (key, list, icn) => !list.length ? '' : card(key, `<div class="tags tags-lg">${list.map(x => `<span class="tag">${icn ? ic(icn) : ''}${esc(x)}</span>`).join('')}</div>`);
     const edu = rows(w.edu), work = rows(w.work), teach = rows(w.teach), certs = rows(w.certs);
     const co = words(w.co), interests = words(w.interests), hobbies = words(w.hobbies), special = words(w.special);
     /* no entries of their own: fall back to the institution on the approved application, so the page is never bare */
     const eduBlock = edu.length ? timeline('education', edu)
-      : (L(tc.inst) ? `<section class="blk"><h2>${t('education')}</h2><ol class="tl tl-w"><li><b>${esc(L(tc.inst))}</b>${L(tc.dept) ? `<span>${esc(L(tc.dept))}</span>` : ''}${L(tc.yr) ? `<em>${esc(L(tc.yr))}</em>` : ''}</li></ol></section>` : '');
+      : (L(tc.inst) ? card('education', `<ol class="tl tl-w"><li><b>${esc(L(tc.inst))}</b>${L(tc.dept) ? `<span>${esc(L(tc.dept))}</span>` : ''}${L(tc.yr) ? `<em>${esc(L(tc.yr))}</em>` : ''}</li></ol>`) : '');
     return chips('tp_special', special, 'award')
       + eduBlock
       + timeline('tp_teach', teach)
       + timeline('tp_work', work)
-      + (certs.length ? `<section class="blk"><h2>${t('certs')}</h2><div class="cgrid">${certs.map(x => `<div class="ccert">${ic('award')}<div><b>${esc(x.t)}</b>${x.o ? `<small>${esc(x.o)}</small>` : ''}${x.y ? `<em>${esc(x.y)}</em>` : ''}</div></div>`).join('')}</div></section>` : '')
-      + (co.length ? `<section class="blk"><h2>${t('cocur')}</h2><ul class="outs">${co.map(x => `<li>${ic('check')}${esc(x)}</li>`).join('')}</ul></section>` : '')
+      + (certs.length ? card('certs', `<div class="cgrid">${certs.map(x => `<div class="ccert">${ic('award')}<div><b>${esc(x.t)}</b>${x.o ? `<small>${esc(x.o)}</small>` : ''}${x.y ? `<em>${esc(x.y)}</em>` : ''}</div></div>`).join('')}</div>`) : '')
+      + (co.length ? card('cocur', `<ul class="outs">${co.map(x => `<li>${ic('check')}${esc(x)}</li>`).join('')}</ul>`) : '')
       + chips('tp_interest', interests)
       + chips('tp_hobby', hobbies);
   }
