@@ -596,3 +596,37 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .tprof .card .fld.full { grid-column: 1 / -1; }
 .tprof .card .wb-row { background: #fff; }
 .tprof .card .fld .fld { padding: 0; border: 0; background: none; }
+
+/* teacher onboarding guide */
+.onb-corner { display: flex; justify-content: flex-end; margin: 0 0 .8rem; }
+.onb { min-width: 0; }
+.onb-hero h1 { margin: 0 0 .4rem; font-size: clamp(1.5rem, 3vw, 2.1rem); line-height: 1.25; }
+.onb-hero p { margin: 0 0 1.2rem; color: var(--mute); font-size: 1.05rem; line-height: 1.6; max-width: 46rem; }
+.onb-grid { display: flex; flex-wrap: wrap; gap: 1.3rem; align-items: flex-start; }
+.onb-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 1.2rem; }
+.onb-side { flex: 1 1 260px; min-width: 0; background: #fff; border: 1.5px solid var(--line); border-radius: 18px; padding: 1.1rem 1.3rem; position: sticky; top: 1rem; }
+.onb-side ol { margin: .7rem 0 0; padding-left: 1.2rem; line-height: 1.9; }
+.onb-sec { background: #fff; border: 1.5px solid var(--line); border-radius: 20px; overflow: hidden; min-width: 0; }
+.onb-head { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; padding: 1rem 1.5rem; }
+.onb-t { display: flex; gap: 1rem; align-items: center; min-width: 0; flex: 1 1 260px; }
+.onb-n { flex: none; width: 46px; height: 46px; border-radius: 50%; background: #6C3FD9; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.3rem; }
+.onb-t h2 { margin: 0; font-size: 1.4rem; line-height: 1.3; }
+.onb-t p { margin: .15rem 0 0; color: var(--mute); font-size: .95rem; }
+.onb-head > svg { flex: none; max-width: 100%; height: auto; }
+.onb-body { padding: 1.3rem 1.5rem 1.5rem; display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.onb-p { margin: 0; color: var(--mute); line-height: 1.65; }
+.onb-row { display: flex; flex-wrap: wrap; gap: .9rem; }
+.onb-tint, .onb-vid { flex: 1 1 260px; min-width: 0; background: #F6F2FF; border: 1.5px solid #DDD2F8; border-radius: 14px; padding: .9rem 1.1rem; }
+.onb-tint { border-top: 5px solid #6C3FD9; }
+.onb-tint b, .onb-vid > b { color: #6C3FD9; }
+.onb-vid > b { font-size: 1.15rem; color: inherit; display: block; margin: .5rem 0 .3rem; }
+.onb-tint ul, .onb-vid ul { margin: .5rem 0 0; padding-left: 1.2rem; line-height: 1.65; }
+.onb-vh { display: flex; gap: .7rem; align-items: center; }
+.onb-tag { display: inline-block; padding: .15rem .7rem; border-radius: 999px; background: #6C3FD9; color: #fff; font-size: .8rem; font-weight: 600; }
+.onb-note { background: #F6F2FF; border: 1.5px solid #DDD2F8; border-radius: 14px; padding: .9rem 1.1rem; line-height: 1.65; min-width: 0; }
+.onb-note.warn { background: #FFF4E5; border-color: #F2C98A; color: #7A3B00; }
+.onb-land { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+.onb-land .onb-note { flex: 1 1 280px; }
+.onb-clip { flex: none; width: 230px; max-width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; background: #2A2347; display: flex; align-items: center; justify-content: center; position: relative; }
+.onb-clip span { position: absolute; left: 8px; bottom: 8px; font-size: .75rem; color: #fff; background: rgba(0,0,0,.55); padding: .1rem .5rem; border-radius: 6px; }
+.onb-go { align-self: flex-start; }

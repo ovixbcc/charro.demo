@@ -42,8 +42,8 @@ const PAGES = {
      fake yet. Worth adding — it is the one admin page without cover. */
   admin: '#a-home,#a-classes,#a-applications,#a-teachers,#a-courses,#a-programs,#a-students,#a-payments,#a-payouts,#a-subs,#a-holidays,#a-content,#a-pricing,#a-referral,#a-reviews,#a-support,#a-policies,#a-staff,#a-errors,#a-export,#a-settings,#a-website',
   student: '#s-home,#s-courses,#s-schedule,#s-attendance,#s-messages,#s-blog,#s-profile,#s-refer,#s-pay,#s-support,#s-notices,#s-policies',
-  pending: '#t-home,#t-courses,#t-new,#t-schedule,#t-students,#t-notices,#t-earnings,#t-coupons,#t-reviews,#t-support,#t-policies,#t-profile,#t-files,#t-messages,#t-blog',
-  teacher: '#t-home,#t-courses,#t-new,#t-schedule,#t-students,#t-notices,#t-earnings,#t-coupons,#t-reviews,#t-support,#t-policies,#t-profile,#t-files,#t-messages,#t-blog',
+  pending: '#t-home,#t-onboard,#t-courses,#t-new,#t-schedule,#t-students,#t-notices,#t-earnings,#t-coupons,#t-reviews,#t-support,#t-policies,#t-profile,#t-files,#t-messages,#t-blog',
+  teacher: '#t-home,#t-onboard,#t-courses,#t-new,#t-schedule,#t-students,#t-notices,#t-earnings,#t-coupons,#t-reviews,#t-support,#t-policies,#t-profile,#t-files,#t-messages,#t-blog',
 };
 
 const run = (file, env) => {

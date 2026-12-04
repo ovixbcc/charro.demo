@@ -158,7 +158,7 @@
     const per = !st || !st.perCourse.length ? '' : UI.card(T('কোর্স অনুযায়ী', 'By course'),
       UI.tbl([T('কোর্স', 'Course'), T('অবস্থা', 'Status'), T('স্টুডেন্ট', 'Students'), T('বিক্রি', 'Sales')], st.perCourse.map(x => [`<b>${L(x.title)}</b>`, UI.stChip(x.state === 'off' ? 'off' : 'live'), n(x.students), mny(x.sales)])),
       `<a class="btn btn-o btn-sm" href="#t-earnings">${T('আয় ও পেআউট', 'Earnings & payouts')}</a>`);
-    return kpis + money + alerts + per;
+    return `<div class="onb-corner"><a class="btn btn-p btn-sm" href="#t-onboard">Teacher onboarding ↗</a></div>` + kpis + money + alerts + per;
   };
 
   const reqRow = c => {
@@ -730,8 +730,42 @@
       : UI.empty(T('এখনো কোনো পলিসি প্রকাশ করা হয়নি।', 'No policies have been published yet.')));
   };
 
+
+  /* ---------- Teacher onboarding guide (English only): shown to verified teachers, reachable from the menu and the dashboard corner ---------- */
+  const ONB_ART = {"1": ["#F1EAFF", "<svg width=\"170\" height=\"112\" viewBox=\"0 0 170 112\" aria-hidden=\"true\"><circle cx=\"30\" cy=\"22\" r=\"6\" fill=\"#FFC857\"/><circle cx=\"150\" cy=\"96\" r=\"5\" fill=\"#FF8FB1\"/><rect x=\"26\" y=\"26\" width=\"112\" height=\"64\" rx=\"10\" fill=\"#2A2347\"/><rect x=\"32\" y=\"32\" width=\"100\" height=\"52\" rx=\"6\" fill=\"#6C3FD9\"/><circle cx=\"82\" cy=\"58\" r=\"15\" fill=\"#fff\"/><path d=\"M77 50l14 8-14 8z\" fill=\"#6C3FD9\"/><circle cx=\"144\" cy=\"58\" r=\"3.5\" fill=\"#fff\"/><rect x=\"40\" y=\"94\" width=\"84\" height=\"6\" rx=\"3\" fill=\"#CDBDF5\"/><circle cx=\"148\" cy=\"30\" r=\"14\" fill=\"#FFC857\"/><circle cx=\"148\" cy=\"26\" r=\"5\" fill=\"#2A2347\"/><path d=\"M138 42c2-8 18-8 20 0z\" fill=\"#2A2347\"/></svg>"], "2": ["#E7F4FF", "<svg width=\"170\" height=\"112\" viewBox=\"0 0 170 112\" aria-hidden=\"true\"><circle cx=\"146\" cy=\"20\" r=\"5\" fill=\"#FFC857\"/><path d=\"M58 70a20 20 0 0 1 2-40 26 26 0 0 1 50 6 17 17 0 0 1-2 34z\" fill=\"#fff\" stroke=\"#3B82C4\" stroke-width=\"3\"/><path d=\"M84 62V44m-8 8l8-8 8 8\" fill=\"none\" stroke=\"#3B82C4\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"18\" y=\"74\" width=\"46\" height=\"30\" rx=\"8\" fill=\"#E5484D\"/><path d=\"M36 82l12 7-12 7z\" fill=\"#fff\"/><path d=\"M104 80h20l5 5h22a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6h-47a6 6 0 0 1-6-6V86a6 6 0 0 1 6-6z\" fill=\"#FFC857\"/></svg>"], "3": ["#FFF3E2", "<svg width=\"170\" height=\"112\" viewBox=\"0 0 170 112\" aria-hidden=\"true\"><circle cx=\"24\" cy=\"92\" r=\"6\" fill=\"#6C3FD9\"/><rect x=\"24\" y=\"14\" width=\"112\" height=\"82\" rx=\"12\" fill=\"#fff\" stroke=\"#F1A64A\" stroke-width=\"3\"/><circle cx=\"56\" cy=\"46\" r=\"14\" fill=\"#6C3FD9\"/><circle cx=\"56\" cy=\"42\" r=\"5\" fill=\"#fff\"/><path d=\"M46 54c3-7 17-7 20 0z\" fill=\"#fff\"/><rect x=\"78\" y=\"36\" width=\"44\" height=\"7\" rx=\"3.5\" fill=\"#E7C9A0\"/><rect x=\"78\" y=\"50\" width=\"32\" height=\"7\" rx=\"3.5\" fill=\"#EFD9BC\"/><rect x=\"38\" y=\"72\" width=\"84\" height=\"7\" rx=\"3.5\" fill=\"#EFD9BC\"/><circle cx=\"132\" cy=\"30\" r=\"15\" fill=\"#2FB67C\"/><path d=\"M125 30l5 5 9-10\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"], "4": ["#E6F6EE", "<svg width=\"170\" height=\"112\" viewBox=\"0 0 170 112\" aria-hidden=\"true\"><circle cx=\"26\" cy=\"26\" r=\"5\" fill=\"#FFC857\"/><circle cx=\"150\" cy=\"90\" r=\"6\" fill=\"#6C3FD9\"/><path d=\"M60 82l10-30 28-18c12-8 28-10 34-6 4 6 2 22-6 34L108 80l-30 10z\" fill=\"#fff\" stroke=\"#2FB67C\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"112\" cy=\"50\" r=\"9\" fill=\"#6C3FD9\"/><path d=\"M60 82l-12 12 20-2m10-8l-4 18-10-10\" fill=\"#FFC857\"/><rect x=\"20\" y=\"86\" width=\"40\" height=\"8\" rx=\"3\" fill=\"#6C3FD9\"/><rect x=\"26\" y=\"78\" width=\"30\" height=\"8\" rx=\"3\" fill=\"#FF8FB1\"/></svg>"], "5": ["#FDEBF2", "<svg width=\"170\" height=\"112\" viewBox=\"0 0 170 112\" aria-hidden=\"true\"><circle cx=\"150\" cy=\"22\" r=\"5\" fill=\"#FFC857\"/><circle cx=\"22\" cy=\"90\" r=\"6\" fill=\"#6C3FD9\"/><path d=\"M85 10l44 16v30c0 26-18 42-44 50-26-8-44-24-44-50V26z\" fill=\"#fff\" stroke=\"#D6457F\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"66\" y=\"52\" width=\"38\" height=\"30\" rx=\"7\" fill=\"#6C3FD9\"/><path d=\"M74 52v-8a11 11 0 0 1 22 0v8\" fill=\"none\" stroke=\"#6C3FD9\" stroke-width=\"5\"/><circle cx=\"85\" cy=\"66\" r=\"4\" fill=\"#fff\"/></svg>"]};
+  const ONB_ICON = {"0": "<svg width=\"56\" height=\"56\" viewBox=\"0 0 56 56\" aria-hidden=\"true\"><circle cx=\"28\" cy=\"28\" r=\"28\" fill=\"#fff\"/><circle cx=\"28\" cy=\"21\" r=\"9\" fill=\"#6C3FD9\"/><path d=\"M12 46c2-12 30-12 32 0z\" fill=\"#FFC857\"/><rect x=\"34\" y=\"30\" width=\"6\" height=\"12\" rx=\"3\" fill=\"#D6457F\"/></svg>", "1": "<svg width=\"56\" height=\"56\" viewBox=\"0 0 56 56\" aria-hidden=\"true\"><circle cx=\"28\" cy=\"28\" r=\"28\" fill=\"#fff\"/><rect x=\"10\" y=\"14\" width=\"36\" height=\"24\" rx=\"4\" fill=\"#2FB67C\"/><path d=\"M16 24h14M16 30h20\" stroke=\"#fff\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M22 38l-4 8M34 38l4 8\" stroke=\"#6C3FD9\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg>"};
+  const onbSec = (n, title, sub, body) => `<section class="onb-sec"><div class="onb-head" style="background:${ONB_ART[n][0]}"><div class="onb-t"><span class="onb-n">${n}</span><div><h2>${title}</h2><p>${sub}</p></div></div>${ONB_ART[n][1]}</div><div class="onb-body">${body}</div></section>`;
+  const onbTint = (title, items) => `<div class="onb-tint"><b>${title}</b><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul></div>`;
+  const onbNote = (t, warn) => `<div class="onb-note${warn ? ' warn' : ''}">${t}</div>`;
+  const onbVid = (icon, tag, title, pts) => `<div class="onb-vid"><div class="onb-vh">${ONB_ICON[icon]}<span class="onb-tag">${tag}</span></div><b>${title}</b><ul>${pts.map(i => `<li>${i}</li>`).join('')}</ul></div>`;
+  const onboardView = () => {
+    const play = '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M10 8.5l6 3.5-6 3.5z" fill="#fff"/></svg>';
+    const s1 = onbSec(1, 'Make two videos', 'About 2 minutes each, landscape',
+      `<div class="onb-land"><div class="onb-clip">${play}<span>16:9 · landscape · about 2 min</span></div>${onbNote('<b>A kind request, respected teacher:</b> to suit our platform, we are collecting the videos in <b>landscape</b> mode. If it is convenient, we humbly ask you to hold your phone sideways while recording. These videos are the most important part of your profile and your courses, and a little care here builds real trust with students and parents. Thank you for your time and effort.')}</div>`
+      + onbNote('<b>Language of the videos:</b> please use whichever suits each course: Bangla, English, or a comfortable mix of both. Speak the way you would naturally teach your students in class.')
+      + `<div class="onb-row">${onbVid(0, 'Video 1 · once', 'Your own introduction', ['Your name and what you teach', 'Educational background and work experience', 'Voluntary or extra-curricular experience', 'A short story of how you grew up', 'How you help students, and a success story if you like'])}${onbVid(1, 'Video 2 · one per course', 'Course introduction', ['What makes this course special', 'How students will benefit', 'Who this course is important for', 'The outcomes of the course', 'Your experience with this subject and why you teach it'])}</div>`);
+    const s2 = onbSec(2, 'Upload and share the links', 'On both YouTube and Google Drive',
+      `<div class="onb-row">${onbTint('On YouTube', ['Kindly upload the video to YouTube', 'Set visibility to <b>Public</b>', 'Copy the link'])}${onbTint('On Google Drive', ['Upload both videos into one folder', 'Share → General access: <b>Anyone with the link</b> (Viewer)', 'Copy the folder link'])}</div>`
+      + onbNote('<b>Where to paste the links:</b> open <b>Teacher’s Content</b> in your profile and paste the YouTube and Drive links. The teacher intro video is mandatory, and each course gets its own course intro video link.'));
+    const s3 = onbSec(3, 'Get your web profile ready', 'Profile → Web profile tab',
+      '<p class="onb-p">We kindly request you to open your profile and complete the Web profile. The white boxes inside each card are the ones for you to fill in.</p>'
+      + `<div class="onb-row">${onbTint('What to fill in', ['One-line headline and bio', 'Education and experience', 'Certificates, achievements, specialities'])}${onbTint('Video', ['Paste the YouTube link of Video 1 (your introduction) into the Web profile video field', 'When everything is filled, press <b>Submit</b>'])}</div>`
+      + onbNote('Your <b>course launch</b> option opens right after you submit. Until then the “New course” button stays closed, and we thank you for your patience.', true)
+      + '<a class="btn btn-p btn-sm onb-go" href="#t-profile">Open my profile</a>');
+    const s4 = onbSec(4, 'Launch your course', 'After your profile is submitted',
+      `<div class="onb-row">${onbTint('Create the course', ['Choose the course type', 'Select classes, timing and the rest of the form', 'Paste the YouTube link of the course intro video (Video 2)', 'Fill the rest briefly and precisely'])}${onbTint('Add sections', ['Add one or two sections', 'Each section has its own days, time and start date', 'New sections go live without admin approval'])}</div>`
+      + onbNote('<b>Our gentle recommendation:</b> we suggest starting your first course as <b>1-to-1</b>. You are most welcome to add more sections and to launch <b>1-to-7</b> courses later. The system does not block this; it is only a suggestion for a good start.')
+      + onbNote('<b>Bundle courses:</b> if we would like to offer one of your courses as part of a bundle, we will always speak with you first, with respect, and then set up the bundle from the admin side.')
+      + '<a class="btn btn-p btn-sm onb-go" href="#t-new">Create a course</a>');
+    const s5 = onbSec(5, 'Video rights and data security', 'Protecting you and the platform',
+      `<div class="onb-row">${onbTint('Copyright', ['Copyright of the videos stays with both you and Chaatro.com', 'We may use them for our marketing and for selling courses'])}${onbTint('Data security', ['The videos will never be shared outside the platform', 'We keep data security strict, with great care', 'That is why these videos are an important asset for us'])}</div>`);
+    const glance = '<aside class="onb-side"><b>Five steps at a glance</b><ol><li>Make two videos</li><li>Upload and share links</li><li>Web profile ready</li><li>Launch your course</li><li>Rights and security</li></ol></aside>';
+    return `<div class="onb"><div class="onb-hero"><h1>Teacher onboarding: the path to your first course</h1><p>Respected Teacher, thank you for being with us. Your course launch opens once your web profile and two videos are ready. We kindly ask you to take the steps one by one, and we are always here to help.</p></div><div class="onb-grid"><div class="onb-main">${s1}${s2}${s3}${s4}${s5}</div>${glance}</div></div>`;
+  };
+
   const NAV = () => [
     { k: 'home', l: T('ড্যাশবোর্ড', 'Dashboard'), i: 'home' },
+    ...(isPending() ? [] : [{ k: 'onboard', l: 'Teacher onboarding', i: 'award' }]),
     { k: 'courses', l: T('কোর্স', 'Courses'), i: 'book', also: ['edit', 'new', 'requests', 'course'] },
     { k: 'students', l: T('স্টুডেন্ট', 'Students'), i: 'users' },
     { k: 'schedule', l: T('শিডিউল', 'Schedule'), i: 'calendar' },
@@ -748,7 +782,7 @@
     { k: 'policies', l: T('পলিসি', 'Policies'), i: 'shield' },
     { k: 'profile', l: T('প্রোফাইল ও ভেরিফিকেশন', 'Profile & verification'), i: 'user' },
   ];
-  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings', 'notices', 'support', 'schedule', 'classlink', 'makeup', 'students', 'reviews', 'policies', 'files', 'messages', 'blog', 'course'];
+  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings', 'notices', 'support', 'schedule', 'classlink', 'makeup', 'students', 'reviews', 'policies', 'files', 'messages', 'blog', 'course', 'onboard'];
   const comingSoon = title => `<div class="alert warn" style="margin-bottom:1rem"><div><b>${T('এই অংশটি এখনো চালু হয়নি', 'This section is not active yet')}</b><p>${T('টিচার পোর্টালের টুলগুলো ধাপে ধাপে আসল ডেটার সঙ্গে যুক্ত হচ্ছে। যুক্ত হলে এখানে আসল তথ্য দেখা যাবে — ততক্ষণ নকল কিছু দেখানো হচ্ছে না।', 'The teacher tools are being connected to real data step by step. Real information will appear here once connected — no sample data is shown in the meantime.')}</p></div></div>`
     + (title === T('সাপোর্ট', 'Support') ? UI.card(T('সাপোর্ট', 'Support'), `<p>${T('কোনো সমস্যা হলে যোগাযোগ করুন:', 'For any problem, contact us:')} <b>hello@chaatro.com</b></p>`) : '');
 
@@ -770,6 +804,7 @@
     if (pending && A.teacherStatus === 'rejected') body = pendingView() + (PX.switchBlock ? PX.switchBlock() : '');
     else if (pending && (sec === 'new' || sec === 'edit' || sec === 'course')) body = UI.card(T('নতুন কোর্স তৈরি', 'Create a course'), `<p class="soft">${T('ভেরিফিকেশন সম্পূর্ণ হলে আপনার পোর্টাল চালু হয়ে যাবে এবং এখান থেকেই আপনার কোর্স দিয়ে শুরু করতে পারবেন।', 'Once your verification is complete your portal goes live and you can start with your course right here.')}</p>`);
     else if (sec === 'home') body = homeView();
+    else if (sec === 'onboard') body = pending ? pendingView() : onboardView();
     else if (sec === 'requests') body = requestsView();
     else if (sec === 'new') body = newView();
     else if (sec === 'edit') body = editView(arg);
