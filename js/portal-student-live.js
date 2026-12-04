@@ -287,7 +287,7 @@
       ? T('কিস্তি বাকি — ক্লাস বন্ধ আছে', 'Instalment due — classes are closed')
       : T('কিস্তির সময় হচ্ছে', 'An instalment is coming up');
     return UI.card(title, `<p class="soft">${late.length
-      ? T('নিচের কোর্সের কিস্তি পরিশোধ করলে সাথে সাথেই ওই কোর্সের ক্লাস, ফাইল ও মেসেজ আবার খুলে যাবে। আপনার অন্য কোর্সগুলো স্বাভাবিকভাবেই চলছে।', 'Pay the instalment below and that course’s classes, files and messages open again straight away. Your other courses are running normally.')
+      ? T('চালিয়ে যেতে অনুগ্রহ করে পেমেন্ট সম্পূর্ণ করুন। নিচের কোর্সের কিস্তি পরিশোধ করলে সাথে সাথেই ওই কোর্সের ক্লাস, ফাইল ও মেসেজ আবার খুলে যাবে। আপনার অন্য কোর্সগুলো স্বাভাবিকভাবেই চলছে।', 'Please complete the payment to continue. Pay the instalment below and that course’s classes, files and messages open again straight away. Your other courses are running normally.')
       : T('সময়মতো পরিশোধ করলে ক্লাস বন্ধ হবে না।', 'Pay on time and your classes will not be interrupted.')}</p>
       <div class="sub-rows">${list.map(c => `<div class="sub-row"><span><b>${esc(myTitle(c))}</b>${subLine(c)}</span>
         <span class="sub-act"><b class="sub-amt">${mny(c.sub.amount)}</b><a class="btn btn-p btn-sm" href="#s-paysub-${esc(c.cid)}">${T('কিস্তি পরিশোধ করুন', 'Pay instalment')}</a></span></div>`).join('')}</div>`);
