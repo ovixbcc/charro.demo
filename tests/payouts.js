@@ -40,6 +40,7 @@ const CAT = {
 };
 
 ADMROWS.courses = CAT.courses.map(c => ({ id: c.id, data: c }));
+ADMROWS.manual_payments = [{ id: 'mp1', data: { id: 'mp1', name: 'Walk In', contact: '01711112222', cid: '', course: 'Math', amount: 500, discount: 0, method: 'Cash', ref: 'MREF1', note: '', date: '2026-11-20', status: 'confirmed', voidReason: '' } }];
 
 const page = (hash, probe, extra) => {
   const out = execFileSync(process.execPath, [path.join(__dirname, 'run.js'), 'student', hash, '16'],
@@ -90,15 +91,18 @@ const PAGE2 = `const b = [...document.querySelectorAll('.pgr-b')].find(x => x.te
 
 const LOOK_SP = `const t = el => (el ? (el.textContent || '').replace(/\\s+/g, ' ').trim() : '');
   const cards = [...document.querySelectorAll('.pc')].filter(c => c.querySelector('header h3'));
-  const by = name => cards.find(c => new RegExp(name).test(t(c.querySelector('header h3'))));
-  const pay = by('Payments by package'), sub = by('Subscriptions & class status');
+  const strip = document.querySelector('.mstrip:not(.subst)'), fl = document.querySelector('.pay-fl'), body = document.querySelector('.pt-body');
+  const kids = body ? [...body.querySelectorAll(':scope > *, :scope > div > *')] : [];
   return {
     side: [...document.querySelectorAll('.pt-side a, .pt-side .pt-grp-h')].map(a => t(a)),
     titles: cards.map(c => t(c.querySelector('header h3'))),
     tabs: [...document.querySelectorAll('.ptabs button')].map(b => t(b)),
-    payRows: pay ? [...pay.querySelectorAll('.ptbl tbody tr')].filter(r => !r.querySelector('.pempty')).map(r => t(r)) : null,
-    subRows: sub ? [...sub.querySelectorAll('.ptbl tbody tr')].filter(r => !r.querySelector('.pempty')).map(r => t(r)) : null,
-    kpis: [...document.querySelectorAll('.kpi')].map(k => t(k)),
+    selects: fl ? [...fl.querySelectorAll('select')].map(x => x.dataset.adf) : [],
+    labels: fl ? [...fl.querySelectorAll('label')].map(l => t(l)) : [],
+    statusOpts: fl ? [...fl.querySelectorAll('select[data-adf=status] option')].map(o => t(o)) : [],
+    strip: { text: t(strip), first: !!strip && !!fl && !!(strip.compareDocumentPosition(fl) & 4), beforeFilters: !!strip && !!fl && !!(strip.compareDocumentPosition(fl) & 4) },
+    manualChips: strip ? [...strip.querySelectorAll('.chip')].filter(c => /Added manually/.test(t(c))).length : 0,
+    hasSubst: !!document.querySelector('.mstrip.subst'),
   };`;
 
 const TAB = v => `const b = [...document.querySelectorAll('.ptabs button')].find(x => x.dataset.v === '${v}');
@@ -153,29 +157,17 @@ const TAB = v => `const b = [...document.querySelectorAll('.ptabs button')].find
   const sp = page('#a-payments', LOOK_SP);
   ok('the sidebar has one money section, not two',
     sp.side.filter(x => x === 'Subscriptions & payments').length === 1 && !sp.side.includes('Payments') && !sp.side.includes('Subscriptions'), sp.side.filter(x => /Payment|Subscription/.test(x)));
-  ok('it shows payments and subscriptions together',
-    sp.titles.some(x => /Payments by package/.test(x)) && sp.titles.some(x => /Subscriptions & class status/.test(x)) && sp.titles.some(x => /Manual payments/.test(x)), sp.titles);
-  ok('every package has its own tab',
-    sp.tabs.some(x => /One-time/.test(x)) && sp.tabs.some(x => /Monthly/.test(x)) && sp.tabs.some(x => /Every 3 months/.test(x)) && sp.tabs.some(x => /Every 6 months/.test(x)), sp.tabs);
-  ok('all seven paid payments are listed to begin with', sp.payRows.length === 7, sp.payRows && sp.payRows.length);
-  ok('the packages and subscriptions are counted',
-    /Packages4/.test(sp.kpis.join(' ')) && /Paid payments7/.test(sp.kpis.join(' ')), sp.kpis);
-
-  const one = page('#a-payments', TAB('m0'));
-  ok('the one-time tab shows only the one-time payers', one.payRows.length === 2 && one.payRows.every(x => /One-time/.test(x)), one.payRows);
-  ok('and no subscription table, since nobody owes an instalment there', !one.titles.some(x => /Subscriptions & class status/.test(x)), one.titles);
-
-  const mon = page('#a-payments', TAB('m1'));
-  ok('the monthly tab shows only the monthly payers', mon.payRows.length === 3 && mon.payRows.every(x => /Monthly/.test(x)), mon.payRows);
-  ok('and their subscriptions underneath', mon.subRows.length === 3, mon.subRows && mon.subRows.length);
-
-  const six = page('#a-payments', TAB('m6'));
-  ok('the 6-month tab shows only that package', six.payRows.length === 1 && /Every 6 months/.test(six.payRows[0]), six.payRows);
+  ok('one filterable payments table replaces the old separate tables', !sp.titles.some(x => /Payments by package/.test(x)) && sp.hasSubst && sp.strip.first, sp);
+  ok('there are no more status tabs; the status is a dropdown beside the search', sp.tabs.length === 0 && sp.selects.length === 4, sp.tabs);
+  ok('status offers All, Paid, Pending, Failed, Cancelled and Refunded', ['All statuses', 'Paid', 'Pending', 'Failed', 'Cancelled', 'Refunded'].every(x => sp.statusOpts.some(o => o.indexOf(x) === 0)), sp.statusOpts);
+  ok('there are also course, teacher and payment-type dropdowns', sp.labels.some(x => /^Course/.test(x)) && sp.labels.some(x => /^Teacher/.test(x)) && sp.labels.some(x => /^Payment type/.test(x)), sp.labels);
+  ok('manual payments are a slim strip above the table, not a card below it', sp.strip.first && sp.strip.beforeFilters && /Manual payments/.test(sp.strip.text), sp.strip);
+  ok('the strip says every entry was added by hand', /added by hand/.test(sp.strip.text) && /Added manually/.test(sp.strip.text), sp.strip.text);
+  ok('the class-status table is kept (its Decide buttons), collapsed under the table', sp.hasSubst, 0);
 
   /* the old link still works and lands on the same merged page */
   const old = page('#a-subs', LOOK_SP);
-  ok('the old Subscriptions link lands on the same merged section',
-    old.titles.some(x => /Subscriptions & class status/.test(x)) && old.titles.some(x => /Payments by package/.test(x)), old.titles);
+  ok('the old Subscriptions link lands on the same merged section', old.hasSubst && old.selects.length === 4, old);
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   if (fail) process.exit(1);

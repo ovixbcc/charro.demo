@@ -216,16 +216,21 @@
 
   /* ================= manual payments (shown under the online orders) ================= */
   const mpChip = p => (p.status === 'voided' ? voidChip(p.voidReason) : p.status === 'confirmed' ? UI.chip(T('নিশ্চিত', 'Confirmed'), 'ok') : UI.chip(T('অপেক্ষমাণ', 'Pending'), 'warn'));
+  /* Manual payments (money taken outside the gateway): a slim one/two-line strip at the top of the page. Open it to see
+     the list; every entry says it was added by hand. */
   const manualCard = () => {
     const l = DB.manualPays, ok = l.filter(p => p.status === 'confirmed');
     /* searched on the student's name, contact (phone or e-mail), course and reference, within a date range */
     const r = findRows('manual', l, p => [p.name, p.contact, p.course, p.ref, p.note].filter(Boolean).join(' '), p => p.date);
-    const rows = r.rows.map(p => [date(p.date), `<b class="nm">${esc(p.name)}</b>${small(p.contact)}`, esc(p.course), mny(p.amount) + (p.discount ? small(T('ছাড় ', 'Discount ') + mny(p.discount)) : ''), esc(method(p.method)) + small(p.ref) + small(p.note), mpChip(p),
+    const hand = UI.chip(T('ম্যানুয়ালি যোগ করা হয়েছে', 'Added manually'), 'warn');
+    const rows = r.rows.map(p => [date(p.date), `<b class="nm">${esc(p.name)}</b>${small(p.contact)}`, esc(p.course), mny(p.amount) + (p.discount ? small(T('ছাড় ', 'Discount ') + mny(p.discount)) : ''), esc(method(p.method)) + small(p.ref) + small(p.note), hand + ' ' + mpChip(p),
       may('manual_payments') && p.status !== 'voided' ? (p.status === 'pending' ? btn('rmpok', T('নিশ্চিত করুন', 'Confirm'), `data-id="${esc(p.id)}"`, 'btn-p') + ' ' : '') + btn('rmpvoid', T('বাতিল', 'Cancel'), `data-id="${esc(p.id)}"`) : '']);
-    return UI.card(T('ম্যানুয়াল পেমেন্ট (গেটওয়ের বাইরে)', 'Manual payments (outside the gateway)'), `<div class="bar-t"><span class="soft">${T('নিশ্চিত মোট', 'Confirmed total')}: <b>${mny(ok.reduce((a, p) => a + p.amount, 0))}</b></span><span class="bar-b">${may('manual_payments') ? btn('rmpform', ic('plus') + ' ' + T('নতুন এন্ট্রি', 'New entry'), '', 'btn-p') : ''} ${PX.exportBtns('a', 'manual')}</span></div>` +
+    return `<div class="card mstrip"><details><summary><b>${T('ম্যানুয়াল পেমেন্ট (গেটওয়ের বাইরে)', 'Manual payments (outside the gateway)')}</b> <span class="soft">${n(l.length)} ${T('টি এন্ট্রি', 'entries')} · ${T('নিশ্চিত মোট', 'Confirmed total')} ${mny(ok.reduce((a, p) => a + p.amount, 0))} · ${T('প্রতিটি ম্যানুয়ালি যোগ করা', 'each one added by hand')}</span></summary>
+      <div class="mstrip-body">` +
       findBar('manual', T('স্টুডেন্টের নাম, ফোন, ইমেইল বা রেফারেন্স', 'Student name, phone, e-mail or reference'), r.total) +
       table([T('তারিখ', 'Date'), T('স্টুডেন্ট', 'Student'), T('কোর্স / পণ্য', 'Course / item'), T('পরিমাণ', 'Amount'), T('মাধ্যম ও রেফারেন্স', 'Method and reference'), T('অবস্থা', 'Status'), ''], rows,
-        r.q || r.f.from || r.f.to ? T('এই খোঁজে কিছু মেলেনি', 'Nothing matches that search') : T('এখনো কোনো ম্যানুয়াল এন্ট্রি নেই', 'No manual entry yet')) + findPager('manual', r));
+        r.q || r.f.from || r.f.to ? T('এই খোঁজে কিছু মেলেনি', 'Nothing matches that search') : T('এখনো কোনো ম্যানুয়াল এন্ট্রি নেই', 'No manual entry yet')) + findPager('manual', r) +
+      `</div></details><div class="mstrip-b">${may('manual_payments') ? btn('rmpform', ic('plus') + ' ' + T('নতুন এন্ট্রি', 'New entry'), '', 'btn-p') : ''} ${PX.exportBtns('a', 'manual')}</div></div>`;
   };
   A.rmpform = writer('manual_payments', () => PX.modal(T('ম্যানুয়াল পেমেন্ট এন্ট্রি', 'Manual payment entry'), `<form data-pf="rmp" class="fgrid">
     ${UI.fi({ name: 'name', label: T('স্টুডেন্টের নাম', 'Student name'), req: 1, half: 1 })}
@@ -388,11 +393,11 @@
   const planLab = m => m === 0 ? T('একবারে পুরো', 'One-time') : m === 1 ? T('মাসিক', 'Monthly') : T(n(m) + ' মাসে একবার', 'Every ' + m + ' months');
   const fmtLab = f => f === 'one' ? T('১-টু-১', 'One-to-one') : f === 'group' ? T('গ্রুপ', 'Group') : (f ? esc(f) : '—');
   /* সাবস্ক্রিপশন ও স্টুডেন্ট পেমেন্ট — একই পাতায়, প্যাকেজ ধরে ধরে দেখা যায় */
-  const subsPayView = () => {
+  const subsPayView = only => {
     const orders = DB.subOrders.slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const ms = []; orders.forEach(o => { const m = months(o); if (!ms.includes(m)) ms.push(m); });
     ms.sort((a, b) => a - b);
-    const cur = PX.S.tab.spf || 'all', sel = cur === 'all' ? null : +cur.slice(1);
+    const cur = (only ? 'all' : PX.S.tab.spf) || 'all', sel = cur === 'all' ? null : +cur.slice(1);
     const mine = o => sel === null || months(o) === sel;
     const subsList = subscriptions();
     const closedNow = subsList.filter(x => { const f = DB.subFlags[x.id] || {}; const waived = Math.max(0, +f.waived || 0); const nextReal = waived && x.last ? addMonths(x.next, waived * x.m) : x.next; return f.blocked || (nextReal && nextReal <= today() && !(f.graceTo && f.graceTo >= today())); }).length;
@@ -430,6 +435,8 @@
       table([T('স্টুডেন্ট', 'Student'), T('কোর্স', 'Course'), T('প্যাকেজ', 'Package'), T('পেমেন্ট', 'Payments'), T('শেষ পেমেন্ট', 'Last payment'), T('পরের ডিউ (আনুমানিক)', 'Next due (estimate)'), T('ধরন', 'Mode'), T('নোট', 'Note')], rows,
         sr.q || sr.f.from || sr.f.to ? T('এই খোঁজে কিছু মেলেনি', 'Nothing matches that search') : T('এই প্যাকেজে এখনো কোনো কিস্তির পেমেন্ট নেই', 'No instalment payment in this package yet')) + findPager('subs', sr));
 
+    /* on the Subscriptions & payments page only the class-status table is kept here (its "Decide" buttons); payments live in the one table above */
+    if (only === 'status') return `<details class="card mstrip subst"><summary><b>${T('সাবস্ক্রিপশন ও ক্লাসের অবস্থা', 'Subscriptions & class status')}</b> <span class="soft">${n(subsList.length)} ${T('চলমান — কিস্তি বাকি থাকলে ক্লাস বন্ধ/সময় বাড়ানোর সিদ্ধান্ত এখানে', 'active — close classes or extend time for late instalments here')}</span></summary>${roCard('sub_flags')}${subCard}</details>`;
     return roCard('sub_flags') +
       `<div class="kpis">${UI.kpi(T('প্যাকেজ', 'Packages'), n(ms.length))}${UI.kpi(T('সফল পেমেন্ট', 'Paid payments'), n(orders.length))}${UI.kpi(T('চলমান সাবস্ক্রিপশন', 'Active subscriptions'), n(subsList.length))}${UI.kpi(T('ক্লাস বন্ধ আছে', 'Classes closed'), n(closedNow), '', closedNow ? 'bad' : '')}</div>` +
       payCard + subCard;
@@ -730,7 +737,7 @@
   A.clsretry = () => { if (!real()) return; ADM.err = ''; ADM.loaded = false; admLoad(); };
   window.addEventListener('chauth', () => { ADM.loaded = false; ADM.loading = false; ADM.courses = []; ADM.err = ''; });
 
-  PX.adminReal = { manualCard, stuCell, subsPackages: subsPayView };
+  PX.adminReal = { manualCard, stuCell, subsPackages: subsPayView, subsStatus: () => subsPayView('status') };
 
   /* এক অ্যাডমিনের বাম মেনুতে “পেমেন্ট” আর “সাবস্ক্রিপশন” দুটো আলাদা নয় — একটাই সেকশন */
   (function () {

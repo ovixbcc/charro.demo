@@ -24,7 +24,7 @@
   const LIVE = Object.keys(CAN);
 
   const S = { students: { q: '', course: '', sec: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '', open: {} }, teachers: { status: 'all', q: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '', open: {} },
-    payments: { status: 'all', q: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '' }, summary: { data: null, loading: false, err: '' },
+    payments: { status: 'all', cid: '', tid: '', plan: '', fac: null, facLoading: false, q: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '' }, summary: { data: null, loading: false, err: '' },
     crev: { status: 'pending', data: null, loading: false, err: '', needsSql: false } };
   const reset = k => { S[k].data = null; S[k].err = ''; };
 
@@ -40,7 +40,7 @@
     const s = S[k]; if (s.loading) return; s.loading = true; s.err = '';
     const paged = '?page=' + s.page + '&size=' + s.size;
     const find = (s.q ? '&q=' + encodeURIComponent(s.q) : '') + (s.from ? '&from=' + s.from : '') + (s.to ? '&to=' + s.to : '') + (k === 'students' ? (s.course ? '&course=' + encodeURIComponent(s.course) : '') + (s.sec ? '&sec=' + encodeURIComponent(s.sec) : '') : '');
-    const url = k === 'students' ? 'students' + paged + find : k === 'payments' ? 'orders' + paged + '&status=' + s.status + find : k === 'summary' ? 'orders?view=summary' : 'teachers' + paged + find + (s.status && s.status !== 'all' ? '&status=' + s.status : '');
+    const url = k === 'students' ? 'students' + paged + find : k === 'payments' ? 'orders' + paged + '&status=' + s.status + (s.cid ? '&cid=' + encodeURIComponent(s.cid) : '') + (s.tid ? '&tid=' + encodeURIComponent(s.tid) : '') + (s.plan ? '&plan=' + encodeURIComponent(s.plan) : '') + find : k === 'summary' ? 'orders?view=summary' : 'teachers' + paged + find + (s.status && s.status !== 'all' ? '&status=' + s.status : '');
     const r = await api('/api/admin/' + url);
     s.loading = false;
     if (r.status === 200 && r.j && r.j.ok) s.data = r.j; else { s.data = null; s.err = errOf(r.status); }
@@ -169,7 +169,7 @@
     return tabs + bar('teachers', T('নাম, ইমেইল, ফোন, আবেদন আইডি বা প্রতিষ্ঠান', 'Name, email, phone, application id or institution'), d.applications.total, T('মোট আবেদন', 'Total applications')) + apps;
   };
 
-  const payTbl = os => `<div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('তারিখ', 'Date')}</th><th>${T('ক্রেতা', 'Buyer')}</th><th>${T('কোর্স / পণ্য', 'Course / item')}</th><th>${T('পরিমাণ', 'Amount')}</th><th>${T('অবস্থা', 'Status')}</th><th>${T('ধরন', 'Mode')}</th><th></th></tr></thead><tbody>${os.map(o => `<tr><td>${dt(o.at)}</td><td><b>${esc(o.name || '—')}</b><small class="adm-sm">${esc([o.phone, o.email].filter(Boolean).join(' · '))}</small></td><td>${esc(o.product || '—')}<small class="adm-sm">${esc(o.txn || o.orderId || '')}</small></td><td>${money(o.amount)}</td><td>${stChip(o.status)}${o.refund ? `<small class="adm-sm">${o.refund.full ? '' : T('আংশিক রিফান্ড: ', 'Partly refunded: ') + money(o.refund.amount) + ' · '}${esc(o.refund.reason || '')}${o.refund.ref ? ' · ' + esc(o.refund.ref) : ''}</small>` : ''}</td><td>${modeChip(o.sandbox)}</td><td>${o.status === 'SUCCESS' && o.txn ? `<button class="btn btn-o btn-sm" type="button" data-ad="refundask" data-txn="${esc(o.txn)}">${T('রিফান্ড', 'Refund')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  const payTbl = (os, fx) => { fx = fx || { cTitle: {}, tName: {}, cOwner: {}, pM: {} }; return `<div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('তারিখ', 'Date')}</th><th>${T('ক্রেতা', 'Buyer')}</th><th>${T('কোর্স / পণ্য', 'Course / item')}</th><th>${T('টিচার', 'Teacher')}</th><th>${T('পেমেন্টের ধরন', 'Payment type')}</th><th>${T('পরিমাণ', 'Amount')}</th><th>${T('অবস্থা', 'Status')}</th><th>${T('ধরন', 'Mode')}</th><th></th></tr></thead><tbody>${os.map(o => `<tr><td>${dt(o.at)}</td><td><b>${esc(o.name || '—')}</b><small class="adm-sm">${esc([o.phone, o.email].filter(Boolean).join(' · '))}</small></td><td>${esc(fx.cTitle[o.cid] || o.product || '—')}<small class="adm-sm">${esc(o.txn || o.orderId || '')}</small></td><td>${esc(fx.tName[fx.cOwner[o.cid]] || '—')}</td><td>${o.plan ? planName(o.plan, fx.pM[o.plan]) : '—'}</td><td>${money(o.amount)}</td><td>${stChip(o.status)}${o.refund ? `<small class="adm-sm">${o.refund.full ? '' : T('আংশিক রিফান্ড: ', 'Partly refunded: ') + money(o.refund.amount) + ' · '}${esc(o.refund.reason || '')}${o.refund.ref ? ' · ' + esc(o.refund.ref) : ''}</small>` : ''}</td><td>${modeChip(o.sandbox)}</td><td>${o.status === 'SUCCESS' && o.txn ? `<button class="btn btn-o btn-sm" type="button" data-ad="refundask" data-txn="${esc(o.txn)}">${T('রিফান্ড', 'Refund')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`; };
   /* ---------- class reviews waiting for approval ----------
      A student's review of a class is shown nowhere public until an admin approves it here; once approved it
      appears on the teacher's profile, on the course page and in the home-page carousel. */
@@ -199,16 +199,37 @@
     return PX.ui.card(title, `<p class="soft">${T('অনুমোদন দিলে রিভিউটি টিচারের প্রোফাইল, কোর্স পেজ ও হোম পেজে দেখাবে। অনুমোদন না দিলে কোথাও দেখাবে না।', 'Once approved, a review shows on the teacher\'s profile, the course page and the home page. Until then it is shown nowhere.')}</p>` + tabs + inner);
   };
 
+  /* the choices for the filters (courses, teachers, payment plans), loaded once; the page works without them */
+  const loadFac = async () => {
+    const s = S.payments; if (s.fac || s.facLoading) return; s.facLoading = true;
+    const r = await api('/api/admin/orders?view=facets');
+    s.facLoading = false; const j = r.status === 200 && r.j && r.j.ok ? r.j : {}; s.fac = { courses: Array.isArray(j.courses) ? j.courses : [], teachers: Array.isArray(j.teachers) ? j.teachers : [], plans: Array.isArray(j.plans) ? j.plans : [] };
+    if (/^#a-payments/.test(location.hash) && PX.refresh) PX.refresh();
+  };
+  const planName = (key, m) => key === 'full' ? T('একবারে পুরো', 'One-time') : key === 'month' ? T('মাসিক', 'Monthly') : m > 1 ? T(num(m) + ' মাসে একবার', 'Every ' + m + ' months') : esc(key);
   const paymentsView = () => {
     const s = S.payments;
-    const tabs = `<div class="ptabs" role="tablist">${[['all', T('সব', 'All')], ['paid', T('সফল', 'Paid')], ['pending', T('অপেক্ষমাণ', 'Pending')], ['failed', T('ব্যর্থ / বাতিল', 'Failed / cancelled')], ['refunded', T('রিফান্ড', 'Refunded')]].map(x => `<button type="button" role="tab" aria-selected="${s.status === x[0]}" data-ad="filter" data-k="payments" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
-    const r = need('payments'); if (r.html) return tabs + r.html; const d = r.d;
+    if (!s.fac) setTimeout(loadFac, 0);
+    const fac = s.fac || { courses: [], teachers: [], plans: [] };
+    const op = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${l}</option>`;
+    const sel = (k, label, all, items, cur) => `<label>${label}<select data-adf="${k}" data-k="payments">${op('', all, cur)}${items.map(x => op(x[0], x[1], cur)).join('')}</select></label>`;
+    const cTitle = {}; fac.courses.forEach(c => { cTitle[c.id] = c.title; });
+    const tName = {}; fac.teachers.forEach(t => { tName[t.id] = t.name || t.id; });
+    const cOwner = {}; fac.courses.forEach(c => { cOwner[c.id] = c.tid; });
+    const pM = {}; fac.plans.forEach(p => { pM[p.key] = p.m; });
+    const statuses = [['paid', T('সফল (Paid)', 'Paid')], ['pending', T('অপেক্ষমাণ (Pending)', 'Pending')], ['failed', T('ব্যর্থ (Failed)', 'Failed')], ['cancel', T('বাতিল (Cancelled)', 'Cancelled')], ['refunded', T('রিফান্ড (Refunded)', 'Refunded')]];
+    const filt = `<div class="tfl pay-fl">${sel('status', T('অবস্থা', 'Status'), T('সব অবস্থা', 'All statuses'), statuses, s.status === 'all' ? '' : s.status)}`
+      + sel('cid', T('কোর্স', 'Course'), T('সব কোর্স', 'All courses'), fac.courses.slice().sort((a, b) => String(a.title).localeCompare(String(b.title))).map(c => [c.id, esc(c.title)]), s.cid)
+      + sel('tid', T('টিচার', 'Teacher'), T('সব টিচার', 'All teachers'), fac.teachers.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map(t => [t.id, esc(t.name || t.id) + (t.pid ? ' · ID ' + esc(t.pid) : '')]), s.tid)
+      + sel('plan', T('পেমেন্টের ধরন', 'Payment type'), T('সব ধরন', 'All types'), fac.plans.slice().sort((a, b) => a.m - b.m).map(p => [p.key, planName(p.key, p.m)]), s.plan) + '</div>';
+    const r = need('payments'); const head = filt + bar('payments', T('স্টুডেন্ট আইডি, ফোন, ইমেইল, অর্ডার বা ট্রানজেকশন আইডি', 'Student id, phone, e-mail, order or transaction id'), r.d ? r.d.total : null, T('মোট অর্ডার', 'Orders'));
+    if (r.html) return head + r.html; const d = r.d;
     /* a payment the student made but never came back from stays "Pending": this asks the gateway again and
        settles the ones that really went through, so they get the course they paid for */
     const recheck = `<button class="btn btn-o btn-sm" type="button" data-ad="repend">${T('অপেক্ষমাণ পেমেন্ট আবার যাচাই করুন', 'Re-check pending payments')}</button>`;
-    const none = s.q || s.from || s.to ? msg(T('এই খোঁজে কোনো অর্ডার মেলেনি', 'No order matches that search'), T('অন্য আইডি, ফোন, ইমেইল বা অন্য তারিখ দিয়ে দেখুন।', 'Try another id, phone, e-mail or a different date.')) : msg(T('কোনো অর্ডার নেই', 'No orders'), '');
-    return tabs + bar('payments', T('স্টুডেন্ট আইডি, ফোন, ইমেইল, অর্ডার বা ট্রানজেকশন আইডি', 'Student id, phone, e-mail, order or transaction id'), d.total, T('মোট অর্ডার', 'Orders')) +
-      `<div class="adm-bar">${recheck}</div>` + (d.orders.length ? `<div class="card">${payTbl(d.orders)}${pager('payments', d)}</div>` : none);
+    const filtered = s.q || s.from || s.to || s.cid || s.tid || s.plan || s.status !== 'all';
+    const none = filtered ? msg(T('এই ফিল্টারে কোনো অর্ডার মেলেনি', 'No order matches these filters'), T('অন্য ফিল্টার, আইডি, ফোন, ইমেইল বা তারিখ দিয়ে দেখুন।', 'Try other filters, id, phone, e-mail or a different date.')) : msg(T('কোনো অর্ডার নেই', 'No orders'), '');
+    return head + `<div class="adm-bar">${recheck}${filtered ? ` <button class="btn btn-o btn-sm" type="button" data-ad="payclr">${T('ফিল্টার মুছুন', 'Clear filters')}</button>` : ''}</div>` + (d.orders.length ? `<div class="card">${payTbl(d.orders, { cTitle, tName, cOwner, pM })}${pager('payments', d)}</div>` : none);
   };
 
   const homeView = () => {
@@ -271,7 +292,7 @@
     if (sec !== last) { last = sec; const src = { home: 'summary', applications: 'teachers', students: 'students', payments: 'payments' }[sec]; if (src && !S[src].loading) reset(src); }
     let body;
     if (!A.level) body = msg(T('অ্যাডমিন স্তর ঠিক করা হয়নি', 'No admin level set'), T('মালিককে আপনার স্তর ঠিক করতে বলুন।', 'Ask the owner to set your level.'));
-    else if (LIVE.includes(sec) && synced) body = !can(sec) ? NOACCESS() : SY.render(sec, () => (sec === 'students' ? studentsView() : paymentsView() + PX.adminReal.subsPackages() + PX.adminReal.manualCard()));   /* real list plus what the admin saves about it */
+    else if (LIVE.includes(sec) && synced) body = !can(sec) ? NOACCESS() : SY.render(sec, () => (sec === 'students' ? studentsView() : PX.adminReal.manualCard() + paymentsView() + PX.adminReal.subsStatus()));   /* real list plus what the admin saves about it */
     else if (LIVE.includes(sec)) body = !can(sec) ? NOACCESS() : sec === 'home' ? homeView() : sec === 'applications' ? applicationsView() : (sec === 'analytics' || sec === 'classes') ? liveBody(sec, arg) : profileView(lv);
     else if (synced) body = !cur || !SY.allowed(sec) ? NOACCESS() : (sec === 'reviews' ? classReviewsCard() : '') + SY.render(sec, () => { const t = document.createElement('template'); t.innerHTML = fullView('a', sec, arg); return t.content.querySelector('.pt-body').innerHTML; });
     else body = !cur ? NOACCESS() : offView(sec, arg);
@@ -339,6 +360,11 @@
     f.querySelector('[data-rf-amt]').textContent = T('ফেরত যাবে: ', 'Amount to refund: ') + money(give) + (done ? ' (' + T('আগে ফেরত: ', 'already refunded: ') + money(done) + ')' : ''); };
   document.addEventListener('change', e => {
     const t = e.target; if (!t || !t.matches || !t.matches('select[data-adf]')) return;
+    if (t.dataset.k === 'payments') {   /* Subscriptions & payments filters: status, course, teacher, payment type */
+      const p = S.payments, f = t.dataset.adf; if (p.loading) return;
+      if (f === 'status') p.status = t.value || 'all'; else if (f === 'cid' || f === 'tid' || f === 'plan') p[f] = t.value;
+      p.page = 1; p.data = null; p.err = ''; PX.refresh(); return;
+    }
     const s = S.students; if (t.dataset.adf === 'course') { s.course = t.value; s.sec = ''; } else s.sec = t.value;
     s.page = 1; s.data = null; s.err = ''; s.open = {}; PX.refresh();
   });
@@ -369,6 +395,7 @@
     const b = e.target.closest('[data-ad]'); if (!b || b.tagName === 'FORM') return;
     const a = b.dataset.ad, k = b.dataset.k, s = S[k];
     if (a === 'clear' || a === 'findclr') { const t = s || S.students; t.q = ''; t.from = ''; t.to = ''; t.page = 1; t.data = null; t.err = ''; t.open = {}; PX.refresh(); }
+    else if (a === 'payclr') { const p = S.payments; Object.assign(p, { status: 'all', cid: '', tid: '', plan: '', q: '', from: '', to: '', page: 1, data: null, err: '' }); PX.refresh(); }
     else if (a === 'secadd' || a === 'secedit') secOpen(b.dataset.id, a === 'secedit');
     else if (a === 'secsave') secSave(b);
     else if (a === 'retry') { s.data = null; s.err = ''; PX.refresh(); }

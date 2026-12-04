@@ -636,3 +636,20 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .obc-i { display: flex; gap: .7rem; align-items: center; background: #fff; border: 1px solid #E4DBF6; border-radius: 12px; padding: .55rem .8rem; }
 .obc-i > span:first-child { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #A79FC0; display: flex; align-items: center; justify-content: center; font-size: .8rem; font-weight: 700; color: #fff; }
 .obc-i.ok > span:first-child { background: #17744A; border-color: #17744A; }
+
+/* Subscriptions & payments: filters row, slim manual-payments strip, collapsed class-status section */
+.pay-fl { margin-top: .4rem; }
+.pay-fl label { flex: 1 1 170px; }
+.mstrip { position: relative; padding: .55rem 1rem; margin: 0 0 .9rem; background: #FFF8E6; border: 1px solid #F1DFA6; }
+.mstrip > details > summary { cursor: pointer; list-style: none; padding-right: 11rem; line-height: 1.45; min-height: 2.2rem; display: flex; flex-wrap: wrap; gap: .1rem .7rem; align-items: center; }
+.mstrip > details > summary::-webkit-details-marker { display: none; }
+.mstrip > details > summary::before { content: '▸'; color: #8A6D1F; }
+.mstrip > details[open] > summary::before { content: '▾'; }
+.mstrip-body { margin-top: .6rem; }
+.mstrip-b { position: absolute; top: .45rem; right: .8rem; display: flex; gap: .4rem; align-items: center; }
+.mstrip.subst { background: #F4F1FB; border-color: #DDD3F3; margin-top: 1rem; }
+.mstrip.subst > details > summary::before { color: #6C3FD9; }
+@media (max-width: 720px) {
+  .mstrip > details > summary { padding-right: 0; }
+  .mstrip-b { position: static; margin-top: .4rem; flex-wrap: wrap; }
+}

@@ -1,4 +1,6 @@
-/* GET /api/admin/orders?page=1&size=10&status=all|paid|pending|failed&q=&from=&to=   (admin only; levels super + accounts)
+/* GET /api/admin/orders?page=1&size=10&status=all|paid|pending|failed|refunded&q=&from=&to=&cid=&tid=&plan=
+   (cid = one course, tid = one teacher's courses, plan = plan key such as full, month, q3)
+   GET /api/admin/orders?view=facets   -> the choices for those filters (courses, teachers, plans)   (admin only; levels super + accounts)
    q matches the order id, the gateway transaction id, the payer's phone, e-mail or name, and a whole account id.
    from / to are Dhaka days, inclusive, on when the payment was made.
    GET /api/admin/orders?view=summary                                     (any admin level; each number only if that level may see it)
@@ -10,7 +12,7 @@ const NET = require('../_net');
 const FIND = require('./_find');
 const num = (v, d, lo, hi) => { const n = parseInt(v, 10); return isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const MONEY = ['super', 'accounts'], PEOPLE = ['super', 'accounts', 'academic'], APPS = ['super', 'academic'];
-const FILTER = { all: '', paid: '&status=eq.SUCCESS', refunded: '&status=eq.REFUNDED', pending: '&status=eq.PENDING', failed: '&status=in.(FAILED,CANCEL,UNKNOWN)' };
+const FILTER = { all: '', paid: '&status=eq.SUCCESS', refunded: '&status=eq.REFUNDED', pending: '&status=eq.PENDING', failed: '&status=in.(FAILED,UNKNOWN)', cancel: '&status=eq.CANCEL' };
 const row = o => ({ refund: (o.status === 'REFUNDED' || Number(o.refunded_amount) > 0) ? { amount: Number(o.refunded_amount) || Number(o.amount) || 0, full: o.status === 'REFUNDED', at: o.refunded_at || null, reason: o.refund_reason || '', ref: o.refund_ref || '', note: o.refund_note || '' } : null, orderId: o.order_id, txn: o.txn, uid: o.user_id || '', name: o.customer_name || '', phone: o.customer_phone || '', email: o.customer_email || '', product: o.product || '', kind: o.kind || '', cid: o.cid || '', fmt: o.fmt || '', plan: o.plan || '', amount: Number(o.amount), status: o.status, sandbox: o.sandbox !== false, at: o.created_at });
 
 const summary = async (level, res) => {
@@ -68,6 +70,23 @@ module.exports = async (req, res) => {
     const r = await ORD.reconcilePending(null, 50);
     return res.status(200).json({ ok: true, checked: r.checked, paid: r.paid, failed: r.failed, mismatched: r.mismatched });
   }
+  /* GET ?view=facets : the choices for the Payments filters: courses, teachers and the payment plans that exist */
+  if (req.method === 'GET' && q.view === 'facets') {
+    const pickTitle = t => (t && typeof t === 'object' ? String(t.en || t.bn || '') : String(t || ''));
+    const cs = [], plans = { full: 0, month: 1 };
+    for (let from = 0; from < 5000; from += 1000) {
+      const r = await SB.restPage('admin_records?collection=eq.courses&deleted_at=is.null&select=id,data&order=created_at.asc', from, from + 999);
+      if (!r) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
+      r.rows.forEach(x => { const d = x.data || {}; cs.push({ id: x.id, title: pickTitle(d.title) || x.id, tid: String(d.teacher || '') });
+        Object.keys(d.plans || {}).forEach(f => (Array.isArray(d.plans[f]) ? d.plans[f] : []).forEach(p => { if (p && /^[A-Za-z0-9_-]{1,30}$/.test(p.key || '') && p.key !== 'full') plans[p.key] = Math.max(0, +p.m || 0); })); });
+      if (r.rows.length < 1000) break;
+    }
+    let tc = await SB.rest('profiles?role=eq.teacher&select=id,full_name,short_id&limit=1000');
+    if (tc === null) tc = await SB.rest('profiles?role=eq.teacher&select=id,full_name&limit=1000');
+    if (tc === null) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
+    return res.status(200).json({ ok: true, courses: cs, plans: Object.keys(plans).map(k => ({ key: k, m: plans[k] })),
+      teachers: tc.map(t => ({ id: t.id, name: t.full_name || '', pid: t.short_id || '' })) });
+  }
   const size = FIND.size(q.size), page = FIND.page(q.page), from = (page - 1) * size;
   const status = Object.prototype.hasOwnProperty.call(FILTER, q.status) ? q.status : 'all';
   const term = FIND.term(q.q);
@@ -80,7 +99,22 @@ module.exports = async (req, res) => {
     if (p !== null) find = p.length ? '&user_id=eq.' + encodeURIComponent(p[0].id) : '&order_id=eq.' + encodeURIComponent('__no_such_order__');
   }
   const span = FIND.range(q, 'created_at');
-  const r = await SB.restPage('orders?select=*&order=created_at.desc' + FILTER[status] + find + span, from, from + size - 1);
+  /* more filters: one course, one teacher (all of their courses), one payment plan. Ids and keys are checked, never trusted. */
+  const SAFE = /^[A-Za-z0-9_-]{1,80}$/;
+  let more = '';
+  const cid = String(q.cid || ''), tid = String(q.tid || ''), plan = String(q.plan || '');
+  if (cid) more += SAFE.test(cid) ? '&cid=eq.' + encodeURIComponent(cid) : '&order_id=eq.__no_such_order__';
+  if (tid) {
+    if (!FIND.isUuid(tid)) more += '&order_id=eq.__no_such_order__';
+    else {
+      const cs = await SB.rest('admin_records?collection=eq.courses&deleted_at=is.null&data->>teacher=eq.' + encodeURIComponent(tid) + '&select=id&limit=1000');
+      if (cs === null) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
+      const ids = cs.map(x => x.id).filter(x => SAFE.test(x || ''));
+      more += ids.length ? '&cid=in.(' + ids.map(encodeURIComponent).join(',') + ')' : '&order_id=eq.__no_such_order__';
+    }
+  }
+  if (plan) more += SAFE.test(plan) ? '&plan=eq.' + encodeURIComponent(plan) : '&order_id=eq.__no_such_order__';
+  const r = await SB.restPage('orders?select=*&order=created_at.desc' + FILTER[status] + find + span + more, from, from + size - 1);
   if (!r) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
   res.status(200).json({ ok: true, page, size, status, q: term, from: FIND.day(q.from), to: FIND.day(q.to), total: r.total, orders: r.rows.map(row) });
 };
