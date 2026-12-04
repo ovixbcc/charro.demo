@@ -119,6 +119,15 @@ const C = {
     hobbies: opt(arr(str(80, 1), 0, 30)),
     special: opt(arr(str(120, 1), 0, 30)),
   }) },
+  /* The teacher's PRIVATE Google Drive links (their intro video and one per course) and whether they have submitted their
+     profile. Written by the teacher portal (server/teacher.js), read by admins only. Never served on the public site. */
+  teacher_content: { read: CONTENT_R, write: ACADEMIC, canDelete: false, shape: obj({
+    id,
+    intro: opt(str(400)),
+    courses: opt(arr(obj({ cid: id, url: str(400) }), 0, 100)),
+    submitted: opt(bool),
+    submittedAt: opt(str(10)),
+  }) },
   blog_posts: { read: CONTENT_R, write: DEV, canDelete: true, shape: obj({ id, by: one(['a', 's', 't']), uid: opt(id), author: str(120), status: one(['pending', 'published', 'rejected', 'draft', 'withdrawn']), date, title: str(140, 1), topic: str(200, 1), cat: id, cover: opt(image), note: opt(str(1000)), postId: opt(str(80)), blocks: arr(block, 0, 30) }) },
   site: { read: DEV, write: DEV, canDelete: false, shape: sitePart },
   policies: { read: DEV, write: DEV, canDelete: true, shape: orRemoved({ id, title: str(200, 1), body: str(20000, 1), aud: arr(one(['student', 'teacher']), 1, 2), date }) },
