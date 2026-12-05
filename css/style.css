@@ -1320,3 +1320,7 @@ img.av-img { object-fit: cover; background: #ece7fb; }
   box-shadow: inset 0 0 18px rgba(40, 15, 100, .28), inset 0 2px 3px rgba(255, 255, 255, .55);
   background: linear-gradient(160deg, rgba(255, 255, 255, .16) 0%, rgba(255, 255, 255, 0) 38%); }
 @media (max-width: 720px) { .tp-av { box-shadow: none; } }
+
+/* teacher photo frame: white border, soft white inner glow (no purple left in the frame) */
+.tp-av { background: #fff; }
+.tp-av::after { box-shadow: inset 0 0 16px rgba(255, 255, 255, .55), inset 0 2px 3px rgba(255, 255, 255, .6); background: linear-gradient(160deg, rgba(255, 255, 255, .14) 0%, rgba(255, 255, 255, 0) 38%); }
