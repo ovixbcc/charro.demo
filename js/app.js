@@ -1025,12 +1025,12 @@
     </div></div>
     <div class="wrap tp">
       <div class="tp-main">
-        <nav class="cd-tabs sticky-tabs tp-tabs" role="tablist" aria-label="${lang === 'bn' ? 'টিচারের তথ্য' : 'Teacher information'}">${[['tp-over', lang === 'bn' ? 'ওভারভিউ' : 'Overview'], ['tp-prof', lang === 'bn' ? 'প্রোফাইল' : 'Profile'], ['tp-rate-' + tc.id, lang === 'bn' ? 'রেটিং' : 'Ratings'], ['tp-crs', lang === 'bn' ? 'ব্যাচ ও কোর্স' : 'Batches & courses']].map(([k, l], i) => `<button type="button" role="tab" class="cd-tab${i === 0 ? ' on' : ''}" data-act="gotab" data-tab="${k}">${l}</button>`).join('')}</nav>
+        ${tpNav(tpModel(tc, revs))}
         <div id="tp-over"></div>
         ${tc.video && ytId(tc.video) ? `<section class="blk"><h2>${t('intro2')}</h2>${player(tc.video, '', L(tc.n))}</section>` : `<section class="blk"><div class="video"><span class="vplay">${ic('play')}</span><div><b>${t('intro2')}</b><small>${t('video_note_t')}</small></div></div></section>`}
         <section class="blk"><h2>${t('about_teacher')}</h2><p>${esc(L(tc.bio))}</p>
           <div class="tags">${tc.subs.map(s => `<span class="tag">${esc(L(byId(SUBJECTS, s)))}</span>`).join('')}</div></section>
-        <div id="tp-prof"></div>${tpCarousel(tc, revs)}
+        ${tpSections(tpModel(tc, revs), tc, revs)}
         <section class="blk" id="tp-crs"><h2>${t('batches')}</h2><div class="bt">${cs.map(c => `<a href="#course-${c.id}"><span><b>${esc(L(c.title))}</b><small>${esc(schedule(c))}</small></span><span class="bt-r"><small>${t('upcoming')}</small><b>${fdate(c.start)}</b></span></a>`).join('')}</div></section>
         <section class="blk"><h2>${t('t_courses')}</h2><div class="grid grid-c2">${cs.map(courseCard).join('')}</div></section>
         ${posts.length ? `<section class="blk tp-blog"><h2>${t('tp_blog')}</h2><div class="grid grid-c2">${posts.map(blogCard).join('')}</div></section>` : ''}
@@ -1043,41 +1043,36 @@
 
   /* the teacher's profile blocks as one left-to-right carousel: specialty, education, teaching, work, certificates,
      activities, interests, hobbies, and last the rating with the reviews students gave */
-  function tpCarousel(tc, revs) {
-    const cards = tpBlocks(tc);
-    const rv = `<div class="scr-i tp-card tp-rate" id="tp-rate-${tc.id}"><h3>${lang === 'bn' ? 'রেটিং' : 'Rating'}</h3>${+tc.rating > 0 ? `<div class="tp-big">${star}<b>${num((+tc.rating || 0).toFixed(1))}</b></div><small>${num(tc.reviews || revs.length)} ${lang === 'bn' ? 'টি রেটিংয়ের গড়' : ((tc.reviews || revs.length) === 1 ? 'rating' : 'ratings') + ' on average'}</small>` : `<p class="mute">${lang === 'bn' ? 'এখনো কোনো রেটিং নেই' : 'No ratings yet'}</p>`}</div>`
-      + revs.map(r => `<div class="scr-i scr-r">${reviewCard(r)}</div>`).join('');
-    return (cards + rv) ? `<section class="blk tp-car">${scroller(cards + rv, 'tp-' + tc.id)}</section>` : '';
+  /* what this teacher has filled in, as sections of the profile page (each drawn only when it has something in it) */
+  function tpModel(tc) {
+    const w = tc.web || {}, B = lang === 'bn';
+    const rows = v => (Array.isArray(v) ? v : []).filter(x => x && x.t), words = v => (Array.isArray(v) ? v : []).filter(Boolean);
+    const edu = rows(w.edu);
+    return { edu: edu.length ? edu : (L(tc.inst) ? [{ t: L(tc.inst), o: L(tc.dept), y: L(tc.yr) }] : []),
+      teach: rows(w.teach), work: rows(w.work), certs: rows(w.certs), co: words(w.co), interests: words(w.interests), hobbies: words(w.hobbies),
+      tabs: [['tp-over', B ? 'ওভারভিউ' : 'Overview', 1], ['tp-edu', t('education'), 'edu'], ['tp-teach', t('tp_teach'), 'teach'], ['tp-work', t('tp_work'), 'work'], ['tp-cert', B ? 'সনদ ও অর্জন' : 'Certification', 'certs'],
+        ['tp-co', B ? 'সহশিক্ষা কার্যক্রম' : 'Extra-curricular', 'co'], ['tp-int', B ? 'আগ্রহ ও শখ' : 'Interests & hobbies', 'ih'], ['tp-rate', B ? 'রেটিং' : 'Ratings', 1], ['tp-crs', B ? 'ব্যাচ ও কোর্স' : 'Batches & courses', 1]] };
+  }
+  const tpHas = (m, k) => k === 1 || (k === 'ih' ? (m.interests.length || m.hobbies.length) : (k === 'certs' ? m.certs.length : m[k].length));
+  function tpNav(m) {
+    return `<nav class="cd-tabs sticky-tabs tp-tabs" role="tablist" aria-label="${lang === 'bn' ? 'টিচারের তথ্য' : 'Teacher information'}">${m.tabs.filter(x => tpHas(m, x[2])).map(([k, l], i) => `<button type="button" role="tab" class="cd-tab${i === 0 ? ' on' : ''}" data-act="gotab" data-tab="${k}">${esc(l)}</button>`).join('')}</nav>`;
+  }
+  function tpSections(m, tc, revs) {
+    const B = lang === 'bn';
+    const tl = (id, key, list) => !list.length ? '' : `<section class="blk tp-sec" id="${id}"><h2>${t(key)}</h2><ol class="tl tl-w">${list.map(x => `<li><b>${esc(x.t)}</b>${x.o ? `<span>${esc(x.o)}</span>` : ''}${x.y ? `<em>${esc(x.y)}</em>` : ''}${x.d ? `<p>${esc(x.d)}</p>` : ''}</li>`).join('')}</ol></section>`;
+    const bul = list => `<ul class="tp-bul">${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+    const rate = `<section class="blk tp-sec" id="tp-rate"><h2>${B ? 'রেটিং' : 'Ratings'}</h2>${+tc.rating > 0 ? `<div class="tp-big">${star}<b>${num((+tc.rating || 0).toFixed(1))}</b> <small>${num(tc.reviews || revs.length)} ${B ? 'টি রেটিংয়ের গড়' : ((tc.reviews || revs.length) === 1 ? 'rating' : 'ratings') + ' on average'}</small></div>` : `<p class="mute">${B ? 'এখনো কোনো রেটিং নেই' : 'No ratings yet'}</p>`}${revs.length ? `<div class="grid grid-c2">${revs.map(reviewCard).join('')}</div>` : ''}</section>`;
+    const special = ((tc.web || {}).special || []).filter(Boolean);
+    return (special.length ? `<section class="blk"><h2>${t('tp_special')}</h2><div class="tags tags-lg">${special.map(x => `<span class="tag">${ic('award')}${esc(x)}</span>`).join('')}</div></section>` : '')
+      + tl('tp-edu', 'education', m.edu) + tl('tp-teach', 'tp_teach', m.teach) + tl('tp-work', 'tp_work', m.work)
+      + (m.certs.length ? `<section class="blk tp-sec" id="tp-cert"><h2>${B ? 'সনদ ও অর্জন' : 'Certification'}</h2><div class="cgrid">${m.certs.map(x => `<div class="ccert">${ic('award')}<div><b>${esc(x.t)}</b>${x.o ? `<small>${esc(x.o)}</small>` : ''}${x.y ? `<em>${esc(x.y)}</em>` : ''}</div></div>`).join('')}</div></section>` : '')
+      + (m.co.length ? `<section class="blk tp-sec" id="tp-co"><h2>${t('cocur')}</h2>${bul(m.co)}</section>` : '')
+      + (m.interests.length || m.hobbies.length ? `<section class="blk tp-sec" id="tp-int"><h2>${B ? 'আগ্রহ ও শখ' : 'Interests & hobbies'}</h2><div class="tp-ih">${m.interests.length ? `<div><h3>${t('tp_interest')}</h3>${bul(m.interests)}</div>` : ''}${m.hobbies.length ? `<div><h3>${t('tp_hobby')}</h3>${bul(m.hobbies)}</div>` : ''}</div></section>` : '')
+      + rate;
   }
 
   /* where a teacher studies or works: both organisations on one line */
   const instOf = tc => [L(tc.feat) || L(tc.inst), L(tc.inst2)].filter(Boolean).join(' · ');
-
-  /* ---------- a teacher's public profile blocks ----------
-     Everything the teacher writes about themselves in their portal. A block is drawn only when it has something
-     in it, so an empty profile simply shows fewer sections instead of empty headings. */
-  function tpBlocks(tc) {
-    const w = tc.web || {};
-    const rows = v => (Array.isArray(v) ? v : []).filter(x => x && x.t);
-    const words = v => (Array.isArray(v) ? v : []).filter(Boolean);
-    const line = x => `<li><b>${esc(x.t)}</b>${x.o ? `<span>${esc(x.o)}</span>` : ''}${x.y ? `<em>${esc(x.y)}</em>` : ''}${x.d ? `<p>${esc(x.d)}</p>` : ''}</li>`;
-    const card = (key, inner) => `<div class="scr-i tp-card"><h3>${t(key)}</h3>${inner}</div>`;
-    const timeline = (key, list) => !list.length ? '' : card(key, `<ol class="tl tl-w">${list.map(line).join('')}</ol>`);
-    const chips = (key, list, icn) => !list.length ? '' : card(key, `<div class="tags tags-lg">${list.map(x => `<span class="tag">${icn ? ic(icn) : ''}${esc(x)}</span>`).join('')}</div>`);
-    const edu = rows(w.edu), work = rows(w.work), teach = rows(w.teach), certs = rows(w.certs);
-    const co = words(w.co), interests = words(w.interests), hobbies = words(w.hobbies), special = words(w.special);
-    /* no entries of their own: fall back to the institution on the approved application, so the page is never bare */
-    const eduBlock = edu.length ? timeline('education', edu)
-      : (L(tc.inst) ? card('education', `<ol class="tl tl-w"><li><b>${esc(L(tc.inst))}</b>${L(tc.dept) ? `<span>${esc(L(tc.dept))}</span>` : ''}${L(tc.yr) ? `<em>${esc(L(tc.yr))}</em>` : ''}</li></ol>`) : '');
-    return chips('tp_special', special, 'award')
-      + eduBlock
-      + timeline('tp_teach', teach)
-      + timeline('tp_work', work)
-      + (certs.length ? card('certs', `<div class="cgrid">${certs.map(x => `<div class="ccert">${ic('award')}<div><b>${esc(x.t)}</b>${x.o ? `<small>${esc(x.o)}</small>` : ''}${x.y ? `<em>${esc(x.y)}</em>` : ''}</div></div>`).join('')}</div>`) : '')
-      + (co.length ? card('cocur', `<ul class="outs">${co.map(x => `<li>${ic('check')}${esc(x)}</li>`).join('')}</ul>`) : '')
-      + chips('tp_interest', interests)
-      + chips('tp_hobby', hobbies);
-  }
 
   /* ---------- forms ---------- */
   function fld(o) {
