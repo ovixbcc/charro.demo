@@ -1,5 +1,5 @@
-/* A teacher's picture: the one they uploaded, then their Google account photo, then a picture stored on this site,
-   then the application photo; never a photo from any other address. */
+/* A teacher's picture: the one they uploaded, then their Google account photo, then a picture stored on this site;
+   once verified, the application photo comes first and stays; never a photo from any other address. */
 const path = require('path'), ROOT = path.join(__dirname, '..');
 process.chdir(ROOT);   /* server/catalog.js reads js/data.js from the working directory, as it does on Vercel */
 let pass = 0, fail = 0;
@@ -57,11 +57,11 @@ const photoOf = async () => {
   ok('a query string on the path is refused', (await photoOf()) === '', await photoOf());
 
   APP = { files: [{ key: 'photo', path: 'teacher/x/p.jpg' }] }; PROFILE = { avatar_url: 'https://lh3.googleusercontent.com/a/abc=s96-c' };
-  ok('the Google photo comes before the application photo', (await photoOf()) === 'https://lh3.googleusercontent.com/a/abc=s96-c', await photoOf());
+  ok('a verified teacher\'s application photo comes before the Google photo', (await photoOf()) === '/api/public?tphoto=' + T1, await photoOf());
   PROFILE = {};
   ok('with no Google photo, the application photo is used', (await photoOf()) === '/api/public?tphoto=' + T1, await photoOf());
 
-  PROFILE = { avatar: 'data:image/png;base64,AAAA', avatar_url: 'https://lh3.googleusercontent.com/a/abc=s96-c' };
+  APP = { files: [] }; PROFILE = { avatar: 'data:image/png;base64,AAAA', avatar_url: 'https://lh3.googleusercontent.com/a/abc=s96-c' };
   ok('a picture the teacher uploaded replaces the Google one', (await photoOf()) === '/api/public?avatar=' + T1, await photoOf());
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');

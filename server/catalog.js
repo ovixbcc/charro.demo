@@ -90,12 +90,12 @@ const publicTeachers = async (ids, courses) => {
       rating: rev ? Math.round(mine.reduce((s, c) => s + (+c.rating || 0) * (+c.reviews || 0), 0) / rev * 10) / 10 : 0, reviews: rev, stu,
       badges: { id: true, pay: true, doc: true }, color: '#8C52FF', video: ytOk(a.video_url),
       web: webRow(webOf[p.id]),
-      /* The picture shown for a teacher: the one they uploaded themselves, otherwise the photo of their Google account
-         (kept on the profile row at sign-in), otherwise a picture stored ON THIS SITE (seeded / admin-set), otherwise
-         the verified photo from the approved application. Any other address is never published. */
-      photo: uploaded.has(p.id) ? '/api/public?avatar=' + p.id
-        : (googlePic(p.avatar_url) || ownPic(p.avatar_url)) ? p.avatar_url
-        : (Array.isArray(a.files) && a.files.some(f => f && f.key === 'photo' && f.path)) ? '/api/public?tphoto=' + p.id : '',
+      /* The picture shown for a teacher: once verified, the photo from the approved application (it cannot be changed
+         after that); before that, the one they uploaded, otherwise the photo of their Google account (kept on the
+         profile row at sign-in), otherwise a picture stored ON THIS SITE. Any other address is never published. */
+      photo: (Array.isArray(a.files) && a.files.some(f => f && f.key === 'photo' && f.path)) ? '/api/public?tphoto=' + p.id
+        : uploaded.has(p.id) ? '/api/public?avatar=' + p.id
+        : (googlePic(p.avatar_url) || ownPic(p.avatar_url)) ? p.avatar_url : '',
     };
   });
   return out;

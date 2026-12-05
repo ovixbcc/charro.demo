@@ -714,7 +714,7 @@
     const c = byId(COURSES, r.course);
     return `<figure class="rv"><div class="rv-s">${Array.from({ length: 5 }, (_, i) => `<span class="${i < r.rating ? 'on' : ''}">${star}</span>`).join('')}</div>
       <blockquote>${esc(L(r.text))}</blockquote>
-      <figcaption class="rv-by"><span class="av av-img" style="--s:46px" aria-hidden="true">${r.photo ? `<img src="${r.photo}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : cartoon(RLOOK[Math.max(0, REVIEWS.indexOf(r)) % RLOOK.length])}</span><div><b>${esc(L(r.name))}</b><small>${esc(L(r.from))}</small>${c ? `<a href="#course-${c.id}">${esc(L(c.title))}</a>` : (r.teacher && byId(TEACHERS, r.teacher) ? `<a href="#teacher-${r.teacher}">${esc(L(byId(TEACHERS, r.teacher).n))}</a>` : '')}</div></figcaption></figure>`;
+      <figcaption class="rv-by"><span class="av av-img" style="--s:46px" aria-hidden="true">${r.photo ? `<img src="${r.photo}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : cartoon(RLOOK[Math.max(0, REVIEWS.indexOf(r)) % RLOOK.length])}</span><div><b>${esc(L(r.name))}</b><small>${esc(L(r.from))}</small>${c ? `<a href="#course-${c.id}">${esc(L(c.title))}</a>` : (r.teacher && byId(TEACHERS, r.teacher) ? `<a href="#teacher-${r.teacher}">${esc(L(byId(TEACHERS, r.teacher).n))}</a>` : '')}</div></figcaption></figure>`;
   }
 
   function viewCourses() {

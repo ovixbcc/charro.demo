@@ -8,6 +8,11 @@
    The browser uses the role only to decide which portal to open; every protected API re-checks the role itself (api/_auth.js).
    Support tickets are scoped to the signed-in user: a user only ever reads or writes their own (server/support.js). */
 const { identify } = require('./_auth');
+/* a teacher whose application is approved has a verified photo: it is shown everywhere and can no longer be changed */
+const verifiedPhoto = async uid => {
+  const r = await SB.rest('teacher_applications?user_id=eq.' + enc(uid) + '&review_status=eq.approved&select=files&order=created_at.desc&limit=1');
+  return !!(Array.isArray(r) && r[0] && Array.isArray(r[0].files) && r[0].files.some(f => f && f.key === 'photo' && f.path));
+};
 const googlePic = v => typeof v === 'string' && v.length <= 400 && /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\/[A-Za-z0-9._\-=\/~%?&+]*$/i.test(v);
 const SB = require('./_sb');
 const SUP = require('../server/support');
@@ -202,7 +207,9 @@ module.exports = async (req, res) => {
         if (ph) { myPhone = ph; await SB.patchRows('profiles?id=eq.' + enc(w.user.id), { phone: ph }); }
       } catch (e) { /* the popup simply asks, as before */ }
     }
-    return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level, name: w.name || '', phone: myPhone, joined: w.joined || '', photo: w.photo || '', guardianName: w.guardianName || '', guardianPhone: w.guardianPhone || '', teacherPending, teacherStatus, bought });
+    let myPhoto = w.photo || '', photoLocked = false;
+    if (w.role === 'teacher') { try { if (await verifiedPhoto(w.user.id)) { myPhoto = '/api/public?tphoto=' + w.user.id; photoLocked = true; } } catch (e) { /* keep the saved picture */ } }
+    return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level, name: w.name || '', phone: myPhone, joined: w.joined || '', photo: myPhoto, photoLocked, guardianName: w.guardianName || '', guardianPhone: w.guardianPhone || '', teacherPending, teacherStatus, bought });
   }
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
@@ -242,6 +249,7 @@ module.exports = async (req, res) => {
      The picture is a small data URL (the browser shrinks it before sending), stored on the profile row. */
   if (op === 'avatar') {
     const raw = String((b && b.avatar) || '').trim();
+    if (w.role === 'teacher' && await verifiedPhoto(w.user.id).catch(() => false)) return fail(403, 'PHOTO_LOCKED');   /* a verified teacher's photo is fixed */
     const okImg = raw === '' || (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(raw) && raw.length <= 300000);
     if (!okImg) return fail(400, 'BAD_IMAGE');
     const saved = await SB.patchRows('profiles?id=eq.' + enc(w.user.id), { avatar: raw || null });

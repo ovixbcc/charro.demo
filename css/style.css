@@ -1274,3 +1274,38 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .tp { padding-bottom: 5rem; }
 .tp-tabs { padding-left: .2rem; }
 @media (max-width: 560px) { .tp-ih { gap: 1.2rem 1rem; } .tp-main { gap: 2.2rem; } .tp { padding-bottom: 4rem; } }
+
+/* teacher page top: light brand theme, big square photo in a thin gradient frame with a soft 3D lift.
+   Phone: photo first, then the details (unchanged order). Laptop: photo on the left, text pushed to the right of it. */
+.phead-t { background: linear-gradient(180deg, var(--pl) 0%, var(--pxl) 55%, #fff 100%); color: var(--ink); border-bottom: 1px solid var(--line); }
+.phead-t h1 { color: var(--ink); }
+.phead-t p, .phead-t .tp-tag { color: var(--mute); }
+.phead-t .tp-tag { opacity: 1; color: var(--ink2); }
+.phead-t .crumbs, .phead-t .crumbs a { color: var(--p); }
+.phead-t .meta, .phead-t .meta .ic { color: var(--mute); }
+.phead-t .rate, .phead-t .rate b { color: var(--ink); }
+.phead-t .vb-w .vg { color: var(--ink2); }
+.phead-t .vb-w .vg-c { background: #fff; border-color: #1F6FEB; }
+.phead-t .vb-w .vg-c i { border-color: #fff; }
+.phead-t .vb-w .vg.wait { color: var(--warn); }
+.phead-t .vb-w .vg.wait .vg-c { background: #FFF1E6; border-color: var(--warn); }
+.phead-t .vb-w .vb.ok { background: var(--okbg); color: var(--ok); }
+.phead-t .bdg-strip .bdg-chip { background: #fff; color: var(--ink); border: 1px solid var(--line); box-shadow: 0 2px 6px rgba(106, 51, 219, .08); }
+.phead-t .featinst { color: var(--ink2); }
+.tp-av { padding: 3px; border-radius: calc(var(--r) + 3px); background: linear-gradient(135deg, #8C52FF 0%, #D6BFFF 45%, #6A33DB 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 8px 10px 0 -3px rgba(140, 82, 255, .16), 0 22px 36px -14px rgba(70, 30, 160, .5), 0 6px 12px -4px rgba(70, 30, 160, .25);
+  transform: perspective(900px) rotateY(-3deg) rotateX(1deg); transition: transform .3s ease; }
+.tp-av:hover { transform: perspective(900px) rotateY(0) rotateX(0); }
+.tp-av .av, .tp-av .av-img { border: 0; box-shadow: none; border-radius: var(--r); background: #fff; }
+.tp-av .av-photo img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: var(--r); }
+@media (min-width: 721px) {
+  .phead-t { padding: 2.2rem 0 2.6rem; }
+  .tp-h { gap: 3.2rem; align-items: center; }
+  .tp-av { width: clamp(240px, 27vw, 330px); aspect-ratio: 1 / 1; }
+  .tp-av .av { width: 100% !important; height: 100% !important; aspect-ratio: 1 / 1; font-size: clamp(3rem, 8vw, 5rem); }
+  .tp-h > div:last-child { padding-top: .2rem; min-width: 0; }
+}
+@media (max-width: 720px) {
+  .tp-av { transform: none; box-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 6px 8px 0 -3px rgba(140, 82, 255, .16), 0 16px 26px -12px rgba(70, 30, 160, .45); }
+}
+@media (prefers-reduced-motion: reduce) { .tp-av { transform: none; } }

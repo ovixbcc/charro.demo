@@ -44,10 +44,11 @@
   const PHOTO_MAX = 1.5 * 1048576;
   PX.photoBlock = () => {
     const A = window.CHAUTH; if (!A || !A.user) return '';
-    const pic = A.photo ? A.photo() : '', own = !!A.user.photo;
+    const pic = A.photo ? A.photo() : '', own = !!A.user.photo && !A.user.photoLocked, locked = !!A.user.photoLocked;
     const face = pic
       ? `<img class="av av-img" style="--s:84px" src="${esc(pic)}" alt="" referrerpolicy="no-referrer">`
       : `<span class="av" style="--s:84px;--c:#8C52FF">${esc(String(A.user.name || 'U').charAt(0).toUpperCase())}</span>`;
+    if (locked) return `<div class="pfoto">${face}<div class="pfoto-b"><small class="pfoto-n">${T('আপনি ভেরিফাইড টিচার, তাই আবেদনে দেওয়া ছবিটিই সব জায়গায় দেখাবে। এটি আর বদলানো যায় না।', 'You are a verified teacher, so the photo from your application is shown everywhere. It can no longer be changed.')}</small></div></div>`;
     return `<div class="pfoto">${face}<div class="pfoto-b">
       <label class="btn btn-o btn-sm upl">${PX.ic('upload')} ${T('ছবি বদলান', 'Change photo')}<input type="file" accept="image/png,image/jpeg,image/webp" data-pc="avatarpick" hidden></label>
       ${own ? `<button type="button" class="btn btn-o btn-sm" data-pa="avatarreset">${T('Google ছবি ব্যবহার করুন', 'Use Google photo')}</button>` : ''}
@@ -64,7 +65,7 @@
       const r = await A.saveAvatar(url);
       el.value = '';
       if (r.ok) { PX.refresh(); if (window.CHOK) CHOK(T('আপনার প্রোফাইল ছবি সফলভাবে আপলোড হয়েছে।', 'Your profile photo has been uploaded successfully.'), { title: T('ছবি আপলোড হয়েছে', 'Photo uploaded') }); else PX.toast(T('ছবি সংরক্ষিত হয়েছে', 'Photo saved')); }
-      else photoErr(el, r.code === 'BAD_IMAGE' ? T('ছবিটি নেওয়া যায়নি; অন্য ছবি দিন', 'That picture could not be used; try another') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'));
+      else photoErr(el, r.code === 'PHOTO_LOCKED' ? T('ভেরিফাইড টিচারের ছবি বদলানো যায় না', 'A verified teacher\'s photo cannot be changed') : r.code === 'BAD_IMAGE' ? T('ছবিটি নেওয়া যায়নি; অন্য ছবি দিন', 'That picture could not be used; try another') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'));
     }, () => { el.value = ''; photoErr(el, T('ছবিটি পড়া যায়নি; অন্য ছবি দিন', 'Could not read this image; choose another')); });
   };
   PX.ACT.avatarreset = async a => {

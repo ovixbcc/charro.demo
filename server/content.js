@@ -56,10 +56,15 @@ const publicReviews = async (limit) => {
   const courses = await records('courses');
   const byC = {}; courses.forEach(c => { if (c && c.id) byC[c.id] = c; });
   const uids = [...new Set(withText.map(r => r.student_id))].filter(x => /^[0-9a-f-]{36}$/i.test(x || '')).slice(0, 120);
-  const names = {};
+  const names = {}, pics = {};
+  const googlePic = v => typeof v === 'string' && v.length <= 400 && /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\/[A-Za-z0-9._\-=\/~%?&+]*$/i.test(v);
   for (let i = 0; i < uids.length; i += 100) {
-    const pr = await SB.rest('profiles?id=in.(' + uids.slice(i, i + 100).join(',') + ')&select=id,full_name');
-    (Array.isArray(pr) ? pr : []).forEach(x => { names[x.id] = String(x.full_name || '').trim().split(/\s+/)[0] || ''; });   /* first name only */
+    const ids = uids.slice(i, i + 100).join(',');
+    const pr = await SB.rest('profiles?id=in.(' + ids + ')&select=id,full_name,avatar_url');
+    (Array.isArray(pr) ? pr : []).forEach(x => { names[x.id] = String(x.full_name || '').trim().split(/\s+/)[0] || ''; if (googlePic(x.avatar_url)) pics[x.id] = x.avatar_url; });   /* first name only; the Google photo is the default picture */
+    /* a student who uploaded a picture of their own: only the ids come back */
+    const up = await SB.rest('profiles?id=in.(' + ids + ')&avatar=not.is.null&select=id');
+    (Array.isArray(up) ? up : []).forEach(x => { pics[x.id] = '/api/public?avatar=' + x.id; });
   }
   const out = [], seen = new Set();
   for (const r of withText) {
@@ -67,7 +72,7 @@ const publicReviews = async (limit) => {
     if (!c || c.state === 'off') continue;
     if (seen.has(r.student_id + '|' + cid)) continue;   /* one review per student per course on the home page */
     seen.add(r.student_id + '|' + cid);
-    out.push({ rating: 5, text: String(r.text).trim().slice(0, 400), name: names[r.student_id] || '', course: cid, teacher: c.teacher || '', date: String(r.created_at || '').slice(0, 10) });
+    out.push({ rating: 5, text: String(r.text).trim().slice(0, 400), name: names[r.student_id] || '', photo: pics[r.student_id] || '', course: cid, teacher: c.teacher || '', date: String(r.created_at || '').slice(0, 10) });
     if (out.length >= take) break;
   }
   return out;

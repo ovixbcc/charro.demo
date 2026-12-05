@@ -14,7 +14,12 @@ module.exports = async (req, res) => {
     const id = String(apic);
     if (!SB.on() || !/^[0-9a-f-]{36}$/i.test(id)) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
     try {
-      const r = await SB.rest('profiles?id=eq.' + encodeURIComponent(id) + '&role=eq.teacher&select=avatar&limit=1');
+      /* only a teacher's picture, or a student's who has an approved review on the site (their picture sits beside it) */
+      let r = await SB.rest('profiles?id=eq.' + encodeURIComponent(id) + '&role=eq.teacher&select=avatar&limit=1');
+      if (!(Array.isArray(r) && r[0])) {
+        const rv = await SB.rest('session_reviews?student_id=eq.' + encodeURIComponent(id) + '&review_status=eq.approved&select=session_id&limit=1');
+        r = Array.isArray(rv) && rv[0] ? await SB.rest('profiles?id=eq.' + encodeURIComponent(id) + '&select=avatar&limit=1') : [];
+      }
       const m = Array.isArray(r) && r[0] && /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)$/.exec(String(r[0].avatar || ''));
       if (!m) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
       res.setHeader('Content-Type', m[1]); res.setHeader('Cache-Control', 'public, max-age=300');
