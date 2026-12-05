@@ -91,6 +91,7 @@ const rq = (tk, method, url, body) => ({ method, url, headers: { authorization: 
   /* the pages */
   const fs = require('fs'), src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
   ok('the admin teacher and student pages have the button, for a super admin only', /A\.level === 'super'/.test(src('js/portal-admin-live.js')) && /data-ad="viewas"/.test(src('js/portal-admin-live.js')));
+  ok('the Teachers CRM and Students CRM rows have the button too', /PX\.viewAsBtn\(t\.id, 'teacher'\)/.test(src('js/portal-admin-real.js')) && /PX\.viewAsBtn\(u\.id, 'student'\)/.test(src('js/portal-admin-live.js')));
   ok('the banner page is loaded', /js\/viewas\.js/.test(src('index.html')));
   ok('the pass is kept in this tab only', /sessionStorage\.setItem\(VKEY/.test(src('js/supabase-auth.js')) && !/localStorage\.setItem\(VKEY/.test(src('js/supabase-auth.js')));
 

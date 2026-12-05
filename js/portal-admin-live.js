@@ -81,7 +81,7 @@
     const SN = PX.DB.stuNotes || {};
     const rows = d.students.map(u => {
       const fx = SN[u.id] || {}, paid = u.orders.filter(o => o.status === 'SUCCESS').length;
-      return `<tr><td><b>${esc(u.name || '—')}</b>${fx.blocked ? ' ' + chip(T('ব্লকড', 'Blocked'), 'bad') : ''}${u.sid ? `<small class="adm-sm">${T('আইডি', 'ID')} #${num(u.sid)}</small>` : ''}</td><td>${esc(fx.phone || u.phone || '—')}</td><td>${esc(u.email || '—')}</td><td>${dd(u.joined)}</td><td>${num(u.orders.length)}${paid ? ' · ' + num(paid) + ' ' + T('সফল', 'paid') : ''}</td><td><button class="btn btn-o btn-sm" type="button" data-ad="stuview" data-id="${esc(u.id)}">${T('ভিউ', 'View')}</button></td></tr>`;
+      return `<tr><td><b>${esc(u.name || '—')}</b>${fx.blocked ? ' ' + chip(T('ব্লকড', 'Blocked'), 'bad') : ''}${u.sid ? `<small class="adm-sm">${T('আইডি', 'ID')} #${num(u.sid)}</small>` : ''}</td><td>${esc(fx.phone || u.phone || '—')}</td><td>${esc(u.email || '—')}</td><td>${dd(u.joined)}</td><td>${num(u.orders.length)}${paid ? ' · ' + num(paid) + ' ' + T('সফল', 'paid') : ''}</td><td><button class="btn btn-o btn-sm" type="button" data-ad="stuview" data-id="${esc(u.id)}">${T('ভিউ', 'View')}</button> ${PX.viewAsBtn(u.id, 'student')}</td></tr>`;
     }).join('');
     return bars + `<div class="card"><div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('নাম', 'Name')}</th><th>${T('ফোন', 'Phone')}</th><th>${T('ইমেইল', 'Email')}</th><th>${T('যোগ দিয়েছেন', 'Joined')}</th><th>${T('অর্ডার', 'Orders')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${pager('students', d)}</div>`;
   };
@@ -111,6 +111,8 @@
   const FL = { cv: T('সিভি', 'CV'), idDoc: T('পরিচয়পত্র', 'ID document'), certs: T('সার্টিফিকেট', 'Certificate'), photo: T('ছবি', 'Photo') };
   /* super admin only: open this account the way its owner sees it (read-only, 30 minutes) */
   const viewBtn = (uid, who) => (A.level === 'super' && uid ? `<button class="btn btn-p btn-sm" type="button" data-ad="viewas" data-uid="${esc(uid)}">👁 ${who === 'teacher' ? T('টিচার হিসেবে দেখুন', 'View as this teacher') : T('স্টুডেন্ট হিসেবে দেখুন', 'View as this student')}</button><small class="adm-sm">${T('শুধু দেখা যাবে, কিছু বদলানো যাবে না। ৩০ মিনিট পর নিজে বের হবে।', 'Read-only. Ends by itself after 30 minutes.')}</small>` : '');
+  /* the short version for table rows (Teachers CRM, Students CRM): the same button, no explanation line */
+  PX.viewAsBtn = (uid, who) => (A.level === 'super' && uid ? `<button class="btn btn-p btn-sm" type="button" data-ad="viewas" data-uid="${esc(uid)}" title="${T('শুধু দেখা, ৩০ মিনিট', 'Read-only, 30 minutes')}">👁 ${who === 'teacher' ? T('টিচার হিসেবে দেখুন', 'View as teacher') : T('স্টুডেন্ট হিসেবে দেখুন', 'View as student')}</button>` : '');
   const kv = (k, v) => `<div><dt>${k}</dt><dd>${v == null || v === '' ? '—' : v}</dd></div>`;
   const kb = n => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 
