@@ -28,7 +28,7 @@ const verifyUser = async token => {
     const r = await TF.timedFetch(ev('SUPABASE_URL').replace(/\/$/, '') + '/auth/v1/user', { headers: { apikey: ev('SUPABASE_ANON_KEY') || skey(), Authorization: 'Bearer ' + token } });
     if (!r.ok) return null;
     const u = await r.json();
-    return u && /^[0-9a-f-]{36}$/i.test(u.id || '') ? { id: u.id, email: u.email || '', name: (u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || '' } : null;
+    return u && /^[0-9a-f-]{36}$/i.test(u.id || '') ? { id: u.id, email: u.email || '', name: (u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || '', avatar: (u.user_metadata && (u.user_metadata.avatar_url || u.user_metadata.picture)) || '' } : null;
   } catch (e) { return null; }
 };
 /* Plain insert that reports success (true/false); null when Supabase is not configured. Used by /api/forms. */

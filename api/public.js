@@ -8,6 +8,19 @@ const C = require('../server/content');
 
 module.exports = async (req, res) => {
   if (req.method !== 'GET') { res.setHeader('Cache-Control', 'no-store'); return res.status(405).json({ ok: false, code: 'METHOD' }); }
+  /* a teacher's own uploaded picture (a small image stored on the profile row): served as an image, teachers only */
+  const apic = req.query && req.query.avatar;
+  if (apic) {
+    const id = String(apic);
+    if (!SB.on() || !/^[0-9a-f-]{36}$/i.test(id)) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
+    try {
+      const r = await SB.rest('profiles?id=eq.' + encodeURIComponent(id) + '&role=eq.teacher&select=avatar&limit=1');
+      const m = Array.isArray(r) && r[0] && /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)$/.exec(String(r[0].avatar || ''));
+      if (!m) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
+      res.setHeader('Content-Type', m[1]); res.setHeader('Cache-Control', 'public, max-age=300');
+      return res.status(200).end(Buffer.from(m[2], 'base64'));
+    } catch (e) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
+  }
   /* teacher onboarding photo: redirect to a short-lived signed URL (the storage bucket is private) */
   const tphoto = req.query && req.query.tphoto;
   if (tphoto) {

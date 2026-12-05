@@ -8,6 +8,7 @@
    The browser uses the role only to decide which portal to open; every protected API re-checks the role itself (api/_auth.js).
    Support tickets are scoped to the signed-in user: a user only ever reads or writes their own (server/support.js). */
 const { identify } = require('./_auth');
+const googlePic = v => typeof v === 'string' && v.length <= 400 && /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\/[A-Za-z0-9._\-=\/~%?&+]*$/i.test(v);
 const SB = require('./_sb');
 const SUP = require('../server/support');
 const REF = require('../server/referral');
@@ -37,6 +38,18 @@ module.exports = async (req, res) => {
   const fail = (st, code) => res.status(st).json({ ok: false, code });
 
   if (req.method === 'GET') {
+    /* keep the Google account photo on the profile row (best effort, never blocks): the sign-up trigger only copies it
+       once, so an older account, or a photo changed at Google, would otherwise never reach the public pages. */
+    if (!w.user.viewAs && !(req.query && Object.keys(req.query).length)) {
+      try {
+        const g = String(w.user.avatar || '');
+        if (googlePic(g)) {
+          const cur = await SB.rest('profiles?id=eq.' + enc(w.user.id) + '&select=avatar_url&limit=1');
+          const have = Array.isArray(cur) && cur[0] ? String(cur[0].avatar_url || '') : null;
+          if (have !== null && have !== g && (have === '' || googlePic(have))) await SB.patchRows('profiles?id=eq.' + enc(w.user.id), { avatar_url: g });
+        }
+      } catch (e) { /* the photo is a nicety */ }
+    }
     if (req.query && req.query.inbox === 'tickets') {
       try { return res.status(200).json({ ok: true, tickets: await SUP.myTickets(w.user.id) }); }
       catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
