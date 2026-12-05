@@ -653,3 +653,13 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
   .mstrip > details > summary { padding-right: 0; }
   .mstrip-b { position: static; margin-top: .4rem; flex-wrap: wrap; }
 }
+
+/* "View as" bar: a super admin looking at one account, read-only */
+#viewas-bar{position:sticky;top:0;z-index:2000;display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;padding:.5rem 1rem;background:#b3261e;color:#fff;font-size:.9rem;line-height:1.3}
+#viewas-bar b{font-weight:700}
+#viewas-bar .vab-r{display:flex;align-items:center;gap:.75rem}
+#viewas-bar .vab-c{font-variant-numeric:tabular-nums;opacity:.95}
+#viewas-bar .vab-x{background:#fff;color:#b3261e;border:0;border-radius:6px;padding:.3rem .8rem;font-weight:700;cursor:pointer}
+@media(max-width:600px){#viewas-bar{font-size:.8rem;padding:.4rem .6rem}}
+
+.adm-viewas{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:.5rem 0}

@@ -38,12 +38,13 @@
     const x = room(cid); if (x.l) return; x.l = true; if (!quiet) x.e = '';
     const r = await call({ act: 'list', cid }); x.l = false;
     if (ok(r)) { x.d = { role: r.j.role, files: r.j.files || [], messages: r.j.messages || [] }; x.e = ''; }
-    else if (!quiet) x.e = r.status === 401 ? 'login' : r.status === 403 ? 'forbidden' : 'load';
+    else if (!quiet) x.e = r.status === 401 ? 'login' : r.status === 403 ? 'forbidden' : r.status === 402 ? 'subdue' : 'load';
     if (quiet) { if (ok(r)) paint(cid); } else if (PX.refresh) PX.refresh();
   };
   const loadCounts = async () => { if (C.l) return; C.l = true; C.e = ''; const r = await call({ act: 'counts', seen: seen() }); C.l = false; if (ok(r)) C.d = r.j.counts || {}; else C.e = r.status === 401 ? 'login' : 'load'; if (PX.refresh) PX.refresh(); };
   const wait = (title, cid) => {
     const x = room(cid); if (!x.d && !x.e && !x.l) setTimeout(() => load(cid), 0);
+    if (x.e === 'subdue') return UI.card(title, `<div class="alert bad"><div><p><b>🔒 ${T('কিস্তি বাকি — ফাইল ও মেসেজ বন্ধ আছে', 'Instalment due — files and messages are closed')}</b></p><p><b>${T('চালিয়ে যেতে অনুগ্রহ করে পেমেন্ট সম্পূর্ণ করুন।', 'Please complete the payment to continue.')}</b></p><p>${T('এই কোর্সের কিস্তি পরিশোধ না হওয়া পর্যন্ত ফাইল, মেসেজ ও ক্লাস লিংক পাবেন না। কিস্তি দিলেই সাথে সাথে সব খুলে যাবে।', 'Files, messages and class links stay closed until this course’s instalment is paid. They open again the moment you pay.')}</p><a class="btn btn-p btn-sm" href="#s-paysub-${esc(cid)}">${T('কিস্তি পরিশোধ করুন', 'Pay instalment')}</a></div></div>`);
     if (x.e) return UI.card(title, `<div class="alert bad"><div><p>${x.e === 'login' ? T('সেশন শেষ। আবার লগইন করুন।', 'Session expired. Please log in again.') : x.e === 'forbidden' ? T('এই কোর্সে আপনার প্রবেশাধিকার নেই।', 'You do not have access to this course.') : T('লোড করা যায়নি।', 'Could not load.')} <button class="btn btn-o btn-sm" type="button" data-rm="retry" data-cid="${esc(cid)}">${T('আবার চেষ্টা', 'Retry')}</button></p></div></div>`);
     if (!x.d) return UI.card(title, `<p class="soft">${T('লোড হচ্ছে…', 'Loading…')}</p>`);
     return null;
@@ -95,7 +96,7 @@
     if (!EXT.test(file.name)) return { ok: false, msg: T('এই ধরনের ফাইল দেওয়া যায় না। PDF, Word, PowerPoint, Excel, ছবি বা ZIP দিন।', 'This file type is not allowed. Use PDF, Word, PowerPoint, Excel, an image or ZIP.') };
     if (file.size > MAX) return { ok: false, msg: T('ফাইলটি ৫ MB-এর বেশি। ছোট ফাইল দিন।', 'The file is larger than 5 MB. Please use a smaller one.') };
     const r = await call({ act: 'upload', cid, kind, file: { name: file.name, size: file.size } });
-    if (!ok(r) || !r.j.url) return { ok: false, msg: r.status === 403 ? T('এটি করার অনুমতি নেই।', 'You are not allowed to do this.') : T('আপলোড শুরু করা যায়নি। আবার চেষ্টা করুন।', 'Could not start the upload. Please try again.') };
+    if (!ok(r) || !r.j.url) return { ok: false, msg: r.status === 402 ? T('কিস্তি বাকি — আগে কিস্তি পরিশোধ করুন।', 'Instalment due — please pay it first.') : r.status === 403 ? T('এটি করার অনুমতি নেই।', 'You are not allowed to do this.') : T('আপলোড শুরু করা যায়নি। আবার চেষ্টা করুন।', 'Could not start the upload. Please try again.') };
     try { const f = new FormData(); f.append('cacheControl', '3600'); f.append('', file); const p = await fetch(r.j.url, { method: 'PUT', body: f }); if (!p.ok) return { ok: false, msg: T('ফাইল আপলোড হয়নি। আবার চেষ্টা করুন।', 'The file did not upload. Please try again.') }; }
     catch (e) { return { ok: false, msg: T('ফাইল আপলোড হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'The file did not upload. Check your connection and try again.') }; }
     return { ok: true, file: r.j.file };
@@ -125,7 +126,7 @@
     if (file) { const u = await upload(cid, file, 'chat'); if (!u.ok) { busy(f, false); if (er) er.textContent = u.msg; return; } att = u.file; }
     const r = await call({ act: 'send', cid, body: text, file: att }); busy(f, false);
     if (ok(r)) { f.reset(); const s = f.querySelector('[data-rmfn]'); if (s) s.textContent = T('ফাইল', 'File'); C.d = null; markSeen(cid); await load(cid, true); }
-    else if (er) er.textContent = r.status === 403 ? T('এই কোর্সে মেসেজ পাঠানোর অনুমতি নেই।', 'You are not allowed to message in this course.') : T('মেসেজ পাঠানো যায়নি। আবার চেষ্টা করুন।', 'The message could not be sent. Please try again.');
+    else if (er) er.textContent = r.status === 402 ? T('কিস্তি বাকি — আগে কিস্তি পরিশোধ করুন।', 'Instalment due — please pay it first.') : r.status === 403 ? T('এই কোর্সে মেসেজ পাঠানোর অনুমতি নেই।', 'You are not allowed to message in this course.') : T('মেসেজ পাঠানো যায়নি। আবার চেষ্টা করুন।', 'The message could not be sent. Please try again.');
   });
   document.addEventListener('click', async e => {
     const b = e.target.closest && e.target.closest('[data-rm]'); if (!b) return;

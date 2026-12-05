@@ -91,6 +91,7 @@ module.exports = async (req, res) => {
 
   /* optional login: attach user id only if the token verifies (never trust an id from the browser) */
   const auth = String(req.headers.authorization || ''); const u = /^Bearer\s+\S+/.test(auth) ? await SB.verifyUser(auth.replace(/^Bearer\s+/, '')) : null;
+  if (u && u.viewAs) return res.status(403).json({ ok: false, code: 'VIEW_ONLY' });   /* a "view as" pass never sends a form */
   const uid = u ? u.id : null;
 
   let row, table, ref = null;

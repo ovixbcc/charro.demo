@@ -34,11 +34,16 @@
   A.callback = /(^|&)(access_token|refresh_token|error|error_description|error_code|code)=/.test(raw);
   A.cbError = qp.get('error_description') || qp.get('error') || '';
 
-  try { const h = JSON.parse(localStorage.getItem(HINT) || 'null'); if (h && h.id) { A.user = h; A.provisional = true; } } catch (e) {}
+  /* "View as": a super admin looking at one teacher's or student's account, read-only (see api/_viewas.js).
+     The pass lives in this tab only (sessionStorage) and lasts 30 minutes. While it is on, this page behaves as that person:
+     their name, their role from the server, their courses. The admin's own login stays untouched underneath. */
+  const VKEY = 'chaatro_viewas';
+  try { const v = JSON.parse(sessionStorage.getItem(VKEY) || 'null'); if (v && v.token && v.user && v.user.id && v.exp > Date.now()) A.viewAs = v; else sessionStorage.removeItem(VKEY); } catch (e) {}
+  try { const h = !A.viewAs && JSON.parse(localStorage.getItem(HINT) || 'null'); if (h && h.id) { A.user = h; A.provisional = true; } } catch (e) {}
 
   const mapUser = u => (u ? { id: u.id, email: u.email || '', name: (u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || (u.email || '').split('@')[0] || '', avatar: (u.user_metadata && (u.user_metadata.avatar_url || u.user_metadata.picture)) || '' } : null);
   const setUser = u => {
-    const m = mapUser(u);
+    const m = u && A.viewAs ? { id: A.viewAs.user.id, email: A.viewAs.user.email || '', name: A.viewAs.user.name || A.viewAs.user.email || '', avatar: '' } : mapUser(u);
     /* Only announce a REAL change: a sign-in, a sign-out, a different account, or the first settle after the
        display-only hint. supabase-js also fires onAuthStateChange on a plain token refresh — which happens on its
        own timer and whenever the browser tab regains focus. Emitting 'chauth' then makes the app re-render the whole
@@ -46,7 +51,7 @@
        the same already-settled account must not emit. */
     const meaningful = (!m && !!A.user) || (m && (!A.user || A.user.id !== m.id || A.provisional));
     if (!m || !A.user || A.user.id !== m.id) { A.role = null; A.level = null; A.roleLoaded = false; A.roleError = false; A._rid = ''; } A.user = m; A.provisional = false;
-    try { if (m) localStorage.setItem(HINT, JSON.stringify({ id: m.id, name: m.name, email: m.email })); else localStorage.removeItem(HINT); } catch (e) {}
+    try { if (A.viewAs) { /* never remember the viewed person on this device */ } else if (m) localStorage.setItem(HINT, JSON.stringify({ id: m.id, name: m.name, email: m.email })); else localStorage.removeItem(HINT); } catch (e) {}
     if (meaningful) emit();
   };
 
@@ -145,10 +150,12 @@
   })();
 
   /* a fresh access token (supabase-js refreshes it if it is about to expire); null when not logged in */
-  A.token = async () => { const sb = await load(); if (!sb) return null; try { const { data } = await sb.auth.getSession(); return data && data.session ? data.session.access_token : null; } catch (e) { return null; } };
+  A.realToken = async () => { const sb = await load(); if (!sb) return null; try { const { data } = await sb.auth.getSession(); return data && data.session ? data.session.access_token : null; } catch (e) { return null; } };
+  A.token = async () => { if (A.viewAs) return A.viewAs.token; const sb = await load(); if (!sb) return null; try { const { data } = await sb.auth.getSession(); return data && data.session ? data.session.access_token : null; } catch (e) { return null; } };
 
   /* the logged-in student's own PAID orders (RLS "orders read own" lets a user read only their own rows). Falls back if the new columns are not applied yet. */
   A.orders = async () => {
+    if (A.viewAs) return [];   /* the page asks the database as the admin, who has no orders: the server-side pages show the viewed person's data */
     const sb = await load(); if (!sb || !A.user) return [];
     try {
       const live = window.CHCFG && CHCFG.env === 'production';   /* on the live site a sandbox (test) order is never counted as paid */
@@ -160,7 +167,28 @@
     } catch (e) { return []; }
   };
 
+  /* super admin: start / stop viewing one account */
+  A.startViewAs = async uid => {
+    const tk = await A.realToken(); if (!tk) return { ok: false, code: 'NOAUTH' };
+    try {
+      const r = await fetch('/api/admin/viewas', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: JSON.stringify({ uid }) });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j || !j.ok) return { ok: false, code: (j && j.code) || 'ERR' };
+      sessionStorage.setItem(VKEY, JSON.stringify({ token: j.token, exp: j.exp, user: j.user, by: (A.user && (A.user.name || A.user.email)) || '' }));
+      location.hash = j.user.role === 'teacher' ? '#t-home' : '#s-home';
+      location.reload();
+      return { ok: true };
+    } catch (e) { return { ok: false, code: 'NET' }; }
+  };
+  A.stopViewAs = async () => {
+    const v = A.viewAs; try { sessionStorage.removeItem(VKEY); } catch (e) {}
+    try { const tk = await A.realToken(); if (tk && v) await fetch('/api/admin/viewas', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: JSON.stringify({ uid: v.user.id, exit: true }) }); } catch (e) { /* the log line on exit is best-effort */ }
+    location.hash = v && v.user.role === 'teacher' ? '#a-teachers' : '#a-students';
+    location.reload();
+  };
+
   A.signOut = async () => {
+    try { sessionStorage.removeItem(VKEY); } catch (e) {}
     const sb = await load();
     try { if (sb) await sb.auth.signOut(); } catch (e) { /* local session is cleared anyway */ }
     try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {}

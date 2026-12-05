@@ -92,6 +92,11 @@ const t = async (name, fn, want) => { let got; try { const r = await fn(); got =
   LOCKED = new Set();
   await t('once it is paid the course opens again', () => C.handle(S, { act: 'list', cid: 'c1' }, 's', ['c1']), r => r.role === 's');
 
+  /* the portal says WHY the course is closed (not "could not load") and offers the payment screen */
+  { const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'portal-room.js'), 'utf8');
+    const good = /402 \? 'subdue'/.test(src) && /x\.e === 'subdue'/.test(src) && /#s-paysub-\$\{esc\(cid\)\}/.test(src) && /কিস্তি বাকি/.test(src) && /Instalment due/.test(src) && /complete the payment to continue/.test(src);
+    if (good) { pass++; console.log('PASS the room page explains an overdue instalment and links to the payment screen'); } else { failN++; console.log('FAIL the room page does not explain an overdue instalment'); } }
+
   console.log(pass + ' passed, ' + failN + ' failed');
   process.exit(failN ? 1 : 0);
 })();

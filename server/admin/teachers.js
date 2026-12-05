@@ -89,7 +89,7 @@ module.exports = async (req, res) => {
   const ids = [...new Set(apps.rows.map(a => a.user_id).filter(x => UUID.test(x || '')))];
   const acc = ids.length ? await SB.rest('profiles?id=in.(' + ids.join(',') + ')&select=id,email,role') : [];
   if (acc === null) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
-  const accOf = a => { const p = acc.find(x => x.id === a.user_id); return p ? { email: p.email || '', role: p.role } : null; };
+  const accOf = a => { const p = acc.find(x => x.id === a.user_id); return p ? { id: p.id, email: p.email || '', role: p.role } : null; };
   res.status(200).json({
     ok: true, page, size, q: term, from: FIND.day(qy.from), to: FIND.day(qy.to),
     applications: { total: apps.total, rows: apps.rows.map(a => ({ account: accOf(a), id: a.id, ref: a.ref, name: a.full_name, phone: a.phone, email: a.email, district: a.district, institution: [a.institution, a.institution2].filter(Boolean).join(' · '), dept: a.dept, status: a.status, year: a.year, subjects: a.subjects || [], programs: a.programs || [], formats: a.formats || [], versions: a.versions || [], subjectsOther: a.subjects_other || '', experience: a.experience_years, video: a.video_url, bio: a.bio, referral: a.referral, review: a.review_status, at: a.created_at, files: (a.files || []).map(f => ({ key: f.key, name: f.name, size: f.size, path: f.path })) })) },

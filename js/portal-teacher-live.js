@@ -512,8 +512,15 @@
               fmtTxt(x.fmt) + ' · ' + planTxt(x.plan), mny(x.amount)]))
       : UI.empty(T('এখনো কোনো পেমেন্ট আসেনি।', 'No payments yet.')));
 
-    return rateCard + totals + byCourse + riskCard + payCard + accForm + reqForm
-      + UI.card(T('আমার পে-আউট রিকোয়েস্ট', 'My payout requests'), hist) + UI.card(T('আমার পরিশোধিত পে-আউট', 'My payouts (paid)'), paidHist);
+    /* one section at a time, each table under its own heading, so the page is short and nothing is buried */
+    const tk = 'tearn', tab = (PX.S.tab && PX.S.tab[tk]) || 'overview';
+    const tabs = UI.tabs(tk, [['overview', T('সারসংক্ষেপ', 'Overview')], ['courses', T('কোর্স অনুযায়ী আয়', 'Earnings by course')], ['students', T('স্টুডেন্ট ও কিস্তি', 'Students & instalments')], ['payout', T('পে-আউট নিন', 'Get paid')], ['history', T('রিকোয়েস্ট ও পরিশোধ', 'Requests & payouts')]], tab);
+    const sec = (k, body) => '<div class="tearn" data-tearn="' + k + '">' + tabs + (body || UI.empty(T('এখানে এখনো কিছু নেই।', 'Nothing here yet.'))) + '</div>';
+    if (tab === 'courses') return sec(tab, byCourse);
+    if (tab === 'students') return sec(tab, riskCard + payCard);
+    if (tab === 'payout') return sec(tab, accForm + reqForm);
+    if (tab === 'history') return sec(tab, UI.card(T('আমার পে-আউট রিকোয়েস্ট', 'My payout requests'), hist) + UI.card(T('আমার পরিশোধিত পে-আউট', 'My payouts (paid)'), paidHist));
+    return sec('overview', rateCard + totals);
   };
 
   /* Course notices: a teacher publishes a notice for one of their courses; enrolled students see it on the course page */
