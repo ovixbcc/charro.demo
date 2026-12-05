@@ -243,17 +243,18 @@
         + `<dl class="adm-kv">${kv(T('নাম', 'Name'), esc(u.name || ''))}`
         + kv(T('ইমেইল', 'Email'), esc(u.email || ''), T('(পরিবর্তন করা যায় না)', '(cannot be changed)'))
         + kv(T('মোবাইল নম্বর', 'Mobile number'), u.phone ? esc(u.phone) : `<b class="err">${T('দেওয়া হয়নি', 'Not provided')}</b>`)
-        + kv(T('অভিভাবকের নাম (বাবা বা মা)', "Parent's name (father or mother)"), esc(u.guardianName || ''))
-        + kv(T('অভিভাবকের মোবাইল নম্বর', "Parent's contact number"), esc(u.guardianPhone || ''))
+        + kv(T('প্যারেন্টস কন্ট্যাক্ট — নাম', "Parent's contact — name"), esc(u.guardianName || ''))
+        + kv(T('প্যারেন্টস কন্ট্যাক্ট — নম্বর', "Parent's contact — number"), esc(u.guardianPhone || ''))
         + (joined ? kv(T('যোগদান', 'Joined'), joined) : '')
         + `</dl><div class="fld"><button class="btn btn-p btn-sm" type="button" data-slprofed="1">${T('এডিট করুন', 'Edit')}</button></div>`) + (PX.switchBlock ? PX.switchBlock() : '');
     }
     return UI.card(T('প্রোফাইল এডিট', 'Edit profile'), `<form data-slprof="1" class="fgrid">`
       + UI.fi({ name: 'name', label: T('নাম', 'Name'), half: 1, val: u.name || '' })
-      + UI.fi({ name: 'phone', label: T('মোবাইল নম্বর', 'Mobile number'), half: 1, val: u.phone || '', ph: '01XXXXXXXXX' })
+      + (u.phone ? `<div class="fld half"><label>${T('মোবাইল নম্বর', 'Mobile number')}</label><p class="soft">${esc(u.phone)} <small>(${T('পরিবর্তন করা যায় না', 'cannot be changed')})</small></p><input type="hidden" name="phone" value="${esc(u.phone)}"></div>`
+        : UI.fi({ name: 'phone', label: T('মোবাইল নম্বর', 'Mobile number'), half: 1, val: '', ph: '01XXXXXXXXX' }))
       + `<div class="fld full"><label>${T('ইমেইল', 'Email')}</label><p class="soft">${esc(u.email || '')} <small>(${T('পরিবর্তন করা যায় না', 'cannot be changed')})</small></p></div>`
-      + UI.fi({ name: 'gname', label: T('অভিভাবকের নাম (বাবা বা মা) — ঐচ্ছিক', "Parent's name (father or mother) — optional"), half: 1, val: u.guardianName || '' })
-      + UI.fi({ name: 'gphone', label: T('অভিভাবকের মোবাইল নম্বর — ঐচ্ছিক', "Parent's contact number — optional"), half: 1, val: u.guardianPhone || '', ph: '01XXXXXXXXX' })
+      + UI.fi({ name: 'gname', label: T('প্যারেন্টস কন্ট্যাক্ট — নাম (বাবা বা মা) — ঐচ্ছিক', "Parent's contact — name (father or mother) — optional"), half: 1, val: u.guardianName || '' })
+      + UI.fi({ name: 'gphone', label: T('প্যারেন্টস কন্ট্যাক্ট — নম্বর — ঐচ্ছিক', "Parent's contact — number — optional"), half: 1, val: u.guardianPhone || '', ph: '01XXXXXXXXX' })
       + `<div class="fld full"><small class="err" data-slprofe role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('সেভ করুন', 'Save')}</button> <button class="btn btn-o btn-sm" type="button" data-slprofed="0">${T('বাতিল', 'Cancel')}</button></div></form>`);
   };
   const exploreView = () => UI.card(T('আরও কোর্স', 'Explore courses'), `<p class="soft">${T('সব কোর্স দেখতে ', 'To browse all courses ')}<a href="#courses">${T('এখানে ক্লিক করুন', 'click here')}</a>।</p>`);

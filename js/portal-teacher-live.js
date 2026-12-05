@@ -313,7 +313,14 @@
       + kv(T('মোবাইল নম্বর', 'Mobile number'), u.phone ? esc(u.phone) : `<b class="err">${T('দেওয়া হয়নি', 'Not provided')}</b>`)
       + kv(T('ভূমিকা', 'Role'), isPending() ? T('টিচার আবেদনকারী (অনুমোদনের অপেক্ষায়)', 'Teacher applicant (under approval)') : T('টিচার (অ্যাডমিন অনুমোদিত)', 'Teacher (admin approved)'))
       + (joined ? kv(T('যোগদান', 'Joined'), joined) : '')
-      + '</dl>');
+      + `</dl>`
+      + (u.phone ? `<p class="mute">${T('মূল মোবাইল নম্বরটি বদলানো যায় না। চাইলে নিচে সেকেন্ডারি কন্ট্যাক্ট যোগ বা পরিবর্তন করতে পারেন।', 'Your main mobile number cannot be changed. You can add or update a secondary contact below.')}</p>` : '')
+      + (!profEdit
+        ? `<dl class="adm-kv">${kv(T('সেকেন্ডারি কন্ট্যাক্ট — কন্ট্যাক্ট নেম', 'Secondary contact — contact name'), esc(u.guardianName || ''))}${kv(T('সেকেন্ডারি কন্ট্যাক্ট — কন্ট্যাক্ট নাম্বার', 'Secondary contact — contact number'), esc(u.guardianPhone || ''))}</dl><div class="fld"><button class="btn btn-p btn-sm" type="button" data-tlped="1">${T('সেকেন্ডারি কন্ট্যাক্ট এডিট করুন', 'Edit secondary contact')}</button></div>`
+        : `<form data-tlsc="1" class="fgrid">`
+          + UI.fi({ name: 'gname', label: T('সেকেন্ডারি কন্ট্যাক্ট — কন্ট্যাক্ট নেম', 'Secondary contact — contact name'), half: 1, val: u.guardianName || '' })
+          + UI.fi({ name: 'gphone', label: T('সেকেন্ডারি কন্ট্যাক্ট — কন্ট্যাক্ট নাম্বার', 'Secondary contact — contact number'), half: 1, val: u.guardianPhone || '', ph: '01XXXXXXXXX' })
+          + `<div class="fld full"><small class="err" data-tlsce role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('সেভ করুন', 'Save')}</button> <button class="btn btn-o btn-sm" type="button" data-tlped="0">${T('বাতিল', 'Cancel')}</button></div></form>`));
 
     const verified = UI.card(T('যাচাই করা তথ্য (অনুমোদিত আবেদন থেকে)', 'Verified details (from your approved application)'),
       `<dl class="adm-kv">${kv(T('প্রতিষ্ঠান', 'Institution'), esc(p.institution || ''))}`
@@ -1142,6 +1149,18 @@
   });
 
   /* save the teacher's intro video + bio (their public profile) */
+  document.addEventListener('submit', async e => {
+    const f = e.target.closest && e.target.closest('form[data-tlsc]'); if (!f) return;
+    e.preventDefault();
+    const A = window.CHAUTH, u = (A && A.user) || {}, er = f.querySelector('[data-tlsce]'), btn = f.querySelector('button[type=submit]');
+    const gname = (f.elements.gname.value || '').trim(), gphone = (f.elements.gphone.value || '').trim();
+    if (gphone && !/^01[3-9]\d{8}$/.test(gphone) && !/^\+\d{6,15}$/.test(gphone)) { if (er) er.textContent = T('নম্বরটি ঠিক নয় (যেমন 01XXXXXXXXX)।', 'The number is not valid (e.g. 01XXXXXXXXX).'); return; }
+    if (btn) btn.disabled = true;
+    const res = A && A.saveProfile ? await A.saveProfile(u.name || '', u.phone || '', { guardianName: gname, guardianPhone: gphone }) : { ok: false };
+    if (btn) btn.disabled = false;
+    if (res.ok && res.guardianSaved !== false) { profEdit = false; OK(T('সেকেন্ডারি কন্ট্যাক্ট সেভ হয়েছে।', 'Secondary contact saved.')); if (PX.refresh) PX.refresh(); }
+    else if (er) er.textContent = T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.');
+  });
   document.addEventListener('submit', async e => {
     if (!(A.user && A.role === 'teacher' && /^#t-profile/.test(location.hash))) return;
     const f = e.target.closest && e.target.closest('form[data-tlp]'); if (!f) return;

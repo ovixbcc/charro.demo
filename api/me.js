@@ -225,7 +225,11 @@ module.exports = async (req, res) => {
     const intl = /^\+\d{6,15}$/.test(phoneRaw);           // any other country, +<dial><number>
     if (!bd && !intl) return fail(400, 'BAD_PHONE');
     const id = encodeURIComponent(w.user.id);
-    let ok = await SB.patchRows('profiles?id=eq.' + id, { full_name: name, phone: phoneRaw });
+    /* a phone number already on the account is never changed from here (a new number goes in as the secondary / parent contact) */
+    const cur = await SB.rest('profiles?id=eq.' + id + '&select=phone&limit=1');
+    const onFile = Array.isArray(cur) && cur[0] ? String(cur[0].phone || '').trim() : '';
+    const keepPhone = onFile || phoneRaw;
+    let ok = await SB.patchRows('profiles?id=eq.' + id, { full_name: name, phone: keepPhone });
     let phoneSaved = ok === true;
     if (ok !== true) {   /* phone column may not be added yet: at least persist the name so nothing is lost */
       ok = await SB.patchRows('profiles?id=eq.' + id, { full_name: name });
@@ -240,9 +244,9 @@ module.exports = async (req, res) => {
       if (/[<>]/.test(gName)) return fail(400, 'BAD_GUARDIAN');
       if (gPhone && !/^01[3-9]\d{8}$/.test(gPhone) && !/^\+\d{6,15}$/.test(gPhone)) return fail(400, 'BAD_GUARDIAN_PHONE');
       guardianSaved = (await SB.patchRows('profiles?id=eq.' + id, { guardian_name: gName || null, guardian_phone: gPhone || null })) === true;
-      if (guardianSaved) return res.status(200).json({ ok: true, name, phone: phoneRaw, phoneSaved, guardianSaved, guardianName: gName, guardianPhone: gPhone });
+      if (guardianSaved) return res.status(200).json({ ok: true, name, phone: keepPhone, phoneSaved, guardianSaved, guardianName: gName, guardianPhone: gPhone });
     }
-    return res.status(200).json({ ok: true, name, phone: phoneRaw, phoneSaved, guardianSaved });
+    return res.status(200).json({ ok: true, name, phone: keepPhone, phoneSaved, guardianSaved });
   }
 
   /* The user's own profile picture. An empty value puts the Google account photo back.
