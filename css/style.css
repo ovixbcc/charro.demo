@@ -1262,3 +1262,15 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .bsec em { font-style: normal; font-weight: 600; font-size: .85rem; color: #12805C; }
 .bsec.on { border-color: var(--p); background: var(--pl); box-shadow: 0 0 0 3px rgba(140, 82, 255, .12); }
 .bsec.full { opacity: .72; } .bsec.full em { color: #C0392B; }
+
+/* teacher profile: every kind of information is its own section under one tab bar (no side-scrolling carousel) */
+.tp-sec { scroll-margin-top: 120px; }
+.tp-bul { margin: 0; padding-left: 1.3rem; display: grid; gap: .5rem; list-style: disc; }
+.tp-bul li { padding-left: .2rem; overflow-wrap: anywhere; }
+.tp-bul li::marker { color: var(--p); }
+.tp-ih { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 2rem; }
+.tp-ih h3 { font-size: 1.05rem; margin: 0 0 .5rem; }
+.tp .tp-main { display: grid; gap: 3rem; }
+.tp { padding-bottom: 5rem; }
+.tp-tabs { padding-left: .2rem; }
+@media (max-width: 560px) { .tp-ih { gap: 1.2rem 1rem; } .tp-main { gap: 2.2rem; } .tp { padding-bottom: 4rem; } }
