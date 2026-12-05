@@ -8,6 +8,12 @@
    The browser uses the role only to decide which portal to open; every protected API re-checks the role itself (api/_auth.js).
    Support tickets are scoped to the signed-in user: a user only ever reads or writes their own (server/support.js). */
 const { identify } = require('./_auth');
+/* a teacher whose application is approved has a verified photo: it is shown everywhere and can no longer be changed */
+const verifiedPhoto = async uid => {
+  const r = await SB.rest('teacher_applications?user_id=eq.' + enc(uid) + '&review_status=eq.approved&select=files&order=created_at.desc&limit=1');
+  return !!(Array.isArray(r) && r[0] && Array.isArray(r[0].files) && r[0].files.some(f => f && f.key === 'photo' && f.path));
+};
+const googlePic = v => typeof v === 'string' && v.length <= 400 && /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\/[A-Za-z0-9._\-=\/~%?&+]*$/i.test(v);
 const SB = require('./_sb');
 const SUP = require('../server/support');
 const REF = require('../server/referral');
@@ -37,6 +43,18 @@ module.exports = async (req, res) => {
   const fail = (st, code) => res.status(st).json({ ok: false, code });
 
   if (req.method === 'GET') {
+    /* keep the Google account photo on the profile row (best effort, never blocks): the sign-up trigger only copies it
+       once, so an older account, or a photo changed at Google, would otherwise never reach the public pages. */
+    if (!w.user.viewAs && !(req.query && Object.keys(req.query).length)) {
+      try {
+        const g = String(w.user.avatar || '');
+        if (googlePic(g)) {
+          const cur = await SB.rest('profiles?id=eq.' + enc(w.user.id) + '&select=avatar_url&limit=1');
+          const have = Array.isArray(cur) && cur[0] ? String(cur[0].avatar_url || '') : null;
+          if (have !== null && have !== g && (have === '' || googlePic(have))) await SB.patchRows('profiles?id=eq.' + enc(w.user.id), { avatar_url: g });
+        }
+      } catch (e) { /* the photo is a nicety */ }
+    }
     if (req.query && req.query.inbox === 'tickets') {
       try { return res.status(200).json({ ok: true, tickets: await SUP.myTickets(w.user.id) }); }
       catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
@@ -189,7 +207,9 @@ module.exports = async (req, res) => {
         if (ph) { myPhone = ph; await SB.patchRows('profiles?id=eq.' + enc(w.user.id), { phone: ph }); }
       } catch (e) { /* the popup simply asks, as before */ }
     }
-    return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level, name: w.name || '', phone: myPhone, joined: w.joined || '', photo: w.photo || '', guardianName: w.guardianName || '', guardianPhone: w.guardianPhone || '', teacherPending, teacherStatus, bought });
+    let myPhoto = w.photo || '', photoLocked = false;
+    if (w.role === 'teacher') { try { if (await verifiedPhoto(w.user.id)) { myPhoto = '/api/public?tphoto=' + w.user.id; photoLocked = true; } } catch (e) { /* keep the saved picture */ } }
+    return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level, name: w.name || '', phone: myPhone, joined: w.joined || '', photo: myPhoto, photoLocked, guardianName: w.guardianName || '', guardianPhone: w.guardianPhone || '', teacherPending, teacherStatus, bought });
   }
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
@@ -205,7 +225,11 @@ module.exports = async (req, res) => {
     const intl = /^\+\d{6,15}$/.test(phoneRaw);           // any other country, +<dial><number>
     if (!bd && !intl) return fail(400, 'BAD_PHONE');
     const id = encodeURIComponent(w.user.id);
-    let ok = await SB.patchRows('profiles?id=eq.' + id, { full_name: name, phone: phoneRaw });
+    /* a phone number already on the account is never changed from here (a new number goes in as the secondary / parent contact) */
+    const cur = await SB.rest('profiles?id=eq.' + id + '&select=phone&limit=1');
+    const onFile = Array.isArray(cur) && cur[0] ? String(cur[0].phone || '').trim() : '';
+    const keepPhone = onFile || phoneRaw;
+    let ok = await SB.patchRows('profiles?id=eq.' + id, { full_name: name, phone: keepPhone });
     let phoneSaved = ok === true;
     if (ok !== true) {   /* phone column may not be added yet: at least persist the name so nothing is lost */
       ok = await SB.patchRows('profiles?id=eq.' + id, { full_name: name });
@@ -220,15 +244,16 @@ module.exports = async (req, res) => {
       if (/[<>]/.test(gName)) return fail(400, 'BAD_GUARDIAN');
       if (gPhone && !/^01[3-9]\d{8}$/.test(gPhone) && !/^\+\d{6,15}$/.test(gPhone)) return fail(400, 'BAD_GUARDIAN_PHONE');
       guardianSaved = (await SB.patchRows('profiles?id=eq.' + id, { guardian_name: gName || null, guardian_phone: gPhone || null })) === true;
-      if (guardianSaved) return res.status(200).json({ ok: true, name, phone: phoneRaw, phoneSaved, guardianSaved, guardianName: gName, guardianPhone: gPhone });
+      if (guardianSaved) return res.status(200).json({ ok: true, name, phone: keepPhone, phoneSaved, guardianSaved, guardianName: gName, guardianPhone: gPhone });
     }
-    return res.status(200).json({ ok: true, name, phone: phoneRaw, phoneSaved, guardianSaved });
+    return res.status(200).json({ ok: true, name, phone: keepPhone, phoneSaved, guardianSaved });
   }
 
   /* The user's own profile picture. An empty value puts the Google account photo back.
      The picture is a small data URL (the browser shrinks it before sending), stored on the profile row. */
   if (op === 'avatar') {
     const raw = String((b && b.avatar) || '').trim();
+    if (w.role === 'teacher' && await verifiedPhoto(w.user.id).catch(() => false)) return fail(403, 'PHOTO_LOCKED');   /* a verified teacher's photo is fixed */
     const okImg = raw === '' || (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(raw) && raw.length <= 300000);
     if (!okImg) return fail(400, 'BAD_IMAGE');
     const saved = await SB.patchRows('profiles?id=eq.' + enc(w.user.id), { avatar: raw || null });

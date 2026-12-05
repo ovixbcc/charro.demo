@@ -59,7 +59,7 @@
       const j = await r.json();
       if (!j || !j.ok || !Array.isArray(j.reviews) || !j.reviews.length) return;
       REVIEWS.length = 0;
-      j.reviews.forEach(x => REVIEWS.push({ rating: x.rating, text: { bn: x.text, en: x.text }, name: { bn: x.name, en: x.name }, from: { bn: '', en: '' }, course: x.course, teacher: x.teacher, photo: '' }));
+      j.reviews.forEach(x => REVIEWS.push({ rating: x.rating, text: { bn: x.text, en: x.text }, name: { bn: x.name, en: x.name }, from: { bn: '', en: '' }, course: x.course, teacher: x.teacher, photo: /^(https:\/\/[a-z0-9-]+\.googleusercontent\.com\/|\/api\/public\?avatar=)/i.test(x.photo || '') ? x.photo : '' }));
       if (window.CH && CH.rerender && /^#?(home)?$/.test(location.hash)) CH.rerender();
     } catch (e) { /* the home page works without the reviews */ }
   };

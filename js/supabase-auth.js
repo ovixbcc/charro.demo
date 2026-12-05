@@ -70,16 +70,16 @@
     if (A._rid === u.id) return A._rp;
     A._rid = u.id;
     return (A._rp = (async () => {
-      let role = 'student', level = null, err = false, name = '', phone = '', joined = '', photo = '';
+      let role = 'student', level = null, err = false, name = '', phone = '', joined = '', photo = '', locked = false;
       try {
         const tk = await A.token();
         const r = tk ? await fetch('/api/me', { headers: { Authorization: 'Bearer ' + tk }, cache: 'no-store' }) : null;
         const j = r && r.ok ? await r.json() : null;
-        if (j && j.ok) { role = j.role; level = j.level || null; name = j.name || ''; phone = j.phone || ''; joined = j.joined || ''; photo = j.photo || ''; A._g = { n: j.guardianName || '', p: j.guardianPhone || '' }; A.teacherPending = !!j.teacherPending; A.teacherStatus = j.teacherStatus || null; A.bought = !!j.bought; } else err = true;
+        if (j && j.ok) { role = j.role; level = j.level || null; name = j.name || ''; phone = j.phone || ''; joined = j.joined || ''; photo = j.photo || ''; locked = !!j.photoLocked; A._g = { n: j.guardianName || '', p: j.guardianPhone || '' }; A.teacherPending = !!j.teacherPending; A.teacherStatus = j.teacherStatus || null; A.bought = !!j.bought; } else err = true;
       } catch (e) { err = true; }
       if (!A.user || A.user.id !== u.id) return;
       A.role = role; A.level = level; A.roleError = err; A.roleLoaded = true;
-      if (A.user) { if (name) A.user.name = name; A.user.phone = phone; A.user.joined = joined; A.user.photo = photo; A.user.guardianName = (A._g && A._g.n) || ''; A.user.guardianPhone = (A._g && A._g.p) || ''; }
+      if (A.user) { if (name) A.user.name = name; A.user.phone = phone; A.user.joined = joined; A.user.photo = photo; A.user.photoLocked = locked; A.user.guardianName = (A._g && A._g.n) || ''; A.user.guardianPhone = (A._g && A._g.p) || ''; }
       /* students and teachers must have a name + phone on file; prompt once the role is known and the lookup succeeded */
       A.needProfile = !err && (role === 'student' || role === 'teacher') && !phone;
       emit();

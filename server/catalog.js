@@ -44,22 +44,27 @@ const teacherIds = async ids => {
 /* the public facts of teachers (id -> object shaped like the website's TEACHERS). Never: phone, e-mail, district, files, referral. */
 /* A picture that lives on this site, and nothing else. It must sit under /img/ or /media/, end in an image
    extension, and contain no "//" (which would point at another site altogether) and no ".." (which would climb
-   out of those folders). A picture held anywhere else — a Google account picture, say — is never published on a
-   public teaching profile without the teacher choosing it. */
+   out of those folders). Google account pictures are accepted separately, by googlePic below. */
 const ownPic = v => typeof v === 'string' && v.length <= 120
   && /^\/(?:img|media)\/[A-Za-z0-9._\-/]+\.(?:png|jpe?g|webp|svg|avif)$/i.test(v)
   && v.indexOf('//') < 0 && v.indexOf('..') < 0;
+
+/* A Google account photo: https, on googleusercontent.com, nothing else. */
+const googlePic = v => typeof v === 'string' && v.length <= 400 && /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\/[A-Za-z0-9._\-=\/~%?&+]*$/i.test(v);
 
 const publicTeachers = async (ids, courses) => {
   const want = [...new Set(ids.filter(x => UUID.test(x || '')))], out = {};
   if (!want.length) return out;
   const list = want.join(',');
-  let [pr, ap, web] = await Promise.all([
+  let [pr, ap, web, upl] = await Promise.all([
     SB.rest('profiles?id=in.(' + list + ')&select=id,full_name,avatar_url'),
     SB.rest('teacher_applications?user_id=in.(' + list + ')&review_status=eq.approved&select=user_id,institution,institution2,dept,year,subjects,experience_years,bio,video_url,files,created_at&order=created_at.desc'),
     /* what each teacher writes about themselves in their portal (qualifications, experience, interests…) */
     SB.rest('admin_records?collection=eq.teacher_web&deleted_at=is.null&id=in.(' + list + ')&select=id,data'),
+    /* who has uploaded a picture of their own (only the ids come back: the pictures themselves can be large) */
+    SB.rest('profiles?id=in.(' + list + ')&avatar=not.is.null&select=id'),
   ]);
+  const uploaded = new Set((Array.isArray(upl) ? upl : []).map(x => x.id));
   const webOf = {}; (Array.isArray(web) ? web : []).forEach(x => { webOf[x.id] = x.data || {}; });
   if (pr === null) throw fail(503, 'DB_ERROR', 'The catalog could not be read');
   if (ap === null) {   /* the institution2 column is not there yet: read the applications without it */
@@ -85,11 +90,12 @@ const publicTeachers = async (ids, courses) => {
       rating: rev ? Math.round(mine.reduce((s, c) => s + (+c.rating || 0) * (+c.reviews || 0), 0) / rev * 10) / 10 : 0, reviews: rev, stu,
       badges: { id: true, pay: true, doc: true }, color: '#8C52FF', video: ytOk(a.video_url),
       web: webRow(webOf[p.id]),
-      /* the verified KYC photo from the approved application. Failing that, a picture stored ON THIS SITE
-         (a path beginning with "/"), which is how seeded and admin-set pictures work. A photo held anywhere
-         else — a Google account picture, say — is never published here without the teacher choosing it. */
+      /* The picture shown for a teacher: once verified, the photo from the approved application (it cannot be changed
+         after that); before that, the one they uploaded, otherwise the photo of their Google account (kept on the
+         profile row at sign-in), otherwise a picture stored ON THIS SITE. Any other address is never published. */
       photo: (Array.isArray(a.files) && a.files.some(f => f && f.key === 'photo' && f.path)) ? '/api/public?tphoto=' + p.id
-        : (ownPic(p.avatar_url) ? p.avatar_url : ''),
+        : uploaded.has(p.id) ? '/api/public?avatar=' + p.id
+        : (googlePic(p.avatar_url) || ownPic(p.avatar_url)) ? p.avatar_url : '',
     };
   });
   return out;

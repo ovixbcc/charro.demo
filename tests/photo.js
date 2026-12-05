@@ -1,5 +1,5 @@
-/* A teacher's picture: the verified KYC photo first, then a picture stored on this site,
-   and never a photo held anywhere else. */
+/* A teacher's picture: the one they uploaded, then their Google account photo, then a picture stored on this site;
+   once verified, the application photo comes first and stays; never a photo from any other address. */
 const path = require('path'), ROOT = path.join(__dirname, '..');
 process.chdir(ROOT);   /* server/catalog.js reads js/data.js from the working directory, as it does on Vercel */
 let pass = 0, fail = 0;
@@ -17,6 +17,7 @@ require.cache[sbPath] = { id: sbPath, filename: sbPath, loaded: true, exports: {
   rest: async p => {
     /* teacherIds() asks which of these accounts actually hold the teacher role */
     if (p.startsWith('profiles?') && p.indexOf('role=eq.teacher') >= 0) return [{ id: T1 }];
+    if (p.startsWith('profiles?') && p.indexOf('avatar=not.is.null') >= 0) return PROFILE.avatar ? [{ id: T1 }] : [];
     if (p.startsWith('profiles?')) return [Object.assign({ id: T1, full_name: 'A Teacher' }, PROFILE)];
     if (p.startsWith('teacher_applications?')) return [Object.assign({ user_id: T1, institution: 'BUET', dept: 'CSE', subjects: ['math'], experience_years: 3, bio: 'b', files: [], created_at: '2026-01-01' }, APP)];
     return [];
@@ -43,7 +44,11 @@ const photoOf = async () => {
   ok('a picture stored on this site is used next', (await photoOf()) === '/img/seed/t01.svg', await photoOf());
 
   PROFILE = { avatar_url: 'https://lh3.googleusercontent.com/a/abc=s96-c' };
-  ok("a photo held somewhere else is never published", (await photoOf()) === '', await photoOf());
+  ok('the Google account photo is the default', (await photoOf()) === 'https://lh3.googleusercontent.com/a/abc=s96-c', await photoOf());
+  PROFILE = { avatar_url: 'https://evil.test/x.png' };
+  ok('a photo from any other site is never published', (await photoOf()) === '', await photoOf());
+  PROFILE = { avatar_url: 'https://lh3.googleusercontent.com.evil.test/x' };
+  ok('a look-alike of the Google address is refused', (await photoOf()) === '', await photoOf());
   PROFILE = { avatar_url: '//evil.test/x.png' };
   ok('a protocol-relative address is refused too', (await photoOf()) === '', await photoOf());
   PROFILE = { avatar_url: '/img/../../etc/passwd' };
@@ -51,8 +56,13 @@ const photoOf = async () => {
   PROFILE = { avatar_url: '/img/seed/t01.svg?x=1' };
   ok('a query string on the path is refused', (await photoOf()) === '', await photoOf());
 
-  APP = { files: [{ key: 'photo', path: 'teacher/x/p.jpg' }] }; PROFILE = { avatar_url: '/img/seed/t01.svg' };
-  ok('with both, the verified photo still wins', (await photoOf()) === '/api/public?tphoto=' + T1, await photoOf());
+  APP = { files: [{ key: 'photo', path: 'teacher/x/p.jpg' }] }; PROFILE = { avatar_url: 'https://lh3.googleusercontent.com/a/abc=s96-c' };
+  ok('a verified teacher\'s application photo comes before the Google photo', (await photoOf()) === '/api/public?tphoto=' + T1, await photoOf());
+  PROFILE = {};
+  ok('with no Google photo, the application photo is used', (await photoOf()) === '/api/public?tphoto=' + T1, await photoOf());
+
+  APP = { files: [] }; PROFILE = { avatar: 'data:image/png;base64,AAAA', avatar_url: 'https://lh3.googleusercontent.com/a/abc=s96-c' };
+  ok('a picture the teacher uploaded replaces the Google one', (await photoOf()) === '/api/public?avatar=' + T1, await photoOf());
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
