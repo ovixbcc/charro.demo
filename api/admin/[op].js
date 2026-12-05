@@ -11,6 +11,7 @@ const H = {
   sessions: require('../../server/admin/sessions'),
   data: require('../../server/admin/data'),
   sections: require('../../server/admin/sections'),
+  viewas: require('../../server/admin/viewas'),
 };
 module.exports = (req, res) => {
   const op = String((req.query && req.query.op) || '');

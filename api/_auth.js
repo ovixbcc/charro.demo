@@ -10,6 +10,13 @@ const bearer = req => { const m = /^Bearer\s+(\S+)/.exec(String((req.headers && 
 async function identify(req) {
   const tk = bearer(req); if (!tk) return { ok: false, status: 401, code: 'AUTH_REQUIRED' };
   const user = await SB.verifyUser(tk); if (!user) return { ok: false, status: 401, code: 'AUTH_INVALID' };
+  /* a "view as" pass: still a super admin behind it, and nothing but reading is allowed */
+  if (user.viewAs) {
+    const by = await SB.rest('profiles?id=eq.' + encodeURIComponent(user.viewAs.by) + '&select=role,admin_level&limit=1');
+    if (by === null) return { ok: false, status: 503, code: 'ROLE_LOOKUP_FAILED' };
+    if (!by[0] || by[0].role !== 'admin' || by[0].admin_level !== 'super') return { ok: false, status: 401, code: 'AUTH_INVALID' };
+    if (!require('./_viewas').allowed(req)) return { ok: false, status: 403, code: 'VIEW_ONLY' };
+  }
   const base = 'profiles?id=eq.' + encodeURIComponent(user.id) + '&select=role,admin_level,full_name,phone,created_at';
   /* the avatar column arrives with a later migration: ask for it, and fall back if that SQL is not applied yet,
      so every signed-in request keeps working in between */
@@ -29,7 +36,7 @@ async function identify(req) {
   const joined = p.created_at || '';   /* when the account was created, shown on the user's own profile page */
   const photo = (p.avatar && String(p.avatar).trim()) || '';   /* empty means: show the Google account picture */
   const guardianName = (p.guardian_name && String(p.guardian_name).trim()) || '', guardianPhone = (p.guardian_phone && String(p.guardian_phone).trim()) || '';
-  return { ok: true, user, role, level, name, phone, joined, photo, guardianName, guardianPhone };
+  return { ok: true, viewAs: user.viewAs || null, user, role, level, name, phone, joined, photo, guardianName, guardianPhone };
 }
 
 /* Use at the top of any endpoint that changes or reveals protected data:

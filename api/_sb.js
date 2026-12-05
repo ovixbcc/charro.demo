@@ -23,6 +23,7 @@ const updateOrder = (txn, patch) => call('PATCH', 'orders?txn=eq.' + encodeURICo
 /* ব্রাউজারের পাঠানো access token Supabase-এ যাচাই করে আসল ব্যবহারকারী ফেরত দেয়। ব্রাউজারের পাঠানো কোনো user id বিশ্বাস করা হয় না। */
 const verifyUser = async token => {
   if (!token || !ev('SUPABASE_URL')) return null;
+  if (/^va1\./.test(token)) return require('./_viewas').open(token);   /* a super admin's "view as" pass (api/_viewas.js) */
   try {
     const r = await TF.timedFetch(ev('SUPABASE_URL').replace(/\/$/, '') + '/auth/v1/user', { headers: { apikey: ev('SUPABASE_ANON_KEY') || skey(), Authorization: 'Bearer ' + token } });
     if (!r.ok) return null;

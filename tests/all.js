@@ -8,6 +8,7 @@ const path = require('path');
 const SUITES = [
   ['sections.js', 'course sections: add a batch, its own days/time/start, same price, 7 seats (1 for 1-to-1), full batch closed'],
   ['onboarding.js', 'teacher onboarding: private Drive links, profile ready, new course/section gates, nothing private reaches the public site'],
+  ['viewas.js', 'view as: a super admin opens a teacher or student read-only (signed 30-minute pass, logged, nothing can be changed or paid)'],
   ['payoutlock.js', 'payouts: server never pays a teacher more than earned (create/approve/edit), one ledger, referral separate'],
   ['paymentfilters.js', 'payments table: filter by status, course, teacher, payment type + search, safe ids'],
   ['room.js', 'course room: files, messages, attendance, who may see what'],
