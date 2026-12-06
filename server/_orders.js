@@ -30,7 +30,7 @@ const recheck = async (c, token, o) => {
   const saved = await SB.updateOrder(o.txn, { status: st });
   if (saved === false) { out.error = 'DB_ERROR'; return out; }
   out.status = st; out.changed = true;
-  if (st === 'SUCCESS') { try { await REF.settle(o.txn); } catch (e) { console.error('referral settle failed', o.txn, String(e.message || e)); } }
+  if (st === 'SUCCESS') { try { await REF.settle(o.txn); } catch (e) { console.error('referral settle failed', o.txn, String(e.message || e)); } await require('./mail').receipt(o.txn); }
   return out;
 };
 

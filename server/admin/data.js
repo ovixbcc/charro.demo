@@ -76,7 +76,7 @@ const paidOverEarned = async data => {
   } catch (e) { return false; }
 };
 
-const apply = async (o, userId) => {
+const applyRaw = async (o, userId) => {
   const stamp = { updated_by: userId, updated_at: new Date().toISOString(), last_reason: o.reason || null };
   if (o.op === 'create') {
     const r = await SB.write('POST', 'admin_records?select=version', Object.assign({ collection: o.c, id: o.id, data: o.data }, stamp));
@@ -99,6 +99,21 @@ const apply = async (o, userId) => {
   const patch = o.op === 'delete' ? { deleted_at: stamp.updated_at } : { data: o.data };
   const r = await SB.write('PATCH', key(o.c, o.id) + '&version=eq.' + o.version + '&deleted_at=is.null&select=version', Object.assign(patch, stamp, { version: o.version + 1 }));
   return !r.ok ? { code: 'DB_ERROR' } : r.rows.length ? { version: r.rows[0].version } : { code: 'CONFLICT' };
+};
+
+/* A course that goes live (new, or switched from off) tells its teacher by e-mail, once the save has succeeded. */
+const apply = async (o, userId) => {
+  let wasLive = false;
+  if (o.c === 'courses' && o.op === 'update') {
+    try { const old = await SB.rest(key(o.c, o.id) + '&deleted_at=is.null&select=data'); wasLive = !!(Array.isArray(old) && old[0] && old[0].data && old[0].data.state === 'live'); } catch (e) { wasLive = true; }   /* unsure: send nothing */
+  }
+  const r = await applyRaw(o, userId);
+  try {
+    if (r && r.version && o.c === 'courses' && (o.op === 'create' || o.op === 'update') && o.data && o.data.state === 'live' && !wasLive && o.data.teacher && !o.data.parent) {
+      await require('../mail').courseLive({ cid: o.id, teacherId: o.data.teacher, version: r.version });
+    }
+  } catch (e) { console.error('course mail', String(e.message || e)); }
+  return r;
 };
 
 module.exports = async (req, res) => {

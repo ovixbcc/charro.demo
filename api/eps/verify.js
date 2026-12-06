@@ -41,7 +41,7 @@ module.exports = async (req, res) => {
     /* only a definite answer is saved; "unknown" leaves the order as it is so a hiccup cannot undo a payment */
     if (st !== 'UNKNOWN' && st !== o.status) {
       await SB.updateOrder(txn, { status: st });
-      if (st === 'SUCCESS') { try { await REF.settle(txn); } catch (e) { console.error('referral settle failed', txn, String(e.message || e)); } }
+      if (st === 'SUCCESS') { try { await REF.settle(txn); } catch (e) { console.error('referral settle failed', txn, String(e.message || e)); } await require('../../server/mail').receipt(txn); }
     }
     res.status(200).json({ ok: true, txn, status: st === 'UNKNOWN' ? o.status : st, amount: E.amountOf(d), cid });
   } catch (e) { fail(502, 'GATEWAY', String(e.message || e)); }

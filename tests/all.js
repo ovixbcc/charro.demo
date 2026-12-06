@@ -36,6 +36,7 @@ const SUITES = [
   ['pixel.js', 'Meta Pixel + Google Tag Manager (GA4): off without an ID, page views on every route, a purchase counted once, sign-up once per new account'],
   ['herotimer.js', 'the top banner: four slides (cadet college admission added), every 3 seconds, back to the first'],
   ['homestrip.js', 'the home banner strip: 1:1 vs 1:7 and the payment banner, turning over every 4 seconds'],
+  ['mail.js', 'e-mail: receipt once to the buyer, teacher approval with the onboarding guide, rejection, course live, daily reminder locked behind a secret, a provider failure never breaks anything'],
   ['tblog.js', "a teacher's profile shows their published posts; one price a card; English by default"],
 ];
 

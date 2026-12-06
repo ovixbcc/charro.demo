@@ -18,7 +18,7 @@ const decide = async (req, res) => {
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
   const id = String((b && b.id) || ''), decision = b && b.decision;
   if (!UUID.test(id) || !['approved', 'rejected'].includes(decision)) return fail(400, 'BAD_BODY');
-  const found = await SB.rest('teacher_applications?id=eq.' + id + '&select=id,user_id,review_status');
+  const found = await SB.rest('teacher_applications?id=eq.' + id + '&select=id,user_id,review_status,email,full_name');
   if (found === null) return fail(503, 'DB_ERROR');
   if (!found.length) return fail(404, 'NOT_FOUND');
   const app = found[0], uid = app.user_id;
@@ -40,6 +40,14 @@ const decide = async (req, res) => {
     } else account = 'unchanged';
   }
   if ((await SB.patchRows('teacher_applications?id=eq.' + id, { review_status: decision })) !== true) return fail(503, 'DB_ERROR');
+  /* tell the applicant, once, after the decision is safely saved; a mail problem never undoes it */
+  if (app.review_status !== decision) {
+    try {
+      const MAIL = require('../mail'); let to = app.email || '', nm = app.full_name || '';
+      if (!to && uid) { const pr = await SB.rest('profiles?id=eq.' + encodeURIComponent(uid) + '&select=email,full_name'); if (Array.isArray(pr) && pr[0]) { to = pr[0].email || ''; nm = nm || pr[0].full_name || ''; } }
+      if (to) await (decision === 'approved' ? MAIL.teacherApproved : MAIL.teacherRejected)({ appId: id, email: to, name: nm });
+    } catch (e) { console.error('decision mail', String(e.message || e)); }
+  }
   res.status(200).json({ ok: true, review: decision, account });
 };
 
