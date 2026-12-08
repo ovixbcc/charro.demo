@@ -1269,11 +1269,10 @@
         <div class="row">${selFld({ name: 'status', label: t('f_status'), req: true, half: true, opts: [['', t('choose')]].concat(['student', 'grad', 'faculty', 'freelancer', 'artist', 'musician', 'entrepreneur', 'corporate', 'professional', 'other'].map(k => [k, t('st_' + k)])) })}${selFld({ name: 'year', label: t('f_year'), half: true, opts: [['', t('choose')]].concat(Array.from({ length: 86 }, (_, i) => { const y = String(2035 - i); return [y, num(y)]; })) })}</div>
 
         <h3 class="fs-t">${t('fs_teach')}</h3>
-        ${checks('versions', VERSION_OPTS(), t('f_versions'), true)}
+        ${checks('versions', VERSION_OPTS(), t('f_versions'), false)}
         ${pickFld('programs', PROG_OPTS(), t('f_programs'), true, t('f_programs_h'))}
         ${pickFld('subjects', SUBJ_OPTS(), t('f_subjects'), true, t('f_subjects_h'))}
         <div id="subjOther-wrap" hidden>${fld({ name: 'subjectsOther', label: t('f_subj_other'), ph: t('f_subj_other_ph') })}</div>
-        ${checks('formats', CTYPES.filter(x => x.on).map(x => [x.id, L(x)]), t('f_formats'), false)}
         <div class="row">${fld({ name: 'exp', label: t('f_exp') + (lang === 'bn' ? ' (কত বছর)' : ' (years)'), half: true, type: 'number', ph: lang === 'bn' ? 'যেমন ২ (নতুন হলে ০)' : 'e.g. 2 (0 if new)', hint: lang === 'bn' ? 'সংখ্যায় লিখুন' : 'Type the number of years' })}</div>
         ${areaFld({ name: 'bio', label: t('f_bio'), req: true, ph: t('f_bio_ph'), rows: 4 })}
 
@@ -1337,12 +1336,11 @@
     if (v('fullName').length < 3) errs.fullName = t('e_req');
     if (!readPhone(form, 'phone').ok) errs.phone = t('e_phone');
     ['district', 'institution', 'dept', 'status'].forEach(n => { if (!v(n)) errs[n] = t('e_req'); });
-    if (!$$('input[name=versions]:checked', form).length) errs.versions = t('e_versions');
     if (!$$('input[name=programs]:checked', form).length) errs.programs = t('e_programs');
     if (!$$('input[name=subjects]:checked', form).length) errs.subjects = t('e_subj');
     /* "Other" is only a real answer once it is written out */
     if ($$('input[name=subjects]:checked', form).some(x => x.value === 'other') && !v('subjectsOther')) errs.subjectsOther = t('e_req');
-    if (v('bio').length < 30) errs.bio = t('e_bio');
+    if (v('bio').split(/\s+/).filter(Boolean).length < 20) errs.bio = t('e_bio');
     if (!UP.cv.length) errs.cv = t('e_file');
     if (!UP.idDoc.length) errs.idDoc = t('e_file');
     if (!UP.photo.length) errs.photo = t('e_file');

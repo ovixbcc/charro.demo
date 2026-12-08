@@ -118,7 +118,7 @@ module.exports = async (req, res) => {
       subjects: list(d.subjects, 40, 30), programs: list(d.programs, 40, 30), formats: list(d.formats, 40, 10), versions: list(d.versions, 20, 5), subjects_other: str(d.subjectsOther, 200),
       experience_years: exp != null && isFinite(exp) && exp >= 0 && exp <= 60 ? exp : null,
       bio: str(d.bio, 3000), referral: str(d.referral, 40), user_id: uid };
-    if (row.full_name.length < 3 || !PHONE.test(row.phone.replace(/[\s-]/g, '')) || !EMAIL.test(row.email) || !row.subjects.length || !row.programs.length || !row.versions.length || row.bio.length < 30) return bad(res, 400, 'INVALID');
+    if (row.full_name.length < 3 || !PHONE.test(row.phone.replace(/[\s-]/g, '')) || !EMAIL.test(row.email) || !row.subjects.length || !row.programs.length || row.bio.split(/\s+/).filter(Boolean).length < 20) return bad(res, 400, 'INVALID');
     table = 'teacher_applications';
     /* one application per account at a time: a second one while the first is waiting (or already approved) would
        just confuse the admin. After a rejection the person may apply again. */

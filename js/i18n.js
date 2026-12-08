@@ -284,7 +284,7 @@ add('e_req', 'এই ঘরটি পূরণ করুন', 'Please fill in th
 add('e_phone', 'সঠিক মোবাইল নম্বর দিন (যেমন ০১৭XXXXXXXX)', 'Enter a valid mobile number (e.g. 017XXXXXXXX)');
 add('e_email', 'সঠিক ইমেইল দিন', 'Enter a valid email');
 add('e_subj', 'অন্তত একটি বিষয় বেছে নিন', 'Choose at least one subject');
-add('e_bio', 'কমপক্ষে ৩০ অক্ষরে নিজের সম্পর্কে লিখুন', 'Write at least 30 characters about yourself');
+add('e_bio', 'নিজের সম্পর্কে কমপক্ষে ২০টি শব্দ লিখুন', 'Write at least 20 words about yourself');
 add('e_video', 'YouTube লিংক দিন', 'Enter a YouTube link');
 add('e_file', 'ফাইল আপলোড করুন', 'Please upload a file');
 add('e_agree', 'চালিয়ে যেতে সম্মতি দিন', 'Please agree to continue');

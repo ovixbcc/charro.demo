@@ -22,7 +22,7 @@ require.cache[sbPath] = { id: sbPath, filename: sbPath, loaded: true, exports: {
 const forms = require(path.join(ROOT, 'api/forms.js'));
 const DATA = { fullName: 'Test Teacher', phone: '01711111111', district: 'Dhaka', institution: 'BUET', dept: 'CSE',
   status: 'student', year: '3rd', subjects: ['math'], programs: ['ssc'], formats: ['group'], versions: ['bangla'],
-  experience_years: 2, video: '', bio: 'A biography that is comfortably longer than the thirty character minimum.' };
+  experience_years: 2, video: '', bio: 'A biography that is comfortably longer than the minimum, with enough words to pass the twenty word rule that every application must now meet.' };
 const call = async () => { let code = 0, body = null;
   const res = { setHeader() {}, status(c) { code = c; return this; }, json(b) { body = b; return this; } };
   await forms({ method: 'POST', headers: { authorization: 'Bearer x', 'content-type': 'application/json' }, query: {},
