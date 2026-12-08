@@ -1309,8 +1309,20 @@
 
   /* ---------- save public forms (/api/forms) ---------- */
   const HP = '<input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">';
-  async function sendForm(type, data, files) {
+  /* A full-page "Submitting…" panel with a spinner, up from the first click until the answer is on screen, so a slow
+     upload never looks like nothing happened (and nobody clicks again). Safe to call twice; hide() is always safe. */
+  const subBusy = {
+    el: null,
+    show(msg) {
+      if (!this.el) { this.el = document.createElement('div'); this.el.id = 'ch-sub'; this.el.setAttribute('role', 'status'); this.el.setAttribute('aria-live', 'polite'); document.body.appendChild(this.el); }
+      this.el.innerHTML = '<div class="ch-busy-b ch-sub-b"><span class="ch-spin" aria-hidden="true"></span><span><b>' + esc(msg) + '</b><small>' + esc(lang === 'bn' ? 'অনুগ্রহ করে অপেক্ষা করুন, পেজটি বন্ধ করবেন না।' : 'Please wait and keep this page open.') + '</small></span></div>';
+      this.el.className = 'on';
+    },
+    hide() { if (this.el) this.el.className = ''; }
+  };
+  async function sendForm(type, data, files, keep) {
     const bn = lang === 'bn', fail = bn ? 'জমা হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন, না হলে hello@chaatro.com-এ ইমেইল করুন।' : 'Not submitted. Please check your internet and try again, or email hello@chaatro.com.';
+    subBusy.show(bn ? 'আপনার আবেদন পাঠানো হচ্ছে…' : 'Submitting your application…');
     try {
       const h = { 'Content-Type': 'application/json' };
       try { const tk = window.CHAUTH && CHAUTH.token ? await CHAUTH.token() : null; if (tk) h.Authorization = 'Bearer ' + tk; } catch (e) {}
@@ -1329,11 +1341,13 @@
       let upFail = 0;
       for (let i = 0; i < files.length; i++) {
         const u = (j.uploads || []).find(x => x.key === files[i].key && !x._used); if (u) u._used = true;
+        subBusy.show(bn ? 'ফাইল আপলোড হচ্ছে (' + num(i + 1) + '/' + num(files.length) + ')…' : 'Uploading files (' + (i + 1) + ' of ' + files.length + ')…');
         if (!u || !u.url) { upFail++; continue; }
         try { const fd = new FormData(); fd.append('cacheControl', '3600'); fd.append('', files[i].file); const pr = await fetch(u.url, { method: 'PUT', body: fd }); if (!pr.ok) upFail++; } catch (e) { upFail++; }
       }
       return { ok: true, ref: j.ref, upFail };
     } catch (e) { return { ok: false, msg: fail }; }
+    finally { if (!keep) subBusy.hide(); }
   }
 
   async function teacherSubmit(form) {
@@ -1354,11 +1368,11 @@
     if (!form.elements.agree.checked) errs.agree = t('e_agree');
     showErrors(form, errs);
     if (Object.keys(errs).length) return;
-    const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
+    const btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.innerHTML = '<span class="ch-spin ch-spin-s" aria-hidden="true"></span> ' + esc(lang === 'bn' ? 'জমা হচ্ছে…' : 'Submitting…'); const btnHtml = t('submit_app') + ic('arrow');
     const vals = n => $$('input[name=' + n + ']:checked', form).map(x => x.value);
     const files = ['cv', 'idDoc', 'certs', 'photo'].reduce((a, k) => a.concat(UP[k].filter(f => f.file).map(f => ({ key: k, file: f.file }))), []);
-    const sent = await sendForm('teacher', { fullName: v('fullName'), phone: readPhone(form, 'phone').value || v('phone'), email: v('email'), district: v('district'), institution: v('institution'), dept: v('dept'), status: v('status'), year: v('year'), subjects: vals('subjects'), programs: vals('programs'), formats: vals('formats'), versions: vals('versions'), subjectsOther: v('subjectsOther'), experience_years: v('exp'), bio: v('bio'), referral: v('referral'), website: v('website') }, files);
-    if (!sent.ok) { btn.disabled = false; const e = $('#e-agree'); if (e) { e.textContent = sent.msg; e.scrollIntoView({ block: 'center' }); } return; }
+    const sent = await sendForm('teacher', { fullName: v('fullName'), phone: readPhone(form, 'phone').value || v('phone'), email: v('email'), district: v('district'), institution: v('institution'), dept: v('dept'), status: v('status'), year: v('year'), subjects: vals('subjects'), programs: vals('programs'), formats: vals('formats'), versions: vals('versions'), subjectsOther: v('subjectsOther'), experience_years: v('exp'), bio: v('bio'), referral: v('referral'), website: v('website') }, files, true);
+    if (!sent.ok) { subBusy.hide(); btn.disabled = false; btn.innerHTML = btnHtml; const e = $('#e-agree'); if (e) { e.textContent = sent.msg; e.scrollIntoView({ block: 'center' }); } return; }
     const id = sent.ref;
     const subs = $$('input[name=subjects]:checked', form).map(x => L(byId(SUBJECTS, x.value))).join(', ');
     $('#bt-form-wrap').innerHTML = `<div class="done"><span class="done-i">${ic('check')}</span><h3>${t('done_t')}</h3><p>${t('done_d')}</p>${sent.upFail ? `<p class="err">${lang === 'bn' ? 'আপনার আবেদন জমা হয়েছে, কিন্তু ' + num(sent.upFail) + 'টি ফাইল আপলোড হয়নি। অনুগ্রহ করে ' + id + ' উল্লেখ করে hello@chaatro.com-এ ফাইলগুলো ইমেইল করুন।' : 'Your application is saved, but ' + sent.upFail + ' file(s) did not upload. Please email them to hello@chaatro.com quoting ' + id + '.'}</p>` : ''}
@@ -1368,7 +1382,8 @@
       <a class="btn btn-o" href="#home">${t('back_home')}</a>${authUser() ? ` <a class="btn btn-p" href="#t-home">${lang === 'bn' ? 'মেন্টর পোর্টালে যান' : 'Go to mentor portal'}</a>` : ''}</div>`;
     UP.cv = []; UP.idDoc = []; UP.certs = []; UP.photo = [];
     /* a signed-in applicant now has a pending application: refresh the role so they are routed to the teacher portal */
-    if (authUser() && window.CHAUTH && CHAUTH.recheck) await CHAUTH.recheck();
+    if (authUser() && window.CHAUTH && CHAUTH.recheck) { try { await CHAUTH.recheck(); } catch (e) { /* the popup below still shows */ } }
+    subBusy.hide();
     {
       const bnL = lang === 'bn', dest = authUser() ? homeHash() : '#home';
       CHOK(bnL ? 'আপনার আবেদন সফলভাবে গ্রহণ করা হয়েছে। আমাদের টিম যাচাই করে আপনাকে জানাবে।' : 'Your application has been successfully received. Our team will review it and get back to you.', {
