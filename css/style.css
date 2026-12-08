@@ -1324,3 +1324,10 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 /* teacher photo frame: white border, soft white inner glow (no purple left in the frame) */
 .tp-av { background: #fff; }
 .tp-av::after { box-shadow: inset 0 0 16px rgba(255, 255, 255, .55), inset 0 2px 3px rgba(255, 255, 255, .6); background: linear-gradient(160deg, rgba(255, 255, 255, .14) 0%, rgba(255, 255, 255, 0) 38%); }
+
+/* subject pick-list: search box on top, a heading per group */
+.mp-q { width: 100%; box-sizing: border-box; margin: 0 0 .35rem; padding: .5rem .65rem; border: 1px solid var(--bd, #e3e3ea); border-radius: 8px; font: inherit; position: sticky; top: 0; background: #fff; z-index: 1; }
+.mp-gh { display: block; padding: .45rem .5rem .2rem; font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; color: var(--mute, #6b6585); }
+.mp-grp + .mp-grp { border-top: 1px solid var(--bd, #eee9f8); margin-top: .3rem; }
+.mp-none { margin: .5rem; color: var(--mute, #6b6585); font-size: .9rem; }
+.mp-pop [hidden] { display: none !important; }

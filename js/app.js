@@ -1150,10 +1150,26 @@
   }
   /* A dropdown the applicant opens to tick several options (levels, subjects): a long list stays compact, and the
      summary line shows what is chosen. The values are ordinary checkboxes, so reading the form does not change. */
+  /* the tick boxes of one pick-dropdown; an item may carry a third value (a group name) and the list then shows a heading per group */
+  function mpItems(name, items) {
+    const box = x => `<label class="ck"><input type="checkbox" name="${name}" value="${esc(x[0])}"><span>${esc(x[1])}</span></label>`;
+    if (!items.some(x => x[2])) return items.map(box).join('');
+    const seen = [], out = [];
+    items.forEach(x => { const g = x[2] || ''; if (seen.indexOf(g) < 0) seen.push(g); });
+    seen.forEach(g => { out.push(`<div class="mp-grp" data-g="${esc(g)}">${g ? `<b class="mp-gh">${esc(g)}</b>` : ''}${items.filter(x => (x[2] || '') === g).map(box).join('')}</div>`); });
+    return out.join('');
+  }
+  /* type in the box at the top of a long dropdown and only the matching entries stay; a heading with nothing left under it hides too */
+  function mpFilter(q) {
+    const w = q.closest('.mp-pop'), term = q.value.trim().toLowerCase(); let any = false;
+    $$('.ck', w).forEach(l => { const hit = !term || l.textContent.toLowerCase().indexOf(term) >= 0; l.hidden = !hit; if (hit) any = true; });
+    $$('.mp-grp', w).forEach(g => { g.hidden = !$$('.ck', g).some(l => !l.hidden); });
+    const n = w.querySelector('.mp-none'); if (n) n.hidden = any;
+  }
   function pickFld(name, items, label, req, hint) {
     return `<div class="fld mpick" data-mp="${name}"><span class="lbl">${label}${req ? '<b class="rq" aria-hidden="true"> *</b>' : ''}</span>
       <details class="mp"><summary class="mp-sum"><span data-mp-txt>${t('mp_none')}</span>${ic('arrow')}</summary>
-        <div class="mp-pop">${items.map(x => `<label class="ck"><input type="checkbox" name="${name}" value="${esc(x[0])}"><span>${esc(x[1])}</span></label>`).join('')}</div>
+        <div class="mp-pop">${items.length > 12 ? `<input type="search" class="mp-q" placeholder="${esc(t('mp_search'))}" aria-label="${esc(t('mp_search'))}" autocomplete="off">` : ''}${mpItems(name, items)}<p class="mp-none" hidden>${t('mp_nomatch')}</p></div>
       </details>${hint ? `<small class="hint">${hint}</small>` : ''}<small class="err" id="e-${name}" role="alert"></small></div>`;
   }
   /* keep every dropdown's summary line in step with its ticked boxes */
@@ -1200,7 +1216,11 @@
   }
 
   const subjOn = () => SUBJECTS.filter(s => !s.hidden);   /* a subject the admin hid is not offered anywhere */
-  const SUBJ_OPTS = () => subjOrder().map(s => [s.id, L(s)]);
+  /* the subject pick-list is in two parts: school and college subjects, then skills; "Other" stays last, under no heading */
+  const SUBJ_OPTS = () => {
+    const all = subjOrder(), acad = all.filter(s => s.grp !== 'skill' && s.id !== 'other'), skill = all.filter(s => s.grp === 'skill'), other = all.filter(s => s.id === 'other');
+    return acad.map(s => [s.id, L(s), t('grp_acad')]).concat(skill.map(s => [s.id, L(s), t('grp_skill')]), other.map(s => [s.id, L(s), '']));
+  };
   const PROG_OPTS = () => PROGRAMS.filter(p => !p.hidden).map(p => [p.id, L(p.s)]);
   /* the teacher application uses the same three values a course does (c.medium), so the two line up */
   const VERSION_OPTS = () => Object.keys(MEDIUMS).map(k => [k, lang === 'bn' ? MEDIUMS[k][0] : MEDIUMS[k][1]]);
@@ -1251,7 +1271,7 @@
         ${pickFld('subjects', SUBJ_OPTS(), t('f_subjects'), true, t('f_subjects_h'))}
         <div id="subjOther-wrap" hidden>${fld({ name: 'subjectsOther', label: t('f_subj_other'), ph: t('f_subj_other_ph') })}</div>
         ${checks('formats', CTYPES.filter(x => x.on).map(x => [x.id, L(x)]), t('f_formats'), false)}
-        <div class="row">${fld({ name: 'exp', label: t('f_exp') + (lang === 'bn' ? ' (কত বছর)' : ' (years)'), half: true, type: 'number', ph: lang === 'bn' ? 'যেমন ২ (নতুন হলে ০)' : 'e.g. 2 (0 if new)', hint: lang === 'bn' ? 'সংখ্যায় লিখুন' : 'Type the number of years' })}${fld({ name: 'video', label: t('f_video'), half: true, type: 'url', ph: 'https://youtube.com/…', hint: t('f_video_h') })}</div>
+        <div class="row">${fld({ name: 'exp', label: t('f_exp') + (lang === 'bn' ? ' (কত বছর)' : ' (years)'), half: true, type: 'number', ph: lang === 'bn' ? 'যেমন ২ (নতুন হলে ০)' : 'e.g. 2 (0 if new)', hint: lang === 'bn' ? 'সংখ্যায় লিখুন' : 'Type the number of years' })}</div>
         ${areaFld({ name: 'bio', label: t('f_bio'), req: true, ph: t('f_bio_ph'), rows: 4 })}
 
         <h3 class="fs-t">${t('fs_docs')}</h3>
@@ -1320,7 +1340,6 @@
     /* "Other" is only a real answer once it is written out */
     if ($$('input[name=subjects]:checked', form).some(x => x.value === 'other') && !v('subjectsOther')) errs.subjectsOther = t('e_req');
     if (v('bio').length < 30) errs.bio = t('e_bio');
-    if (v('video') && !/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(v('video'))) errs.video = t('e_video');
     if (!UP.cv.length) errs.cv = t('e_file');
     if (!UP.idDoc.length) errs.idDoc = t('e_file');
     if (!UP.photo.length) errs.photo = t('e_file');
@@ -1331,7 +1350,7 @@
     const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
     const vals = n => $$('input[name=' + n + ']:checked', form).map(x => x.value);
     const files = ['cv', 'idDoc', 'certs', 'photo'].reduce((a, k) => a.concat(UP[k].filter(f => f.file).map(f => ({ key: k, file: f.file }))), []);
-    const sent = await sendForm('teacher', { fullName: v('fullName'), phone: readPhone(form, 'phone').value || v('phone'), email: v('email'), district: v('district'), institution: v('institution'), dept: v('dept'), status: v('status'), year: v('year'), subjects: vals('subjects'), programs: vals('programs'), formats: vals('formats'), versions: vals('versions'), subjectsOther: v('subjectsOther'), experience_years: v('exp'), video: v('video'), bio: v('bio'), referral: v('referral'), website: v('website') }, files);
+    const sent = await sendForm('teacher', { fullName: v('fullName'), phone: readPhone(form, 'phone').value || v('phone'), email: v('email'), district: v('district'), institution: v('institution'), dept: v('dept'), status: v('status'), year: v('year'), subjects: vals('subjects'), programs: vals('programs'), formats: vals('formats'), versions: vals('versions'), subjectsOther: v('subjectsOther'), experience_years: v('exp'), bio: v('bio'), referral: v('referral'), website: v('website') }, files);
     if (!sent.ok) { btn.disabled = false; const e = $('#e-agree'); if (e) { e.textContent = sent.msg; e.scrollIntoView({ block: 'center' }); } return; }
     const id = sent.ref;
     const subs = $$('input[name=subjects]:checked', form).map(x => L(byId(SUBJECTS, x.value))).join(', ');
@@ -1949,6 +1968,7 @@
   });
 
   const onFilter = e => {
+    if (e.target.classList && e.target.classList.contains('mp-q')) { mpFilter(e.target); return; }
     const el = e.target.closest('[data-f]');
     if (el) { F[el.dataset.f] = el.type === 'range' ? +el.value : el.value; if (el.dataset.f === 'max') $('#maxv').textContent = money(F.max); const ch = $('#chips'); results(); return; }
     const tf = e.target.closest('[data-tf]');

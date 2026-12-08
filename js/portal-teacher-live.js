@@ -354,7 +354,6 @@
           + kv(T('বিষয়', 'Subjects'), lst(ap.subjects, typeof SUBJECTS !== 'undefined' ? SUBJECTS : null) + (ap.subjectsOther ? ' · ' + esc(ap.subjectsOther) : ''))
           + kv(T('ক্লাসের ধরন', 'Class types'), lst(ap.formats, types))
           + kv(T('অভিজ্ঞতা', 'Experience'), ap.experience == null ? '' : n(ap.experience) + ' ' + T('বছর', 'years'))
-          + kv(T('ভিডিও লিংক', 'Video link'), esc(ap.video))
           + kv(T('পরিচিতি (বায়ো)', 'About you (bio)'), ap.bio ? `<span style="white-space:pre-wrap">${esc(ap.bio)}</span>` : '')
           + `</dl><h4 class="sub">${T('জমা দেওয়া ডকুমেন্ট', 'Submitted documents')}</h4>`
           + ((ap.files || []).length ? `<dl class="adm-kv">${ap.files.map(f => kv(esc(DOC0[f.key] || f.key), esc(f.name || '') + ' ' + UI.chip(T('জমা হয়েছে', 'Submitted'), 'ok'))).join('')}</dl>` : `<p class="soft">${T('কোনো ডকুমেন্ট পাওয়া যায়নি।', 'No documents on file.')}</p>`)

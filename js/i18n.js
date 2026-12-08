@@ -343,6 +343,10 @@ add('f_subjects_h', 'একাধিক বেছে নিতে পারে�
 add('f_subj_other', 'অন্যান্য বিষয় (লিখুন)', 'Other subjects (type them)');
 add('f_subj_other_ph', 'যেমন: পরিসংখ্যান, ভূগোল', 'e.g. Statistics, Geography');
 add('mp_none', 'বেছে নিন…', 'Choose…');
+add('mp_search', 'খুঁজুন…', 'Search…');
+add('mp_nomatch', 'কিছু পাওয়া যায়নি', 'Nothing found');
+add('grp_acad', 'একাডেমিক', 'Academic');
+add('grp_skill', 'স্কিল', 'Skills');
 add('e_versions', 'অন্তত একটি ভার্সন বেছে নিন', 'Choose at least one version');
 add('e_programs', 'অন্তত একটি শ্রেণি বা প্রোগ্রাম বেছে নিন', 'Choose at least one class or program');
 add('f_exp', 'পড়ানোর অভিজ্ঞতা', 'Teaching experience');

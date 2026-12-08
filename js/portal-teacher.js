@@ -150,8 +150,13 @@
        manages. A course saved earlier with its own typed name keeps it (shown as its own entry, carried in a hidden field). */
     const selOther = (name, label, opts, val, otherVal) => {
       const list = opts.filter(x => x[0] !== 'other'), keep = val === 'other';
+      const opt = x => `<option value="${x[0]}"${String(x[0]) === String(val) ? ' selected' : ''}>${esc(x[1])}</option>`;
+      /* an entry may carry a third value, a group name: the list then shows one heading per group (subjects: Academic / Skills) */
+      const grouped = list.some(x => x[2]), heads = [];
+      list.forEach(x => { if (x[2] && heads.indexOf(x[2]) < 0) heads.push(x[2]); });
+      const body = grouped ? heads.map(h => `<optgroup label="${esc(h)}">${list.filter(x => x[2] === h).map(opt).join('')}</optgroup>`).join('') + list.filter(x => !x[2]).map(opt).join('') : list.map(opt).join('');
       return `<div class="fld half"><label for="pf-${name}">${label}</label>
-        <select id="pf-${name}" name="${name}">${list.map(x => `<option value="${x[0]}"${String(x[0]) === String(val) ? ' selected' : ''}>${esc(x[1])}</option>`).join('')}${keep ? `<option value="other" selected>${esc(otherVal || T('অন্যান্য', 'Other'))}</option>` : ''}</select>
+        <select id="pf-${name}" name="${name}">${body}${keep ? `<option value="other" selected>${esc(otherVal || T('অন্যান্য', 'Other'))}</option>` : ''}</select>
         ${keep ? `<input type="hidden" name="${name}_other" value="${esc(otherVal || T('অন্যান্য', 'Other'))}">` : ''}</div>`;
     };
     return `<form data-pf="newcourse" data-id="${c.id || ''}" data-admin="${admin ? 1 : ''}" class="fgrid">
@@ -159,7 +164,7 @@
       <fieldset class="fld cks"><legend>${T('ক্লাসের ধরন — আগে বেছে নিন', 'Class type — choose first')} <b class="rq">*</b></legend><div class="ck-g">${CTYPES.filter(x => x.on || x.id === cur).map(x => `<label class="ck"><input type="radio" name="formats" value="${x.id}" ${x.id === cur ? 'checked' : ''} data-pc="ctsel"><span>${esc(L(x))}${x.seats > 1 ? ' (' + T('সর্বোচ্চ ', 'max ') + n(x.seats) + ')' : ''}</span></label>`).join('')}</div><small class="soft">${T('একটি কোর্স একটিমাত্র ধরনের হয়। নিচে শুধু বেছে নেওয়া ধরনের মূল্য বসাবেন; অন্য ধরনের জন্য আলাদা কোর্স বানান।', 'A course has exactly one class type. You price only the chosen type below; create a separate course for another type.')}</small></fieldset>
       ${UI.fi({ name: 'title', label: T('কোর্সের নাম', 'Course title'), req: 1, val: c.title, half: !admin })}
       ${selOther('program', T('প্রোগ্রাম', 'Program'), PROGRAMS.filter(p => !p.hidden || p.id === c.program).map(p => [p.id, L(p)]), c.program, c.programOther)}
-      ${selOther('subject', T('বিষয়', 'Subject'), SUBJECTS.filter(s => !s.hidden || s.id === c.subject).map(s => [s.id, L(s)]), c.subject, c.subjectOther)}
+      ${selOther('subject', T('বিষয়', 'Subject'), SUBJECTS.filter(s => !s.hidden || s.id === c.subject).map(s => [s.id, L(s), s.id === 'other' ? '' : (s.grp === 'skill' ? T('স্কিল', 'Skills') : T('একাডেমিক', 'Academic'))]), c.subject, c.subjectOther)}
       ${UI.fi({ name: 'kind', label: T('কোর্স ফোকাস', 'Course focus'), half: 1, opts: [['regular', T('রেগুলার', 'Regular')], ['crash', T('ক্র্যাশ কোর্স', 'Crash course')]], val: c.kind })}
       ${UI.fi({ name: 'medium', label: T('ভার্সন / মাধ্যম', 'Version / medium'), half: 1, opts: [['bangla', T('বাংলা ভার্সন', 'Bangla version')], ['english', T('ইংলিশ ভার্সন', 'English version')], ['em', T('ইংলিশ মিডিয়াম', 'English medium')]], val: c.medium || 'bangla' })}
       ${UI.fi({ name: 'weeks', label: T('মোট সপ্তাহ', 'Total weeks'), type: 'number', min: 1, half: 1, req: 1, val: c.weeks })}

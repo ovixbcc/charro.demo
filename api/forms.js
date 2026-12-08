@@ -117,9 +117,8 @@ module.exports = async (req, res) => {
     row = { ref, full_name: str(d.fullName, 120), phone: str(d.phone, 20), email: str(u.email || '', 160), district: str(d.district, 60), institution: str(d.institution, 160), institution2: str(d.institution2, 160), dept: str(d.dept, 120), status: str(d.status, 20), year: str(d.year, 40),
       subjects: list(d.subjects, 40, 30), programs: list(d.programs, 40, 30), formats: list(d.formats, 40, 10), versions: list(d.versions, 20, 5), subjects_other: str(d.subjectsOther, 200),
       experience_years: exp != null && isFinite(exp) && exp >= 0 && exp <= 60 ? exp : null,
-      video_url: str(d.video, 300), bio: str(d.bio, 3000), referral: str(d.referral, 40), user_id: uid };
+      bio: str(d.bio, 3000), referral: str(d.referral, 40), user_id: uid };
     if (row.full_name.length < 3 || !PHONE.test(row.phone.replace(/[\s-]/g, '')) || !EMAIL.test(row.email) || !row.subjects.length || !row.programs.length || !row.versions.length || row.bio.length < 30) return bad(res, 400, 'INVALID');
-    if (row.video_url && !/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(row.video_url)) return bad(res, 400, 'INVALID');
     table = 'teacher_applications';
     /* one application per account at a time: a second one while the first is waiting (or already approved) would
        just confuse the admin. After a rejection the person may apply again. */
