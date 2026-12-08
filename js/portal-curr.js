@@ -1,4 +1,4 @@
-/* কোর্স কারিকুলাম: টিচার মডিউল ও লেসন (ক্লাস/লেসন প্ল্যান) যোগ করে; কোর্স পেজে কেনার আগে ক্রেতা এটা দেখে।
+/* কোর্স কারিকুলাম: মেন্টর মডিউল ও লেসন (ক্লাস/লেসন প্ল্যান) যোগ করে; কোর্স পেজে কেনার আগে ক্রেতা এটা দেখে।
    ডেমোতে বিদ্যমান কোর্সের কারিকুলাম localStorage-এ থাকে (chaatro_curr_v1)। */
 (function () {
   'use strict';
@@ -18,7 +18,7 @@
   const pub0 = PX.publishCourse;
   PX.publishCourse = nc => { const r = pub0(nc), src = DB.curr[nc.id]; if (src && r) { DB.curr[r.id] = JSON.parse(JSON.stringify(src)); } return r; };
 
-  /* কোন কোর্সগুলো এই টিচারের */
+  /* কোন কোর্সগুলো এই মেন্টরের */
   const mine = () => COURSES.filter(c => c.teacher === TID).map(c => ({ key: c.id, title: L(c.title), status: 'live' })).concat(DB.newCourses.filter(c => c.tid === TID && c.status !== 'live').map(c => ({ key: c.id, title: c.title, status: c.status })));
   const info = k => mine().find(x => x.key === k);
   const stChip = s => ({ live: UI.chip(T('লাইভ', 'Live'), 'ok'), review: UI.chip(T('রিভিউয়ে', 'In review'), 'warn'), draft: UI.chip(T('খসড়া', 'Draft'), ''), rejected: UI.chip(T('বাতিল', 'Rejected'), 'bad') })[s] || '';
@@ -64,11 +64,11 @@
   A.cldeldo = a => { const m = get(a.dataset.k).modules.find(x => x.id === a.dataset.mid); if (m) m.lessons = m.lessons.filter(x => x.id !== a.dataset.lid); save(); PX.closeModal(); PX.refresh(); };
   A.clmv = a => { const m = get(a.dataset.k).modules.find(x => x.id === a.dataset.mid); if (m) mv(m.lessons, a.dataset.lid, +a.dataset.d); save(); PX.refresh(); };
 
-  /* কোর্স তৈরির পর টিচারকে কারিকুলামের কথা মনে করানো; অ্যাডমিনের রিভিউয়ে কারিকুলাম দেখানো */
+  /* কোর্স তৈরির পর মেন্টরকে কারিকুলামের কথা মনে করানো; অ্যাডমিনের রিভিউয়ে কারিকুলাম দেখানো */
   const nc0 = F.newcourse; F.newcourse = (f, d) => { const before = DB.newCourses.length; nc0(f, d); if (!f.dataset.admin && DB.newCourses.length > before) { const c = DB.newCourses[DB.newCourses.length - 1]; PX.toast(T('এখন কারিকুলাম ও লেসন প্ল্যান যোগ করুন', 'Now add the curriculum & lesson plans')); location.hash = '#t-curr-' + c.id; } };
   const cv0 = A.cview; if (cv0) A.cview = a => {
     cv0(a); const k = a.dataset.id, box = document.querySelector('.m-box form[data-pf=cdec]'), cu = PX.currOf(k); if (!box) return;
-    const html = `<h4 class="sub">${T('কারিকুলাম', 'Curriculum')}</h4>` + (cu ? cu.modules.map((m, i) => `<p><b>${n(i + 1)}. ${esc(m.title)}</b></p><ul>${m.lessons.map(l => `<li>${esc(l.title)} <small class="soft">· ${esc(tlabel(l.type))}${l.when ? ' · ' + esc(l.when) : ''}</small></li>`).join('') || `<li class="soft">${T('লেসন নেই', 'No lessons')}</li>`}</ul>`).join('') : `<p class="soft">${T('টিচার এখনো কারিকুলাম যোগ করেননি।', 'The teacher has not added a curriculum yet.')}</p>`);
+    const html = `<h4 class="sub">${T('কারিকুলাম', 'Curriculum')}</h4>` + (cu ? cu.modules.map((m, i) => `<p><b>${n(i + 1)}. ${esc(m.title)}</b></p><ul>${m.lessons.map(l => `<li>${esc(l.title)} <small class="soft">· ${esc(tlabel(l.type))}${l.when ? ' · ' + esc(l.when) : ''}</small></li>`).join('') || `<li class="soft">${T('লেসন নেই', 'No lessons')}</li>`}</ul>`).join('') : `<p class="soft">${T('মেন্টর এখনো কারিকুলাম যোগ করেননি।', 'The mentor has not added a curriculum yet.')}</p>`);
     const w = document.createElement('div'); w.innerHTML = html; box.parentNode.insertBefore(w, box);
   };
 })();

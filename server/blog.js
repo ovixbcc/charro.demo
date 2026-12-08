@@ -1,4 +1,4 @@
-/* A student's (or teacher's) own blog posts. They live in admin_records collection "blog_posts" — the same place the
+/* A student's (or mentor's) own blog posts. They live in admin_records collection "blog_posts" — the same place the
    admin Blog page reads — so a post sent from here shows up in the admin's "Pending" list, and the admin publishes
    or rejects it there. The writer may only ever create or change their OWN posts (data.uid), may only set them to
    'pending' or 'withdrawn', and can no longer change a post once it is published. */

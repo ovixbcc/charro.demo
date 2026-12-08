@@ -34,7 +34,7 @@
   const progOf = c => byId(PROGRAMS, c && c.program) || NOPROG;
   /* ---------- popularity order: what has more courses / more students comes first ----------
      Programs: the cadet college is pinned first, then the program with more courses, then the list's own order.
-     Subjects: more courses first ("Other" last). Teachers: more courses first, then more students.
+     Subjects: more courses first ("Other" last). Mentors: more courses first, then more students.
      Courses: by their program's place, then featured, then the most enrolled. */
   const countBy = key => { const m = {}; liveCourses().forEach(c => { const k = c && c[key]; if (k) m[k] = (m[k] || 0) + 1; }); return m; };
   const progOrder = () => { const n = countBy('program'); return PROGRAMS.map((p, i) => [p, i]).filter(x => !x[0].hidden)
@@ -286,7 +286,7 @@
       const first = full.split(' ')[0] || (lang === 'bn' ? 'অ্যাকাউন্ট' : 'Account');
       const ltr = (full || 'U').charAt(0).toUpperCase();
       const pic = (window.CHAUTH && CHAUTH.photo && CHAUTH.photo()) || '';
-      const RL = { s: ['স্টুডেন্ট', 'Student'], t: ['টিচার', 'Teacher'], a: ['অ্যাডমিন', 'Admin'], i: ['প্রতিষ্ঠান', 'Institution'] }[(window.CHAUTH && CHAUTH.letter && CHAUTH.letter()) || ''];
+      const RL = { s: ['স্টুডেন্ট', 'Student'], t: ['মেন্টর', 'Mentor'], a: ['অ্যাডমিন', 'Admin'], i: ['প্রতিষ্ঠান', 'Institution'] }[(window.CHAUTH && CHAUTH.letter && CHAUTH.letter()) || ''];
       const role = RL ? RL[lang === 'bn' ? 0 : 1] : '';
       const face = pic ? `<img class="av av-img" style="--s:${+size || 32}px" src="${esc(pic)}" alt="" referrerpolicy="no-referrer">` : `<span class="av" style="--s:${+size || 32}px;--c:#8C52FF">${esc(ltr)}</span>`;
       return `<div class="umw" data-n="${esc(full)}" data-e="${esc(email || '')}" data-s="${+size || 32}">
@@ -326,7 +326,7 @@
       <form data-form="profile" novalidate class="pf-form">
         ${fld({ name: 'pf_name', label: t('f_name'), req: true, auto: 'name' })}
         ${phoneFld({ name: 'pf_phone', label: t('f_phone'), req: true, cc: sp ? sp.iso : 'BD' })}
-        <p class="mute sm">${lang === 'bn' ? 'মোবাইল নম্বর ছাড়া পোর্টাল, কোর্স কেনা বা টিচার আবেদন চালু হবে না।' : 'Without a mobile number the portal, checkout and teacher application stay closed.'}</p>
+        <p class="mute sm">${lang === 'bn' ? 'মোবাইল নম্বর ছাড়া পোর্টাল, কোর্স কেনা বা মেন্টর আবেদন চালু হবে না।' : 'Without a mobile number the portal, checkout and mentor application stay closed.'}</p>
         <button class="btn btn-p btn-block" type="submit">${t('pf_save')}</button>
         <p class="mute sm center"><button type="button" class="lnk" data-act="logout">${lang === 'bn' ? 'অন্য অ্যাকাউন্টে লগইন করুন' : 'Sign in with a different account'}</button></p>
       </form>`, 'm-prof', true);
@@ -489,7 +489,9 @@
     { k: 's2', cls: 'sl-2', pic: 'img/slide-s2.webp', go: '#become-teacher' },
     { k: 's3', cls: 'sl-3', pic: 'img/slide-s3.webp' },
   ];
-  const SLIDES = { get length() { return SLIDES_ALL.filter(x => !(SITE.data.slides[x.k] || {}).off).length || SLIDES_ALL.length; }, filter: f => SLIDES_ALL.filter(f), map: f => SLIDES_ALL.map(f), find: f => SLIDES_ALL.find(f) };
+  /* the "become a mentor" slide is for visitors who are not signed in; a signed-in account never sees it */
+  const SL = () => SLIDES_ALL.filter(x => !(x.go === '#become-teacher' && authUser()));
+  const SLIDES = { get length() { return SL().filter(x => !(SITE.data.slides[x.k] || {}).off).length || SL().length; }, filter: f => SL().filter(f), map: f => SL().map(f), find: f => SL().find(f) };
   let slide = 0, timer = null;
 
   const SART = {
@@ -530,7 +532,7 @@
       <rect x="50" y="40" width="340" height="220" rx="18" fill="#fff"/><rect x="64" y="54" width="312" height="192" rx="10" fill="#F1E9FF"/>
       <rect x="76" y="68" width="172" height="118" rx="8" fill="#fff" stroke="#D8C6FB" stroke-width="2"/><text x="162" y="112" font-size="22" font-weight="600" fill="#6B34E0" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">x² + y² = r²</text><path d="M104 168 L150 132 L196 168Z" fill="none" stroke="#FF8A5B" stroke-width="3"/><circle cx="222" cy="86" r="5" fill="#FFC53D"/>
       <rect x="76" y="74" width="46" height="18" rx="9" fill="#E03131"/><circle cx="88" cy="83" r="4" fill="#fff"/><text x="97" y="87" font-size="10" font-weight="600" fill="#fff" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">LIVE</text>
-      ${avs(T1, 262, 66, 104)}<rect x="262" y="166" width="104" height="20" rx="10" fill="#8C52FF"/><text x="314" y="180" font-size="11" font-weight="600" fill="#fff" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">Teacher</text>
+      ${avs(T1, 262, 66, 104)}<rect x="262" y="166" width="104" height="20" rx="10" fill="#8C52FF"/><text x="314" y="180" font-size="11" font-weight="600" fill="#fff" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">Mentor</text>
       ${[0, 1, 2, 3].map(i => `<rect x="${76 + i * 74}" y="196" width="64" height="42" rx="8" fill="#fff" stroke="#D8C6FB" stroke-width="2"/>${avs(st(i + 1), 86 + i * 74, 198, 38)}`).join('')}
       <rect x="196" y="260" width="48" height="16" fill="#E8DEFF"/><rect x="150" y="274" width="140" height="12" rx="6" fill="#fff" opacity=".9"/>
       <g transform="translate(372 34)"><rect width="84" height="54" rx="16" fill="#fff"/><path d="M18 54 L10 72 L36 54Z" fill="#fff"/><circle cx="24" cy="27" r="5" fill="#8C52FF"/><circle cx="42" cy="27" r="5" fill="#8C52FF"/><circle cx="60" cy="27" r="5" fill="#8C52FF"/></g>
@@ -538,7 +540,7 @@
       <path d="M430 150 l6 14 l15 2 l-11 10 l3 15 l-13 -8 l-13 8 l3 -15 l-11 -10 l15 -2z" fill="#FFC53D"/></svg>`;
     if (k === 's2') return `<svg viewBox="0 0 480 340" aria-hidden="true"><circle cx="420" cy="50" r="80" fill="#8C52FF" opacity=".25"/>
       <rect x="24" y="30" width="340" height="250" rx="22" fill="#1E1638" stroke="#4A3B7A" stroke-width="2"/>
-      <rect x="40" y="46" width="176" height="146" rx="12" fill="#EFE7FF"/>${avs(T2, 78, 52, 100)}<rect x="52" y="160" width="76" height="22" rx="11" fill="#8C52FF"/><text x="90" y="175" font-size="11" font-weight="600" fill="#fff" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">Teacher</text><circle cx="196" cy="62" r="8" fill="#E03131"/>
+      <rect x="40" y="46" width="176" height="146" rx="12" fill="#EFE7FF"/>${avs(T2, 78, 52, 100)}<rect x="52" y="160" width="76" height="22" rx="11" fill="#8C52FF"/><text x="90" y="175" font-size="11" font-weight="600" fill="#fff" text-anchor="middle" font-family="Plus Jakarta Sans, Anek Bangla, system-ui, sans-serif">Mentor</text><circle cx="196" cy="62" r="8" fill="#E03131"/>
       ${[0, 1].map(c => [0, 1, 2].map(r => `<rect x="${228 + c * 62}" y="${46 + r * 50}" width="56" height="44" rx="9" fill="#2A2050" stroke="#4A3B7A"/>${avs(st(c * 3 + r + 2), 232 + c * 62, 46 + r * 50 + 2, 40)}`).join('')).join('')}
       <rect x="40" y="200" width="76" height="46" rx="9" fill="#2A2050" stroke="#4A3B7A"/>${avs(st(7), 56, 202, 42)}
       ${[0, 1, 2].map(i => `<circle cx="${160 + i * 40}" cy="256" r="13" fill="${i === 2 ? '#E03131' : '#3B2F5C'}"/>`).join('')}<rect x="232" y="206" width="120" height="40" rx="9" fill="#2A2050"/><path d="M244 226 h20 m6 0 h20 m6 0 h20" stroke="#8C52FF" stroke-width="5" stroke-linecap="round"/>
@@ -707,7 +709,11 @@
 
     ${BLOG.length ? sec('', sechead(t('blog_t'), t('blog_home_d'), `<a class="btn btn-o" href="#blog">${t('all_posts')}${ic('arrow')}</a>`), `<div class="grid grid-b">${BLOG.slice(0, 3).map(blogCard).join('')}</div>`) : ''}
 
-    ${sec('', '', `<div class="cta"><div><h2>${t('cta_t')}</h2><p>${t('cta_d')}</p></div><div class="cta-b">${authUser() ? `<a class="btn btn-w" href="#courses">${t('nav_courses')}</a><a class="btn btn-ow" href="${homeHash()}">${lang === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard'}</a>` : `<a class="btn btn-w" href="#signup">${t('signup')}</a><a class="btn btn-ow" href="#become-teacher">${t('nav_become')}</a>`}</div></div>`)}`;
+    ${sec('', '', `<div class="cta"><div><h2>${t('cta_t')}</h2><p>${t('cta_d')}</p></div><div class="cta-b">${authUser() ? `<a class="btn btn-w" href="#courses">${t('nav_courses')}</a><a class="btn btn-ow" href="${homeHash()}">${lang === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard'}</a>` : `<a class="btn btn-w" href="#signup">${t('signup')}</a>`}</div></div>`)}
+    ${authUser() ? '' : sec('', '', `<div class="mban"><span class="mban-o mban-o1"></span><span class="mban-o mban-o2"></span>
+      <div class="mban-t"><span class="mban-e">${ic('award')}${t('mb_e')}</span><h2>${t('mb_t')}</h2><p>${t('mb_d')}</p>
+        <ul class="mban-p"><li>${ic('users')}${t('mb_p1')}</li><li>${ic('calendar')}${t('mb_p2')}</li><li>${ic('shield')}${t('mb_p3')}</li></ul></div>
+      <div class="mban-b"><a class="btn btn-w btn-lg" href="#become-teacher">${t('nav_become')}${ic('arrow')}</a><small>${t('mb_n')}</small></div></div>`)}`;
   }
 
   function reviewCard(r) {
@@ -802,7 +808,7 @@
       ${buyBlock(byId(COURSES, secPick(c)) || c) ? buyNote(buyBlock(byId(COURSES, secPick(c)) || c)) : `<button class="btn btn-p btn-block btn-lg" data-act="enroll">${t(st.fmt === 'one' ? 'enroll_one' : 'enroll_grp')}${ic('arrow')}</button>`}`;
   }
 
-  /* টিচারের যোগ করা মডিউল ও লেসন প্ল্যান — কোর্স পেজে কেনার আগে দেখায় */
+  /* মেন্টরের যোগ করা মডিউল ও লেসন প্ল্যান — কোর্স পেজে কেনার আগে দেখায় */
   function curriculumHtml(cid) {
     const cu = window.PX && PX.currOf && PX.currOf(cid); if (!cu) return '';
     const bn = lang === 'bn', cnt = PX.currCount(cid), TY = { live: ['video', bn ? 'লাইভ ক্লাস' : 'Live class'], video: ['play', bn ? 'ভিডিও' : 'Video'], notes: ['file', bn ? 'নোট / পিডিএফ' : 'Notes / PDF'], quiz: ['award', bn ? 'কুইজ / মডেল টেস্ট' : 'Quiz / model test'], assign: ['book', bn ? 'অ্যাসাইনমেন্ট' : 'Assignment'] };
@@ -978,7 +984,7 @@
   }
 
   /* ---------- teachers ---------- */
-  /* the organisations the live teachers actually belong to. Teachers type their own now, so the filter is built
+  /* the organisations the live teachers actually belong to. Mentors type their own now, so the filter is built
      from what they wrote rather than from a fixed list that would never match (and used to return nothing). */
   const instsOf = x => [L(x.feat) || L(x.inst), L(x.inst2)].filter(Boolean);
   function instChoices() {
@@ -1055,7 +1061,7 @@
   }
   const tpHas = (m, k) => k === 1 || (k === 'ih' ? (m.interests.length || m.hobbies.length) : (k === 'certs' ? m.certs.length : m[k].length));
   function tpNav(m) {
-    return `<nav class="cd-tabs sticky-tabs tp-tabs" role="tablist" aria-label="${lang === 'bn' ? 'টিচারের তথ্য' : 'Teacher information'}">${m.tabs.filter(x => tpHas(m, x[2])).map(([k, l], i) => `<button type="button" role="tab" class="cd-tab${i === 0 ? ' on' : ''}" data-act="gotab" data-tab="${k}">${esc(l)}</button>`).join('')}</nav>`;
+    return `<nav class="cd-tabs sticky-tabs tp-tabs" role="tablist" aria-label="${lang === 'bn' ? 'মেন্টরের তথ্য' : 'Mentor information'}">${m.tabs.filter(x => tpHas(m, x[2])).map(([k, l], i) => `<button type="button" role="tab" class="cd-tab${i === 0 ? ' on' : ''}" data-act="gotab" data-tab="${k}">${esc(l)}</button>`).join('')}</nav>`;
   }
   function tpSections(m, tc, revs) {
     const B = lang === 'bn';
@@ -1150,10 +1156,26 @@
   }
   /* A dropdown the applicant opens to tick several options (levels, subjects): a long list stays compact, and the
      summary line shows what is chosen. The values are ordinary checkboxes, so reading the form does not change. */
+  /* the tick boxes of one pick-dropdown; an item may carry a third value (a group name) and the list then shows a heading per group */
+  function mpItems(name, items) {
+    const box = x => `<label class="ck"><input type="checkbox" name="${name}" value="${esc(x[0])}"><span>${esc(x[1])}</span></label>`;
+    if (!items.some(x => x[2])) return items.map(box).join('');
+    const seen = [], out = [];
+    items.forEach(x => { const g = x[2] || ''; if (seen.indexOf(g) < 0) seen.push(g); });
+    seen.forEach(g => { out.push(`<div class="mp-grp" data-g="${esc(g)}">${g ? `<b class="mp-gh">${esc(g)}</b>` : ''}${items.filter(x => (x[2] || '') === g).map(box).join('')}</div>`); });
+    return out.join('');
+  }
+  /* type in the box at the top of a long dropdown and only the matching entries stay; a heading with nothing left under it hides too */
+  function mpFilter(q) {
+    const w = q.closest('.mp-pop'), term = q.value.trim().toLowerCase(); let any = false;
+    $$('.ck', w).forEach(l => { const hit = !term || l.textContent.toLowerCase().indexOf(term) >= 0; l.hidden = !hit; if (hit) any = true; });
+    $$('.mp-grp', w).forEach(g => { g.hidden = !$$('.ck', g).some(l => !l.hidden); });
+    const n = w.querySelector('.mp-none'); if (n) n.hidden = any;
+  }
   function pickFld(name, items, label, req, hint) {
     return `<div class="fld mpick" data-mp="${name}"><span class="lbl">${label}${req ? '<b class="rq" aria-hidden="true"> *</b>' : ''}</span>
       <details class="mp"><summary class="mp-sum"><span data-mp-txt>${t('mp_none')}</span>${ic('arrow')}</summary>
-        <div class="mp-pop">${items.map(x => `<label class="ck"><input type="checkbox" name="${name}" value="${esc(x[0])}"><span>${esc(x[1])}</span></label>`).join('')}</div>
+        <div class="mp-pop">${items.length > 12 ? `<input type="search" class="mp-q" placeholder="${esc(t('mp_search'))}" aria-label="${esc(t('mp_search'))}" autocomplete="off">` : ''}${mpItems(name, items)}<p class="mp-none" hidden>${t('mp_nomatch')}</p></div>
       </details>${hint ? `<small class="hint">${hint}</small>` : ''}<small class="err" id="e-${name}" role="alert"></small></div>`;
   }
   /* keep every dropdown's summary line in step with its ticked boxes */
@@ -1165,6 +1187,9 @@
       w.classList.toggle('mp-on', !!picked.length);
     });
   }
+  /* a pick list closes when the visitor clicks anywhere outside it, or presses Escape */
+  document.addEventListener('click', e => { $$('details.mp[open]').forEach(d => { if (!d.contains(e.target)) d.removeAttribute('open'); }); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('details.mp[open]').forEach(d => d.removeAttribute('open')); });
   function checks(name, items, label, req) {
     return `<fieldset class="fld cks" id="${name}"><legend>${label}${req ? '<b class="rq" aria-hidden="true"> *</b>' : ''}</legend><div class="ck-g">${items.map(x => `<label class="ck"><input type="checkbox" name="${name}" value="${x[0]}"><span>${esc(x[1])}</span></label>`).join('')}</div><small class="err" id="e-${name}" role="alert"></small></fieldset>`;
   }
@@ -1200,7 +1225,11 @@
   }
 
   const subjOn = () => SUBJECTS.filter(s => !s.hidden);   /* a subject the admin hid is not offered anywhere */
-  const SUBJ_OPTS = () => subjOrder().map(s => [s.id, L(s)]);
+  /* the subject pick-list is in two parts: school and college subjects, then skills; "Other" stays last, under no heading */
+  const SUBJ_OPTS = () => {
+    const all = subjOrder(), acad = all.filter(s => s.grp !== 'skill' && s.id !== 'other'), skill = all.filter(s => s.grp === 'skill'), other = all.filter(s => s.id === 'other');
+    return acad.map(s => [s.id, L(s), t('grp_acad')]).concat(skill.map(s => [s.id, L(s), t('grp_skill')]), other.map(s => [s.id, L(s), '']));
+  };
   const PROG_OPTS = () => PROGRAMS.filter(p => !p.hidden).map(p => [p.id, L(p.s)]);
   /* the teacher application uses the same three values a course does (c.medium), so the two line up */
   const VERSION_OPTS = () => Object.keys(MEDIUMS).map(k => [k, lang === 'bn' ? MEDIUMS[k][0] : MEDIUMS[k][1]]);
@@ -1213,7 +1242,7 @@
     const A = window.CHAUTH; if (!A || !A.user || !A.roleLoaded || A.role !== 'admin') return '';
     return `<div class="done-w"><div class="done"><span class="done-i">${ic('close')}</span>
       <h3>${lang === 'bn' ? 'অ্যাডমিন অ্যাকাউন্ট দিয়ে আবেদন করা যায় না' : 'An admin account cannot apply'}</h3>
-      <p>${lang === 'bn' ? 'আপনি এখন অ্যাডমিন অ্যাকাউন্টে লগইন করা আছেন। আবেদন অনুমোদিত হলে এই অ্যাকাউন্টটিই টিচার অ্যাকাউন্ট হয়ে যেত এবং আপনি অ্যাডমিন প্যানেল হারাতেন। টিচার হিসেবে আবেদন করতে আলাদা একটি অ্যাকাউন্ট ব্যবহার করুন।' : 'You are signed in with an admin account. If the application were approved this same account would become a teacher account and you would lose the admin panel. Please use a separate account to apply as a teacher.'}</p>
+      <p>${lang === 'bn' ? 'আপনি এখন অ্যাডমিন অ্যাকাউন্টে লগইন করা আছেন। আবেদন অনুমোদিত হলে এই অ্যাকাউন্টটিই মেন্টর অ্যাকাউন্ট হয়ে যেত এবং আপনি অ্যাডমিন প্যানেল হারাতেন। মেন্টর হিসেবে আবেদন করতে আলাদা একটি অ্যাকাউন্ট ব্যবহার করুন।' : 'You are signed in with an admin account. If the application were approved this same account would become a mentor account and you would lose the admin panel. Please use a separate account to apply as a mentor.'}</p>
       <div class="btns"><a class="btn btn-o btn-lg" href="#a-home">${lang === 'bn' ? 'অ্যাডমিন প্যানেলে যান' : 'Go to the admin panel'}</a></div>
     </div></div>`;
   };
@@ -1224,9 +1253,9 @@
        when the visitor is not logged in we show a Google login first, and the form only after they are signed in. */
     const gate = `<div class="done-w"><div class="done"><span class="done-i">${ic('award')}</span>
       <h3>${lang === 'bn' ? 'আগে লগইন করুন' : 'Please log in first'}</h3>
-      <p>${lang === 'bn' ? 'টিচার হিসেবে আবেদন করতে হলে আগে আপনার Google অ্যাকাউন্ট দিয়ে লগইন করুন। এতে আবেদনটি আপনার অ্যাকাউন্টের সঙ্গে যুক্ত থাকে, আর অ্যাডমিন অনুমোদন দিলে আপনি সরাসরি টিচার অ্যাক্সেস পান।' : 'To apply as a teacher, please log in with your Google account first. That links the application to your account, so once an admin approves it you get teacher access right away.'}</p>
+      <p>${lang === 'bn' ? 'মেন্টর হিসেবে আবেদন করতে হলে আগে আপনার Google অ্যাকাউন্ট দিয়ে লগইন করুন। এতে আবেদনটি আপনার অ্যাকাউন্টের সঙ্গে যুক্ত থাকে, আর অ্যাডমিন অনুমোদন দিলে আপনি সরাসরি মেন্টর অ্যাক্সেস পান।' : 'To apply as a mentor, please log in with your Google account first. That links the application to your account, so once an admin approves it you get mentor access right away.'}</p>
       <div class="btns"><button class="btn btn-p btn-lg" type="button" data-google>${gIcon}${lang === 'bn' ? 'Google দিয়ে লগইন করুন' : 'Log in with Google'}</button></div>
-      <p class="mute sm">${lang === 'bn' ? 'লগইনের পর আবার এই পেজে (“টিচার হন”) ফিরে এলে আবেদন ফর্মটি দেখতে পাবেন।' : 'After logging in, come back to this page (“Become a teacher”) and the application form will appear.'}</p>
+      <p class="mute sm">${lang === 'bn' ? 'লগইনের পর আবার এই পেজে (“মেন্টর হন”) ফিরে এলে আবেদন ফর্মটি দেখতে পাবেন।' : 'After logging in, come back to this page (“Become a mentor”) and the application form will appear.'}</p>
     </div></div>`;
     /* Someone who is not signed in cannot fill the form, so the Google login comes FIRST: the hero button logs
        them in straight away, and the application block (with the login panel in it) sits right under the hero,
@@ -1243,15 +1272,14 @@
 
         <h3 class="fs-t">${t('fs_edu')}</h3>
         <div class="row">${instFld()}${fld({ name: 'dept', label: t('f_dept'), req: true, half: true })}</div>
-        <div class="row">${selFld({ name: 'status', label: t('f_status'), req: true, half: true, opts: [['', t('choose')], ['student', t('st_student')], ['faculty', t('st_faculty')], ['grad', t('st_grad')]] })}${fld({ name: 'year', label: t('f_year'), half: true, ph: t('f_year_ph') })}</div>
+        <div class="row">${selFld({ name: 'status', label: t('f_status'), req: true, half: true, opts: [['', t('choose')]].concat(['student', 'grad', 'faculty', 'freelancer', 'artist', 'musician', 'entrepreneur', 'corporate', 'professional', 'other'].map(k => [k, t('st_' + k)])) })}${selFld({ name: 'year', label: t('f_year'), half: true, opts: [['', t('choose')]].concat(Array.from({ length: 86 }, (_, i) => { const y = String(2035 - i); return [y, num(y)]; })) })}</div>
 
         <h3 class="fs-t">${t('fs_teach')}</h3>
-        ${checks('versions', VERSION_OPTS(), t('f_versions'), true)}
+        ${checks('versions', VERSION_OPTS(), t('f_versions'), false)}
         ${pickFld('programs', PROG_OPTS(), t('f_programs'), true, t('f_programs_h'))}
         ${pickFld('subjects', SUBJ_OPTS(), t('f_subjects'), true, t('f_subjects_h'))}
         <div id="subjOther-wrap" hidden>${fld({ name: 'subjectsOther', label: t('f_subj_other'), ph: t('f_subj_other_ph') })}</div>
-        ${checks('formats', CTYPES.filter(x => x.on).map(x => [x.id, L(x)]), t('f_formats'), false)}
-        <div class="row">${fld({ name: 'exp', label: t('f_exp') + (lang === 'bn' ? ' (কত বছর)' : ' (years)'), half: true, type: 'number', ph: lang === 'bn' ? 'যেমন ২ (নতুন হলে ০)' : 'e.g. 2 (0 if new)', hint: lang === 'bn' ? 'সংখ্যায় লিখুন' : 'Type the number of years' })}${fld({ name: 'video', label: t('f_video'), half: true, type: 'url', ph: 'https://youtube.com/…', hint: t('f_video_h') })}</div>
+        <div class="row">${fld({ name: 'exp', label: t('f_exp') + (lang === 'bn' ? ' (কত বছর)' : ' (years)'), half: true, type: 'number', ph: lang === 'bn' ? 'যেমন ২ (নতুন হলে ০)' : 'e.g. 2 (0 if new)', hint: lang === 'bn' ? 'সংখ্যায় লিখুন' : 'Type the number of years' })}</div>
         ${areaFld({ name: 'bio', label: t('f_bio'), req: true, ph: t('f_bio_ph'), rows: 4 })}
 
         <h3 class="fs-t">${t('fs_docs')}</h3>
@@ -1290,8 +1318,8 @@
       const j = await r.json().catch(() => null);
       if (!r.ok || !j || !j.ok) {
         const code = j && j.error;
-        const msg = code === 'ADMIN_CANNOT_APPLY' ? (bn ? 'অ্যাডমিন অ্যাকাউন্ট দিয়ে টিচার হিসেবে আবেদন করা যায় না। আলাদা একটি অ্যাকাউন্ট ব্যবহার করুন।' : 'An admin account cannot apply as a teacher. Please use a separate account.')
-          : code === 'ALREADY_APPLIED' ? (bn ? 'আপনার একটি আবেদন ইতিমধ্যে জমা আছে। অনুগ্রহ করে অনুমোদনের জন্য অপেক্ষা করুন — অবস্থা টিচার পোর্টালে দেখতে পাবেন।' : 'You already have an application on file. Please wait for the review — you can see its status in the teacher portal.')
+        const msg = code === 'ADMIN_CANNOT_APPLY' ? (bn ? 'অ্যাডমিন অ্যাকাউন্ট দিয়ে মেন্টর হিসেবে আবেদন করা যায় না। আলাদা একটি অ্যাকাউন্ট ব্যবহার করুন।' : 'An admin account cannot apply as a mentor. Please use a separate account.')
+          : code === 'ALREADY_APPLIED' ? (bn ? 'আপনার একটি আবেদন ইতিমধ্যে জমা আছে। অনুগ্রহ করে অনুমোদনের জন্য অপেক্ষা করুন — অবস্থা মেন্টর পোর্টালে দেখতে পাবেন।' : 'You already have an application on file. Please wait for the review — you can see its status in the mentor portal.')
           : code === 'TOO_MANY' ? (bn ? 'অল্প সময়ে অনেকবার পাঠানো হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' : 'That was sent too many times in a short while. Please try again later.')
           : code === 'BUSY' ? (bn ? 'এখন অনেক অনুরোধ আসছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' : 'Things are busy right now. Please try again in a few minutes.')
           : code === 'LOGIN_REQUIRED' ? (bn ? 'আবেদন করতে আগে লগইন করুন।' : 'Please log in before applying.')
@@ -1314,13 +1342,11 @@
     if (v('fullName').length < 3) errs.fullName = t('e_req');
     if (!readPhone(form, 'phone').ok) errs.phone = t('e_phone');
     ['district', 'institution', 'dept', 'status'].forEach(n => { if (!v(n)) errs[n] = t('e_req'); });
-    if (!$$('input[name=versions]:checked', form).length) errs.versions = t('e_versions');
     if (!$$('input[name=programs]:checked', form).length) errs.programs = t('e_programs');
     if (!$$('input[name=subjects]:checked', form).length) errs.subjects = t('e_subj');
     /* "Other" is only a real answer once it is written out */
     if ($$('input[name=subjects]:checked', form).some(x => x.value === 'other') && !v('subjectsOther')) errs.subjectsOther = t('e_req');
-    if (v('bio').length < 30) errs.bio = t('e_bio');
-    if (v('video') && !/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(v('video'))) errs.video = t('e_video');
+    if (v('bio').split(/\s+/).filter(Boolean).length < 20) errs.bio = t('e_bio');
     if (!UP.cv.length) errs.cv = t('e_file');
     if (!UP.idDoc.length) errs.idDoc = t('e_file');
     if (!UP.photo.length) errs.photo = t('e_file');
@@ -1331,7 +1357,7 @@
     const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
     const vals = n => $$('input[name=' + n + ']:checked', form).map(x => x.value);
     const files = ['cv', 'idDoc', 'certs', 'photo'].reduce((a, k) => a.concat(UP[k].filter(f => f.file).map(f => ({ key: k, file: f.file }))), []);
-    const sent = await sendForm('teacher', { fullName: v('fullName'), phone: readPhone(form, 'phone').value || v('phone'), email: v('email'), district: v('district'), institution: v('institution'), dept: v('dept'), status: v('status'), year: v('year'), subjects: vals('subjects'), programs: vals('programs'), formats: vals('formats'), versions: vals('versions'), subjectsOther: v('subjectsOther'), experience_years: v('exp'), video: v('video'), bio: v('bio'), referral: v('referral'), website: v('website') }, files);
+    const sent = await sendForm('teacher', { fullName: v('fullName'), phone: readPhone(form, 'phone').value || v('phone'), email: v('email'), district: v('district'), institution: v('institution'), dept: v('dept'), status: v('status'), year: v('year'), subjects: vals('subjects'), programs: vals('programs'), formats: vals('formats'), versions: vals('versions'), subjectsOther: v('subjectsOther'), experience_years: v('exp'), bio: v('bio'), referral: v('referral'), website: v('website') }, files);
     if (!sent.ok) { btn.disabled = false; const e = $('#e-agree'); if (e) { e.textContent = sent.msg; e.scrollIntoView({ block: 'center' }); } return; }
     const id = sent.ref;
     const subs = $$('input[name=subjects]:checked', form).map(x => L(byId(SUBJECTS, x.value))).join(', ');
@@ -1339,7 +1365,7 @@
       <dl class="sum"><div><dt>${t('app_id')}</dt><dd>${id}</dd></div><div><dt>${t('f_name')}</dt><dd>${esc(v('fullName'))}</dd></div><div><dt>${t('f_subjects')}</dt><dd>${esc(subs)}</dd></div>
       <div><dt>${t('docs_n')}</dt><dd>${num(UP.cv.length + UP.idDoc.length + UP.certs.length + UP.photo.length)}</dd></div><div class="now"><dt>${t('status')}</dt><dd>${t('pending_v')}</dd></div></dl>
       <ol class="steps steps-s"><li><span class="sn">${num(1)}</span><b>${t('bt_s2t')}</b></li><li><span class="sn">${num(2)}</span><b>${t('bt_s3t')}</b></li><li><span class="sn">${num(3)}</span><b>${t('bt_s4t')}</b></li></ol>
-      <a class="btn btn-o" href="#home">${t('back_home')}</a>${authUser() ? ` <a class="btn btn-p" href="#t-home">${lang === 'bn' ? 'টিচার পোর্টালে যান' : 'Go to teacher portal'}</a>` : ''}</div>`;
+      <a class="btn btn-o" href="#home">${t('back_home')}</a>${authUser() ? ` <a class="btn btn-p" href="#t-home">${lang === 'bn' ? 'মেন্টর পোর্টালে যান' : 'Go to mentor portal'}</a>` : ''}</div>`;
     UP.cv = []; UP.idDoc = []; UP.certs = []; UP.photo = [];
     /* a signed-in applicant now has a pending application: refresh the role so they are routed to the teacher portal */
     if (authUser() && window.CHAUTH && CHAUTH.recheck) await CHAUTH.recheck();
@@ -1347,7 +1373,7 @@
       const bnL = lang === 'bn', dest = authUser() ? homeHash() : '#home';
       CHOK(bnL ? 'আপনার আবেদন সফলভাবে গ্রহণ করা হয়েছে। আমাদের টিম যাচাই করে আপনাকে জানাবে।' : 'Your application has been successfully received. Our team will review it and get back to you.', {
         title: bnL ? 'আবেদন জমা হয়েছে' : 'Application submitted', keep: true, only: true, home: dest,
-        homeLabel: /^#t-/.test(dest) ? (bnL ? 'টিচার পোর্টালে যান' : 'Go to teacher portal') : '',
+        homeLabel: /^#t-/.test(dest) ? (bnL ? 'মেন্টর পোর্টালে যান' : 'Go to mentor portal') : '',
         extra: `<p class="okp-ref">${t('app_id')}: <b>${esc(id)}</b></p>` + (sent.upFail ? `<p class="err">${bnL ? num(sent.upFail) + 'টি ফাইল আপলোড হয়নি — সাপোর্টে পাঠিয়ে দিন।' : sent.upFail + ' file(s) did not upload — please send them to Support.'}</p>` : ''),
       });
       if (authUser() && location.hash !== dest) location.hash = dest;   /* straight to the portal; the popup stays on top */
@@ -1422,7 +1448,7 @@
     if (c && !Array.isArray(c) && secFull(c.id)) return fullMsg();
     const A = window.CHAUTH; if (!A || !A.user || !A.roleLoaded) return '';
     if (A.role === 'admin') return lang === 'bn' ? 'অ্যাডমিন অ্যাকাউন্ট দিয়ে কোর্স কেনা যায় না। স্টুডেন্ট অ্যাকাউন্ট ব্যবহার করুন।' : 'An admin account cannot buy a course. Please use a student account.';
-    if (A.role === 'teacher') return lang === 'bn' ? 'টিচার অ্যাকাউন্ট দিয়ে কোর্স কেনা যায় না। স্টুডেন্ট অ্যাকাউন্ট ব্যবহার করুন।' : 'A teacher account cannot buy a course. Please use a student account.';
+    if (A.role === 'teacher') return lang === 'bn' ? 'মেন্টর অ্যাকাউন্ট দিয়ে কোর্স কেনা যায় না। স্টুডেন্ট অ্যাকাউন্ট ব্যবহার করুন।' : 'A mentor account cannot buy a course. Please use a student account.';
     const mine = x => !!(x && x.teacher && A.user.id === x.teacher);
     if (Array.isArray(c) ? c.some(mine) : mine(c)) return lang === 'bn'
       ? (Array.isArray(c) ? 'এই বান্ডলে আপনার নিজের কোর্স আছে, তাই এটি কেনা যাবে না।' : 'এটি আপনার নিজের কোর্স, নিজের কোর্সে ভর্তি হওয়া যায় না।')
@@ -1678,7 +1704,7 @@
   function viewPolicy(slug) {
     const p = POL(slug); if (!p) return view404();
     const x = (b, e) => lang === 'bn' ? b : e;
-    const audTxt = p.aud === 'student' ? x('স্টুডেন্টদের জন্য', 'For students') : p.aud === 'teacher' ? x('টিচারদের জন্য', 'For teachers') : x('স্টুডেন্ট ও টিচার', 'Students & teachers');
+    const audTxt = p.aud === 'student' ? x('স্টুডেন্টদের জন্য', 'For students') : p.aud === 'teacher' ? x('মেন্টরদের জন্য', 'For mentors') : x('স্টুডেন্ট ও মেন্টর', 'Students & mentors');
     const links = polOrder().map(s => `<a href="#policy-${s}"${s === slug ? ' class="on"' : ''}>${esc(polTitle(s))}</a>`).join('');
     return pagehead(L(p.title), audTxt, `<span>/</span><span>${esc(L(p.title))}</span>`) +
       sec('', '', `<div class="prose narrow"><p class="soft">${esc(L(p.intro))}</p><ol class="pol-list">${(p.points || []).map(pt => `<li>${esc(L(pt))}</li>`).join('')}</ol>
@@ -1949,6 +1975,7 @@
   });
 
   const onFilter = e => {
+    if (e.target.classList && e.target.classList.contains('mp-q')) { mpFilter(e.target); return; }
     const el = e.target.closest('[data-f]');
     if (el) { F[el.dataset.f] = el.type === 'range' ? +el.value : el.value; if (el.dataset.f === 'max') $('#maxv').textContent = money(F.max); const ch = $('#chips'); results(); return; }
     const tf = e.target.closest('[data-tf]');
@@ -1987,7 +2014,7 @@
     if (dest) { location.hash = dest; return; }
     if ((kind === 'checkout' || kind === 'bcheckout') && $('#ck_terms') && !$('#ck_terms').checked) { const e = $('#e-pay'); if (e) e.textContent = lang === 'bn' ? 'এগিয়ে যেতে শর্তাবলিতে টিক দিন' : 'Please tick the box to agree to the Terms and Conditions'; $('#ck_terms').focus(); return; }
     if ((kind === 'checkout' || kind === 'enroll' || kind === 'bcheckout') && payClosed()) { const e = $('#e-pay') || $('.m-box .err'); if (e) e.textContent = closedMsg(); else alert(closedMsg()); return; }
-    /* an admin, a teacher, or the course's own teacher never gets as far as paying (the server refuses it too) */
+    /* an admin, a teacher, or the course's own mentor never gets as far as paying (the server refuses it too) */
     if (kind === 'checkout' || kind === 'enroll' || kind === 'bcheckout') {
       let bl = ''; try { bl = kind === 'bcheckout' ? buyBlock((bundleCalc(byId(BUNDLES, f.dataset.id) || {}) || {}).cs || []) : buyBlock(byId(COURSES, CO.id)); } catch (e) { bl = ''; }
       if (bl) { const e = $('#e-pay') || $('.m-box .err'); if (e) e.textContent = bl; else alert(bl); return; }

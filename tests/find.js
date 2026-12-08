@@ -110,16 +110,16 @@ const run = async (mod, query) => {
 
   /* ---------- teachers ---------- */
   r = await run('teachers.js', { view: 'names' });
-  ok('the teacher name list is still fetched whole when no size is asked for', / \[0-499\]/.test(r.asked), r.asked.split('\n')[0]);
-  ok('and it now carries the teacher id, e-mail and joining date',
+  ok('the mentor name list is still fetched whole when no size is asked for', / \[0-499\]/.test(r.asked), r.asked.split('\n')[0]);
+  ok('and it now carries the mentor id, e-mail and joining date',
     r.body.teachers.rows[0].sid === 20007 && 'email' in r.body.teachers.rows[0] && 'joined' in r.body.teachers.rows[0], r.body.teachers.rows[0]);
   r = await run('teachers.js', { view: 'names', q: '20007' });
-  ok('a teacher id is looked up as a number', /short_id=eq\.20007/.test(r.asked), r.asked.split('\n')[0]);
+  ok('a mentor id is looked up as a number', /short_id=eq\.20007/.test(r.asked), r.asked.split('\n')[0]);
   r = await run('teachers.js', { view: 'names', from: '2026-10-01', to: '2026-10-31' });
-  ok('teachers can be listed by the dates they joined', /created_at=gte\.2026-10-01/.test(r.asked), r.asked.split('\n')[0]);
+  ok('mentors can be listed by the dates they joined', /created_at=gte\.2026-10-01/.test(r.asked), r.asked.split('\n')[0]);
   NOCOL = 'short_id';
   r = await run('teachers.js', { view: 'names' });
-  ok('the teacher list still works before the teacher-id column is added', r.code === 200 && r.body.ok === true && r.body.teachers.rows.length === 1, r.code);
+  ok('the mentor list still works before the teacher-id column is added', r.code === 200 && r.body.ok === true && r.body.teachers.rows.length === 1, r.code);
   NOCOL = null;
   r = await run('teachers.js', { q: 'Rahim', from: '2026-10-01' });
   ok('an application can be searched by name, phone, e-mail or reference, within a date range',

@@ -117,7 +117,7 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true, sessions: out });
     }
     const view = req.query && req.query.view;
-    /* the signed-in user's own latest teacher application, read-only (whatever its status), so an applicant can see
+    /* the signed-in user's own latest mentor application, read-only (whatever its status), so an applicant can see
        exactly what they sent. Only their own row, matched by the verified account id; never the storage paths. */
     if (view === 'application') {
       const COLS = 'ref,full_name,phone,email,district,institution,dept,status,year,subjects,programs,formats,experience_years,video_url,bio,files,review_status,created_at';

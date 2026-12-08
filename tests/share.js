@@ -1,11 +1,11 @@
-/* The company's share of a sale: the default, the rate saved in Settings, and a rate set for one teacher. */
+/* The company's share of a sale: the default, the rate saved in Settings, and a rate set for one mentor. */
 const path = require('path'), ROOT = path.join(__dirname, '..');
 let pass = 0, fail = 0;
 const ok = (n, c, got) => { if (c) { pass++; console.log('PASS ' + n); } else { fail++; console.log('FAIL ' + n + '  got: ' + JSON.stringify(got)); } };
 
 const TID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 let SETTINGS = null;      /* what admin Settings has saved, or null */
-let FLAGS = null;         /* the rate set for this teacher in Teachers CRM, or null */
+let FLAGS = null;         /* the rate set for this teacher in Mentors CRM, or null */
 let SALES = 10000;
 let PAYOUTS = [], REQS = [];
 
@@ -31,7 +31,7 @@ const TCH = require(path.join(ROOT, 'server/teacher.js'));
   SETTINGS = null; FLAGS = null;
   let st = await TCH.myStats(TID);
   ok('with nothing saved the default 35% applies', st.sharePct === 35 && st.shareFrom === 'default', st && { p: st.sharePct, f: st.shareFrom });
-  ok('so the teacher earns 65% of the sale', st.earned === 6500, st && st.earned);
+  ok('so the mentor earns 65% of the sale', st.earned === 6500, st && st.earned);
   let e = null, pay = null;
   try { pay = await TCH.payableNow(TID); } catch (x) { e = x; }
   ok('and a payout is no longer refused with NO_SHARE', !e && pay === 6500, e ? e.code : pay);
@@ -40,18 +40,18 @@ const TCH = require(path.join(ROOT, 'server/teacher.js'));
   SETTINGS = 20; FLAGS = null;
   st = await TCH.myStats(TID);
   ok('a rate saved in Settings is used', st.sharePct === 20 && st.shareFrom === 'settings', { p: st.sharePct, f: st.shareFrom });
-  ok('and the teacher earns 80%', st.earned === 8000, st.earned);
+  ok('and the mentor earns 80%', st.earned === 8000, st.earned);
 
   /* a rate set for this one teacher wins over Settings — it used to be saved and then ignored */
   SETTINGS = 20; FLAGS = 50;
   st = await TCH.myStats(TID);
-  ok("a rate set for this teacher beats Settings", st.sharePct === 50 && st.shareFrom === 'teacher', { p: st.sharePct, f: st.shareFrom });
+  ok("a rate set for this mentor beats Settings", st.sharePct === 50 && st.shareFrom === 'teacher', { p: st.sharePct, f: st.shareFrom });
   ok('and it reaches what they may withdraw, not just the display', (await TCH.payableNow(TID)) === 5000, await TCH.payableNow(TID));
 
   /* 0% and 100% are both real answers, and must not be mistaken for "not set" */
   SETTINGS = null; FLAGS = 0;
   st = await TCH.myStats(TID);
-  ok('0% for a teacher means they keep everything', st.sharePct === 0 && st.earned === 10000, { p: st.sharePct, e: st.earned });
+  ok('0% for a mentor means they keep everything', st.sharePct === 0 && st.earned === 10000, { p: st.sharePct, e: st.earned });
   FLAGS = 100;
   st = await TCH.myStats(TID);
   ok('100% means they keep nothing, and it is not read as unset', st.sharePct === 100 && st.earned === 0, { p: st.sharePct, e: st.earned });

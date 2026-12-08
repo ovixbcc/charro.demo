@@ -1,4 +1,4 @@
-/* The approved-teacher portal API. Teacher role only (server-verified, see api/_auth.js); a teacher only ever
+/* The approved-teacher portal API. Mentor role only (server-verified, see api/_auth.js); a teacher only ever
    reads or writes their OWN course requests and courses (enforced in server/teacher.js, never trusted from the browser).
    GET  /api/teacher  -> { ok, teacher:{id,name}, requests:[{id,data,version}], courses:[...] }
    POST /api/teacher  { op:'save'|'submit', data }                 -> create or update a draft / submit for review

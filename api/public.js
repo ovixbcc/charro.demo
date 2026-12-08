@@ -8,7 +8,7 @@ const C = require('../server/content');
 
 module.exports = async (req, res) => {
   if (req.method !== 'GET') { res.setHeader('Cache-Control', 'no-store'); return res.status(405).json({ ok: false, code: 'METHOD' }); }
-  /* a teacher's own uploaded picture (a small image stored on the profile row): served as an image, teachers only */
+  /* a teacher's own uploaded picture (a small image stored on the profile row): served as an image, mentors only */
   const apic = req.query && req.query.avatar;
   if (apic) {
     const id = String(apic);

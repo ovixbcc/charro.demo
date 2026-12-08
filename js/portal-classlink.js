@@ -25,7 +25,7 @@
     ZOOM_AUTH: ['Zoom-এর তথ্য ঠিক নয় — Account ID, Client ID ও Secret মিলিয়ে দেখুন।', 'Zoom rejected the details — check the Account ID, Client ID and Secret.'],
     ZOOM_FAILED: ['Zoom মিটিং তৈরি করা যায়নি। একটু পরে আবার চেষ্টা করুন।', 'Could not create the Zoom meeting. Please try again shortly.'],
     HOLIDAY: ['ওই দিন ছুটি — ছুটির দিনে ক্লাস রাখা যায় না।', 'That day is a holiday — no class can be held on it.'],
-    TIME_CONFLICT: ['এই সময়ে টিচারের আরেকটি ক্লাস আছে — অন্য সময় বেছে নিন।', 'The teacher already has a class at this time — pick another time.'],
+    TIME_CONFLICT: ['এই সময়ে মেন্টরের আরেকটি ক্লাস আছে — অন্য সময় বেছে নিন।', 'The mentor already has a class at this time — pick another time.'],
     PAST_DATE: ['আজ বা ভবিষ্যতের তারিখ দিন।', 'Pick today or a future date.'],
     BAD_TIME: ['ক্লাসের সময় বাছুন।', 'Pick the class time.'],
     BAD_DATE: ['তারিখ দিন।', 'Enter a date.'],
@@ -57,9 +57,9 @@
     const s = ST[k], admin = !!ctx.admin;
     const mine = admin ? ctx.courses.filter(c => c.teacher === s.tid) : ctx.courses;
     let h = '';
-    if (admin) h += `<div class="fld half"><label>${T('১) টিচার বাছুন', '1) Pick a teacher')}</label><select data-cl="tid" data-k="${k}"><option value="">${T('— টিচার বাছুন —', '— pick a teacher —')}</option>${ctx.teachers.map(t => `<option value="${esc(t.id)}"${t.id === s.tid ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>`;
+    if (admin) h += `<div class="fld half"><label>${T('১) মেন্টর বাছুন', '1) Pick a mentor')}</label><select data-cl="tid" data-k="${k}"><option value="">${T('— মেন্টর বাছুন —', '— pick a mentor —')}</option>${ctx.teachers.map(t => `<option value="${esc(t.id)}"${t.id === s.tid ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>`;
     if (!admin || s.tid) h += `<div class="fld half"><label>${admin ? T('২) কোর্স বাছুন', '2) Pick a course') : T('কোর্স বাছুন', 'Pick a course')}</label><select data-cl="cid" data-k="${k}"><option value="">${T('— কোর্স বাছুন —', '— pick a course —')}</option>${mine.map(c => `<option value="${esc(c.id)}"${c.id === s.cid ? ' selected' : ''}>${esc(L(c.title))}</option>`).join('')}</select></div>`;
-    if (admin && s.tid && !mine.length) h += `<p class="soft">${T('এই টিচারের কোনো কোর্স নেই।', 'This teacher has no courses.')}</p>`;
+    if (admin && s.tid && !mine.length) h += `<p class="soft">${T('এই মেন্টরের কোনো কোর্স নেই।', 'This mentor has no courses.')}</p>`;
     return `<div class="fgrid">${h}</div>`;
   };
 
@@ -83,13 +83,13 @@
     out += `<div class="card"><p><b>${esc(c ? L(c.title) : s.cid)}</b> ${state}</p><p class="soft">${esc(ctx.when ? ctx.when(c) : '')}${upcoming ? ' · ' + T('আসন্ন ক্লাস: ', 'Upcoming classes: ') + upcoming : ''}</p></div>`;
     /* (a) shared link */
     out += UI.card(T('ডিফল্ট ক্লাস লিংক', 'Default class link') + (mode === 'shared' ? ' ✓' : ''),
-      `<ul class="soft cl-pts"><li>${T('যাঁরা নিজের Zoom / Google Meet-এর একটি স্থায়ী রুম বা লিংক দিয়ে সব ক্লাস নেন, তাঁদের জন্য।', 'For teachers who take every class in one fixed Zoom / Google Meet room or link.')}</li><li>${T('একটি লিংক এই কোর্সের সব আসন্ন ক্লাসে বসে যাবে; পরে বদলালে সবগুলোতে বদলে যাবে।', 'One link is copied to all upcoming classes of this course; changing it later changes them all.')}</li></ul>`
+      `<ul class="soft cl-pts"><li>${T('যাঁরা নিজের Zoom / Google Meet-এর একটি স্থায়ী রুম বা লিংক দিয়ে সব ক্লাস নেন, তাঁদের জন্য।', 'For mentors who take every class in one fixed Zoom / Google Meet room or link.')}</li><li>${T('একটি লিংক এই কোর্সের সব আসন্ন ক্লাসে বসে যাবে; পরে বদলালে সবগুলোতে বদলে যাবে।', 'One link is copied to all upcoming classes of this course; changing it later changes them all.')}</li></ul>`
       + `<form data-cl-form="shared" data-k="link" class="lnk-f"><input type="url" name="url" value="${esc(mode === 'shared' ? s.link.url : '')}" placeholder="https://zoom.us/j/… ${T('বা', 'or')} https://meet.google.com/…" aria-label="${T('ক্লাস লিংক', 'Class link')}"><button class="btn btn-p btn-sm" type="submit">${mode === 'shared' ? T('লিংক বদলান', 'Update link') : T('এই লিংক ব্যবহার করুন', 'Use this link')}</button></form>`
       + (mode === 'zoom' ? `<p class="soft">${T('সতর্কতা: সেভ করলে Zoom অটো বন্ধ হয়ে যাবে এবং এই লিংকটি সব আসন্ন ক্লাসে বসবে।', 'Note: saving turns Zoom auto off and puts this link on every upcoming class.')}</p>` : '')
       + `<small class="err" data-cl-err="shared" role="alert"></small>`);
     /* (b) zoom auto */
     out += UI.card(T('Zoom অটো', 'Zoom auto') + (mode === 'zoom' ? ' ✓' : ''),
-      `<ul class="soft cl-pts"><li>${T('যাঁরা চান প্রতিটি ক্লাসের জন্য আলাদা Zoom মিটিং নিজে থেকেই তৈরি হোক — লিংক বসানোর ঝামেলা নেই।', 'For teachers who want a separate Zoom meeting created automatically for every class — no pasting links.')}</li><li>${T('একবার Zoom-এর তথ্য সেভ করলে এই কোর্সের সব ক্লাসে (পরে যোগ হওয়া ক্লাসেও) মিটিং তৈরি হবে।', 'Save your Zoom details once; every class of this course (including ones added later) gets its own meeting.')}</li></ul>`
+      `<ul class="soft cl-pts"><li>${T('যাঁরা চান প্রতিটি ক্লাসের জন্য আলাদা Zoom মিটিং নিজে থেকেই তৈরি হোক — লিংক বসানোর ঝামেলা নেই।', 'For mentors who want a separate Zoom meeting created automatically for every class — no pasting links.')}</li><li>${T('একবার Zoom-এর তথ্য সেভ করলে এই কোর্সের সব ক্লাসে (পরে যোগ হওয়া ক্লাসেও) মিটিং তৈরি হবে।', 'Save your Zoom details once; every class of this course (including ones added later) gets its own meeting.')}</li></ul>`
       + `<form data-cl-form="zoom" data-k="link" class="fgrid">
           ${UI.fi({ name: 'account_id', label: 'Zoom Account ID', half: 1, val: z.account_id || '' })}
           ${UI.fi({ name: 'client_id', label: 'Client ID', half: 1, val: z.client_id || '' })}

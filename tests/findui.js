@@ -4,7 +4,7 @@ const path = require('path');
 let pass = 0, fail = 0;
 const ok = (n, c, got) => { if (c) { pass++; console.log('PASS ' + n); } else { fail++; console.log('FAIL ' + n + '  got: ' + JSON.stringify(got)); } };
 
-const TEACH = Array.from({ length: 14 }, (_, i) => ({ id: 'tt' + (i + 1), sid: 20000 + (i + 1), name: 'Teacher ' + (i + 1), email: 't' + (i + 1) + '@x.com', joined: '2026-' + (i < 7 ? '09' : '10') + '-1' + (i % 7 + 1) + 'T00:00:00Z' }));
+const TEACH = Array.from({ length: 14 }, (_, i) => ({ id: 'tt' + (i + 1), sid: 20000 + (i + 1), name: 'Mentor ' + (i + 1), email: 't' + (i + 1) + '@x.com', joined: '2026-' + (i < 7 ? '09' : '10') + '-1' + (i % 7 + 1) + 'T00:00:00Z' }));
 const flags = {}; TEACH.forEach((t, i) => { flags[t.id] = { id: t.id, name: t.name, share: null, banned: false, note: '', earned: 1000 * (i + 1) }; });
 /* 23 manual payments, so 10 a page means three pages */
 const manual = Array.from({ length: 23 }, (_, i) => ({ id: 'mp' + i, date: '2026-11-' + String(i % 28 + 1).padStart(2, '0'), name: 'Student ' + i, contact: '0181000' + String(1000 + i), course: 'Course ' + (i % 3), amount: 500 + i, method: 'bKash', ref: 'MREF' + i, note: '', status: 'confirmed' }));
@@ -102,12 +102,12 @@ const CLEARIT = k => CARD + `
 
   /* ---------- teachers CRM ---------- */
   r = page('#a-teachers', LOOK('tch'));
-  ok('the teachers CRM shows 10 a page out of 14', r.rows.length === 10 && /14/.test(r.count), [r.rows.length, r.count]);
+  ok('the mentors CRM shows 10 a page out of 14', r.rows.length === 10 && /14/.test(r.count), [r.rows.length, r.count]);
   ok('and offers a teacher-id search', /id/i.test(r.ph), r.ph);
   r = page('#a-teachers', FIND('tch', '20007'));
-  ok('a teacher can be found by their teacher id', r.rows.length === 1 && /20007/.test(r.rows[0]), r.rows);
-  r = page('#a-teachers', FIND('tch', 'Teacher 3'));
-  ok('or by name', r.rows.some(x => /Teacher 3/.test(x)), r.rows);
+  ok('a mentor can be found by their mentor id', r.rows.length === 1 && /20007/.test(r.rows[0]), r.rows);
+  r = page('#a-teachers', FIND('tch', 'Mentor 3'));
+  ok('or by name', r.rows.some(x => /Mentor 3/.test(x)), r.rows);
   r = page('#a-teachers', FIND('tch', '', '2026-10-01', '2026-10-31'));
   ok('or by the month they joined', r.rows.length === 7 && /7/.test(r.count), [r.rows.length, r.count]);
 

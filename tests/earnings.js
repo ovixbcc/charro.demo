@@ -51,12 +51,12 @@ const ord = (o) => Object.assign({ cid: 'cf', user_id: S1, kind: 'course', plan:
   let st = await TCH.myStats(TID);
   ok('the rate that applies is reported, and where it came from', st.sharePct === 35 && st.shareFrom === 'settings', { p: st.sharePct, f: st.shareFrom });
   ok('the split adds up to the sale exactly', st.earned + st.company === st.sales && st.sales === 3000, { e: st.earned, c: st.company, s: st.sales });
-  ok('the teacher keeps 65%', st.earned === 1950 && st.company === 1050, { e: st.earned, c: st.company });
+  ok('the mentor keeps 65%', st.earned === 1950 && st.company === 1050, { e: st.earned, c: st.company });
 
   /* a rate set for this teacher wins, and reaches the split */
   FLAGS = 50;
   st = await TCH.myStats(TID);
-  ok('a rate set for this teacher is used and labelled', st.sharePct === 50 && st.shareFrom === 'teacher', { p: st.sharePct, f: st.shareFrom });
+  ok('a rate set for this mentor is used and labelled', st.sharePct === 50 && st.shareFrom === 'teacher', { p: st.sharePct, f: st.shareFrom });
   ok('and the split follows it', st.earned === 1500 && st.company === 1500, { e: st.earned, c: st.company });
   FLAGS = null;
 
@@ -68,8 +68,8 @@ const ord = (o) => Object.assign({ cid: 'cf', user_id: S1, kind: 'course', plan:
   ok('the newest payment comes first', st.payments[0].ref === 'O3', st.payments.map(x => x.ref));
   ok('the basis is reported: one-to-one or group, full or instalment',
     st.payments.some(x => x.fmt === 'one' && x.plan === 'full') && st.payments.some(x => x.plan === 'month'), st.payments.map(x => x.fmt + '/' + x.plan));
-  ok('only a first name is shown to the teacher', st.payments.every(x => !/\s/.test(x.name)) && st.payments.some(x => x.name === 'Arif'), st.payments.map(x => x.name));
-  ok('no e-mail, phone or account id reaches the teacher',
+  ok('only a first name is shown to the mentor', st.payments.every(x => !/\s/.test(x.name)) && st.payments.some(x => x.name === 'Arif'), st.payments.map(x => x.name));
+  ok('no e-mail, phone or account id reaches the mentor',
     !/@|01[0-9]{9}|bbbb0001/.test(JSON.stringify(st.payments)), null);
 
   /* course by course */

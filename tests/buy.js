@@ -31,7 +31,7 @@ const P = require(path.join(ROOT, 'api/_price.js'));
   let r = null, e = null;
   try { r = await P.price({ kind: 'course', cid: 'zz1', fmt: 'group', plan: 'full' }, STU); } catch (x) { e = x; }
   /* the fixture's price formula is not the point here; what matters is that the new gate does not refuse a real buyer */
-  ok('a student is not refused a course by another teacher', !e && r && r.course, e ? (e.code||e.message) : r);
+  ok('a student is not refused a course by another mentor', !e && r && r.course, e ? (e.code||e.message) : r);
 
   e = null; try { await P.price({ kind: 'course', cid: 'zz1', fmt: 'group', plan: 'full' }, TCH); } catch (x) { e = x; }
   ok('the course owner is refused (course)', e && e.code === 'OWN_COURSE' && e.status === 403, e && { c: e.code, s: e.status });
@@ -83,7 +83,7 @@ const P = require(path.join(ROOT, 'api/_price.js'));
   let g = await call(); ok('an admin cannot start a purchase', g.code === 403 && g.body.code === 'ROLE_CANNOT_BUY', g);
 
   WHO = { ok: true, user: { id: TCH, email: 't@x.com' }, role: 'teacher' };
-  g = await call(); ok('a teacher cannot start a purchase', g.code === 403 && g.body.code === 'ROLE_CANNOT_BUY', g);
+  g = await call(); ok('a mentor cannot start a purchase', g.code === 403 && g.body.code === 'ROLE_CANNOT_BUY', g);
 
   WHO = { ok: false, status: 503, code: 'ROLE_LOOKUP_FAILED' };
   g = await call(); ok('an unreadable role sells nothing (fails closed)', g.code === 503 && g.body.code === 'ROLE_LOOKUP_FAILED', g);

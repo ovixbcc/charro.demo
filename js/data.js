@@ -97,6 +97,78 @@ const SUBJECTS = [
   { id: 'bangla-lit', code: 'BL', bn: 'বাংলা সাহিত্য', en: 'Bangla Literature' },
   { id: 'accounting', code: 'Ac', bn: 'হিসাববিজ্ঞান', en: 'Accounting' },
   { id: 'economics', code: 'Ec', bn: 'অর্থনীতি', en: 'Economics' },
+  /* NCTB (class 6-12, HSC) and Cambridge/Edexcel O & A Level subjects */
+  { id: 'science', code: 'Sc', bn: 'সাধারণ বিজ্ঞান', en: 'General Science' },
+  { id: 'bgs', code: 'BG', bn: 'বাংলাদেশ ও বিশ্বপরিচয়', en: 'Bangladesh & Global Studies' },
+  { id: 'islam', code: 'Im', bn: 'ইসলাম ও নৈতিক শিক্ষা', en: 'Islam & Moral Education' },
+  { id: 'hindu', code: 'Hi', bn: 'হিন্দুধর্ম ও নৈতিক শিক্ষা', en: 'Hindu Religion & Moral Education' },
+  { id: 'buddhist', code: 'Bd', bn: 'বৌদ্ধধর্ম ও নৈতিক শিক্ষা', en: 'Buddhist Religion & Moral Education' },
+  { id: 'christian', code: 'Cr', bn: 'খ্রিস্টধর্ম ও নৈতিক শিক্ষা', en: 'Christian Religion & Moral Education' },
+  { id: 'agriculture', code: 'Ag', bn: 'কৃষিশিক্ষা', en: 'Agricultural Studies' },
+  { id: 'home-science', code: 'Hsc', bn: 'গার্হস্থ্য বিজ্ঞান', en: 'Home Science' },
+  { id: 'pe-health', code: 'PE', bn: 'শারীরিক শিক্ষা ও স্বাস্থ্য', en: 'Physical Education & Health' },
+  { id: 'arts-crafts', code: 'Ak', bn: 'চারু ও কারুকলা', en: 'Arts & Crafts' },
+  { id: 'career-ed', code: 'CE', bn: 'কর্ম ও জীবনমুখী শিক্ষা', en: 'Work & Life Skills Education' },
+  { id: 'digital-tech', code: 'DT', bn: 'ডিজিটাল প্রযুক্তি', en: 'Digital Technology' },
+  { id: 'history', code: 'Hs', bn: 'ইতিহাস', en: 'History' },
+  { id: 'geography', code: 'Ge', bn: 'ভূগোল ও পরিবেশ', en: 'Geography & Environment' },
+  { id: 'civics', code: 'Cv', bn: 'পৌরনীতি ও নাগরিকতা', en: 'Civics & Citizenship' },
+  { id: 'finance-banking', code: 'FB', bn: 'ফিন্যান্স ও ব্যাংকিং', en: 'Finance & Banking' },
+  { id: 'business-ent', code: 'BE', bn: 'ব্যবসায় উদ্যোগ', en: 'Business Entrepreneurship' },
+  { id: 'pmm', code: 'Pmm', bn: 'উৎপাদন ব্যবস্থাপনা ও বিপণন', en: 'Production Management & Marketing' },
+  { id: 'statistics', code: 'St', bn: 'পরিসংখ্যান', en: 'Statistics' },
+  { id: 'psychology', code: 'Ps', bn: 'মনোবিজ্ঞান', en: 'Psychology' },
+  { id: 'sociology', code: 'So', bn: 'সমাজবিজ্ঞান', en: 'Sociology' },
+  { id: 'social-work', code: 'SW', bn: 'সমাজকর্ম', en: 'Social Work' },
+  { id: 'islamic-studies', code: 'Ist', bn: 'ইসলামিক স্টাডিজ', en: 'Islamic Studies' },
+  { id: 'islamic-history', code: 'IH', bn: 'ইসলামের ইতিহাস ও সংস্কৃতি', en: 'Islamic History & Culture' },
+  { id: 'logic', code: 'Lg', bn: 'যুক্তিবিদ্যা', en: 'Logic' },
+  { id: 'political-science', code: 'Pol', bn: 'রাষ্ট্রবিজ্ঞান', en: 'Political Science' },
+  { id: 'geology', code: 'Gl', bn: 'ভূতত্ত্ব', en: 'Geology' },
+  { id: 'child-dev', code: 'CD', bn: 'শিশুবিকাশ', en: 'Child Development' },
+  { id: 'arabic', code: 'Ar', bn: 'আরবি', en: 'Arabic' },
+  { id: 'sanskrit-pali', code: 'SP', bn: 'সংস্কৃত ও পালি', en: 'Sanskrit & Pali' },
+  { id: 'o-add-math', code: 'Adm', bn: 'অ্যাডিশনাল ম্যাথমেটিক্স (O Level)', en: 'Additional Mathematics (O Level)' },
+  { id: 'o-cs', code: 'CS', bn: 'কম্পিউটার সায়েন্স (O/A Level)', en: 'Computer Science (O/A Level)' },
+  { id: 'o-business', code: 'BS', bn: 'বিজনেস স্টাডিজ (O/A Level)', en: 'Business Studies (O/A Level)' },
+  { id: 'o-bd-studies', code: 'Bds', bn: 'বাংলাদেশ স্টাডিজ (O Level)', en: 'Bangladesh Studies (O Level)' },
+  { id: 'o-bangla2', code: 'B2', bn: 'বাংলা (সেকেন্ড ল্যাঙ্গুয়েজ, O Level)', en: 'Bangla Second Language (O Level)' },
+  { id: 'o-islamiyat', code: 'Iy', bn: 'ইসলামিয়াত (O Level)', en: 'Islamiyat (O Level)' },
+  { id: 'o-env', code: 'EM', bn: 'এনভায়রনমেন্টাল ম্যানেজমেন্ট (O Level)', en: 'Environmental Management (O Level)' },
+  { id: 'o-law', code: 'Lw', bn: 'ল (A Level)', en: 'Law (A Level)' },
+  { id: 'o-further-math', code: 'FM', bn: 'ফারদার ম্যাথমেটিক্স (A Level)', en: 'Further Mathematics (A Level)' },
+  { id: 'o-art-design', code: 'AD', bn: 'আর্ট অ্যান্ড ডিজাইন (O/A Level)', en: 'Art & Design (O/A Level)' },
+  { id: 'o-media', code: 'MS', bn: 'মিডিয়া স্টাডিজ (A Level)', en: 'Media Studies (A Level)' },
+  { id: 'o-travel', code: 'TT', bn: 'ট্রাভেল অ্যান্ড ট্যুরিজম (O Level)', en: 'Travel & Tourism (O Level)' },
+  { id: 'o-food', code: 'FN', bn: 'ফুড অ্যান্ড নিউট্রিশন (O Level)', en: 'Food & Nutrition (O Level)' },
+  { id: 'o-global', code: 'GP', bn: 'গ্লোবাল পার্সপেক্টিভস (O/A Level)', en: 'Global Perspectives (O/A Level)' },
+  { id: 'french', code: 'Fr', bn: 'ফরাসি ভাষা', en: 'French' },
+  /* skill subjects: grouped under "Skills" in the pick lists (grp), searchable like the rest */
+  { id: 'freelancing', code: 'Fl', bn: 'ফ্রিল্যান্সিং', en: 'Freelancing', grp: 'skill' },
+  { id: 'video-editing', code: 'VE', bn: 'ভিডিও এডিটিং', en: 'Video Editing', grp: 'skill' },
+  { id: 'digital-marketing', code: 'DM', bn: 'ডিজিটাল মার্কেটিং', en: 'Digital Marketing', grp: 'skill' },
+  { id: 'social-media-marketing', code: 'SM', bn: 'সোশ্যাল মিডিয়া মার্কেটিং', en: 'Social Media Marketing', grp: 'skill' },
+  { id: 'seo', code: 'SE', bn: 'এসইও', en: 'SEO', grp: 'skill' },
+  { id: 'graphic-design', code: 'GD', bn: 'গ্রাফিক ডিজাইন', en: 'Graphic Design', grp: 'skill' },
+  { id: 'uiux-design', code: 'UX', bn: 'ইউআই/ইউএক্স ডিজাইন', en: 'UI/UX Design', grp: 'skill' },
+  { id: 'web-development', code: 'WD', bn: 'ওয়েব ডেভেলপমেন্ট', en: 'Web Development', grp: 'skill' },
+  { id: 'programming', code: 'Pg', bn: 'প্রোগ্রামিং', en: 'Programming', grp: 'skill' },
+  { id: 'content-writing', code: 'CW', bn: 'কনটেন্ট রাইটিং', en: 'Content Writing', grp: 'skill' },
+  { id: 'office-skills', code: 'OS', bn: 'ডেটা এন্ট্রি ও অফিস স্কিল', en: 'Data Entry & Office Skills', grp: 'skill' },
+  { id: 'photography', code: 'Pt', bn: 'ফটোগ্রাফি', en: 'Photography', grp: 'skill' },
+  { id: 'affiliate-marketing', code: 'AM', bn: 'অ্যাফিলিয়েট মার্কেটিং', en: 'Affiliate Marketing', grp: 'skill' },
+  { id: 'ecommerce', code: 'Ecm', bn: 'ই-কমার্স', en: 'E-commerce', grp: 'skill' },
+  { id: 'personal-consultancy', code: 'PC', bn: 'পার্সোনাল কনসালটেন্সি', en: 'Personal Consultancy', grp: 'skill' },
+  { id: 'financial-consultancy', code: 'FC', bn: 'ফাইন্যান্সিয়াল কনসালটেন্সি', en: 'Financial Consultancy', grp: 'skill' },
+  { id: 'hr-od', code: 'HR', bn: 'হিউম্যান রিসোর্স ও অর্গানাইজেশনাল ডেভেলপমেন্ট', en: 'Human Resource & Organizational Development', grp: 'skill' },
+  { id: 'business-management', code: 'BM', bn: 'ব্যবসা ব্যবস্থাপনা', en: 'Business Management', grp: 'skill' },
+  { id: 'entrepreneurship', code: 'Ep', bn: 'উদ্যোক্তা উন্নয়ন', en: 'Entrepreneurship', grp: 'skill' },
+  { id: 'leadership', code: 'LS', bn: 'নেতৃত্ব ও সফট স্কিল', en: 'Leadership & Soft Skills', grp: 'skill' },
+  { id: 'public-speaking', code: 'Psk', bn: 'পাবলিক স্পিকিং', en: 'Public Speaking', grp: 'skill' },
+  { id: 'career-counseling', code: 'CC', bn: 'ক্যারিয়ার কাউন্সেলিং', en: 'Career Counseling', grp: 'skill' },
+  { id: 'project-management', code: 'PM', bn: 'প্রজেক্ট ম্যানেজমেন্ট', en: 'Project Management', grp: 'skill' },
+  { id: 'excel-data', code: 'XD', bn: 'এক্সেল ও ডেটা অ্যানালাইসিস', en: 'Excel & Data Analysis', grp: 'skill' },
+  { id: 'bookkeeping', code: 'Bk', bn: 'হিসাব ও বুককিপিং', en: 'Accounting & Bookkeeping Skills', grp: 'skill' },
   { id: 'combined', code: '∑', bn: 'কম্বাইন্ড (সব বিষয়)', en: 'Combined (all subjects)' },
   { id: 'other', code: 'Ot', bn: 'অন্যান্য', en: 'Other' },
 ];
@@ -114,7 +186,7 @@ const INSTITUTIONS = [
   { id: 'bup', bn: 'BUP', en: 'BUP' },
 ];
 
-/* বাংলাদেশের বিশ্ববিদ্যালয় (UGC তালিকা থেকে, টিচার আবেদনের ড্রপডাউনের জন্য) */
+/* বাংলাদেশের বিশ্ববিদ্যালয় (UGC তালিকা থেকে, মেন্টর আবেদনের ড্রপডাউনের জন্য) */
 const UNIVERSITIES = {
  "public": [
   "University of Dhaka",
@@ -305,7 +377,7 @@ const COUPONS = {};
 
 const FAQS = [
   { q: { bn: '১-টু-১ আর গ্রুপ ক্লাসের পার্থক্য কী?', en: 'What is the difference between 1-to-1 and group classes?' },
-    a: { bn: '১-টু-১ ক্লাসে একজন টিচার একজন শিক্ষার্থীকে পড়ান। খরচ বেশি, পুরো মনোযোগ পাওয়া যায়। গ্রুপ ক্লাসে একজন টিচার ৭ জনের একটি ব্যাচ পড়ান। খরচ কম, আর ভিন্ন স্কুলের শিক্ষার্থীদের সঙ্গে প্রতিযোগিতা ও সহযোগিতার সুযোগ থাকে।', en: 'In a 1-to-1 class one teacher teaches one student: higher cost, full attention. In a group class one teacher teaches a batch of 7: lower cost, with healthy competition and collaboration among students from different schools.' } },
+    a: { bn: '১-টু-১ ক্লাসে একজন মেন্টর একজন শিক্ষার্থীকে পড়ান। খরচ বেশি, পুরো মনোযোগ পাওয়া যায়। গ্রুপ ক্লাসে একজন মেন্টর ৭ জনের একটি ব্যাচ পড়ান। খরচ কম, আর ভিন্ন স্কুলের শিক্ষার্থীদের সঙ্গে প্রতিযোগিতা ও সহযোগিতার সুযোগ থাকে।', en: 'In a 1-to-1 class one mentor teaches one student: higher cost, full attention. In a group class one mentor teaches a batch of 7: lower cost, with healthy competition and collaboration among students from different schools.' } },
   { q: { bn: 'ক্লাস কোথায় হয়?', en: 'Where do classes take place?' },
     a: { bn: 'সব ক্লাস লাইভ ও অনলাইনে হয়। শুরুতে ক্লাস Zoom-এ নেওয়া হবে। ছাত্র.com টিম ক্লাসের সময়সূচি ঠিক করে দেয় এবং ড্যাশবোর্ডে জয়েন লিংক দেখা যায়।', en: 'All classes are live and online, on Zoom at launch. The Chaatro.com team schedules each class and the join link appears on your dashboard.' } },
   { q: { bn: 'ক্লাস মিস করলে কী হবে?', en: 'What if I miss a class?' },
@@ -314,8 +386,8 @@ const FAQS = [
     a: { bn: 'হ্যাঁ। জেলা, উপজেলা, থানা বা ইউনিয়ন, যেখান থেকেই হোক, ইন্টারনেট থাকলে ক্লাস করা যায়। মোবাইলেও সুন্দরভাবে চলে।', en: 'Yes. From district, upazila, thana or union, anywhere with an internet connection. It works well on a phone too.' } },
   { q: { bn: 'পেমেন্ট কীভাবে করব?', en: 'How do I pay?' },
     a: { bn: 'একবারে পুরো কোর্সের টাকা অথবা মাসিক কিস্তিতে দেওয়া যায়। বিকাশ, SSLCommerz ও ক্যাশের মতো চ্যানেল থাকবে। অ্যাডমিন চ্যানেলগুলো চালু বা বন্ধ করতে পারেন।', en: 'Pay the full course at once or in monthly instalments. Channels such as bKash, SSLCommerz and cash will be available, and admins can switch each on or off.' } },
-  { q: { bn: 'আমি কীভাবে টিচার হতে পারি?', en: 'How can I become a teacher?' },
-    a: { bn: '“বিকাম এ টিচার” পেজে ফর্ম পূরণ করে CV ও প্রয়োজনীয় ডকুমেন্ট আপলোড করুন। আমাদের টিম যাচাই করে অনুমোদন দিলে আপনি কোর্স চালু করতে পারবেন।', en: 'Fill in the form on the Become a Teacher page and upload your CV and documents. Once our team verifies and approves you, you can launch courses.' } },
+  { q: { bn: 'আমি কীভাবে মেন্টর হতে পারি?', en: 'How can I become a mentor?' },
+    a: { bn: '“বিকাম এ মেন্টর” পেজে ফর্ম পূরণ করে CV ও প্রয়োজনীয় ডকুমেন্ট আপলোড করুন। আমাদের টিম যাচাই করে অনুমোদন দিলে আপনি কোর্স চালু করতে পারবেন।', en: 'Fill in the form on the Become a Mentor page and upload your CV and documents. Once our team verifies and approves you, you can launch courses.' } },
 ];
 
 /* ---------- ক্লাসের ধরন (কোর্স টাইপ): অ্যাডমিন সিট-লিমিট বদলাতে ও নতুন ধরন বানাতে পারে ---------- */
@@ -380,12 +452,12 @@ function bundleCalc(b) {
   return { cs, total, price, save: total - price };
 }
 
-/* ইউনিক আইডি: টিচার ৪ অঙ্ক (1001–), কোর্স ৪ অঙ্ক (3001–), স্টুডেন্ট ৫ অঙ্ক (20001–); ফোন নম্বরও সাজানো */
+/* ইউনিক আইডি: মেন্টর ৪ অঙ্ক (1001–), কোর্স ৪ অঙ্ক (3001–), স্টুডেন্ট ৫ অঙ্ক (20001–); ফোন নম্বরও সাজানো */
 TEACHERS.forEach((t, i) => { t.pid = 1001 + i; t.phone = '0171100' + t.pid; });
 COURSES.forEach((c, i) => { c.pid = 3001 + i; });
 const nextCoursePid = () => Math.max(3000, ...COURSES.map(c => c.pid || 0)) + 1;
 
-/* ডামি ডেটা সবসময় ইংরেজিতে: নমুনা টিচার, কোর্স, রিভিউ, ব্লগ ও বান্ডেলের বাংলা ভাগ ইংরেজি দিয়ে বদলানো হয়।
+/* ডামি ডেটা সবসময় ইংরেজিতে: নমুনা মেন্টর, কোর্স, রিভিউ, ব্লগ ও বান্ডেলের বাংলা ভাগ ইংরেজি দিয়ে বদলানো হয়।
    (প্রোগ্রাম, বিষয় ও দিনের নামের মতো ক্যাটালগ বাংলা/ইংরেজি দুটোই থাকে।) */
 (function enDummy(roots) {
   const walk = o => {

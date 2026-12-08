@@ -1,5 +1,6 @@
 {
   "cleanUrls": true,
+  "crons": [{ "path": "/api/admin/mailcron", "schedule": "0 3 * * *" }],
   "functions": {
     "api/eps/init.js": {
       "includeFiles": "js/data.js"

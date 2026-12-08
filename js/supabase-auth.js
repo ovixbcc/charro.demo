@@ -86,7 +86,7 @@
     })());
   };
 
-  /* save the user's own display name + phone after Google sign-in (students & teachers). Updates the in-memory user on success. */
+  /* save the user's own display name + phone after Google sign-in (students & mentors). Updates the in-memory user on success. */
   A.saveProfile = async (name, phone, extra) => {
     const tk = await A.token(); if (!tk) return { ok: false, code: 'NOAUTH' };
     try {
@@ -203,7 +203,7 @@
     try {
       const h = location.hash || '';
       if (/^#(course|checkout|bpay|bundle|become)/.test(h)) localStorage.setItem(RET, h); else localStorage.removeItem(RET);
-      /* signing in from the "Become a teacher" page means they came to apply: once back, take them to the form
+      /* signing in from the "Become a mentor" page means they came to apply: once back, take them to the form
          itself rather than the top of the page. Read and cleared once, by js/app.js. */
       if (/^#become/.test(h)) localStorage.setItem(GOFORM, '1'); else localStorage.removeItem(GOFORM);
     } catch (e2) {}

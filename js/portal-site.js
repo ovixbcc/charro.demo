@@ -21,7 +21,7 @@
   A.siteimgclear = a => { const box = a.closest('.thf'); box.querySelector('input[type=hidden]').value = ''; box.querySelector('[data-thp]').textContent = T('ছবি নেই (ডিফল্ট)', 'No image (default)'); };
 
   /* ---- লেখার এডিটর ---- */
-  const GL = { nav: ['হেডার মেনু', 'Header menu'], ft: ['ফুটার', 'Footer'], p: ['নীতিমালার নাম', 'Policy names'], ct: ['যোগাযোগ পেজ', 'Contact page'], ab: ['আমাদের কথা', 'About us'], hw: ['কীভাবে কাজ করে', 'How it works'], bt: ['টিচার হোন (পেজ)', 'Become a teacher'], pol: ['নীতিমালার লেখা', 'Policy texts'], s1: ['স্লাইড ১', 'Slide 1'], s2: ['স্লাইড ২', 'Slide 2'], s3: ['স্লাইড ৩', 'Slide 3'], bd: ['বান্ডেল', 'Bundles'], ck: ['চেকআউট', 'Checkout'], f: ['ফিল্টার ও ফর্ম', 'Filters & forms'], faq: ['প্রশ্নোত্তর', 'FAQ'], blog: ['ব্লগ', 'Blog'], fmt: ['ক্লাসের ধরন', 'Class types'], cmp: ['তুলনা', 'Compare'] };
+  const GL = { nav: ['হেডার মেনু', 'Header menu'], ft: ['ফুটার', 'Footer'], p: ['নীতিমালার নাম', 'Policy names'], ct: ['যোগাযোগ পেজ', 'Contact page'], ab: ['আমাদের কথা', 'About us'], hw: ['কীভাবে কাজ করে', 'How it works'], bt: ['মেন্টর হোন (পেজ)', 'Become a mentor'], pol: ['নীতিমালার লেখা', 'Policy texts'], s1: ['স্লাইড ১', 'Slide 1'], s2: ['স্লাইড ২', 'Slide 2'], s3: ['স্লাইড ৩', 'Slide 3'], bd: ['বান্ডেল', 'Bundles'], ck: ['চেকআউট', 'Checkout'], f: ['ফিল্টার ও ফর্ম', 'Filters & forms'], faq: ['প্রশ্নোত্তর', 'FAQ'], blog: ['ব্লগ', 'Blog'], fmt: ['ক্লাসের ধরন', 'Class types'], cmp: ['তুলনা', 'Compare'] };
   const grpOf = k => k.split('_')[0];
   const ST = () => PX.S.site || (PX.S.site = { g: 'ft', q: '' });
   const keys = () => Object.keys(I.bn);

@@ -1,4 +1,4 @@
-/* লাইভ ক্লাস রিশিডিউল: টিচার বিকল্প শিডিউল পোস্ট করে → ক্লাসের সব স্টুডেন্টকে অনুমোদন করতে হয় → তবেই রিশিডিউল।
+/* লাইভ ক্লাস রিশিডিউল: মেন্টর বিকল্প শিডিউল পোস্ট করে → ক্লাসের সব স্টুডেন্টকে অনুমোদন করতে হয় → তবেই রিশিডিউল।
    একজন না মানলে ক্লাস আগের সময়েই থাকে। শুধু সুপার/একাডেমিক অ্যাডমিন সরাসরি রিশিডিউল করতে পারেন। */
 (function () {
   'use strict';
@@ -43,20 +43,20 @@
   const home = PX.sec.s.home; PX.sec.s.home = (...a) => { const c = myRq().length, h = home(...a); return c ? `<div class="alert warn">${ic('calendar')}<div><b>${T(`${n(c)}টি ক্লাস রিশিডিউলের অনুরোধে আপনার অনুমোদন দরকার`, `${n(c)} class reschedule request(s) need your approval`)}</b><p><a class="lnk" href="#s-schedule">${T('দেখুন ও সাড়া দিন', 'Review and respond')}</a></p></div></div>` + h : h; };
   const navS = PX.nav.s; PX.nav.s = () => navS().map(x => x.k === 'schedule' && myRq().length ? Object.assign({}, x, { badge: n(myRq().length) }) : x);
 
-  /* ===== অ্যাডমিন: টিচারের হয়ে সরাসরি রিশিডিউল ===== */
+  /* ===== অ্যাডমিন: মেন্টরের হয়ে সরাসরি রিশিডিউল ===== */
   const tm12 = t => { const [h, m] = (t || '00:00').split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
   PX.admReschedCard = () => {
     if (!PX.canResched()) return UI.card(T('সরাসরি রিশিডিউল', 'Direct reschedule'), `<p class="soft">${T('শুধু সুপার ও একাডেমিক অ্যাডমিন।', 'Super and Academic admins only.')}</p>`);
     const opts = [['', T('— ক্লাস বেছে নিন —', '— choose a class —')]];
     COURSES.forEach(c => { PX.sessions(c.id).filter(s => s.date >= TODAY && PX.sstate(s) !== 'cancelled').slice(0, 3).forEach(s => opts.push([s.id, `${L(c.title)} · ${s.date} · ${s.time}`])); });
-    return UI.card(T('টিচারের হয়ে ক্লাস রিশিডিউল (সরাসরি)', 'Reschedule a class on the teacher’s behalf (direct)'), `<p class="soft">${T('এখানে স্টুডেন্টদের অনুমোদন লাগে না — তাই কারণ স্পষ্ট লিখুন। স্টুডেন্টরা নতুন সময় দেখবে।', 'No student approval is needed here, so state the reason clearly. Students will see the new time.')}</p><form data-pf="admresched" class="fgrid">${UI.fi({ name: 'sid', label: T('ক্লাস', 'Class'), opts, req: 1 })}${UI.fi({ name: 'newDate', label: T('নতুন তারিখ', 'New date'), type: 'date', min: TODAY, req: 1, half: 1 })}${UI.fi({ name: 'newTime', label: T('নতুন সময়', 'New time'), type: 'time', req: 1, half: 1 })}${UI.fi({ name: 'reason', label: T('কারণ', 'Reason'), rows: 2, req: 1 })}<div class="fld"><small class="err" id="ar-err" role="alert"></small><button class="btn btn-p">${T('রিশিডিউল করুন', 'Reschedule now')}</button></div></form>`);
+    return UI.card(T('মেন্টরের হয়ে ক্লাস রিশিডিউল (সরাসরি)', 'Reschedule a class on the mentor’s behalf (direct)'), `<p class="soft">${T('এখানে স্টুডেন্টদের অনুমোদন লাগে না — তাই কারণ স্পষ্ট লিখুন। স্টুডেন্টরা নতুন সময় দেখবে।', 'No student approval is needed here, so state the reason clearly. Students will see the new time.')}</p><form data-pf="admresched" class="fgrid">${UI.fi({ name: 'sid', label: T('ক্লাস', 'Class'), opts, req: 1 })}${UI.fi({ name: 'newDate', label: T('নতুন তারিখ', 'New date'), type: 'date', min: TODAY, req: 1, half: 1 })}${UI.fi({ name: 'newTime', label: T('নতুন সময়', 'New time'), type: 'time', req: 1, half: 1 })}${UI.fi({ name: 'reason', label: T('কারণ', 'Reason'), rows: 2, req: 1 })}<div class="fld"><small class="err" id="ar-err" role="alert"></small><button class="btn btn-p">${T('রিশিডিউল করুন', 'Reschedule now')}</button></div></form>`);
   };
   F.admresched = (f, d) => {
     if (!PX.canResched()) return; const er = f.querySelector('#ar-err'), bad = m => { er.textContent = m; }, s = d.sid && PX.session(d.sid); if (!s) return bad(T('ক্লাস বেছে নিন', 'Choose a class'));
     const tm = tm12(d.newTime), tid = COURSE(s.cid).teacher;
     if (!d.newDate || d.newDate < TODAY) return bad(T('আজ বা পরের তারিখ দিন', 'Pick today or a later date'));
     if (d.newDate === s.date && tm === String(s.time).trim()) return bad(T('বর্তমান সময়ের মতোই', 'Same as the current time'));
-    if (COURSES.filter(c => c.teacher === tid).some(c => PX.sessions(c.id).some(x => x.id !== s.id && x.date === d.newDate && String(x.time).trim() === tm && PX.sstate(x) !== 'cancelled'))) return bad(T('ওই সময়ে টিচারের আরেকটি ক্লাস আছে', 'The teacher already has a class then'));
+    if (COURSES.filter(c => c.teacher === tid).some(c => PX.sessions(c.id).some(x => x.id !== s.id && x.date === d.newDate && String(x.time).trim() === tm && PX.sstate(x) !== 'cancelled'))) return bad(T('ওই সময়ে মেন্টরের আরেকটি ক্লাস আছে', 'The mentor already has a class then'));
     if (!(d.reason || '').trim()) return bad(T('কারণ লিখুন', 'Enter a reason'));
     DB.resched.push({ id: 'rq' + (DB.resched.length + 1), sid: s.id, cid: s.cid, tid, curDate: s.date, curTime: s.time, newDate: d.newDate, newTime: tm, alt2Date: '', alt2Time: '', reason: d.reason.trim(), status: 'approved', chosen: 1, via: 'admin', date: TODAY });
     s.date = d.newDate; s.time = tm; PX.toast(T('ক্লাস রিশিডিউল হয়েছে', 'Class rescheduled')); PX.refresh();

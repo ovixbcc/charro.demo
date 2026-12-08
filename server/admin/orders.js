@@ -107,7 +107,7 @@ module.exports = async (req, res) => {
   if (tid) {
     if (!FIND.isUuid(tid)) more += '&order_id=eq.__no_such_order__';
     else {
-      const cs = await SB.rest('admin_records?collection=eq.courses&deleted_at=is.null&data->>teacher=eq.' + encodeURIComponent(tid) + '&select=id&limit=1000');
+      const cs = await SB.rest('admin_records?collection=eq.courses&deleted_at=is.null&data->>mentor=eq.' + encodeURIComponent(tid) + '&select=id&limit=1000');
       if (cs === null) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
       const ids = cs.map(x => x.id).filter(x => SAFE.test(x || ''));
       more += ids.length ? '&cid=in.(' + ids.map(encodeURIComponent).join(',') + ')' : '&order_id=eq.__no_such_order__';

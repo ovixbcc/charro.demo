@@ -18,7 +18,7 @@ require.cache[sbPath] = { id: sbPath, filename: sbPath, loaded: true, exports: {
     /* teacherIds() asks which of these accounts actually hold the teacher role */
     if (p.startsWith('profiles?') && p.indexOf('role=eq.teacher') >= 0) return [{ id: T1 }];
     if (p.startsWith('profiles?') && p.indexOf('avatar=not.is.null') >= 0) return PROFILE.avatar ? [{ id: T1 }] : [];
-    if (p.startsWith('profiles?')) return [Object.assign({ id: T1, full_name: 'A Teacher' }, PROFILE)];
+    if (p.startsWith('profiles?')) return [Object.assign({ id: T1, full_name: 'A Mentor' }, PROFILE)];
     if (p.startsWith('teacher_applications?')) return [Object.assign({ user_id: T1, institution: 'BUET', dept: 'CSE', subjects: ['math'], experience_years: 3, bio: 'b', files: [], created_at: '2026-01-01' }, APP)];
     return [];
   },
@@ -31,7 +31,7 @@ const K = require(path.join(ROOT, 'server/catalog.js'));
 const photoOf = async () => {
   const v = await K.publicView();
   const t = (v.teachers || []).find(x => x.id === T1);
-  return t ? t.photo : '(teacher missing)';
+  return t ? t.photo : '(mentor missing)';
 };
 (async () => {
   PROFILE = {}; APP = {};
@@ -57,12 +57,12 @@ const photoOf = async () => {
   ok('a query string on the path is refused', (await photoOf()) === '', await photoOf());
 
   APP = { files: [{ key: 'photo', path: 'teacher/x/p.jpg' }] }; PROFILE = { avatar_url: 'https://lh3.googleusercontent.com/a/abc=s96-c' };
-  ok('a verified teacher\'s application photo comes before the Google photo', (await photoOf()) === '/api/public?tphoto=' + T1, await photoOf());
+  ok('a verified mentor\'s application photo comes before the Google photo', (await photoOf()) === '/api/public?tphoto=' + T1, await photoOf());
   PROFILE = {};
   ok('with no Google photo, the application photo is used', (await photoOf()) === '/api/public?tphoto=' + T1, await photoOf());
 
   APP = { files: [] }; PROFILE = { avatar: 'data:image/png;base64,AAAA', avatar_url: 'https://lh3.googleusercontent.com/a/abc=s96-c' };
-  ok('a picture the teacher uploaded replaces the Google one', (await photoOf()) === '/api/public?avatar=' + T1, await photoOf());
+  ok('a picture the mentor uploaded replaces the Google one', (await photoOf()) === '/api/public?avatar=' + T1, await photoOf());
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

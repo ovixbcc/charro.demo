@@ -34,7 +34,7 @@ const blogs = async () => (await records('blog_posts')).filter(p => p && p.statu
    they attended (table session_reviews), with the course and the teacher it belongs to. Only reviews that carry a
    written comment and 4 or 5 stars are shown, newest first. Nothing identifying is sent: the student appears by
    first name only, never their full name, e-mail, phone or account id. */
-/* The home page's review row, under the teachers.
+/* The home page's review row, under the mentors.
    Three rules, all enforced here on the server rather than in the browser:
      - an admin has approved it.  If the review_status column is not there yet (the SQL has not been run),
        nothing is shown at all — an unapproved review must never slip out;

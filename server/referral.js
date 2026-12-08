@@ -100,7 +100,7 @@ const bonusConfig = async role => {
 };
 const calcBonus = (cfg, base) => { if (!cfg || !(cfg.v > 0) || !(base > 0)) return 0; const a = cfg.type === 'pct' ? base * cfg.v / 100 : cfg.v; return Math.max(0, Math.round(a)); };
 
-/* a user's referral money = sum(earn) - sum(spend) - sum(payout). Students spend on courses; teachers cash out. */
+/* a user's referral money = sum(earn) - sum(spend) - sum(payout). Students spend on courses; mentors cash out. */
 const ledgerOf = async uid => {
   const empty = { earned: 0, spent: 0, paidout: 0, balance: 0 };
   if (!uid) return empty;

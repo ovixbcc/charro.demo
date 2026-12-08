@@ -73,7 +73,7 @@
   };
   const SC = { loaded: false, loading: false, rows: [], err: '', day: '' };
   /* the link opens 15 minutes before the class; until then say when (or that the teacher has not given one yet) */
-  const waitTxt = s => `<small class="soft">${!s.hasLink ? T('টিচার এখনো ক্লাস লিংক দেননি', 'The teacher has not added the class link yet')
+  const waitTxt = s => `<small class="soft">${!s.hasLink ? T('মেন্টর এখনো ক্লাস লিংক দেননি', 'The mentor has not added the class link yet')
     : s.opensAt ? T('লিংক খুলবে ', 'Link opens at ') + (PX.t24to12(s.opensAt) || s.opensAt) + T(' (ক্লাসের ১৫ মিনিট আগে)', ' (15 minutes before class)')
     : T('লিংক ক্লাস শুরুর ১৫ মিনিট আগে খুলবে', 'Link opens 15 minutes before the class')}</small>`;
   /* while a class is due today, look again every minute so the Join button appears by itself */
@@ -202,7 +202,7 @@
     const back = `<a class="lnk back" href="#s-courses">${T('← আমার কোর্স', '← My courses')}</a>`;
     const head = c
       ? `<div class="card myc-head"><div class="myc-hart">${myArt(c)}</div><div class="myc-hb"><div class="tags">${myTags(c)}</div><h2>${esc(myTitle(c))}</h2>
-          ${c.teacher ? `<p class="myc-tr">${CH.ic('user')}<span>${T('টিচার', 'Teacher')}: <b>${esc(c.teacher)}</b>${c.teacherInst ? `<i class="myc-inst">${esc(c.teacherInst)}</i>` : ''}</span></p>` : ''}
+          ${c.teacher ? `<p class="myc-tr">${CH.ic('user')}<span>${T('মেন্টর', 'Mentor')}: <b>${esc(c.teacher)}</b>${c.teacherInst ? `<i class="myc-inst">${esc(c.teacherInst)}</i>` : ''}</span></p>` : ''}
           ${whenTxt(c) ? `<p class="myc-w">${CH.ic('calendar')}<span>${T('ক্লাসের সময়', 'Class time')}: <b>${esc(whenTxt(c))}</b></span></p>` : ''}
           ${c.weeks ? `<p class="myc-w">${CH.ic('clock')}<span>${n(c.weeks)} ${T('সপ্তাহ', 'weeks')}${c.cpw ? ' · ' + T('সপ্তাহে ', '') + n(c.cpw) + T('টি ক্লাস', ' classes a week') : ''}</span></p>` : ''}</div></div>`
       : UI.card(courseTitle(cid), '');

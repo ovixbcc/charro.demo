@@ -33,7 +33,7 @@ require.cache[subsPath] = { id: subsPath, filename: subsPath, loaded: true, expo
   grantKey: (u, c) => u + '__' + c, addMonths: () => '', addDays: () => '', GRACE_MAX_DAYS: 7 } };
 const C = require(path.join(ROOT, 'server/course.js'));
 const who = (id, name) => ({ user: { id, email: name + '@x.com' }, name });
-const T = who(TCH, 'Teacher'), S = who(STU, 'Rahim'), O = who(OUT, 'Outsider');
+const T = who(TCH, 'Mentor'), S = who(STU, 'Rahim'), O = who(OUT, 'Outsider');
 let pass = 0, failN = 0;
 const t = async (name, fn, want) => { let got; try { const r = await fn(); got = typeof want === 'function' ? (want(r) ? 'OK' : 'BAD ' + JSON.stringify(r)) : 'OK'; if (typeof want === 'string') got = 'expected ' + want + ' but succeeded'; } catch (e) { got = e.code === want ? 'OK' : 'threw ' + (e.code || e.message); } if (got === 'OK') pass++; else failN++; console.log((got === 'OK' ? 'PASS ' : 'FAIL ') + name + (got === 'OK' ? '' : ' -> ' + got)); };
 (async () => {
@@ -42,11 +42,11 @@ const t = async (name, fn, want) => { let got; try { const r = await fn(); got =
   await t('bad course id refused', () => C.handle(S, { act: 'list', cid: 'c1/../x' }, 's', ['c1']), 'BAD_COURSE');
   await t('student lists c1 (empty)', () => C.handle(S, { act: 'list', cid: 'c1' }, 's', ['c1']), r => r.role === 's' && r.files.length === 0 && r.messages.length === 0);
   await t('student cannot upload a course file', () => C.handle(S, { act: 'upload', cid: 'c1', file: { name: 'a.pdf', size: 100 } }, 's', ['c1']), 'FORBIDDEN');
-  let up; await t('teacher gets an upload link', async () => (up = await C.handle(T, { act: 'upload', cid: 'c1', file: { name: 'Ch 1.pdf', size: 100 } }, 't', ['c1'])), r => /^https:\/\/up\/course\/c1\/[a-z0-9]+\.pdf$/.test(r.url));
+  let up; await t('mentor gets an upload link', async () => (up = await C.handle(T, { act: 'upload', cid: 'c1', file: { name: 'Ch 1.pdf', size: 100 } }, 't', ['c1'])), r => /^https:\/\/up\/course\/c1\/[a-z0-9]+\.pdf$/.test(r.url));
   await t('5 MB + 1 byte refused', () => C.handle(T, { act: 'upload', cid: 'c1', file: { name: 'a.pdf', size: 5 * 1048576 + 1 } }, 't', ['c1']), 'FILE_TOO_BIG');
   await t('exactly 5 MB allowed', () => C.handle(T, { act: 'upload', cid: 'c1', file: { name: 'a.pdf', size: 5 * 1048576 } }, 't', ['c1']), r => !!r.url);
   await t('.exe refused', () => C.handle(T, { act: 'upload', cid: 'c1', file: { name: 'a.exe', size: 10 } }, 't', ['c1']), 'BAD_FILE_TYPE');
-  await t('teacher saves the file with their own heading', () => C.handle(T, { act: 'addfile', cid: 'c1', file: up.file, title: '  Chapter 3 worksheet  ' }, 't', ['c1']), r => !!r.id && db.files[0].name === 'Chapter 3 worksheet');
+  await t('mentor saves the file with their own heading', () => C.handle(T, { act: 'addfile', cid: 'c1', file: up.file, title: '  Chapter 3 worksheet  ' }, 't', ['c1']), r => !!r.id && db.files[0].name === 'Chapter 3 worksheet');
   await t('no heading falls back to the real file name', async () => { db.files = []; await C.handle(T, { act: 'addfile', cid: 'c1', file: up.file, title: '   ' }, 't', ['c1']); return db.files[0].name; }, r => r === 'Ch 1.pdf');
   await t('a very long heading is cut, not refused', async () => { db.files = []; await C.handle(T, { act: 'addfile', cid: 'c1', file: up.file, title: 'x'.repeat(400) }, 't', ['c1']); return db.files[0].name.length; }, r => r === 120);
   await t('the stored path still carries the real type', () => Promise.resolve(db.files[0].path), r => /\.pdf$/.test(r));
@@ -54,7 +54,7 @@ const t = async (name, fn, want) => { let got; try { const r = await fn(); got =
   await t('file path outside course folder refused', () => C.handle(T, { act: 'addfile', cid: 'c1', file: { name: 'x.pdf', size: 1, path: 'teacher/abc/nid.pdf' } }, 't', ['c1']), 'BAD_FILE');
   await t('student sees the file', () => C.handle(S, { act: 'list', cid: 'c1' }, 's', ['c1']), r => r.files.length === 1);
   await t('student downloads it', () => C.handle(S, { act: 'download', cid: 'c1', path: up.file.path }, 's', ['c1']), r => r.url.startsWith('https://dl/course/c1/'));
-  await t('student cannot download another folder (teacher NID)', () => C.handle(S, { act: 'download', cid: 'c1', path: 'teacher/abc/nid.pdf' }, 's', ['c1']), 'BAD_PATH');
+  await t('student cannot download another folder (mentor NID)', () => C.handle(S, { act: 'download', cid: 'c1', path: 'teacher/abc/nid.pdf' }, 's', ['c1']), 'BAD_PATH');
   await t('path traversal refused', () => C.handle(S, { act: 'download', cid: 'c1', path: 'course/c1/../../teacher/x.pdf' }, 's', ['c1']), 'BAD_PATH');
   await t('outsider cannot download', () => C.handle(O, { act: 'download', cid: 'c1', path: up.file.path }, 's', []), 'FORBIDDEN');
   await t('student cannot delete a file', () => C.handle(S, { act: 'delfile', cid: 'c1', id: '99999999-9999-4999-8999-999999999999' }, 's', ['c1']), 'FORBIDDEN');
@@ -63,32 +63,32 @@ const t = async (name, fn, want) => { let got; try { const r = await fn(); got =
   await t('student sends text', () => C.handle(S, { act: 'send', cid: 'c1', body: 'hello sir' }, 's', ['c1']), r => !!r.id);
   let cu; await t('student gets a chat upload link', async () => (cu = await C.handle(S, { act: 'upload', cid: 'c1', kind: 'chat', file: { name: 'hw.png', size: 5000 } }, 's', ['c1'])), r => !!r.url);
   await t('student sends a file message', () => C.handle(S, { act: 'send', cid: 'c1', body: '', file: cu.file }, 's', ['c1']), r => !!r.id);
-  await t('teacher replies', () => C.handle(T, { act: 'send', cid: 'c1', body: 'ok' }, 't', ['c1']), r => !!r.id);
-  await t('teacher reads 3 messages, roles + mine right', () => C.handle(T, { act: 'list', cid: 'c1' }, 't', ['c1']), r => r.messages.length === 3 && r.messages[0].role === 's' && r.messages[0].name === 'Rahim' && r.messages[2].mine === true && r.messages[1].file.name === 'hw.png');
-  await t('teacher counts: 3 total, 2 new', () => C.handle(T, { act: 'counts' }, 't', ['c1']), r => r.counts.c1.total === 3 && r.counts.c1.fresh === 2);
+  await t('mentor replies', () => C.handle(T, { act: 'send', cid: 'c1', body: 'ok' }, 't', ['c1']), r => !!r.id);
+  await t('mentor reads 3 messages, roles + mine right', () => C.handle(T, { act: 'list', cid: 'c1' }, 't', ['c1']), r => r.messages.length === 3 && r.messages[0].role === 's' && r.messages[0].name === 'Rahim' && r.messages[2].mine === true && r.messages[1].file.name === 'hw.png');
+  await t('mentor counts: 3 total, 2 new', () => C.handle(T, { act: 'counts' }, 't', ['c1']), r => r.counts.c1.total === 3 && r.counts.c1.fresh === 2);
   await t('counts after seen: 0 new', () => C.handle(T, { act: 'counts', seen: { c1: '2999-01-01T00:00:00Z' } }, 't', ['c1']), r => r.counts.c1.fresh === 0);
   await t('student joins a class that is open now', () => C.handle(S, { act: 'attend', session_id: S1 }, 's', ['c1']), r => r.ok);
   await t('joining twice is fine (counted once)', async () => { await C.handle(S, { act: 'attend', session_id: S1 }, 's', ['c1']); return db.att.length; }, r => r === 1);
   await t('cannot mark an old class', () => C.handle(S, { act: 'attend', session_id: S2 }, 's', ['c1']), 'NOT_TODAY');
   await t('cannot mark before the link opens', () => C.handle(S, { act: 'attend', session_id: LATER }, 's', ['c1']), 'NOT_OPEN');
-  await t('teacher cannot mark attendance', () => C.handle(T, { act: 'attend', session_id: S1 }, 't', ['c1']), 'FORBIDDEN');
+  await t('mentor cannot mark attendance', () => C.handle(T, { act: 'attend', session_id: S1 }, 't', ['c1']), 'FORBIDDEN');
   await t('outsider cannot mark attendance', () => C.handle(O, { act: 'attend', session_id: S1 }, 's', []), 'FORBIDDEN');
   await t('student sees own attendance', () => C.handle(S, { act: 'attendance' }, 's', ['c1']), r => r.attended.length === 1);
-  await t('teacher sees who joined', () => C.handle(T, { act: 'attendance' }, 't', ['c1']), r => r.joined[S1][0] === 'Rahim');
-  await t('teacher deletes the file', () => C.handle(T, { act: 'delfile', cid: 'c1', id: '99999999-9999-4999-8999-999999999999' }, 't', ['c1']), r => !!r.id);
+  await t('mentor sees who joined', () => C.handle(T, { act: 'attendance' }, 't', ['c1']), r => r.joined[S1][0] === 'Rahim');
+  await t('mentor deletes the file', () => C.handle(T, { act: 'delfile', cid: 'c1', id: '99999999-9999-4999-8999-999999999999' }, 't', ['c1']), r => !!r.id);
   await t('unknown action refused', () => C.handle(S, { act: 'nuke', cid: 'c1' }, 's', ['c1']), 'BAD_BODY');
   /* before the SQL is run the tables do not exist: reads must come back empty, not break the page */
   const keep = SB.rest; SB.rest = async p => (/^(course_files|course_messages|class_attendance)/.test(p) ? null : keep(p));
   await t('no tables yet: list is empty, not an error', () => C.handle(S, { act: 'list', cid: 'c1' }, 's', ['c1']), r => r.files.length === 0 && r.messages.length === 0);
   await t('no tables yet: counts are zero', () => C.handle(S, { act: 'counts' }, 's', ['c1']), r => r.counts.c1.total === 0);
   await t('no tables yet: attendance empty', () => C.handle(S, { act: 'attendance' }, 's', ['c1']), r => r.attended.length === 0);
-  await t('no tables yet: teacher attendance empty', () => C.handle(T, { act: 'attendance' }, 't', ['c1']), r => Object.keys(r.joined).length === 0);
+  await t('no tables yet: mentor attendance empty', () => C.handle(T, { act: 'attendance' }, 't', ['c1']), r => Object.keys(r.joined).length === 0);
   /* ---- an overdue instalment closes that course for the student, and nobody else ---- */
   LOCKED = new Set(['c1']);
   await t('overdue instalment: the student cannot open the course', () => C.handle(S, { act: 'list', cid: 'c1' }, 's', ['c1']), 'SUB_DUE');
   await t('overdue instalment: no upload either', () => C.handle(S, { act: 'upload', cid: 'c1', kind: 'chat', file: { name: 'a.pdf', size: 10, type: 'application/pdf' } }, 's', ['c1']), 'SUB_DUE');
   await t('overdue instalment: no message either', () => C.handle(S, { act: 'send', cid: 'c1', body: 'hi' }, 's', ['c1']), 'SUB_DUE');
-  await t('the teacher of that course is never affected', () => C.handle(T, { act: 'list', cid: 'c1' }, 't', ['c1']), r => r.role === 't');
+  await t('the mentor of that course is never affected', () => C.handle(T, { act: 'list', cid: 'c1' }, 't', ['c1']), r => r.role === 't');
   LOCKED = new Set();
   await t('once it is paid the course opens again', () => C.handle(S, { act: 'list', cid: 'c1' }, 's', ['c1']), r => r.role === 's');
 
