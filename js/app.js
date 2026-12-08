@@ -367,12 +367,19 @@
     if (!CHAUTH.needProfile) { profileShown = false; const m = $('#modal'); if (m && m.classList.contains('m-lock')) closeModal(true); return; }
     profileShown = true; profileModal();
   }
+  /* "My Courses" in the top menu is for a signed-in student or mentor only, and opens that person's own course page
+     (a student: the courses they enrolled in; a mentor: the courses they teach). A visitor, an admin and an
+     institution account have no such page, so they do not see it. It appears once the role is known. */
+  const myCoursesLink = () => {
+    const l = authUser() && CHAUTH.letter ? CHAUTH.letter() : null;
+    return l === 's' || l === 't' ? `<a href="#${l}-courses">${t('nav_mycourses')}</a>` : '';
+  };
   function header(r) {
     const act = n => (r.name === n || (n === 'courses' && r.name === 'course') || (n === 'teachers' && r.name === 'teacher') || (n === 'blog' && r.name === 'post')) ? ' aria-current="page"' : '';
     return `${siteBar()}<div class="wrap hd-in">
       ${logoH()}
       <nav class="nav ${menuOpen ? 'open' : ''}" id="nav" aria-label="main">
-        ${navOn('home') ? `<a href="#home"${act('home')}>${t('nav_home')}</a>` : ''}${navOn('courses') ? `<a href="#courses"${act('courses')}>${t('nav_courses')}</a>` : ''}${navOn('teachers') ? `<a href="#teachers"${act('teachers')}>${t('nav_teachers')}</a>` : ''}${navOn('blog') ? `<a href="#blog"${act('blog')}>${t('nav_blog')}</a>` : ''}<a href="#s-courses">${t('nav_mycourses')}</a>
+        ${navOn('home') ? `<a href="#home"${act('home')}>${t('nav_home')}</a>` : ''}${navOn('courses') ? `<a href="#courses"${act('courses')}>${t('nav_courses')}</a>` : ''}${navOn('teachers') ? `<a href="#teachers"${act('teachers')}>${t('nav_teachers')}</a>` : ''}${navOn('blog') ? `<a href="#blog"${act('blog')}>${t('nav_blog')}</a>` : ''}${myCoursesLink()}
         <div class="nav-end">
           ${authNav(act)}
           ${navOn('become') && !authUser() ? `<a class="btn btn-p btn-sm becomet" href="#become-teacher"${act('become-teacher')}>${ic('award')}${t('nav_become')}</a>` : ''}
