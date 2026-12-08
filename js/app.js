@@ -1181,6 +1181,9 @@
       w.classList.toggle('mp-on', !!picked.length);
     });
   }
+  /* a pick list closes when the visitor clicks anywhere outside it, or presses Escape */
+  document.addEventListener('click', e => { $$('details.mp[open]').forEach(d => { if (!d.contains(e.target)) d.removeAttribute('open'); }); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('details.mp[open]').forEach(d => d.removeAttribute('open')); });
   function checks(name, items, label, req) {
     return `<fieldset class="fld cks" id="${name}"><legend>${label}${req ? '<b class="rq" aria-hidden="true"> *</b>' : ''}</legend><div class="ck-g">${items.map(x => `<label class="ck"><input type="checkbox" name="${name}" value="${x[0]}"><span>${esc(x[1])}</span></label>`).join('')}</div><small class="err" id="e-${name}" role="alert"></small></fieldset>`;
   }

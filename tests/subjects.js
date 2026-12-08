@@ -20,4 +20,5 @@ const i18n = fs.readFileSync(path.join(root, 'js/i18n.js'), 'utf8');
 ok('no government option', !/government/i.test(i18n.split('\n').filter(l => /add\('st_/.test(l)).join('')));
 ok('graduation year is a list from 2035 down to 1950', /length: 86/.test(app) && /2035 - i/.test(app));
 ok('year label says graduation', /Year of graduation/.test(i18n));
+ok('pick lists close on an outside click and Escape', /details\.mp\[open\]/.test(app) && /Escape/.test(app));
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);
