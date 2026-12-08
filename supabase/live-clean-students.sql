@@ -1,32 +1,83 @@
--- Chaatro live: remove all STUDENT accounts and ALL payment history.
--- Kept: admins, teachers (accounts, applications, Zoom settings), courses, class schedule, site settings, coupons.
--- NOT reversible (use Point-in-Time Recovery). Run STEP 1 first, then STEP 2, then STEP 3.
+-- Chaatro.com - LIVE database: remove every STUDENT account and what belongs to it
+-- =========================================================================
+-- Removes : accounts whose role is 'student' (and who have NOT applied to be a mentor),
+--           their login, orders and payments, attendance, class reviews, course messages,
+--           website contact messages, referral records, notes and instalment flags.
+-- Keeps   : admins, mentors, mentor applicants (role 'student' + an application),
+--           courses, bundles, coupons, mentor payouts, all site setup.
+--
+-- WARNING: this cannot be undone. Check Supabase > Database > Backups first.
+--
+-- How to run: run STEP 1 first (deletes nothing, only counts). If the numbers look right, run STEP 2
+-- in one go. Then run STEP 3 to confirm.
+-- =========================================================================
 
--- STEP 1: preview (deletes nothing)
-select 'admins (kept)' item, count(*) from public.profiles where role='admin'
-union all select 'teachers (kept)', count(*) from public.profiles where role='teacher'
-union all select 'students (deleted)', count(*) from public.profiles where role='student'
-union all select 'other roles (kept)', count(*) from public.profiles where role not in ('admin','teacher','student')
-union all select 'orders/payments (deleted)', count(*) from public.orders;
 
--- STEP 2: delete (run all at once; all-or-nothing)
+-- ============================ STEP 1 - look first (deletes nothing) ============================
+
+with s as (
+  select p.id from public.profiles p
+   where p.role = 'student'
+     and not exists (select 1 from public.teacher_applications a where a.user_id = p.id)
+)
+select 'students to remove'                         as item, count(*) from s
+union all select 'admins (kept)',                       count(*) from public.profiles where role = 'admin'
+union all select 'mentors (kept)',                      count(*) from public.profiles where role = 'teacher'
+union all select 'applicants kept (student + application)', count(*) from public.profiles p
+          where p.role = 'student' and exists (select 1 from public.teacher_applications a where a.user_id = p.id)
+union all select 'orders that will go',                 count(*) from public.orders where user_id in (select id from s)
+union all select 'orders that stay (mentors/others)',   count(*) from public.orders where user_id is null or user_id not in (select id from s);
+
+
+-- ============================ STEP 2 - remove (run all at once) ============================
+
 begin;
-do $$ begin
-  if (select count(*) from public.profiles where role='admin') = 0 then
-    raise exception 'Stopped: no admin account found. Nothing deleted.';
+
+do $$
+declare admins int;
+begin
+  select count(*) into admins from public.profiles where role = 'admin';
+  if admins = 0 then
+    raise exception 'Stopped: no admin account found. Nothing was deleted.';
   end if;
 end $$;
 
-delete from public.orders;
-delete from public.admin_records where collection in
-  ('payouts','payout_requests','teacher_payouts','manual_payments','referral_codes','referral_earnings','referral_pending','student_notes','sub_flags');
-delete from public.course_messages where user_id in (select id from public.profiles where role='student');
--- students' logins; their profile, attendance and reviews go with them (on delete cascade)
-delete from auth.users u using public.profiles p where p.id = u.id and p.role = 'student';
+create temp table _stu on commit drop as
+  select p.id from public.profiles p
+   where p.role = 'student'
+     and not exists (select 1 from public.teacher_applications a where a.user_id = p.id);
+
+-- records that point at a student
+delete from public.class_attendance  where student_id in (select id from _stu);
+delete from public.session_reviews   where student_id in (select id from _stu);
+delete from public.course_messages   where user_id    in (select id from _stu);
+delete from public.contact_messages  where user_id    in (select id from _stu);
+delete from public.orders            where user_id    in (select id from _stu);
+
+-- admin-panel records about a student (setup records are not touched)
+delete from public.admin_records
+ where deleted_at is null
+   and (
+        (collection = 'student_notes'     and id in (select id::text from _stu))
+     or (collection = 'sub_flags'         and data->>'uid'     in (select id::text from _stu))
+     or (collection = 'referral_codes'    and data->>'uid'     in (select id::text from _stu))
+     or (collection = 'referral_earnings' and data->>'uid'     in (select id::text from _stu))
+     or (collection = 'referral_pending'  and data->>'buyer'   in (select id::text from _stu))
+     or (collection = 'support_tickets'   and data->>'tid'     in (select id::text from _stu))
+     or (collection = 'reviews'           and data->>'by' = 's')
+   );
+
+-- finally the login; the profile row goes with it
+delete from auth.users where id in (select id from _stu);
+
 commit;
 
--- STEP 3: check (students and orders should be 0)
-select 'students' item, count(*) from public.profiles where role='student'
-union all select 'orders', count(*) from public.orders
-union all select 'admins', count(*) from public.profiles where role='admin'
-union all select 'teachers', count(*) from public.profiles where role='teacher';
+
+-- ============================ STEP 3 - check ============================
+-- students should now be 0 (applicants, if any, stay)
+
+select 'students left (no application)' as item, count(*) from public.profiles p
+ where p.role = 'student' and not exists (select 1 from public.teacher_applications a where a.user_id = p.id)
+union all select 'admins',  count(*) from public.profiles where role = 'admin'
+union all select 'mentors', count(*) from public.profiles where role = 'teacher'
+union all select 'orders left', count(*) from public.orders;

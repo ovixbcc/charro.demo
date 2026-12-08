@@ -38,6 +38,7 @@ const SUITES = [
   ['homestrip.js', 'the home banner strip: 1:1 vs 1:7 and the payment banner, turning over every 4 seconds'],
   ['mail.js', 'e-mail: receipt once to the buyer, mentor approval with the onboarding guide, rejection, course live, daily reminder locked behind a secret, a provider failure never breaks anything'],
   ['mentor.js', 'Teacher is called Mentor everywhere; the become-a-mentor banner and slide show only to visitors who are not signed in'],
+  ['mycourses.js', 'My Courses in the top menu: signed-in students and mentors only, each to their own course page'],
   ['subjects.js', 'skill subjects in two groups with search; the mentor application has no video link'],
   ['tblog.js', "a mentor's profile shows their published posts; one price a card; English by default"],
 ];
