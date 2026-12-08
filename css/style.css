@@ -1350,3 +1350,12 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .mban-b small{color:#EFE6FF}
 .mban .btn-w{color:var(--pd)}
 @media (max-width:640px){.mban{padding:1.7rem}.mban-b,.mban-b .btn{width:100%}}
+
+/* the "Submitting…" panel that covers the page while an application is on its way */
+#ch-sub { position: fixed; inset: 0; z-index: 95; display: none; place-items: center; background: rgba(255,255,255,.72); backdrop-filter: blur(2px); }
+#ch-sub.on { display: grid; }
+.ch-sub-b { padding: 1.3rem 1.8rem; gap: 1rem; max-width: 92vw; }
+.ch-sub-b b { display: block; font-size: 1.05rem; }
+.ch-sub-b small { display: block; color: var(--mute); margin-top: .15rem; }
+.ch-sub-b .ch-spin { width: 30px; height: 30px; flex: none; }
+.ch-spin-s { display: inline-block; width: 16px; height: 16px; border-width: 2.5px; vertical-align: -3px; border-color: rgba(255,255,255,.4); border-top-color: #fff; }

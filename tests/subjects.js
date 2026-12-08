@@ -24,4 +24,5 @@ ok('year label says graduation', /Year of graduation/.test(i18n));
 ok('pick lists close on an outside click and Escape', /details\.mp\[open\]/.test(app) && /Escape/.test(app));
 ok('about-you needs 20 words, in the form and on the server', /split\(\/\\s\+\/\)\.filter\(Boolean\)\.length < 20/.test(app) && /length < 20/.test(forms) && /20 words/.test(i18n));
 ok('version is optional; class types are not asked', /checks\('versions'[^\n]*false\)/.test(app) && !/checks\('formats'/.test(app) && !/versions\.length/.test(forms));
+ok('submitting shows a spinner panel from the first click, and hides on failure or success', /const subBusy/.test(app) && /subBusy\.show\(bn \? 'আপনার আবেদন পাঠানো হচ্ছে/.test(app) && (app.match(/subBusy\.hide\(\)/g) || []).length >= 3 && /#ch-sub\.on/.test(fs.readFileSync(path.join(root,'css/style.css'),'utf8')));
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

@@ -158,7 +158,7 @@
     const per = !st || !st.perCourse.length ? '' : UI.card(T('কোর্স অনুযায়ী', 'By course'),
       UI.tbl([T('কোর্স', 'Course'), T('অবস্থা', 'Status'), T('স্টুডেন্ট', 'Students'), T('বিক্রি', 'Sales')], st.perCourse.map(x => [`<b>${L(x.title)}</b>`, UI.stChip(x.state === 'off' ? 'off' : 'live'), n(x.students), mny(x.sales)])),
       `<a class="btn btn-o btn-sm" href="#t-earnings">${T('আয় ও পেআউট', 'Earnings & payouts')}</a>`);
-    return `<div class="onb-corner"><a class="btn btn-p btn-sm" href="#t-onboard">${T('মেন্টর অনবোর্ডিং ↗', 'Mentor onboarding ↗')}</a></div>` + kpis + money + alerts + per;
+    return `<div class="onb-corner"><a class="btn btn-p btn-sm" href="#t-onboard">${T('প্রথম কোর্স লঞ্চ করুন ↗', 'Launch your first course ↗')}</a></div>` + kpis + money + alerts + per;
   };
 
   const reqRow = c => {
@@ -807,7 +807,7 @@
     const s5 = onbSec(5, 'Video rights and data security', 'Protecting you and the platform',
       `<div class="onb-row">${onbTint('Copyright', ['Copyright of the videos stays with both you and Chaatro.com', 'We may use them for our marketing and for selling courses'])}${onbTint('Data security', ['The videos will never be shared outside the platform', 'We keep data security strict, with great care', 'That is why these videos are an important asset for us'])}</div>`);
     const glance = '<aside class="onb-side"><b>Five steps at a glance</b><ol><li>Make two videos</li><li>Upload and share links</li><li>Web profile ready</li><li>Launch your course</li><li>Rights and security</li></ol></aside>';
-    return `<div class="onb"><div class="onb-hero"><h1>Mentor onboarding: the path to your first course</h1><p>Respected Mentor, thank you for being with us. Your course launch opens once your web profile and two videos are ready. We kindly ask you to take the steps one by one, and we are always here to help.</p></div><div class="onb-grid"><div class="onb-main">${s1}${s2}${s3}${s4}${s5}</div>${glance}</div></div>`;
+    return `<div class="onb"><div class="onb-hero"><h1>Launch your first course</h1><p>Respected Mentor, thank you for being with us. Your course launch opens once your web profile and two videos are ready. We kindly ask you to take the steps one by one, and we are always here to help.</p></div><div class="onb-grid"><div class="onb-main">${s1}${s2}${s3}${s4}${s5}</div>${glance}</div></div>`;
   };
 
   const onboardBn = () => {
@@ -833,13 +833,13 @@
     const s5 = onbSec(5, 'ভিডিওর অধিকার ও ডেটা নিরাপত্তা', 'আপনাকে ও প্ল্যাটফর্মকে সুরক্ষা',
       `<div class="onb-row">${onbTint('কপিরাইট', ['ভিডিওগুলোর কপিরাইট আপনার ও Chaatro.com — দুজনেরই থাকবে', 'আমরা এগুলো মার্কেটিং ও কোর্স বিক্রিতে ব্যবহার করতে পারি'])}${onbTint('ডেটা নিরাপত্তা', ['ভিডিও কখনো প্ল্যাটফর্মের বাইরে শেয়ার করা হবে না', 'আমরা অত্যন্ত যত্নে ডেটা নিরাপত্তা কঠোরভাবে রাখি', 'তাই এই ভিডিওগুলো আমাদের জন্য গুরুত্বপূর্ণ সম্পদ'])}</div>`);
     const glance = '<aside class="onb-side"><b>পাঁচ ধাপ এক নজরে</b><ol><li>দুটি ভিডিও বানান</li><li>আপলোড করে লিংক দিন</li><li>ওয়েব প্রোফাইল তৈরি</li><li>কোর্স চালু করুন</li><li>অধিকার ও নিরাপত্তা</li></ol></aside>';
-    return `<div class="onb"><div class="onb-hero"><h1>মেন্টর অনবোর্ডিং: আপনার প্রথম কোর্সের পথ</h1><p>সম্মানিত মেন্টর, আমাদের সাথে থাকার জন্য ধন্যবাদ। আপনার ওয়েব প্রোফাইল ও দুটি ভিডিও তৈরি হলেই কোর্স চালুর সুযোগ খুলে যায়। অনুগ্রহ করে ধাপগুলো একে একে সম্পন্ন করুন; আমরা সবসময় সাহায্যের জন্য আছি।</p></div><div class="onb-grid"><div class="onb-main">${s1}${s2}${s3}${s4}${s5}</div>${glance}</div></div>`;
+    return `<div class="onb"><div class="onb-hero"><h1>আপনার প্রথম কোর্স লঞ্চ করুন</h1><p>সম্মানিত মেন্টর, আমাদের সাথে থাকার জন্য ধন্যবাদ। আপনার ওয়েব প্রোফাইল ও দুটি ভিডিও তৈরি হলেই কোর্স চালুর সুযোগ খুলে যায়। অনুগ্রহ করে ধাপগুলো একে একে সম্পন্ন করুন; আমরা সবসময় সাহায্যের জন্য আছি।</p></div><div class="onb-grid"><div class="onb-main">${s1}${s2}${s3}${s4}${s5}</div>${glance}</div></div>`;
   };
   const onboardView = () => (window.CH && CH.lang() === 'bn' ? onboardBn() : onboardEn());
 
   const NAV = () => [
     { k: 'home', l: T('ড্যাশবোর্ড', 'Dashboard'), i: 'home' },
-    ...(isPending() ? [] : [{ k: 'onboard', l: T('মেন্টর অনবোর্ডিং', 'Mentor onboarding'), i: 'award' }]),
+    ...(isPending() ? [] : [{ k: 'onboard', l: T('প্রথম কোর্স লঞ্চ করুন', 'Launch your first course'), i: 'award' }]),
     { k: 'courses', l: T('কোর্স', 'Courses'), i: 'book', also: ['edit', 'new', 'requests', 'course'] },
     { k: 'students', l: T('স্টুডেন্ট', 'Students'), i: 'users' },
     { k: 'schedule', l: T('শিডিউল', 'Schedule'), i: 'calendar' },
