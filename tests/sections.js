@@ -16,7 +16,7 @@ require.cache[sbPath] = { id: sbPath, filename: sbPath, loaded: true, exports: {
   on: () => true,
   rest: async p => {
     if (p.startsWith('profiles?') && p.indexOf('role=eq.teacher') >= 0) return [{ id: T1 }];
-    if (p.startsWith('profiles?')) return [{ id: T1, full_name: 'A Teacher' }];
+    if (p.startsWith('profiles?')) return [{ id: T1, full_name: 'A Mentor' }];
     if (p.startsWith('orders?')) return ORDERS;
     if (p.indexOf('collection=eq.courses') >= 0) {
       const m = /[?&]id=eq\.([^&]+)/.exec(p);
@@ -37,7 +37,7 @@ const future = n => { const d = new Date(Date.now() + 6 * 3600000 + n * 86400000
 
   const mine = { tid: T1 }, other = { tid: T2 };
   const inp = { days: ['mon', 'wed'], time: '20:30', start: future(5) };
-  ok('another teacher cannot add a section to this course', (await code(() => SEC.add('cg', inp, other))) === 'FORBIDDEN');
+  ok('another mentor cannot add a section to this course', (await code(() => SEC.add('cg', inp, other))) === 'FORBIDDEN');
   ok('a section needs at least one class day', (await code(() => SEC.add('cg', Object.assign({}, inp, { days: [] }), mine))) === 'BAD_DAYS');
   ok('a section needs a real time', (await code(() => SEC.add('cg', Object.assign({}, inp, { time: '25:00' }), mine))) === 'BAD_TIME');
   ok('a section cannot start in the past', (await code(() => SEC.add('cg', Object.assign({}, inp, { start: '2020-01-01' }), mine))) === 'BAD_START');
@@ -45,7 +45,7 @@ const future = n => { const d = new Date(Date.now() + 6 * 3600000 + n * 86400000
   ok('the owner adds a section: it is section 2 of the course', r.id === 'cg_s2' && r.secNo === 2, r);
   const rec = REC.find(x => x.id === 'cg_s2').data;
   ok('it is live at once and keeps its own days, time and start date', rec.state === 'live' && rec.parent === 'cg' && rec.days.join() === 'mon,wed' && /8:30 PM/.test(rec.time.en) && rec.start === inp.start, rec);
-  ok('and it carries the course\'s price, title and teacher', rec.base === 3000 && rec.title.en === 'Group course' && rec.teacher === T1, rec);
+  ok('and it carries the course\'s price, title and mentor', rec.base === 3000 && rec.title.en === 'Group course' && rec.teacher === T1, rec);
   const r3 = await SEC.add('cg', Object.assign({}, inp, { days: ['fri'] }), { admin: true });
   ok('an admin can add the next section: section 3', r3.id === 'cg_s3', r3);
   const r1 = await SEC.add('co-1on1', inp, mine);
@@ -79,7 +79,7 @@ const future = n => { const d = new Date(Date.now() + 6 * 3600000 + n * 86400000
 
   /* titles for the teacher's own lists */
   const lab = SEC.labelled(REC.map(x => x.data).filter(c => c.teacher === T1));
-  ok('the teacher\'s lists tell the sections apart', lab.find(c => c.id === 'cg').title.en === 'Group course · Section 1' && lab.find(c => c.id === 'cg_s3').title.en === 'Group course · Section 3', lab.map(c => c.title.en));
+  ok('the mentor\'s lists tell the sections apart', lab.find(c => c.id === 'cg').title.en === 'Group course · Section 1' && lab.find(c => c.id === 'cg_s3').title.en === 'Group course · Section 3', lab.map(c => c.title.en));
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

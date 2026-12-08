@@ -104,7 +104,7 @@ const C = {
   announcements: { read: CONTENT_R, write: DEV, canDelete: true, shape: obj({ id, title: str(200, 1), body: str(2000, 1), aud: one(['all', 'student', 'teacher']), active: bool, date }) },
   featured: { read: CONTENT_R, write: DEV, canDelete: false, shape: obj({ id: one(['home']), courses: arr(id, 0, 200) }) },
   reviews: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, by: one(['a', 's']), name: two(120), from: two(160), course: str(80), teacher: id, rating: int(1, 5), text: two(3000), date, photo: opt(image) }) },
-  /* A teacher's own public profile: what the website shows about them beyond the application. The teacher edits
+  /* A teacher's own public profile: what the website shows about them beyond the application. The mentor edits
      this freely from their portal (server/teacher.js), unlike the KYC facts, which come from the approved
      application and can never be changed from the browser. id = the teacher's account id. */
   teacher_web: { read: CONTENT_R, write: ACADEMIC, canDelete: false, shape: obj({
@@ -159,7 +159,7 @@ const C = {
   student_notes: { read: HELP, write: SUPER, canDelete: false, shape: obj({ id, name: str(200), note: str(3000), blocked: bool, phone: opt(str(40)), remarks: opt(arr(obj({ at: str(30), text: str(2000, 1) }), 0, 100)) }) },
   teacher_groups: { read: ACADEMIC, write: ACADEMIC, canDelete: true, shape: obj({ id, name: str(80, 1), kind: one(['pct', 'tier', 'amt', 'tfix']), pct: opt(num(0, 100)), first: opt(num(0, 100)), next: opt(num(0, 100)), amt: opt(num(0, 1e7)), tfix: opt(num(0, 1e7)), members: arr(id, 0, 500) }) },
   teacher_flags: { read: ACADEMIC, write: ACADEMIC, canDelete: false, shape: obj({ id, name: str(200), share: nul(num(0, 100)), banned: bool, note: str(1000), earned: opt(num(0, 1e9)), phone: opt(str(40)), remarks: opt(arr(obj({ at: str(30), text: str(2000, 1) }), 0, 100)) }) },
-  /* a teacher's own saved payout account (bank or mobile wallet). The teacher writes it through /api/teacher; admins only read it. */
+  /* a teacher's own saved payout account (bank or mobile wallet). The mentor writes it through /api/teacher; admins only read it. */
   teacher_payouts: { read: MONEY, write: MONEY, canDelete: false, shape: obj({ id, tid: id, method: one(['bank', 'mobile']), accName: str(120), accNo: str(60), bankName: str(120), branch: str(120), routing: str(20), walletType: one(['bkash', 'nagad', 'rocket', 'upay', 'gpay', '']), walletNo: str(40) }) },
   /* a payout request a teacher submits; an admin approves (records a payout + marks it paid, with a reference) or rejects it */
   payout_requests: { read: MONEY, write: MONEY, canDelete: true, shape: obj({ id, tid: id, name: str(200), amount: int(1, 1e7), note: str(500), status: one(['pending', 'approved', 'rejected', 'paid']), ref: str(120), date, decidedAt: str(40) }) },
@@ -176,7 +176,7 @@ const C = {
   }) },
   /* a two-way support ticket a teacher opens from their portal; admins (support) see it, reply and set status */
   support_tickets: { read: HELP, write: HELP, canDelete: false, shape: obj({ id, tid: id, by: opt(one(['t', 's'])), name: str(200), subject: str(200, 1), cat: str(40), status: one(['open', 'progress', 'closed']), date, msgs: arr(obj({ from: one(['u', 'a']), text: str(3000, 1), at: str(30) }), 1, 100) }) },
-  /* a user's own referral code (id = the code). Every student and teacher gets one to share. */
+  /* a user's own referral code (id = the code). Every student and mentor gets one to share. */
   referral_codes: { read: PRICE_R, write: PRICE_R, canDelete: false, shape: obj({ id, uid: id, role: one(['s', 't']), name: str(200) }) },
   /* referral money ledger (server-written). earn = a referrer earned a bonus; spend = a student used wallet credit on a course;
      payout = a teacher's referral balance paid out. A user's balance = sum(earn) - sum(spend) - sum(payout). */

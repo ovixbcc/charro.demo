@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const PX = window.PX, { T } = PX;
-  const MOVED = [['settings', 'সাধারণ ও পেমেন্ট', 'General & payments'], ['website', 'ওয়েবসাইট সেটিংস', 'Website settings'], ['gateway', 'পেমেন্ট গেটওয়ে (EPS)', 'Payment gateway (EPS)'], ['badges', 'ব্যাজ', 'Badges'], ['declog', 'সিদ্ধান্তের লগ', 'Decision log'], ['programs', 'প্রোগ্রাম, বিষয় ও কোর্স টাইপ', 'Programs, subjects & course types'], ['pricing', 'কুপন, রেফারেল ও প্রাইসিং', 'Coupons, referral & pricing'], ['referral', 'রেফারেল (স্টুডেন্ট ও টিচার)', 'Referral (students & teachers)'], ['staff', 'কর্মী ও অ্যাক্সেস', 'Staff & access'], ['policies', 'পলিসি', 'Policies'], ['errors', 'সাইটের এরর', 'Site errors'], ['export', 'ডাটা এক্সপোর্ট', 'Data export']];
+  const MOVED = [['settings', 'সাধারণ ও পেমেন্ট', 'General & payments'], ['website', 'ওয়েবসাইট সেটিংস', 'Website settings'], ['gateway', 'পেমেন্ট গেটওয়ে (EPS)', 'Payment gateway (EPS)'], ['badges', 'ব্যাজ', 'Badges'], ['declog', 'সিদ্ধান্তের লগ', 'Decision log'], ['programs', 'প্রোগ্রাম, বিষয় ও কোর্স টাইপ', 'Programs, subjects & course types'], ['pricing', 'কুপন, রেফারেল ও প্রাইসিং', 'Coupons, referral & pricing'], ['referral', 'রেফারেল (স্টুডেন্ট ও মেন্টর)', 'Referral (students & mentors)'], ['staff', 'কর্মী ও অ্যাক্সেস', 'Staff & access'], ['policies', 'পলিসি', 'Policies'], ['errors', 'সাইটের এরর', 'Site errors'], ['export', 'ডাটা এক্সপোর্ট', 'Data export']];
   const keys = MOVED.map(m => m[0]);
   const prevNav = PX.nav.a;
   /* The settings pages used to collapse into a single "Settings" link that opened one of them, with a row of

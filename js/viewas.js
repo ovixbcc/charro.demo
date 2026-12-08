@@ -13,7 +13,7 @@
   const left = () => Math.max(0, V.exp - Date.now());
   const mmss = ms => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const paint = () => {
-    const role = V.user.role === 'teacher' ? T('টিচার', 'Teacher') : T('স্টুডেন্ট', 'Student');
+    const role = V.user.role === 'teacher' ? T('মেন্টর', 'Mentor') : T('স্টুডেন্ট', 'Student');
     bar.innerHTML = '<span class="vab-t">👁 ' + T('আপনি দেখছেন: ', 'You are viewing as: ') + '<b>' + esc(V.user.name || V.user.email) + '</b> · ' + role + ' · ' + T('শুধু দেখা — কিছু বদলানো যাবে না', 'read-only — nothing can be changed') + '</span>'
       + '<span class="vab-r"><span class="vab-c">' + T('বাকি ', 'Left ') + mmss(left()) + '</span><button type="button" class="vab-x" data-viewas-exit="1">' + T('বের হয়ে আসুন', 'Exit') + '</button></span>';
   };

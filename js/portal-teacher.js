@@ -1,4 +1,4 @@
-/* টিচার পোর্টাল (ডেমো টিচার: তানভীর আহমেদ — t01) */
+/* মেন্টর পোর্টাল (ডেমো মেন্টর: তানভীর আহমেদ — t01) */
 (function () {
   'use strict';
   const PX = window.PX, { T, n, mny, esc, fd, ic, COURSE, TEACH, TODAY } = PX, DB = PX.DB, UI = PX.ui, L = CH.L, S = PX.sec.t, TID = 't01';
@@ -105,7 +105,7 @@
     const mine = DB.coupons.filter(c => c.by === TID), r = DB.settings.refT;
     return UI.card(T('নতুন কুপন', 'New coupon'), `<form data-pf="coupon" data-by="${TID}" class="fgrid">${UI.fi({ name: 'code', label: T('কোড', 'Code'), req: 1, half: 1, ph: 'TANVIR20' })}${UI.fi({ name: 'type', label: T('ধরন', 'Type'), half: 1, opts: [['pct', T('শতকরা %', 'Percent')], ['flat', T('ফিক্সড ৳', 'Fixed ৳')]] })}${UI.fi({ name: 'v', label: T('পরিমাণ', 'Value'), type: 'number', req: 1, half: 1, min: 1 })}${UI.fi({ name: 'scope', label: T('প্রযোজ্য', 'Applies to'), half: 1, opts: PX.scopeOpts(TID) })}${UI.fi({ name: 'limit', label: T('সর্বোচ্চ ব্যবহার', 'Max uses'), type: 'number', val: 50, half: 1, min: 1 })}${UI.fi({ name: 'expiry', label: T('মেয়াদ', 'Expiry'), type: 'date', val: '2026-12-31', half: 1 })}<div class="fld"><button class="btn btn-p btn-sm">${T('কুপন তৈরি', 'Create')}</button></div></form>`) +
       UI.card(T('আমার কুপন', 'My coupons'), couponTbl(mine)) +
-      UI.card(T('টিচার রেফারেল', 'Teacher referral'), `<p>${T(`অন্য টিচারকে রেফার করলে অনুমোদনের পর পাবেন ${r.type === 'pct' ? n(r.v) + '%' : mny(r.v)} বোনাস। কোড: `, 'Bonus per approved teacher: ')}<b>TANVIR-T9</b></p>` + UI.tbl([T('নাম', 'Name'), T('তারিখ', 'Date'), T('অবস্থা', 'Status'), T('বোনাস', 'Bonus')], DB.refT.map(x => [esc(x.name), fd(x.date), x.status === 'approved' ? UI.chip(T('অনুমোদিত', 'Approved'), 'ok') : UI.chip(T('আবেদন করেছে', 'Applied'), 'warn'), mny(x.bonus)])));
+      UI.card(T('মেন্টর রেফারেল', 'Mentor referral'), `<p>${T(`অন্য মেন্টরকে রেফার করলে অনুমোদনের পর পাবেন ${r.type === 'pct' ? n(r.v) + '%' : mny(r.v)} বোনাস। কোড: `, 'Bonus per approved mentor: ')}<b>TANVIR-T9</b></p>` + UI.tbl([T('নাম', 'Name'), T('তারিখ', 'Date'), T('অবস্থা', 'Status'), T('বোনাস', 'Bonus')], DB.refT.map(x => [esc(x.name), fd(x.date), x.status === 'approved' ? UI.chip(T('অনুমোদিত', 'Approved'), 'ok') : UI.chip(T('আবেদন করেছে', 'Applied'), 'warn'), mny(x.bonus)])));
   };
   function couponTbl(l, showBy) {
     const byL = c => { if (c.by === 'admin') return T('অ্যাডমিন', 'Admin'); const t = TEACH(c.by); return esc(t ? L(t.n) : c.by); };
@@ -119,7 +119,7 @@
     const t = TEACH(TID), ap = DB.apps.find(a => a.id === 'ap3');
     return UI.card(T('আমার প্রোফাইল', 'My profile'), `<div class="prof">${CH.avatar(t, 72)}<div><h3>${esc(t.n.bn)}</h3><p>${esc(L(t.inst))} · ${esc(L(t.dept))}</p><p>${UI.chip(T('আইডি ভেরিফাইড', 'ID verified'), 'ok')} ${UI.chip(T('ডকুমেন্ট ভেরিফাইড', 'Docs verified'), 'ok')} ${UI.chip(T('অ্যাডমিন অনুমোদিত', 'Admin approved'), 'ok')}</p></div></div>`) +
       UI.card(T('ডকুমেন্ট', 'Documents'), UI.tbl([T('ডকুমেন্ট', 'Document'), T('ফাইল', 'File'), T('অবস্থা', 'Status')], ap.docs.map(d => [esc(d[0]), `${ic('file')} ${esc(d[1])}`, UI.chip(T('যাচাইকৃত', 'Verified'), 'ok')])) + `<label class="btn btn-o btn-sm upl">${ic('upload')} ${T('নতুন ডকুমেন্ট', 'Upload')}<input type="file" data-pc="tdoc" hidden></label>`) +
-      UI.card(T('টিচার হওয়ার ধাপ', 'Onboarding steps'), `<ol class="steps">${[T('আবেদন ও ডকুমেন্ট জমা', 'Apply with documents'), T('অ্যাডমিন যাচাই ও অনুমোদন', 'Admin review & approval'), T('কোর্স তৈরি ও অনুমোদন', 'Create & approve courses'), T('কোর্স লাইভ ও ক্লাস শুরু', 'Go live')].map(x => `<li>${UI.chip('✓', 'ok')} ${x}</li>`).join('')}</ol>`);
+      UI.card(T('মেন্টর হওয়ার ধাপ', 'Onboarding steps'), `<ol class="steps">${[T('আবেদন ও ডকুমেন্ট জমা', 'Apply with documents'), T('অ্যাডমিন যাচাই ও অনুমোদন', 'Admin review & approval'), T('কোর্স তৈরি ও অনুমোদন', 'Create & approve courses'), T('কোর্স লাইভ ও ক্লাস শুরু', 'Go live')].map(x => `<li>${UI.chip('✓', 'ok')} ${x}</li>`).join('')}</ol>`);
   };
 
   /* ---------- কোর্স তৈরি/সম্পাদনা ফর্ম ---------- */
@@ -160,7 +160,7 @@
         ${keep ? `<input type="hidden" name="${name}_other" value="${esc(otherVal || T('অন্যান্য', 'Other'))}">` : ''}</div>`;
     };
     return `<form data-pf="newcourse" data-id="${c.id || ''}" data-admin="${admin ? 1 : ''}" class="fgrid">
-      ${admin ? UI.fi({ name: 'tid', label: T('টিচার', 'Teacher'), half: 1, req: 1, opts: TEACHERS.map(t => [t.id, t.n.bn]), val: c.tid }) : ''}
+      ${admin ? UI.fi({ name: 'tid', label: T('মেন্টর', 'Mentor'), half: 1, req: 1, opts: TEACHERS.map(t => [t.id, t.n.bn]), val: c.tid }) : ''}
       <fieldset class="fld cks"><legend>${T('ক্লাসের ধরন — আগে বেছে নিন', 'Class type — choose first')} <b class="rq">*</b></legend><div class="ck-g">${CTYPES.filter(x => x.on || x.id === cur).map(x => `<label class="ck"><input type="radio" name="formats" value="${x.id}" ${x.id === cur ? 'checked' : ''} data-pc="ctsel"><span>${esc(L(x))}${x.seats > 1 ? ' (' + T('সর্বোচ্চ ', 'max ') + n(x.seats) + ')' : ''}</span></label>`).join('')}</div><small class="soft">${T('একটি কোর্স একটিমাত্র ধরনের হয়। নিচে শুধু বেছে নেওয়া ধরনের মূল্য বসাবেন; অন্য ধরনের জন্য আলাদা কোর্স বানান।', 'A course has exactly one class type. You price only the chosen type below; create a separate course for another type.')}</small></fieldset>
       ${UI.fi({ name: 'title', label: T('কোর্সের নাম', 'Course title'), req: 1, val: c.title, half: !admin })}
       ${selOther('program', T('প্রোগ্রাম', 'Program'), PROGRAMS.filter(p => !p.hidden || p.id === c.program).map(p => [p.id, L(p)]), c.program, c.programOther)}

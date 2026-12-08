@@ -1,4 +1,4 @@
-/* আইডি সিস্টেম: স্টুডেন্ট (৫ অঙ্ক), টিচার (৪ অঙ্ক), কোর্স (৪ অঙ্ক), টিকিট (৪ অঙ্ক)। আইডি / নাম / ফোন দিয়ে খোঁজা ও নাম-এর পাশে আইডি দেখানো */
+/* আইডি সিস্টেম: স্টুডেন্ট (৫ অঙ্ক), মেন্টর (৪ অঙ্ক), কোর্স (৪ অঙ্ক), টিকিট (৪ অঙ্ক)। আইডি / নাম / ফোন দিয়ে খোঁজা ও নাম-এর পাশে আইডি দেখানো */
 (function () {
   'use strict';
   const PX = window.PX, { T, n, esc, ic } = PX, UI = PX.ui, DB = PX.DB, L = CH.L;
@@ -76,7 +76,7 @@
   PX.modal = (title, html, wide) => { const role = (location.hash.match(/^#([at])-/) || [])[1]; if (!role) return modal0(title, html, wide); const id = dict(role).get(title); return modal0(id ? title + badge(id) : title, decorate(html, role), wide); };
 
   /* আইডি / নাম / ফোন দিয়ে সারি খোঁজা */
-  const bar = () => `<div class="idsearch"><label class="srch">${ic('search')}<input type="search" data-rs placeholder="${T('আইডি / নাম / ফোন দিয়ে খুঁজুন (স্টুডেন্ট, টিচার, কোর্স, টিকিট)', 'Search by ID / name / phone (student, teacher, course, ticket)')}" autocomplete="off" aria-label="${T('খুঁজুন', 'Search')}"></label><small class="idsearch-n" aria-live="polite"></small></div>`;
+  const bar = () => `<div class="idsearch"><label class="srch">${ic('search')}<input type="search" data-rs placeholder="${T('আইডি / নাম / ফোন দিয়ে খুঁজুন (স্টুডেন্ট, মেন্টর, কোর্স, টিকিট)', 'Search by ID / name / phone (student, mentor, course, ticket)')}" autocomplete="off" aria-label="${T('খুঁজুন', 'Search')}"></label><small class="idsearch-n" aria-live="polite"></small></div>`;
   const wrapSearch = (role, skip) => Object.keys(PX.sec[role]).forEach(sec => {
     if (skip.includes(sec)) return; const fn = PX.sec[role][sec];
     PX.sec[role][sec] = (...a) => { const h = fn(...a); return h; };

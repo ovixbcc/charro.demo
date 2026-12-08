@@ -38,7 +38,7 @@ async function holidaysIn(dates) {
 }
 /* course ids a teacher owns (admin_records collection 'courses', data.teacher = their id) */
 async function ownedCourseIds(tid) {
-  const rows = await SB.rest("admin_records?collection=eq.courses&deleted_at=is.null&data->>teacher=eq." + enc(tid) + "&select=id");
+  const rows = await SB.rest("admin_records?collection=eq.courses&deleted_at=is.null&data->>mentor=eq." + enc(tid) + "&select=id");
   return Array.isArray(rows) ? rows.map(r => r.id) : [];
 }
 /* the owning teacher id stored on a course (so an admin-created session records the right teacher) */
@@ -132,7 +132,7 @@ module.exports = async (req, res) => {
       if (!mine.length) return res.status(200).json({ ok: true, sessions: [] });
       flt = 'course_id=in.(' + mine.map(enc).join(',') + ')';
     }
-    /* classes follow each course's own schedule: bring them up to date before listing (a teacher's own courses, or the one asked for) */
+    /* classes follow each course's own schedule: bring them up to date before listing (a mentor's own courses, or the one asked for) */
     try { await CLS.reconcile(cid ? [cid] : (isTeacher ? mine : [])); } catch (e) { /* listing still works */ }
     const path = 'class_sessions?' + (flt ? flt + '&' : '') + 'select=*&order=date.desc&limit=3000';
     const rows = await SB.rest(path);

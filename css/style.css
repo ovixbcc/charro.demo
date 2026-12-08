@@ -1331,3 +1331,22 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .mp-grp + .mp-grp { border-top: 1px solid var(--bd, #eee9f8); margin-top: .3rem; }
 .mp-none { margin: .5rem; color: var(--mute, #6b6585); font-size: .9rem; }
 .mp-pop [hidden] { display: none !important; }
+
+/* "become a mentor" banner at the bottom of the home page (visitors who are not signed in) */
+.mban{position:relative;overflow:hidden;border-radius:28px;padding:2.6rem;display:flex;justify-content:space-between;align-items:center;gap:2rem;flex-wrap:wrap;color:#fff;background:linear-gradient(120deg,var(--pd) 0%,var(--p) 55%,#B58BFF 100%);box-shadow:0 18px 40px -18px rgba(106,51,219,.55)}
+.mban-o{position:absolute;border-radius:50%;background:rgba(255,255,255,.12);pointer-events:none}
+.mban-o1{width:280px;height:280px;right:-70px;top:-110px}
+.mban-o2{width:170px;height:170px;left:36%;bottom:-100px;background:rgba(255,255,255,.09)}
+.mban-t,.mban-b{position:relative;z-index:1}
+.mban-t{flex:1 1 380px;max-width:640px}
+.mban-e{display:inline-flex;align-items:center;gap:.4rem;background:rgba(255,255,255,.18);padding:.28rem .8rem;border-radius:99px;font-size:.85rem;font-weight:600;margin-bottom:.8rem}
+.mban-e svg{width:1rem;height:1rem}
+.mban h2{color:#fff;margin:0 0 .5rem}
+.mban p{color:#EFE6FF;margin:0}
+.mban-p{list-style:none;display:flex;gap:.6rem;flex-wrap:wrap;margin:1.1rem 0 0;padding:0}
+.mban-p li{display:inline-flex;align-items:center;gap:.4rem;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);padding:.35rem .8rem;border-radius:99px;font-size:.9rem}
+.mban-p svg{width:1rem;height:1rem}
+.mban-b{display:flex;flex-direction:column;align-items:flex-start;gap:.6rem}
+.mban-b small{color:#EFE6FF}
+.mban .btn-w{color:var(--pd)}
+@media (max-width:640px){.mban{padding:1.7rem}.mban-b,.mban-b .btn{width:100%}}

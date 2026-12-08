@@ -76,7 +76,7 @@
   const head = (r, role, sub) => UI.card(T('আমার প্রোফাইল', 'My profile'), `<div class="prof"><div class="ph-prev ph-lg">${r.photo ? `<img src="${r.photo}" alt="">` : `<span>${esc((r.name || '?').trim().charAt(0))}</span>`}</div><div><h3>${esc(r.name)}</h3><p>${esc(sub)}</p></div></div>`);
 
 
-  /* টিচারের পাবলিক প্রোফাইল: টিচার নিজে সম্পাদনা করে, সাইটের টিচার পেজে সঙ্গে সঙ্গে দেখায় */
+  /* মেন্টরের পাবলিক প্রোফাইল: মেন্টর নিজে সম্পাদনা করে, সাইটের মেন্টর পেজে সঙ্গে সঙ্গে দেখায় */
   const SUBJ = () => SUBJECTS.map(s => [s.id, L(s)]);
   const lines = arr => (arr || []).map(x => L(x)).join('\n');
   const setL = (o, k, v) => { v = (v || '').trim(); if (v !== L(o[k] || {})) o[k] = { bn: v, en: v }; };
@@ -88,8 +88,8 @@
     const fk = featCur(tc);
     return UI.card(T('ওয়েব প্রোফাইল (ওয়েবসাইটে স্টুডেন্টরা যা দেখে)', 'Web profile (what students see on the website)'), `<form data-pf="tpub" class="fgrid prof-f"><input type="hidden" name="tid" value="${tc.id}">
       <div class="fld ph-wrap"><div class="ph-prev" id="pub-prev">${tc.photo ? `<img src="${tc.photo}" alt="">` : CH.avatar(tc, 84)}</div>
-        <div><label class="btn btn-o btn-sm upl">${ic('upload')} ${T('পাবলিক ছবি', 'Public photo')}<input type="file" name="pubphoto" data-pc="pubpick" accept="image/png,image/jpeg,image/webp" hidden></label><small class="hint">${T('টিচার পেজ ও কোর্স কার্ডে দেখাবে। সর্বোচ্চ ২ এমবি।', 'Shown on your teacher page and course cards. Up to 2 MB.')}</small></div></div>
-      ${PX.ytField(tc.video, T('টিচারের পরিচিতি ভিডিও (ইউটিউব লিংক)', 'Teacher intro video (YouTube link)'))}
+        <div><label class="btn btn-o btn-sm upl">${ic('upload')} ${T('পাবলিক ছবি', 'Public photo')}<input type="file" name="pubphoto" data-pc="pubpick" accept="image/png,image/jpeg,image/webp" hidden></label><small class="hint">${T('মেন্টর পেজ ও কোর্স কার্ডে দেখাবে। সর্বোচ্চ ২ এমবি।', 'Shown on your mentor page and course cards. Up to 2 MB.')}</small></div></div>
+      ${PX.ytField(tc.video, T('মেন্টরের পরিচিতি ভিডিও (ইউটিউব লিংক)', 'Mentor intro video (YouTube link)'))}
       ${UI.fi({ name: 'n', label: T('নাম', 'Name'), val: L(tc.n), half: 1, req: 1 })}
       ${UI.fi({ name: 'exp', label: T('শেখানোর অভিজ্ঞতা (বছর)', 'Teaching experience (years)'), type: 'number', val: tc.exp, half: 1, min: 0 })}
       ${UI.fi({ name: 'inst', label: T('বিশ্ববিদ্যালয় / প্রতিষ্ঠান', 'University / institution'), val: L(tc.inst), req: 1 })}
@@ -97,9 +97,9 @@
       ${UI.fi({ name: 'yr', label: T('বর্ষ', 'Year'), val: L(tc.yr), half: 1 })}
       ${UI.fi({ name: 'hsc', label: T('এইচএসসি (কলেজ, জিপিএ)', 'HSC (college, GPA)'), val: L(tc.hsc), half: 1 })}
       ${UI.fi({ name: 'ssc', label: T('এসএসসি (বোর্ড/স্কুল, জিপিএ)', 'SSC (board/school, GPA)'), val: L(tc.ssc), half: 1 })}
-      ${UI.fi({ name: 'ik', label: T('টিচার তালিকার ফিল্টারে কোন গ্রুপে থাকবেন', 'Group in the teachers filter'), val: tc.ik, opts: INSTITUTIONS.map(i => [i.id, L(i)]).concat([['other', T('অন্যান্য', 'Other')]]) })}
+      ${UI.fi({ name: 'ik', label: T('মেন্টর তালিকার ফিল্টারে কোন গ্রুপে থাকবেন', 'Group in the mentors filter'), val: tc.ik, opts: INSTITUTIONS.map(i => [i.id, L(i)]).concat([['other', T('অন্যান্য', 'Other')]]) })}
       ${UI.fi({ name: 'more', label: T('অন্যান্য প্রতিষ্ঠান (প্রতি লাইনে একটি)', 'Other institutions (one per line)'), rows: 2, val: lines(tc.more), hint: T('যেমন: পূর্বের বা বর্তমান কোনো প্রতিষ্ঠান', 'e.g. a previous or current institution') })}
-      <fieldset class="fld featsel"><legend>${T('ফিচার্ড প্রতিষ্ঠান', 'Featured institution')}</legend><p class="soft">${T('যে প্রতিষ্ঠানটি হাইলাইট করতে চান সেটি বেছে নিন। টিচারের নামের পাশে টিক চিহ্নসহ দেখাবে।', 'Pick the institution to highlight. It appears next to your name with a tick.')}</p>
+      <fieldset class="fld featsel"><legend>${T('ফিচার্ড প্রতিষ্ঠান', 'Featured institution')}</legend><p class="soft">${T('যে প্রতিষ্ঠানটি হাইলাইট করতে চান সেটি বেছে নিন। মেন্টরের নামের পাশে টিক চিহ্নসহ দেখাবে।', 'Pick the institution to highlight. It appears next to your name with a tick.')}</p>
         ${featOpts(tc).map(o => `<label class="opt ${fk === o[0] ? 'on' : ''}"><input type="radio" name="featsel" value="${o[0]}" ${fk === o[0] ? 'checked' : ''}><span><b>${esc(o[2])}</b><small>${o[1]}</small></span></label>`).join('')}</fieldset>
       ${UI.fi({ name: 'bio', label: T('পরিচিতি', 'About you'), rows: 3, val: L(tc.bio) })}
       ${UI.checks('subs', SUBJ(), tc.subs, T('পড়ানোর বিষয়', 'Subjects you teach'))}
@@ -129,7 +129,7 @@
 
   /* স্টুডেন্ট */
   PX.sec.s.profile = () => { const u = DB.me, r = rec('u1', { name: u.name, phone: u.phone, email: u.email, district: u.district, inst: '' }); return head(r, 's', (r.inst || T('প্রতিষ্ঠান যোগ করুন', 'Add your institution')) + ' · ID ' + u.sid) + form('u1', 's', u, T('বর্তমান শিক্ষাপ্রতিষ্ঠান', 'Current institution')); };
-  /* টিচার: পার্সোনাল (সিস্টেম) প্রোফাইল + ডকুমেন্ট; ওয়েব প্রোফাইল আলাদা সেকশন */
+  /* মেন্টর: পার্সোনাল (সিস্টেম) প্রোফাইল + ডকুমেন্ট; ওয়েব প্রোফাইল আলাদা সেকশন */
   const DOC_OK = /\.(jpe?g|png|webp|pdf)$/i, DOC_MB = 5;
   const tdocs = () => { const r = rec('t01', {}); if (!r.docs) { const ap = DB.apps.find(a => a.id === 'ap3'); r.docs = (ap ? ap.docs : []).map(d => ({ k: 'extra', label: d[0], name: d[1], url: '', st: 'ok' })); } return r.docs; };
   const have = k => tdocs().some(d => d.k === k);
@@ -158,20 +158,20 @@
     add.forEach(a => { if (a.one) { const i = docs.findIndex(x => x.k === a.k); if (i > -1) docs.splice(i, 1); } docs.push({ k: a.k, label: a.label, name: a.name, url: a.url, st: a.st }); });
     PX.toast(T('ডকুমেন্ট জমা হয়েছে, অ্যাডমিন যাচাই করবে', 'Uploaded; admin will verify')); PX.refresh();
   };
-  const steps = () => UI.card(T('টিচার হওয়ার ধাপ', 'Onboarding steps'), `<ol class="steps">${[T('আবেদন ও ডকুমেন্ট জমা', 'Apply with documents'), T('অ্যাডমিন যাচাই ও অনুমোদন', 'Admin review & approval'), T('কোর্স তৈরি ও অনুমোদন', 'Create & approve courses'), T('কোর্স লাইভ ও ক্লাস শুরু', 'Go live')].map(x => `<li>${UI.chip('✓', 'ok')} ${x}</li>`).join('')}</ol>`);
-  PX.sec.t.profile = () => { const t = TEACH('t01'), r = rec('t01', { name: t.n.bn, phone: t.phone, email: 'teacher@chaatro.com', district: '', inst: L(t.inst) }); return head(r, 't', r.inst + ' · ID ' + t.pid).replace(T('আমার প্রোফাইল', 'My profile'), T('পার্সোনাল প্রোফাইল', 'Personal profile')) + form('t01', 't', {}, T('বর্তমান প্রতিষ্ঠান / বিশ্ববিদ্যালয়', 'Current institution / university')) + docCard() + steps(); };
+  const steps = () => UI.card(T('মেন্টর হওয়ার ধাপ', 'Onboarding steps'), `<ol class="steps">${[T('আবেদন ও ডকুমেন্ট জমা', 'Apply with documents'), T('অ্যাডমিন যাচাই ও অনুমোদন', 'Admin review & approval'), T('কোর্স তৈরি ও অনুমোদন', 'Create & approve courses'), T('কোর্স লাইভ ও ক্লাস শুরু', 'Go live')].map(x => `<li>${UI.chip('✓', 'ok')} ${x}</li>`).join('')}</ol>`);
+  PX.sec.t.profile = () => { const t = TEACH('t01'), r = rec('t01', { name: t.n.bn, phone: t.phone, email: 'mentor@chaatro.com', district: '', inst: L(t.inst) }); return head(r, 't', r.inst + ' · ID ' + t.pid).replace(T('আমার প্রোফাইল', 'My profile'), T('পার্সোনাল প্রোফাইল', 'Personal profile')) + form('t01', 't', {}, T('বর্তমান প্রতিষ্ঠান / বিশ্ববিদ্যালয়', 'Current institution / university')) + docCard() + steps(); };
   PX.sec.t.webprofile = () => { const t = TEACH('t01'); return UI.card(T('ওয়েব প্রোফাইল', 'Web profile'), `<div class="prof">${CH.avatar(t, 72)}<div><h3>${esc(L(t.n))}</h3><p>${T('এই অংশের তথ্য ওয়েবসাইটে স্টুডেন্টদের কাছে দেখা যায়। নাম, ছবি, প্রতিষ্ঠান, অভিজ্ঞতা ও অর্জন এখান থেকে সম্পাদনা করুন।', 'Everything here is shown to students on the website: name, photo, institution, experience and achievements.')}</p></div></div>`) + pubForm(t); };
   /* অ্যাডমিন */
   PX.sec.a.profile = () => { const r = rec('admin', { name: 'Sobuj K Mandal', phone: '', email: 'admin@chaatro.com', district: '', inst: 'Chaatro.com' }); return head(r, 'a', T('অ্যাডমিন', 'Administrator')) + form('admin', 'a', {}, T('বর্তমান প্রতিষ্ঠান', 'Current institution')); };
-  /* অ্যাডমিন: টিচার / স্টুডেন্টের প্রোফাইল সম্পাদনা (সুপার ও একাডেমিক অ্যাডমিন) */
+  /* অ্যাডমিন: মেন্টর / স্টুডেন্টের প্রোফাইল সম্পাদনা (সুপার ও একাডেমিক অ্যাডমিন) */
   const canEdit = () => ['super', 'academic'].includes(PX.S.level);
   PX.sec.a.pedit = id => {
     if (!canEdit()) return UI.card('', `<div class="alert bad">${ic('shield')}<div><b>${T('এই লেভেলে অ্যাক্সেস নেই', 'No access at this level')}</b><p>${T('শুধু সুপার ও একাডেমিক অ্যাডমিন প্রোফাইল এডিট করতে পারেন।', 'Only Super and Academic admins can edit profiles.')}</p></div></div>`);
     const isT = /^t/.test(id || ''), back = `<a class="btn btn-o btn-sm" href="#a-${isT ? 'teachers' : 'students'}">← ${T('তালিকায় ফিরুন', 'Back to list')}</a>`;
     if (isT) {
-      const t = TEACH(id); if (!t) return UI.card('', UI.empty(T('টিচার পাওয়া যায়নি', 'Teacher not found')));
+      const t = TEACH(id); if (!t) return UI.card('', UI.empty(T('মেন্টর পাওয়া যায়নি', 'Mentor not found')));
       const cur = PX.S.tab.pe || 'p', r = rec(id, { name: t.n.bn, phone: t.phone, email: id + '@chaatro.com', district: '', inst: L(t.inst) });
-      return UI.card(T('প্রোফাইল এডিট — টিচার', 'Edit profile — Teacher'), `<div class="prof"><div class="ph-prev ph-lg">${r.photo ? `<img src="${r.photo}" alt="">` : `<span>${esc((r.name || '?').trim().charAt(0))}</span>`}</div><div><h3>${esc(r.name)}</h3><p>${esc(L(t.inst))}</p></div></div>`, back) +
+      return UI.card(T('প্রোফাইল এডিট — মেন্টর', 'Edit profile — Mentor'), `<div class="prof"><div class="ph-prev ph-lg">${r.photo ? `<img src="${r.photo}" alt="">` : `<span>${esc((r.name || '?').trim().charAt(0))}</span>`}</div><div><h3>${esc(r.name)}</h3><p>${esc(L(t.inst))}</p></div></div>`, back) +
         UI.tabs('pe', [['p', T('পার্সোনাল প্রোফাইল', 'Personal profile')], ['w', T('ওয়েব প্রোফাইল', 'Web profile')]], cur) +
         (cur === 'w' ? pubForm(t) : form(id, 'at', {}, T('সর্বশেষ প্রতিষ্ঠান / বিশ্ববিদ্যালয়', 'Latest institution / university')));
     }

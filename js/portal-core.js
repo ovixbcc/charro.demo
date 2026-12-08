@@ -39,12 +39,12 @@
     resched: [],
     announcements: [],
     policies: [
-      { id: 'pl1', title: 'Payment Policy', aud: ['student'], body: 'The full course fee can be paid at once or on the teacher\'s plan (every 1, 3, 6 or 12 months). With dues on a monthly plan, access to the next class is blocked. (Draft)', date: '2026-11-14' },
+      { id: 'pl1', title: 'Payment Policy', aud: ['student'], body: 'The full course fee can be paid at once or on the mentor\'s plan (every 1, 3, 6 or 12 months). With dues on a monthly plan, access to the next class is blocked. (Draft)', date: '2026-11-14' },
       { id: 'pl2', title: 'Refund & Return Policy', aud: ['student'], body: 'Refund conditions and timelines will be published here once finalised. (Draft)', date: '2026-11-14' },
-      { id: 'pl3', title: 'Terms of Use', aud: ['student', 'teacher'], body: 'Classes are live and online. Students can watch important recordings when the teacher uploads them separately. (Draft)', date: '2026-11-14' },
+      { id: 'pl3', title: 'Terms of Use', aud: ['student', 'teacher'], body: 'Classes are live and online. Students can watch important recordings when the mentor uploads them separately. (Draft)', date: '2026-11-14' },
       { id: 'pl4', title: 'Code of Conduct', aud: ['student', 'teacher'], body: 'Everyone must behave respectfully in class. Stricter conduct rules will be added here once finalised. (Draft)', date: '2026-11-14' },
-      { id: 'pl5', title: 'Teacher Recruitment Policy', aud: ['teacher'], body: 'The steps for application, document verification, admin approval, profile publishing and course approval will be listed here. Updated once strict terms are finalised. (Draft)', date: '2026-11-14' },
-      { id: 'pl6', title: 'Payout & Earnings Policy', aud: ['teacher'], body: 'Teacher and company share rates and the payout schedule will be published here once finalised. (Draft)', date: '2026-11-14' },
+      { id: 'pl5', title: 'Mentor Recruitment Policy', aud: ['teacher'], body: 'The steps for application, document verification, admin approval, profile publishing and course approval will be listed here. Updated once strict terms are finalised. (Draft)', date: '2026-11-14' },
+      { id: 'pl6', title: 'Payout & Earnings Policy', aud: ['teacher'], body: 'Mentor and company share rates and the payout schedule will be published here once finalised. (Draft)', date: '2026-11-14' },
       { id: 'pl7', title: 'Privacy Policy', aud: ['student', 'teacher'], body: 'Your information is used only to run your account, classes and payments. (Draft)', date: '2026-11-14' },
     ],
     newCourses: [
@@ -210,14 +210,14 @@
   PX.ACT.caln = () => { const c = PX.S.cal; c.mo++; if (c.mo > 11) { c.mo = 0; c.y++; } PX.refresh(); };
 
   /* ============ শেল ও রাউটার ============ */
-  const ROLE = { s: { bn: 'স্টুডেন্ট পোর্টাল', en: 'Student portal' }, t: { bn: 'টিচার পোর্টাল', en: 'Teacher portal' }, a: { bn: 'অ্যাডমিন প্যানেল', en: 'Admin panel' }, i: { bn: 'ইনস্টিটিউশন প্যানেল', en: 'Institution panel' } };
+  const ROLE = { s: { bn: 'স্টুডেন্ট পোর্টাল', en: 'Student portal' }, t: { bn: 'মেন্টর পোর্টাল', en: 'Mentor portal' }, a: { bn: 'অ্যাডমিন প্যানেল', en: 'Admin panel' }, i: { bn: 'ইনস্টিটিউশন প্যানেল', en: 'Institution panel' } };
   function hub() {
     const c = (r, h, d, i) => `<a class="hub-c" href="${h}">${ic(i)}<b>${T(ROLE[r].bn, ROLE[r].en)}</b><span>${d}</span></a>`;
     return `<div class="hub"><div class="hub-in"><a class="logo" href="#home"><img src="img/logo.png" alt="Chaatro.com" width="400" height="120"></a><h1>${T('পোর্টাল বেছে নিন', 'Choose a portal')}</h1><p>${T('ডেমো: লগইন ছাড়াই তিনটি পোর্টাল ঘুরে দেখুন।', 'Demo: explore the three portals without logging in.')}</p>
       <div class="hub-g">${c('s', '#s-home', T('কোর্স, লাইভ ক্লাস, কুইজ, পেমেন্ট ও রেফারেল', 'Courses, live classes, quizzes, payments and referrals'), 'user')}${c('t', '#t-home', T('কোর্স তৈরি, শিডিউল, অ্যাটেন্ডেন্স ও আয়', 'Create courses, schedule, attendance and earnings'), 'award')}${c('a', '#a-home', T('অ্যাপ্রুভাল, CRM, পেমেন্ট, কনটেন্ট ও পলিসি', 'Approvals, CRM, payments, content and policies'), 'shield')}</div>
       <a class="btn btn-o" href="#home">${T('সাইটে ফিরুন', 'Back to site')}</a></div></div>`;
   }
-  /* কুপনের প্রযোজ্যতা: '' = সব কোর্স, 't:<টিচার>' = ওই টিচারের সব কোর্স, অন্যথায় নির্দিষ্ট কোর্স */
+  /* কুপনের প্রযোজ্যতা: '' = সব কোর্স, 't:<মেন্টর>' = ওই মেন্টরের সব কোর্স, অন্যথায় নির্দিষ্ট কোর্স */
   PX.scopeLabel = s => { if (!s) return T('সব কোর্স', 'All courses'); if (s === 'bundles') return T('সব বান্ডেল কোর্স', 'All bundles'); if (s.startsWith('b:')) { const b = CH.byId(BUNDLES, s.slice(2)); return T('বান্ডেল: ', 'Bundle: ') + (b ? CH.L(b.title) : s.slice(2)); } if (s.startsWith('t:')) { const t = TEACH(s.slice(2)); return T('সব কোর্স: ', 'All courses: ') + (t ? CH.L(t.n) : s.slice(2)); } const c = COURSE(s) || COURSE(s + '-1on1'); return c ? CH.L(c.title) : s; };
   PX.scopeOpts = tid => tid
     ? [['t:' + tid, T('আমার সব কোর্স', 'All my courses')]].concat(COURSES.filter(c => c.teacher === tid).map(c => [c.id, CH.L(c.title)]))
@@ -254,7 +254,7 @@
     return `<div class="pt pt-${role} ${PX.S.collapsed ? 'pt-collapsed' : ''}"><aside class="pt-side ${PX.S.side ? 'open' : ''}" id="pt-side">
       <a class="pt-logo" href="#home"><img src="img/logo.png" alt="Chaatro.com" width="400" height="120"></a>
       <nav aria-label="portal">${navHtml}</nav>
-      <div class="pt-foot">${window.CHAUTH && CHAUTH.canSwitch && CHAUTH.canSwitch() ? `<a href="#" data-act="switchacct">${CHAUTH.letter() === 't' ? T('স্টুডেন্ট পোর্টালে যান', 'Switch to student portal') : T('টিচার পোর্টালে যান', 'Switch to teacher portal')}</a>` : (window.CHAUTH && CHAUTH.user ? '' : `<a href="#portal">${T('পোর্টাল বদলান', 'Switch portal')}</a>`)}<a href="#home">${T('সাইটে ফিরুন', 'Back to site')}</a>${window.CHAUTH && CHAUTH.user ? `<a href="#home" data-act="logout">${T('লগআউট', 'Log out')}</a>` : ''}</div></aside>
+      <div class="pt-foot">${window.CHAUTH && CHAUTH.canSwitch && CHAUTH.canSwitch() ? `<a href="#" data-act="switchacct">${CHAUTH.letter() === 't' ? T('স্টুডেন্ট পোর্টালে যান', 'Switch to student portal') : T('মেন্টর পোর্টালে যান', 'Switch to mentor portal')}</a>` : (window.CHAUTH && CHAUTH.user ? '' : `<a href="#portal">${T('পোর্টাল বদলান', 'Switch portal')}</a>`)}<a href="#home">${T('সাইটে ফিরুন', 'Back to site')}</a>${window.CHAUTH && CHAUTH.user ? `<a href="#home" data-act="logout">${T('লগআউট', 'Log out')}</a>` : ''}</div></aside>
       <div class="pt-main"><header class="pt-top"><button class="burger pt-burger" data-pa="side" aria-label="menu">${ic('menu')}</button><h1>${esc(PX.S.title)}</h1><div class="pt-tools"><label class="tsrch">${ic('search')}<input type="search" data-rs placeholder="${T('খুঁজুন…', 'Search…')}" autocomplete="off" aria-label="${T('এই পেজের টেবিলে খুঁজুন', 'Search this page')}"></label>${lvSel}<button class="lang" data-act="lang">${ic('globe')}<span>${CH.lang() === 'bn' ? 'EN' : 'বাংলা'}</span></button>${window.CHAUTH && CHAUTH.user && window.CHUM ? CHUM.html(CHAUTH.user.name || user.n, CHAUTH.user.email, 32) : `<span class="pt-user">${user.av || `<span class="av" style="--s:32px;--c:#8C52FF">${esc(user.n.slice(0, 1))}</span>`}<b>${esc(user.n)}</b></span>`}</div></header>
       <div class="pt-body">${body}</div></div>${PX.S.side ? '<div class="pt-scrim" data-pa="side"></div>' : ''}</div>`;
   };

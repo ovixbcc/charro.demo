@@ -3,7 +3,7 @@
   'use strict';
   const PX = window.PX, { T, n, esc, ic } = PX, UI = PX.ui, DB = PX.DB;
   const SEGS = [
-    { k: 'people', bn: 'টিচার, কোর্স ও কনটেন্ট', en: 'Teachers, courses & content', mods: [['applications', 'টিচার আবেদন', 'Teacher applications'], ['teachers', 'টিচার CRM', 'Teachers CRM'], ['courses', 'কোর্স ও বান্ডেল', 'Courses & bundles'], ['schedule', 'শিডিউল অনুরোধ', 'Schedule requests'], ['content', 'কনটেন্ট ও ঘোষণা', 'Content & banners'], ['reviews', 'রিভিউ', 'Reviews'], ['policies', 'পলিসি', 'Policies']] },
+    { k: 'people', bn: 'মেন্টর, কোর্স ও কনটেন্ট', en: 'Mentors, courses & content', mods: [['applications', 'মেন্টর আবেদন', 'Mentor applications'], ['teachers', 'মেন্টর CRM', 'Mentors CRM'], ['courses', 'কোর্স ও বান্ডেল', 'Courses & bundles'], ['schedule', 'শিডিউল অনুরোধ', 'Schedule requests'], ['content', 'কনটেন্ট ও ঘোষণা', 'Content & banners'], ['reviews', 'রিভিউ', 'Reviews'], ['policies', 'পলিসি', 'Policies']] },
     { k: 'learners', bn: 'স্টুডেন্ট ও সাপোর্ট', en: 'Students & support', mods: [['students', 'স্টুডেন্ট CRM', 'Students CRM'], ['subs', 'সাবস্ক্রিপশন', 'Subscriptions'], ['support', 'সাপোর্ট টিকিট', 'Support tickets']] },
     { k: 'money', bn: 'অর্থ ও মূল্য', en: 'Finance & pricing', mods: [['payments', 'পেমেন্ট', 'Payments'], ['payouts', 'পেআউট ও আয়', 'Payouts & earnings'], ['pricing', 'কুপন, রেফারেল ও প্রাইসিং', 'Coupons, referral & pricing']] },
     { k: 'admin', bn: 'প্রশাসন', en: 'Administration', mods: [['staff', 'কর্মী ও অ্যাক্সেস', 'Staff & access'], ['settings', 'সেটিংস', 'Settings']] },

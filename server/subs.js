@@ -53,7 +53,7 @@ const grantKey = (userId, cid) => userId + '__' + cid;
           overdue, blocked, locked, daysLate }]  — one entry per course bought in instalments.
    `locked` is the one field the rest of the site asks about: true = close this course for now. */
 /* THE RULE, in one place: where one student stands on one course they are paying monthly.
-   Both the student's lock (stateOf) and the teacher's earnings page (stateForCourses) call this, so the two
+   Both the student's lock (stateOf) and the mentor's earnings page (stateForCourses) call this, so the two
    can never disagree about who is behind.
      rows  = that student's successful orders for this course, oldest first
      c     = the course, from the catalogue

@@ -27,7 +27,7 @@
   const when = iso => { try { const d = new Date(new Date(iso).getTime() + 6 * 3600000); const h = d.getUTCHours(), m = String(d.getUTCMinutes()).padStart(2, '0'); return fd(d.toISOString().slice(0, 10)) + ' · ' + n((h % 12) || 12) + ':' + n(m) + (h < 12 ? ' AM' : ' PM'); } catch (e) { return ''; } };
 
   const fileLink = (cid, f) => `<button type="button" class="rm-file" data-rm="dl" data-cid="${esc(cid)}" data-path="${esc(f.path)}">📎 <span>${esc(f.name)}</span> <small>${size(f.size)}</small></button>`;
-  const msgHtml = (cid, m) => `<div class="rm-msg ${m.mine ? 'me' : ''} ${m.role === 't' ? 'tch' : ''}"><small>${m.mine ? T('আপনি', 'You') : esc(m.name || T('সদস্য', 'Member'))}${m.role === 't' ? ' · ' + T('টিচার', 'Teacher') : ''} · ${when(m.at)}</small>${m.body ? `<p>${esc(m.body)}</p>` : ''}${m.file ? fileLink(cid, m.file) : ''}</div>`;
+  const msgHtml = (cid, m) => `<div class="rm-msg ${m.mine ? 'me' : ''} ${m.role === 't' ? 'tch' : ''}"><small>${m.mine ? T('আপনি', 'You') : esc(m.name || T('সদস্য', 'Member'))}${m.role === 't' ? ' · ' + T('মেন্টর', 'Mentor') : ''} · ${when(m.at)}</small>${m.body ? `<p>${esc(m.body)}</p>` : ''}${m.file ? fileLink(cid, m.file) : ''}</div>`;
   const listHtml = (cid, ms) => (ms.length ? ms.map(m => msgHtml(cid, m)).join('') : UI.empty(T('এখনো কোনো মেসেজ নেই। প্রথম মেসেজটি লিখুন।', 'No messages yet. Write the first one.')));
 
   const paint = cid => {   /* put fresh messages in place without rebuilding the page (so a half-typed message is not lost) */
@@ -55,7 +55,7 @@
     const title = T('কোর্সের ফাইল', 'Course files'), w = wait(title, cid); if (w) return w;
     const fs = room(cid).d.files;
     const list = fs.length ? fs.map(f => `<div class="srow"><div class="srow-m"><b>${esc(f.name)}</b><small>${[kindOf(f.path), size(f.size), fd(String(f.created_at || '').slice(0, 10))].filter(Boolean).join(' · ')}</small></div><div class="srow-a"><button class="btn btn-p btn-sm" type="button" data-rm="dl" data-cid="${esc(cid)}" data-path="${esc(f.path)}">${T('ডাউনলোড', 'Download')}</button>${manage ? `<button class="btn btn-o btn-sm danger" type="button" data-rm="fdel" data-cid="${esc(cid)}" data-id="${esc(f.id)}">${T('মুছুন', 'Delete')}</button>` : ''}</div></div>`).join('')
-      : UI.empty(manage ? T('এখনো কোনো ফাইল দেননি।', 'You have not shared any file yet.') : T('টিচার এখনো কোনো ফাইল দেননি।', 'The teacher has not shared any file yet.'));
+      : UI.empty(manage ? T('এখনো কোনো ফাইল দেননি।', 'You have not shared any file yet.') : T('মেন্টর এখনো কোনো ফাইল দেননি।', 'The mentor has not shared any file yet.'));
     const form = manage ? `<form data-rmf="${esc(cid)}" class="rm-up">
       <input type="text" name="title" maxlength="120" autocomplete="off" placeholder="${T('ফাইলের নাম / হেডার — যেমন: অধ্যায় ৩ ওয়ার্কশিট', 'File heading — e.g. Chapter 3 worksheet')}" aria-label="${T('ফাইলের নাম', 'File heading')}">
       <input type="file" name="file" accept="${ACCEPT}" required aria-label="${T('ফাইল', 'File')}">
@@ -71,7 +71,7 @@
     const title = T('কোর্সের মেসেজ (গ্রুপ)', 'Course messages (group)'), w = wait(title, cid); if (w) return w;
     markSeen(cid);
     setTimeout(() => { const b = document.querySelector('[data-rmlist="' + cid + '"]'); if (b) b.scrollTop = b.scrollHeight; }, 0);
-    return UI.card(title, `<p class="soft">${T('এই কোর্সের টিচার ও সব এনরোল করা স্টুডেন্ট এখানকার মেসেজ দেখতে পান।', 'The teacher and every enrolled student of this course can see these messages.')}</p>
+    return UI.card(title, `<p class="soft">${T('এই কোর্সের মেন্টর ও সব এনরোল করা স্টুডেন্ট এখানকার মেসেজ দেখতে পান।', 'The mentor and every enrolled student of this course can see these messages.')}</p>
       <div class="rm-list" data-rmlist="${esc(cid)}">${listHtml(cid, room(cid).d.messages)}</div>
       <form data-rmc="${esc(cid)}" class="rm-send"><input name="text" maxlength="2000" autocomplete="off" placeholder="${T('মেসেজ লিখুন…', 'Type a message…')}" aria-label="${T('মেসেজ', 'Message')}">
         <label class="btn btn-o btn-sm rm-att">📎 <span data-rmfn>${T('ফাইল', 'File')}</span><input type="file" name="file" accept="${ACCEPT}" hidden></label>

@@ -29,7 +29,7 @@ async function boot(cfg, hash, stub = true) {
   t.w.location.hash = '#course-x'; await tick();
   ok('PageView again on every route change', t.names().filter(n => n === 'PageView').length === 3, t.names());
   t.w.location.hash = '#a-home'; await tick(); t.w.location.hash = '#t-courses'; await tick();
-  ok('admin and teacher portal pages are not reported', t.names().filter(n => n === 'PageView').length === 3, t.names());
+  ok('admin and mentor portal pages are not reported', t.names().filter(n => n === 'PageView').length === 3, t.names());
 
   /* once per page */
   t.calls.length = 0;

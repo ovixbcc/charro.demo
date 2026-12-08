@@ -186,7 +186,7 @@ const INSTITUTIONS = [
   { id: 'bup', bn: 'BUP', en: 'BUP' },
 ];
 
-/* বাংলাদেশের বিশ্ববিদ্যালয় (UGC তালিকা থেকে, টিচার আবেদনের ড্রপডাউনের জন্য) */
+/* বাংলাদেশের বিশ্ববিদ্যালয় (UGC তালিকা থেকে, মেন্টর আবেদনের ড্রপডাউনের জন্য) */
 const UNIVERSITIES = {
  "public": [
   "University of Dhaka",
@@ -377,7 +377,7 @@ const COUPONS = {};
 
 const FAQS = [
   { q: { bn: '১-টু-১ আর গ্রুপ ক্লাসের পার্থক্য কী?', en: 'What is the difference between 1-to-1 and group classes?' },
-    a: { bn: '১-টু-১ ক্লাসে একজন টিচার একজন শিক্ষার্থীকে পড়ান। খরচ বেশি, পুরো মনোযোগ পাওয়া যায়। গ্রুপ ক্লাসে একজন টিচার ৭ জনের একটি ব্যাচ পড়ান। খরচ কম, আর ভিন্ন স্কুলের শিক্ষার্থীদের সঙ্গে প্রতিযোগিতা ও সহযোগিতার সুযোগ থাকে।', en: 'In a 1-to-1 class one teacher teaches one student: higher cost, full attention. In a group class one teacher teaches a batch of 7: lower cost, with healthy competition and collaboration among students from different schools.' } },
+    a: { bn: '১-টু-১ ক্লাসে একজন মেন্টর একজন শিক্ষার্থীকে পড়ান। খরচ বেশি, পুরো মনোযোগ পাওয়া যায়। গ্রুপ ক্লাসে একজন মেন্টর ৭ জনের একটি ব্যাচ পড়ান। খরচ কম, আর ভিন্ন স্কুলের শিক্ষার্থীদের সঙ্গে প্রতিযোগিতা ও সহযোগিতার সুযোগ থাকে।', en: 'In a 1-to-1 class one mentor teaches one student: higher cost, full attention. In a group class one mentor teaches a batch of 7: lower cost, with healthy competition and collaboration among students from different schools.' } },
   { q: { bn: 'ক্লাস কোথায় হয়?', en: 'Where do classes take place?' },
     a: { bn: 'সব ক্লাস লাইভ ও অনলাইনে হয়। শুরুতে ক্লাস Zoom-এ নেওয়া হবে। ছাত্র.com টিম ক্লাসের সময়সূচি ঠিক করে দেয় এবং ড্যাশবোর্ডে জয়েন লিংক দেখা যায়।', en: 'All classes are live and online, on Zoom at launch. The Chaatro.com team schedules each class and the join link appears on your dashboard.' } },
   { q: { bn: 'ক্লাস মিস করলে কী হবে?', en: 'What if I miss a class?' },
@@ -386,8 +386,8 @@ const FAQS = [
     a: { bn: 'হ্যাঁ। জেলা, উপজেলা, থানা বা ইউনিয়ন, যেখান থেকেই হোক, ইন্টারনেট থাকলে ক্লাস করা যায়। মোবাইলেও সুন্দরভাবে চলে।', en: 'Yes. From district, upazila, thana or union, anywhere with an internet connection. It works well on a phone too.' } },
   { q: { bn: 'পেমেন্ট কীভাবে করব?', en: 'How do I pay?' },
     a: { bn: 'একবারে পুরো কোর্সের টাকা অথবা মাসিক কিস্তিতে দেওয়া যায়। বিকাশ, SSLCommerz ও ক্যাশের মতো চ্যানেল থাকবে। অ্যাডমিন চ্যানেলগুলো চালু বা বন্ধ করতে পারেন।', en: 'Pay the full course at once or in monthly instalments. Channels such as bKash, SSLCommerz and cash will be available, and admins can switch each on or off.' } },
-  { q: { bn: 'আমি কীভাবে টিচার হতে পারি?', en: 'How can I become a teacher?' },
-    a: { bn: '“বিকাম এ টিচার” পেজে ফর্ম পূরণ করে CV ও প্রয়োজনীয় ডকুমেন্ট আপলোড করুন। আমাদের টিম যাচাই করে অনুমোদন দিলে আপনি কোর্স চালু করতে পারবেন।', en: 'Fill in the form on the Become a Teacher page and upload your CV and documents. Once our team verifies and approves you, you can launch courses.' } },
+  { q: { bn: 'আমি কীভাবে মেন্টর হতে পারি?', en: 'How can I become a mentor?' },
+    a: { bn: '“বিকাম এ মেন্টর” পেজে ফর্ম পূরণ করে CV ও প্রয়োজনীয় ডকুমেন্ট আপলোড করুন। আমাদের টিম যাচাই করে অনুমোদন দিলে আপনি কোর্স চালু করতে পারবেন।', en: 'Fill in the form on the Become a Mentor page and upload your CV and documents. Once our team verifies and approves you, you can launch courses.' } },
 ];
 
 /* ---------- ক্লাসের ধরন (কোর্স টাইপ): অ্যাডমিন সিট-লিমিট বদলাতে ও নতুন ধরন বানাতে পারে ---------- */
@@ -452,12 +452,12 @@ function bundleCalc(b) {
   return { cs, total, price, save: total - price };
 }
 
-/* ইউনিক আইডি: টিচার ৪ অঙ্ক (1001–), কোর্স ৪ অঙ্ক (3001–), স্টুডেন্ট ৫ অঙ্ক (20001–); ফোন নম্বরও সাজানো */
+/* ইউনিক আইডি: মেন্টর ৪ অঙ্ক (1001–), কোর্স ৪ অঙ্ক (3001–), স্টুডেন্ট ৫ অঙ্ক (20001–); ফোন নম্বরও সাজানো */
 TEACHERS.forEach((t, i) => { t.pid = 1001 + i; t.phone = '0171100' + t.pid; });
 COURSES.forEach((c, i) => { c.pid = 3001 + i; });
 const nextCoursePid = () => Math.max(3000, ...COURSES.map(c => c.pid || 0)) + 1;
 
-/* ডামি ডেটা সবসময় ইংরেজিতে: নমুনা টিচার, কোর্স, রিভিউ, ব্লগ ও বান্ডেলের বাংলা ভাগ ইংরেজি দিয়ে বদলানো হয়।
+/* ডামি ডেটা সবসময় ইংরেজিতে: নমুনা মেন্টর, কোর্স, রিভিউ, ব্লগ ও বান্ডেলের বাংলা ভাগ ইংরেজি দিয়ে বদলানো হয়।
    (প্রোগ্রাম, বিষয় ও দিনের নামের মতো ক্যাটালগ বাংলা/ইংরেজি দুটোই থাকে।) */
 (function enDummy(roots) {
   const walk = o => {

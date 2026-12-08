@@ -35,6 +35,6 @@ const j = page(LOOK);
 ok('programs: cadet first, then the one with more courses (SSC 3, HSC 2)', j.chips.slice(0, 4).join() === 'all,cadet,ssc,hsc', j.chips.slice(0, 5));
 ok('the program row on the home page follows the same order', j.pcards.slice(0, 3).join() === 'cadet,ssc,hsc', j.pcards.slice(0, 4));
 ok('subjects: math (3) then physics (2) then english (1)', j.subjects.slice(0, 4).join() === 'all,math,physics,english', j.subjects.slice(0, 5));
-ok('teachers: three courses, two courses, one course', /ThreeCourses/.test(j.teachers[0]) && /TwoCourses/.test(j.teachers[1]) && /OneCourse/.test(j.teachers[2]), j.teachers);
+ok('mentors: three courses, two courses, one course', /ThreeCourses/.test(j.teachers[0]) && /TwoCourses/.test(j.teachers[1]) && /OneCourse/.test(j.teachers[2]), j.teachers);
 ok('courses: cadet first, then SSC (most enrolled first), then HSC', j.courses.slice(0, 6).join() === 'cadet-a,ssc-b,ssc-c,ssc-a,hsc-a,hsc-b', j.courses);
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

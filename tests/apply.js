@@ -20,7 +20,7 @@ require.cache[sbPath] = { id: sbPath, filename: sbPath, loaded: true, exports: {
   signUpload: async () => ({ ok: true, url: 'https://x/u' }) } };
 
 const forms = require(path.join(ROOT, 'api/forms.js'));
-const DATA = { fullName: 'Test Teacher', phone: '01711111111', district: 'Dhaka', institution: 'BUET', dept: 'CSE',
+const DATA = { fullName: 'Test Mentor', phone: '01711111111', district: 'Dhaka', institution: 'BUET', dept: 'CSE',
   status: 'student', year: '3rd', subjects: ['math'], programs: ['ssc'], formats: ['group'], versions: ['bangla'],
   experience_years: 2, video: '', bio: 'A biography that is comfortably longer than the minimum, with enough words to pass the twenty word rule that every application must now meet.' };
 const call = async () => { let code = 0, body = null;
@@ -37,7 +37,7 @@ const call = async () => { let code = 0, body = null;
   g = await call(); ok('a plain account may apply', g.code !== 403 && (!g.body.error || g.body.error !== 'ADMIN_CANNOT_APPLY'), g);
 
   APPS = [{ review_status: 'approved' }];
-  g = await call(); ok('an approved teacher cannot apply again', g.code === 409 && g.body.error === 'ALREADY_APPLIED', g);
+  g = await call(); ok('an approved mentor cannot apply again', g.code === 409 && g.body.error === 'ALREADY_APPLIED', g);
 
   APPS = [{ review_status: 'pending' }];
   g = await call(); ok('a waiting applicant cannot apply again', g.code === 409 && g.body.error === 'ALREADY_APPLIED', g);

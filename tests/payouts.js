@@ -6,7 +6,7 @@ let pass = 0, fail = 0;
 const ok = (n, c, got) => { if (c) { pass++; console.log('PASS ' + n); } else { fail++; console.log('FAIL ' + n + '  got: ' + JSON.stringify(got)); } };
 
 /* 8 teachers: t1..t8 earn money, the first six are still owed, two are settled */
-const TEACH = Array.from({ length: 8 }, (_, i) => ({ id: 'tt' + (i + 1), name: 'Teacher ' + (i + 1), email: 't' + (i + 1) + '@x.com', joined: '2026-10-01T00:00:00Z' }));
+const TEACH = Array.from({ length: 8 }, (_, i) => ({ id: 'tt' + (i + 1), name: 'Mentor ' + (i + 1), email: 't' + (i + 1) + '@x.com', joined: '2026-10-01T00:00:00Z' }));
 /* sync reverses the list, so tt8 gets pid 1001 … tt1 gets pid 1008 */
 const flags = {};
 TEACH.forEach((t, i) => { flags[t.id] = { id: t.id, name: t.name, share: null, banned: false, note: '', earned: 1000 * (i + 1) }; });
@@ -16,14 +16,14 @@ const ADMROWS = {
   teacher_payouts: TEACH.map(t => ({ id: t.id, data: { id: t.id, method: 'wallet', walletType: 'bkash', walletNo: '0171000000' + t.id.slice(-1) } })),
   /* tt7 and tt8 are paid in full (7000 and 8000); the rest still have money owed */
   payouts: [
-    { id: 'p1', data: { id: 'p1', tid: 'tt7', name: 'Teacher 7', amount: 7000, method: 'bKash', ref: 'TX7', date: '2026-11-10', source: 'request', note: 'full' } },
-    { id: 'p2', data: { id: 'p2', tid: 'tt8', name: 'Teacher 8', amount: 8000, method: 'bKash', ref: 'TX8', date: '2026-11-11', source: 'admin', note: 'full' } },
-    { id: 'p3', data: { id: 'p3', tid: 'tt1', name: 'Teacher 1', amount: 400, method: 'Cash', ref: 'TX1', date: '2026-11-12', source: 'admin', note: 'part' } },
+    { id: 'p1', data: { id: 'p1', tid: 'tt7', name: 'Mentor 7', amount: 7000, method: 'bKash', ref: 'TX7', date: '2026-11-10', source: 'request', note: 'full' } },
+    { id: 'p2', data: { id: 'p2', tid: 'tt8', name: 'Mentor 8', amount: 8000, method: 'bKash', ref: 'TX8', date: '2026-11-11', source: 'admin', note: 'full' } },
+    { id: 'p3', data: { id: 'p3', tid: 'tt1', name: 'Mentor 1', amount: 400, method: 'Cash', ref: 'TX1', date: '2026-11-12', source: 'admin', note: 'part' } },
   ],
   payout_requests: [
-    { id: 'r1', data: { id: 'r1', tid: 'tt2', name: 'Teacher 2', amount: 1500, status: 'pending', date: '2026-11-20', ref: '' } },
-    { id: 'r2', data: { id: 'r2', tid: 'tt7', name: 'Teacher 7', amount: 7000, status: 'paid', date: '2026-11-09', ref: 'TX7' } },
-    { id: 'r3', data: { id: 'r3', tid: 'tt3', name: 'Teacher 3', amount: 999, status: 'rejected', date: '2026-11-08', ref: '' } },
+    { id: 'r1', data: { id: 'r1', tid: 'tt2', name: 'Mentor 2', amount: 1500, status: 'pending', date: '2026-11-20', ref: '' } },
+    { id: 'r2', data: { id: 'r2', tid: 'tt7', name: 'Mentor 7', amount: 7000, status: 'paid', date: '2026-11-09', ref: 'TX7' } },
+    { id: 'r3', data: { id: 'r3', tid: 'tt3', name: 'Mentor 3', amount: 999, status: 'rejected', date: '2026-11-08', ref: '' } },
   ],
   sub_flags: [],
 };
@@ -36,7 +36,7 @@ const ADMORDERS = [ord(1, 'full', 0, 'c1'), ord(2, 'full', 0, 'c2'), ord(3, 'mon
 const CAT = {
   courses: [3, 4, 5, 6].map(i => ({ id: 'c' + i, teacher: 'tt1', state: 'live', subject: 'math', program: 'ssc', kind: 'regular', medium: 'em', formats: ['one', 'group'], base: 3000, months: 6, cpw: 2, weeks: 24, start: '2027-01-10', seats: 7, days: ['sat'], time: { bn: '৭টা', en: '7:00 PM' }, title: { bn: 'কোর্স ' + i, en: 'Course c' + i }, short: { bn: 'ব', en: 'a' }, rating: 5, reviews: 1, enrolled: 1, featured: false, thumb: '', topics: [],
     plans: { one: [{ key: 'month', m: 1, actual: 1000, disc: 900 }, { key: 'q3', m: 3, actual: 3000, disc: 2700 }, { key: 'h6', m: 6, actual: 6000, disc: 5400 }], group: [{ key: 'month', m: 1, actual: 1000, disc: 900 }, { key: 'q3', m: 3, actual: 3000, disc: 2700 }, { key: 'h6', m: 6, actual: 6000, disc: 5400 }] } })),
-  teachers: [{ id: 'tt1', n: { bn: 'টিচার ১', en: 'Teacher 1' }, inst: { bn: 'ঢাবি', en: 'DU' }, inst2: { bn: '', en: '' }, dept: { bn: 'গণিত', en: 'Math' }, yr: { bn: '', en: '' }, subs: ['math'], exp: 3, bio: { bn: 'ব', en: 'bio' }, rating: 5, reviews: 1, students: 4, badges: [], feat: {}, certs: [], co: [], web: {} }],
+  teachers: [{ id: 'tt1', n: { bn: 'মেন্টর ১', en: 'Mentor 1' }, inst: { bn: 'ঢাবি', en: 'DU' }, inst2: { bn: '', en: '' }, dept: { bn: 'গণিত', en: 'Math' }, yr: { bn: '', en: '' }, subs: ['math'], exp: 3, bio: { bn: 'ব', en: 'bio' }, rating: 5, reviews: 1, students: 4, badges: [], feat: {}, certs: [], co: [], web: {} }],
 };
 
 ADMROWS.courses = CAT.courses.map(c => ({ id: c.id, data: c }));
@@ -73,11 +73,11 @@ const LOOK_PO = `const t = el => (el ? (el.textContent || '').replace(/\\s+/g, '
     donePages: done ? [...done.querySelectorAll('.pgr-b')].map(b => t(b)) : null,
   };`;
 
-const SEARCH = `const q = document.querySelector('[data-poq]'); q.value = 'Teacher 3';
+const SEARCH = `const q = document.querySelector('[data-poq]'); q.value = 'Mentor 3';
   q.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 60));
   const box = document.querySelector('.po-total');
   const vis = [...box.querySelectorAll('.ptbl tbody tr')].filter(r => r.style.display !== 'none');
-  q.value = 'Teacher 9'; q.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 60));
+  q.value = 'Mentor 9'; q.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 60));
   const none = [...box.querySelectorAll('.ptbl tbody tr')].filter(r => r.style.display !== 'none');
   return { shown: vis.map(r => (r.textContent || '').replace(/\\s+/g, ' ').trim()), noneLeft: none.length, noteShown: !box.querySelector('[data-ponone]').hidden };`;
 
@@ -122,32 +122,32 @@ const TAB = v => `const b = [...document.querySelectorAll('.ptabs button')].find
     r.titles.some(x => /Payout total/.test(x)) && r.titles.some(x => /Payout due/.test(x)) && r.titles.some(x => /Payout done/.test(x)), r.titles);
 
   /* 1 — total */
-  ok('the total table lists every teacher', r.totalRows.length === 8, r.totalRows && r.totalRows.length);
+  ok('the total table lists every mentor', r.totalRows.length === 8, r.totalRows && r.totalRows.length);
   ok('and it can be searched teacher-wise', r.hasSearch, r.hasSearch);
   ok('the totals add up (earned 36,000 · paid 15,400 · due 20,600)',
     /36,000/.test(r.kpis.join(' ')) && /15,400/.test(r.kpis.join(' ')) && /20,600/.test(r.kpis.join(' ')), r.kpis);
 
   const s = page('#a-payouts', SEARCH);
-  ok('searching a teacher’s name leaves only that teacher', s.shown.length === 1 && /Teacher 3/.test(s.shown[0]), s.shown);
+  ok('searching a mentor’s name leaves only that mentor', s.shown.length === 1 && /Mentor 3/.test(s.shown[0]), s.shown);
   ok('a name nobody has leaves the table empty and says so', s.noneLeft === 0 && s.noteShown === true, s);
 
   /* 2 — due: only teachers still owed, five to a page */
   ok('the due table shows five rows by default', r.dueRows === 5, r.dueRows);
   ok('and page numbers 1 2 3 …', (r.duePages || []).filter(x => /^[0-9১-৯]+$/.test(x)).length >= 2, r.duePages);
-  ok('a teacher paid in full is not in the due list',
-    !r.dueText.some(x => /Teacher 7|Teacher 8/.test(x)), r.dueText);
-  ok('a teacher paid in part keeps their remainder in the due list',
-    page('#a-payouts', PAGE2).rows.some(x => /Teacher 1ID/.test(x) && /৳600/.test(x)), null);
-  ok('the biggest amount owed comes first', /Teacher 6/.test(r.dueText[0]), r.dueText[0]);
-  ok('an open request shows on the teacher’s due row', r.dueText.some(x => /Requested/.test(x)), r.dueText);
+  ok('a mentor paid in full is not in the due list',
+    !r.dueText.some(x => /Mentor 7|Mentor 8/.test(x)), r.dueText);
+  ok('a mentor paid in part keeps their remainder in the due list',
+    page('#a-payouts', PAGE2).rows.some(x => /Mentor 1ID/.test(x) && /৳600/.test(x)), null);
+  ok('the biggest amount owed comes first', /Mentor 6/.test(r.dueText[0]), r.dueText[0]);
+  ok('an open request shows on the mentor’s due row', r.dueText.some(x => /Requested/.test(x)), r.dueText);
 
   const p2 = page('#a-payouts', PAGE2);
-  ok('page 2 shows the next teachers', p2.rows.length === 1 && p2.on === '2', p2);
+  ok('page 2 shows the next mentors', p2.rows.length === 1 && p2.on === '2', p2);
 
   /* requests: done ones say Paid, open ones get a pay button */
   ok('a pending request has a payment option', r.reqText.some(x => /Pay now/.test(x)), r.reqText);
-  ok('a completed request says Paid', r.reqText.some(x => /Teacher 7.*Paid/.test(x)), r.reqText);
-  ok('a rejected request offers neither', !r.reqText.some(x => /Teacher 3.*Pay now/.test(x)), r.reqText);
+  ok('a completed request says Paid', r.reqText.some(x => /Mentor 7.*Paid/.test(x)), r.reqText);
+  ok('a rejected request offers neither', !r.reqText.some(x => /Mentor 3.*Pay now/.test(x)), r.reqText);
 
   /* 3 — done */
   ok('every completed payout is in the done table', r.doneRows.length === 3, r.doneRows && r.doneRows.length);
@@ -160,7 +160,7 @@ const TAB = v => `const b = [...document.querySelectorAll('.ptabs button')].find
   ok('one filterable payments table replaces the old separate tables', !sp.titles.some(x => /Payments by package/.test(x)) && sp.hasSubst && sp.strip.first, sp);
   ok('there are no more status tabs; the status is a dropdown beside the search', sp.tabs.length === 0 && sp.selects.length === 4, sp.tabs);
   ok('status offers All, Paid, Pending, Failed, Cancelled and Refunded', ['All statuses', 'Paid', 'Pending', 'Failed', 'Cancelled', 'Refunded'].every(x => sp.statusOpts.some(o => o.indexOf(x) === 0)), sp.statusOpts);
-  ok('there are also course, teacher and payment-type dropdowns', sp.labels.some(x => /^Course/.test(x)) && sp.labels.some(x => /^Teacher/.test(x)) && sp.labels.some(x => /^Payment type/.test(x)), sp.labels);
+  ok('there are also course, mentor and payment-type dropdowns', sp.labels.some(x => /^Course/.test(x)) && sp.labels.some(x => /^Mentor/.test(x)) && sp.labels.some(x => /^Payment type/.test(x)), sp.labels);
   ok('manual payments are a slim strip above the table, not a card below it', sp.strip.first && sp.strip.beforeFilters && /Manual payments/.test(sp.strip.text), sp.strip);
   ok('the strip says every entry was added by hand', /added by hand/.test(sp.strip.text) && /Added manually/.test(sp.strip.text), sp.strip.text);
   ok('the class-status table is kept (its Decide buttons), collapsed under the table', sp.hasSubst, 0);

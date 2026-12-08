@@ -1,6 +1,6 @@
 /* Real (Supabase) session -> student portal identity.
    Rules: the portal a real user may open is decided by the role the SERVER reports (CHAUTH.role from /api/me). A student never opens
-   teacher/admin/institution portals and vice versa. Teacher/admin/institution portals still hold only sample data in the code,
+   teacher/admin/institution portals and vice versa. Mentor/admin/institution portals still hold only sample data in the code,
    so for now they open as an empty 'being connected' page (no sample data is ever shown to a real user). */
 (function () {
   'use strict';
@@ -80,7 +80,7 @@
   PX.view = function (role, sec, arg) {
     apply();
     if (A.user && role && !A.roleLoaded) return `<div class="card" style="max-width:560px;margin:48px auto;padding:24px;text-align:center">${T('লোড হচ্ছে…', 'Loading…')}</div>`;
-    const own = A.user ? A.letter() : null, NAME = { s: T('শিক্ষার্থী', 'Student'), t: T('টিচার', 'Teacher'), a: T('অ্যাডমিন', 'Admin'), i: T('ইনস্টিটিউশন', 'Institution') };
+    const own = A.user ? A.letter() : null, NAME = { s: T('শিক্ষার্থী', 'Student'), t: T('মেন্টর', 'Mentor'), a: T('অ্যাডমিন', 'Admin'), i: T('ইনস্টিটিউশন', 'Institution') };
     if (A.user && role && role !== own) {
       return `<div class="card" style="max-width:560px;margin:48px auto;padding:24px"><h3>${T('এই পোর্টালে প্রবেশাধিকার নেই', 'No access to this portal')}</h3><p>${T('আপনার অ্যাকাউন্ট এই পোর্টালের জন্য অনুমোদিত নয়।', 'Your account is not allowed to use this portal.')}</p><p><a class="btn btn-p" href="#${own}-home">${NAME[own]} ${T('পোর্টাল', 'portal')}</a></p></div>`;
     }

@@ -11,7 +11,7 @@ const ev = v => (v || '').replace(/^eq\./, '');
 const rowsFor = p => { const o = parse(p);
   return DB.filter(r => (!o.collection || r.collection === ev(o.collection)) && (!o.id || r.id === ev(o.id))
     && !(o.deleted_at === 'is.null' && r.deleted_at) && !(o.deleted_at === 'not.is.null' && !r.deleted_at)
-    && !(o['data->>tid'] && r.data.tid !== ev(o['data->>tid'])) && !(o['data->>teacher'] && r.data.teacher !== ev(o['data->>teacher']))); };
+    && !(o['data->>tid'] && r.data.tid !== ev(o['data->>tid'])) && !(o['data->>mentor'] && r.data.teacher !== ev(o['data->>mentor']))); };
 const sbPath = require.resolve(path.join(ROOT, 'api/_sb.js'));
 require.cache[sbPath] = { id: sbPath, filename: sbPath, loaded: true, exports: {
   on: () => true,
@@ -77,7 +77,7 @@ const net = () => DB.filter(r => r.collection === 'payouts' && !r.deleted_at && 
   DB.push({ collection: 'manual_payments', id: 'm2', data: { id: 'm2', cid: 'c1', amount: 5000, status: 'voided', date: '2026-12-02' }, version: 1 });
   DB.push({ collection: 'manual_payments', id: 'm3', data: { id: 'm3', cid: 'other', amount: 5000, status: 'confirmed', date: '2026-12-02' }, version: 1 });
   L = await TCH.ledger(TID);
-  ok('a confirmed manual payment for the teacher’s course adds to what they earned (+600)', L.earned === 6600 && L.due === 600, L);
+  ok('a confirmed manual payment for the mentor’s course adds to what they earned (+600)', L.earned === 6600 && L.due === 600, L);
 
   /* referral cash-outs are a separate balance */
   DB.push({ collection: 'payout_requests', id: 'pr1', data: { id: 'pr1', tid: TID, name: 'T', amount: 800, note: '[REF] referral cash-out', status: 'pending', ref: '', date: '2026-12-02', decidedAt: '' }, version: 1 });
@@ -91,12 +91,12 @@ const net = () => DB.filter(r => r.collection === 'payouts' && !r.deleted_at && 
   /* a teacher with no sales has nothing to be paid */
   const other = '33333333-3333-4333-8333-333333333333';
   r = await call([pay(100, { tid: other })]);
-  ok('a teacher who earned nothing cannot be paid', r.code === 409 && r.body.available === 0, r);
+  ok('a mentor who earned nothing cannot be paid', r.code === 409 && r.body.available === 0, r);
 
   /* a request that belongs to somebody else cannot be used */
   DB.push({ collection: 'payout_requests', id: 'pr2', data: { id: 'pr2', tid: other, name: 'O', amount: 100, note: '', status: 'pending', ref: '', date: '2026-12-02', decidedAt: '' }, version: 1 });
   r = await call([pay(100, { source: 'request', reqId: 'pr2' })]);
-  ok('a payout cannot be tied to another teacher’s request', r.code === 409, r);
+  ok('a payout cannot be tied to another mentor’s request', r.code === 409, r);
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

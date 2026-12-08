@@ -1,4 +1,4 @@
-/* টিচারের পেআউট মেথড: ব্যাংক অ্যাকাউন্ট বা মোবাইল ওয়ালেট (বিকাশ / নগদ / জিপে (GPay)) */
+/* মেন্টরের পেআউট মেথড: ব্যাংক অ্যাকাউন্ট বা মোবাইল ওয়ালেট (বিকাশ / নগদ / জিপে (GPay)) */
 (function () {
   'use strict';
   const PX = window.PX, { T, n, mny, esc, fd, ic, TODAY } = PX, UI = PX.ui, DB = PX.DB;
@@ -21,7 +21,7 @@
   const acc = tid => DB.payAcc[tid] || (DB.payAcc[tid] = { pref: '', bank: null, wallet: null });
   const mask = s => String(s).length > 4 ? '••••' + String(s).slice(-4) : s;
   const prefOf = a => (a.pref === 'wallet' && a.wallet) ? 'wallet' : (a.pref === 'bank' && a.bank) ? 'bank' : a.wallet ? 'wallet' : a.bank ? 'bank' : '';
-  /* অ্যাডমিন ও টিচার দুজনেই ব্যবহার করে */
+  /* অ্যাডমিন ও মেন্টর দুজনেই ব্যবহার করে */
   PX.payMethod = tid => {
     const a = acc(tid), k = prefOf(a); if (!k) return null;
     if (k === 'bank') return { kind: 'bank', rate: 0, label: `${a.bank.bankName} · ${mask(a.bank.accNo)}`, a: a.bank };
@@ -49,7 +49,7 @@
     const calc = m ? UI.card(T('পরবর্তী পেআউটের হিসাব', 'Next payout estimate'), `<dl class="sum"><div><dt>${T('পাওনা', 'Payable')}</dt><dd>${mny(e.due)}</dd></div><div><dt>${T('ক্যাশ-আউট চার্জ (আপনার)', 'Cash-out charge (yours)')}</dt><dd>− ${mny(ch)}</dd></div><div class="tot"><dt>${T('আপনি পাবেন', 'You receive')}</dt><dd>${mny(e.due - ch)}</dd></div></dl><p class="soft">${esc(m.label)}</p>`) : '';
     return saved + calc +
       UI.card(T('ব্যাংক অ্যাকাউন্ট', 'Bank account'), bankForm(a.bank)) +
-      UI.card(T('মোবাইল ওয়ালেট', 'Mobile wallet'), walForm(a.wallet) + `<div class="alert info">${ic('check')}<div><p>${T('ওয়ালেটে পেআউট নিলে ক্যাশ-আউট চার্জ টিচারের। পেআউটের পরিমাণ থেকে চার্জ কেটে বাকিটা পাঠানো হবে। হার নমুনা, চূড়ান্ত হার অপারেটর অনুযায়ী বদলাতে পারে।', 'With wallet payouts the cash-out charge is borne by the teacher and deducted from the payout. Rates shown are samples and may change per operator.')}</p><p class="soft">${WAL.map(x => `${T(x[2], x[1])} ${n(x[3])}%`).join(' · ')}</p></div></div>`);
+      UI.card(T('মোবাইল ওয়ালেট', 'Mobile wallet'), walForm(a.wallet) + `<div class="alert info">${ic('check')}<div><p>${T('ওয়ালেটে পেআউট নিলে ক্যাশ-আউট চার্জ মেন্টরের। পেআউটের পরিমাণ থেকে চার্জ কেটে বাকিটা পাঠানো হবে। হার নমুনা, চূড়ান্ত হার অপারেটর অনুযায়ী বদলাতে পারে।', 'With wallet payouts the cash-out charge is borne by the mentor and deducted from the payout. Rates shown are samples and may change per operator.')}</p><p class="soft">${WAL.map(x => `${T(x[2], x[1])} ${n(x[3])}%`).join(' · ')}</p></div></div>`);
   };
 
   const F = PX.FORMS, A = PX.ACT;

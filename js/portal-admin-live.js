@@ -110,16 +110,16 @@
   const revChip = r => ({ pending: chip(T('অপেক্ষমাণ', 'Pending'), 'warn'), approved: chip(T('অনুমোদিত', 'Approved'), 'ok'), rejected: chip(T('বাতিল', 'Rejected'), 'bad') }[r] || chip(r || '—'));
   const FL = { cv: T('সিভি', 'CV'), idDoc: T('পরিচয়পত্র', 'ID document'), certs: T('সার্টিফিকেট', 'Certificate'), photo: T('ছবি', 'Photo') };
   /* super admin only: open this account the way its owner sees it (read-only, 30 minutes) */
-  const viewBtn = (uid, who) => (A.level === 'super' && uid ? `<button class="btn btn-p btn-sm" type="button" data-ad="viewas" data-uid="${esc(uid)}">👁 ${who === 'teacher' ? T('টিচার হিসেবে দেখুন', 'View as this teacher') : T('স্টুডেন্ট হিসেবে দেখুন', 'View as this student')}</button><small class="adm-sm">${T('শুধু দেখা যাবে, কিছু বদলানো যাবে না। ৩০ মিনিট পর নিজে বের হবে।', 'Read-only. Ends by itself after 30 minutes.')}</small>` : '');
-  /* the short version for table rows (Teachers CRM, Students CRM): the same button, no explanation line */
-  PX.viewAsBtn = (uid, who) => (A.level === 'super' && uid ? `<button class="btn btn-p btn-sm" type="button" data-ad="viewas" data-uid="${esc(uid)}" title="${T('শুধু দেখা, ৩০ মিনিট', 'Read-only, 30 minutes')}">👁 ${who === 'teacher' ? T('টিচার হিসেবে দেখুন', 'View as teacher') : T('স্টুডেন্ট হিসেবে দেখুন', 'View as student')}</button>` : '');
+  const viewBtn = (uid, who) => (A.level === 'super' && uid ? `<button class="btn btn-p btn-sm" type="button" data-ad="viewas" data-uid="${esc(uid)}">👁 ${who === 'teacher' ? T('মেন্টর হিসেবে দেখুন', 'View as this mentor') : T('স্টুডেন্ট হিসেবে দেখুন', 'View as this student')}</button><small class="adm-sm">${T('শুধু দেখা যাবে, কিছু বদলানো যাবে না। ৩০ মিনিট পর নিজে বের হবে।', 'Read-only. Ends by itself after 30 minutes.')}</small>` : '');
+  /* the short version for table rows (Mentors CRM, Students CRM): the same button, no explanation line */
+  PX.viewAsBtn = (uid, who) => (A.level === 'super' && uid ? `<button class="btn btn-p btn-sm" type="button" data-ad="viewas" data-uid="${esc(uid)}" title="${T('শুধু দেখা, ৩০ মিনিট', 'Read-only, 30 minutes')}">👁 ${who === 'teacher' ? T('মেন্টর হিসেবে দেখুন', 'View as mentor') : T('স্টুডেন্ট হিসেবে দেখুন', 'View as student')}</button>` : '');
   const kv = (k, v) => `<div><dt>${k}</dt><dd>${v == null || v === '' ? '—' : v}</dd></div>`;
   const kb = n => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 
-  const roleName = r => ({ student: T('শিক্ষার্থী', 'Student'), teacher: T('টিচার', 'Teacher'), admin: T('অ্যাডমিন', 'Admin'), institution: T('প্রতিষ্ঠান', 'Institution') }[r] || r);
+  const roleName = r => ({ student: T('শিক্ষার্থী', 'Student'), teacher: T('মেন্টর', 'Mentor'), admin: T('অ্যাডমিন', 'Admin'), institution: T('প্রতিষ্ঠান', 'Institution') }[r] || r);
   /* what approving would do for the account that sent this application */
   const accNote = a => (!a.account
-    ? T('আবেদনটি লগইন ছাড়া জমা হয়েছে। অনুমোদন করলেও কোনো অ্যাকাউন্ট টিচার হবে না।', 'This application was sent without logging in. Approving it will not make any account a teacher.')
+    ? T('আবেদনটি লগইন ছাড়া জমা হয়েছে। অনুমোদন করলেও কোনো অ্যাকাউন্ট মেন্টর হবে না।', 'This application was sent without logging in. Approving it will not make any account a mentor.')
     : T('যে অ্যাকাউন্ট থেকে জমা হয়েছে: ', 'Sent from the account: ') + a.account.email + ' (' + roleName(a.account.role) + ')');
   const decideBar = a => `<div class="adm-decide"><p class="${a.account ? 'mute' : 'adm-warn'}">${esc(accNote(a))}</p><div class="btns">${a.review !== 'approved' ? `<button class="btn btn-p btn-sm" type="button" data-ad="ask" data-d="approved" data-id="${esc(a.id)}">${T('অনুমোদন করুন', 'Approve')}</button>` : ''}${a.review !== 'rejected' ? `<button class="btn btn-o btn-sm" type="button" data-ad="ask" data-d="rejected" data-id="${esc(a.id)}">${T('বাতিল করুন', 'Reject')}</button>` : ''}</div></div>`;
 
@@ -127,17 +127,17 @@
     const a = S.teachers.data && S.teachers.data.applications.rows.find(x => x.id === id); if (!a) return;
     const ok = d === 'approved', acc = a.account;
     let effect;
-    if (ok) effect = !acc ? accNote(a) : acc.role === 'student' ? T(acc.email + ' অ্যাকাউন্টটি শিক্ষার্থী থেকে টিচার হবে। তিনি আর শিক্ষার্থী ড্যাশবোর্ড দেখবেন না।', 'The account ' + acc.email + ' will change from student to teacher. It will no longer see the student dashboard.') : T('অ্যাকাউন্টের ভূমিকা (' + roleName(acc.role) + ') বদলাবে না।', 'The account role (' + roleName(acc.role) + ') will not change.');
-    else effect = acc && acc.role === 'teacher' && a.review === 'approved' ? T(acc.email + ' অ্যাকাউন্টের টিচার ভূমিকা তুলে নেওয়া হবে (অন্য কোনো অনুমোদিত আবেদন না থাকলে)।', 'The teacher role of ' + acc.email + ' will be removed (unless another approved application exists).') : T('আবেদনটি বাতিল হিসেবে চিহ্নিত হবে। কিছু মুছে যাবে না।', 'The application will be marked as rejected. Nothing is deleted.');
+    if (ok) effect = !acc ? accNote(a) : acc.role === 'student' ? T(acc.email + ' অ্যাকাউন্টটি শিক্ষার্থী থেকে মেন্টর হবে। তিনি আর শিক্ষার্থী ড্যাশবোর্ড দেখবেন না।', 'The account ' + acc.email + ' will change from student to mentor. It will no longer see the student dashboard.') : T('অ্যাকাউন্টের ভূমিকা (' + roleName(acc.role) + ') বদলাবে না।', 'The account role (' + roleName(acc.role) + ') will not change.');
+    else effect = acc && acc.role === 'teacher' && a.review === 'approved' ? T(acc.email + ' অ্যাকাউন্টের মেন্টর ভূমিকা তুলে নেওয়া হবে (অন্য কোনো অনুমোদিত আবেদন না থাকলে)।', 'The mentor role of ' + acc.email + ' will be removed (unless another approved application exists).') : T('আবেদনটি বাতিল হিসেবে চিহ্নিত হবে। কিছু মুছে যাবে না।', 'The application will be marked as rejected. Nothing is deleted.');
     PX.modal(ok ? T('আবেদন অনুমোদন করবেন?', 'Approve this application?') : T('আবেদন বাতিল করবেন?', 'Reject this application?'),
       `<p><b>${esc(a.name)}</b> · ${esc(a.ref)}</p><p>${esc(effect)}</p><div class="btns adm-confirm"><button class="btn btn-o" type="button" data-pa="close">${T('ফিরে যান', 'Go back')}</button><button class="btn btn-p" type="button" data-ad="decide" data-d="${d}" data-id="${esc(a.id)}">${ok ? T('হ্যাঁ, অনুমোদন করুন', 'Yes, approve') : T('হ্যাঁ, বাতিল করুন', 'Yes, reject')}</button></div>`);
   };
 
   const RESULT = {
-    granted: ['অ্যাকাউন্টটি এখন টিচার।', 'The account is now a teacher.'],
-    already: ['অ্যাকাউন্টটি আগে থেকেই টিচার।', 'The account was already a teacher.'],
-    removed: ['অ্যাকাউন্টের টিচার ভূমিকা তুলে নেওয়া হয়েছে।', 'The teacher role was removed from the account.'],
-    still: ['অন্য অনুমোদিত আবেদন থাকায় অ্যাকাউন্টটি টিচার থাকল।', 'The account stays a teacher because another application is approved.'],
+    granted: ['অ্যাকাউন্টটি এখন মেন্টর।', 'The account is now a mentor.'],
+    already: ['অ্যাকাউন্টটি আগে থেকেই মেন্টর।', 'The account was already a mentor.'],
+    removed: ['অ্যাকাউন্টের মেন্টর ভূমিকা তুলে নেওয়া হয়েছে।', 'The mentor role was removed from the account.'],
+    still: ['অন্য অনুমোদিত আবেদন থাকায় অ্যাকাউন্টটি মেন্টর থাকল।', 'The account stays a mentor because another application is approved.'],
     kept: ['অ্যাকাউন্টের ভূমিকা বদলায়নি।', 'The account role was not changed.'],
     nolink: ['কোনো অ্যাকাউন্ট যুক্ত নেই, তাই কারও ভূমিকা বদলায়নি।', 'No account is linked, so no role changed.'],
     unchanged: ['কারও ভূমিকা বদলায়নি।', 'No role changed.'],
@@ -169,12 +169,12 @@
 
   const applicationsView = () => {
     const r = need('teachers'); if (r.html) return r.html; const d = r.d;
-    const apps = d.applications.rows.length ? d.applications.rows.map(appCard).join('') + pager('teachers', { page: d.page, size: d.size, total: d.applications.total }) : msg(T('এখনও কোনো টিচার আবেদন আসেনি', 'No teacher applications yet'), T('"টিচার হন" ফর্মে কেউ আবেদন করলে এখানে দেখা যাবে।', 'Applications submitted through the "Become a teacher" form will appear here.'));
+    const apps = d.applications.rows.length ? d.applications.rows.map(appCard).join('') + pager('teachers', { page: d.page, size: d.size, total: d.applications.total }) : msg(T('এখনও কোনো মেন্টর আবেদন আসেনি', 'No mentor applications yet'), T('"মেন্টর হন" ফর্মে কেউ আবেদন করলে এখানে দেখা যাবে।', 'Applications submitted through the "Become a mentor" form will appear here.'));
     const tabs = `<div class="ptabs" role="tablist">${[['all', T('সব', 'All')], ['new', T('নতুন আবেদন', 'New')], ['pending', T('পেন্ডিং', 'Pending')], ['approved', T('অনুমোদিত', 'Approved')], ['rejected', T('বাতিল', 'Rejected')]].map(x => `<button type="button" role="tab" aria-selected="${S.teachers.status === x[0]}" data-ad="filter" data-k="teachers" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
     return tabs + bar('teachers', T('নাম, ইমেইল, ফোন, আবেদন আইডি বা প্রতিষ্ঠান', 'Name, email, phone, application id or institution'), d.applications.total, T('মোট আবেদন', 'Total applications')) + apps;
   };
 
-  const payTbl = (os, fx) => { fx = fx || { cTitle: {}, tName: {}, cOwner: {}, pM: {} }; return `<div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('তারিখ', 'Date')}</th><th>${T('ক্রেতা', 'Buyer')}</th><th>${T('কোর্স / পণ্য', 'Course / item')}</th><th>${T('টিচার', 'Teacher')}</th><th>${T('পেমেন্টের ধরন', 'Payment type')}</th><th>${T('পরিমাণ', 'Amount')}</th><th>${T('অবস্থা', 'Status')}</th><th>${T('ধরন', 'Mode')}</th><th></th></tr></thead><tbody>${os.map(o => `<tr><td>${dt(o.at)}</td><td><b>${esc(o.name || '—')}</b><small class="adm-sm">${esc([o.phone, o.email].filter(Boolean).join(' · '))}</small></td><td>${esc(fx.cTitle[o.cid] || o.product || '—')}<small class="adm-sm">${esc(o.txn || o.orderId || '')}</small></td><td>${esc(fx.tName[fx.cOwner[o.cid]] || '—')}</td><td>${o.plan ? planName(o.plan, fx.pM[o.plan]) : '—'}</td><td>${money(o.amount)}</td><td>${stChip(o.status)}${o.refund ? `<small class="adm-sm">${o.refund.full ? '' : T('আংশিক রিফান্ড: ', 'Partly refunded: ') + money(o.refund.amount) + ' · '}${esc(o.refund.reason || '')}${o.refund.ref ? ' · ' + esc(o.refund.ref) : ''}</small>` : ''}</td><td>${modeChip(o.sandbox)}</td><td>${o.status === 'SUCCESS' && o.txn ? `<button class="btn btn-o btn-sm" type="button" data-ad="refundask" data-txn="${esc(o.txn)}">${T('রিফান্ড', 'Refund')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`; };
+  const payTbl = (os, fx) => { fx = fx || { cTitle: {}, tName: {}, cOwner: {}, pM: {} }; return `<div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('তারিখ', 'Date')}</th><th>${T('ক্রেতা', 'Buyer')}</th><th>${T('কোর্স / পণ্য', 'Course / item')}</th><th>${T('মেন্টর', 'Mentor')}</th><th>${T('পেমেন্টের ধরন', 'Payment type')}</th><th>${T('পরিমাণ', 'Amount')}</th><th>${T('অবস্থা', 'Status')}</th><th>${T('ধরন', 'Mode')}</th><th></th></tr></thead><tbody>${os.map(o => `<tr><td>${dt(o.at)}</td><td><b>${esc(o.name || '—')}</b><small class="adm-sm">${esc([o.phone, o.email].filter(Boolean).join(' · '))}</small></td><td>${esc(fx.cTitle[o.cid] || o.product || '—')}<small class="adm-sm">${esc(o.txn || o.orderId || '')}</small></td><td>${esc(fx.tName[fx.cOwner[o.cid]] || '—')}</td><td>${o.plan ? planName(o.plan, fx.pM[o.plan]) : '—'}</td><td>${money(o.amount)}</td><td>${stChip(o.status)}${o.refund ? `<small class="adm-sm">${o.refund.full ? '' : T('আংশিক রিফান্ড: ', 'Partly refunded: ') + money(o.refund.amount) + ' · '}${esc(o.refund.reason || '')}${o.refund.ref ? ' · ' + esc(o.refund.ref) : ''}</small>` : ''}</td><td>${modeChip(o.sandbox)}</td><td>${o.status === 'SUCCESS' && o.txn ? `<button class="btn btn-o btn-sm" type="button" data-ad="refundask" data-txn="${esc(o.txn)}">${T('রিফান্ড', 'Refund')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`; };
   /* ---------- class reviews waiting for approval ----------
      A student's review of a class is shown nowhere public until an admin approves it here; once approved it
      appears on the teacher's profile, on the course page and in the home-page carousel. */
@@ -195,13 +195,13 @@
     else if (!s0.data) inner = `<p class="soft">${T('লোড হচ্ছে…', 'Loading…')}</p>`;
     else if (s0.needsSql) inner = `<div class="alert warn"><div><b>${T('ডাটাবেস আপডেট বাকি', 'Database update pending')}</b><p>${T('রিভিউ অনুমোদনের ঘরটি এখনো ডাটাবেসে যোগ করা হয়নি, তাই এখানে কিছু দেখাচ্ছে না। course-room.sql ফাইলটি চালালে কাজ করবে।', 'The approval column has not been added to the database yet, so nothing shows here. Running course-room.sql fixes it.')}</p></div></div>`;
     else if (!s0.data.length) inner = `<p class="pempty">${s0.status === 'pending' ? T('অনুমোদনের অপেক্ষায় কোনো রিভিউ নেই।', 'No reviews are waiting for approval.') : T('এখানে কিছু নেই।', 'Nothing here.')}</p>`;
-    else inner = `<div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('তারিখ', 'Date')}</th><th>${T('স্টুডেন্ট', 'Student')}</th><th>${T('কোর্স ও টিচার', 'Course & teacher')}</th><th>${T('রেটিং', 'Rating')}</th><th>${T('রিভিউ', 'Review')}</th><th></th></tr></thead><tbody>`
+    else inner = `<div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('তারিখ', 'Date')}</th><th>${T('স্টুডেন্ট', 'Student')}</th><th>${T('কোর্স ও মেন্টর', 'Course & mentor')}</th><th>${T('রেটিং', 'Rating')}</th><th>${T('রিভিউ', 'Review')}</th><th></th></tr></thead><tbody>`
       + s0.data.map(x => `<tr><td>${dd(x.at)}</td><td><b class="nm">${esc(x.student || '—')}</b></td><td>${esc(x.course || '—')}${x.teacher ? `<br><small class="soft">${esc(x.teacher)}</small>` : ''}</td><td title="${num(x.rating)}">${stars(x.rating)}</td><td>${esc(x.text || '')}</td>`
         + `<td>${s0.status !== 'approved' ? `<button class="btn btn-p btn-sm" type="button" data-ad="crevok" data-id="${esc(x.id)}">${T('অনুমোদন', 'Approve')}</button> ` : ''}`
         + `${s0.status !== 'rejected' ? `<button class="btn btn-o btn-sm danger" type="button" data-ad="crevno" data-id="${esc(x.id)}">${T('বাতিল', 'Reject')}</button>` : ''}`
         + `${s0.status !== 'pending' ? ` <button class="btn btn-o btn-sm" type="button" data-ad="crevwait" data-id="${esc(x.id)}">${T('অপেক্ষায় রাখুন', 'Back to pending')}</button>` : ''}</td></tr>`).join('')
       + '</tbody></table></div>';
-    return PX.ui.card(title, `<p class="soft">${T('অনুমোদন দিলে রিভিউটি টিচারের প্রোফাইল, কোর্স পেজ ও হোম পেজে দেখাবে। অনুমোদন না দিলে কোথাও দেখাবে না।', 'Once approved, a review shows on the teacher\'s profile, the course page and the home page. Until then it is shown nowhere.')}</p>` + tabs + inner);
+    return PX.ui.card(title, `<p class="soft">${T('অনুমোদন দিলে রিভিউটি মেন্টরের প্রোফাইল, কোর্স পেজ ও হোম পেজে দেখাবে। অনুমোদন না দিলে কোথাও দেখাবে না।', 'Once approved, a review shows on the mentor\'s profile, the course page and the home page. Until then it is shown nowhere.')}</p>` + tabs + inner);
   };
 
   /* the choices for the filters (courses, teachers, payment plans), loaded once; the page works without them */
@@ -225,7 +225,7 @@
     const statuses = [['paid', T('সফল (Paid)', 'Paid')], ['pending', T('অপেক্ষমাণ (Pending)', 'Pending')], ['failed', T('ব্যর্থ (Failed)', 'Failed')], ['cancel', T('বাতিল (Cancelled)', 'Cancelled')], ['refunded', T('রিফান্ড (Refunded)', 'Refunded')]];
     const filt = `<div class="tfl pay-fl">${sel('status', T('অবস্থা', 'Status'), T('সব অবস্থা', 'All statuses'), statuses, s.status === 'all' ? '' : s.status)}`
       + sel('cid', T('কোর্স', 'Course'), T('সব কোর্স', 'All courses'), fac.courses.slice().sort((a, b) => String(a.title).localeCompare(String(b.title))).map(c => [c.id, esc(c.title)]), s.cid)
-      + sel('tid', T('টিচার', 'Teacher'), T('সব টিচার', 'All teachers'), fac.teachers.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map(t => [t.id, esc(t.name || t.id) + (t.pid ? ' · ID ' + esc(t.pid) : '')]), s.tid)
+      + sel('tid', T('মেন্টর', 'Mentor'), T('সব মেন্টর', 'All mentors'), fac.teachers.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map(t => [t.id, esc(t.name || t.id) + (t.pid ? ' · ID ' + esc(t.pid) : '')]), s.tid)
       + sel('plan', T('পেমেন্টের ধরন', 'Payment type'), T('সব ধরন', 'All types'), fac.plans.slice().sort((a, b) => a.m - b.m).map(p => [p.key, planName(p.key, p.m)]), s.plan) + '</div>';
     const r = need('payments'); const head = filt + bar('payments', T('স্টুডেন্ট আইডি, ফোন, ইমেইল, অর্ডার বা ট্রানজেকশন আইডি', 'Student id, phone, e-mail, order or transaction id'), r.d ? r.d.total : null, T('মোট অর্ডার', 'Orders'));
     if (r.html) return head + r.html; const d = r.d;
@@ -241,11 +241,11 @@
     const r = need('summary'); if (r.html) return r.html; const d = r.d, m = d.money, K = PX.ui.kpi, card = PX.ui.card;
     const kpis = [m && K(T('মোট কালেকশন', 'Gross revenue'), money(m.gross), T('সফল লাইভ পেমেন্ট', 'successful live payments') + (m.partial ? ' (১০০০+)' : ''), 'ok'),
       m && K(T('অপেক্ষমাণ পেমেন্ট', 'Pending payments'), num(m.pending), T('লাইভ', 'live'), m.pending ? 'warn' : ''),
-      d.students != null && K(T('স্টুডেন্ট', 'Students'), num(d.students)), d.courses != null && K(T('লাইভ কোর্স', 'Live courses'), num(d.courses)), d.teachers != null && K(T('টিচার', 'Teachers'), num(d.teachers))].filter(Boolean).join('');
-    const work = [d.applications != null && [T('টিচার আবেদন', 'Teacher applications'), d.applications, 'applications'], m && [T('অপেক্ষমাণ পেমেন্ট', 'Pending payments'), m.pending, 'payments']].filter(Boolean);
+      d.students != null && K(T('স্টুডেন্ট', 'Students'), num(d.students)), d.courses != null && K(T('লাইভ কোর্স', 'Live courses'), num(d.courses)), d.teachers != null && K(T('মেন্টর', 'Mentors'), num(d.teachers))].filter(Boolean).join('');
+    const work = [d.applications != null && [T('মেন্টর আবেদন', 'Mentor applications'), d.applications, 'applications'], m && [T('অপেক্ষমাণ পেমেন্ট', 'Pending payments'), m.pending, 'payments']].filter(Boolean);
     const workCard = work.length ? card(T('অপেক্ষমাণ কাজ', 'Pending work'), work.map(w => `<div class="adm-work"><b>${w[0]}</b>${chip(num(w[1]), w[1] ? 'warn' : 'ok')}<a class="btn btn-o btn-sm" href="#a-${w[2]}">${T('খুলুন', 'Open')}</a></div>`).join('')) : '';
     const recent = m ? card(T('সাম্প্রতিক পেমেন্ট', 'Recent payments'), m.recent.length ? payTbl(m.recent) : `<p class="mute">${T('কিছু নেই', 'Nothing yet')}</p>`) : '';
-    const share = m ? card(T('টিচারভিত্তিক আয় (কোম্পানি বনাম টিচার)', 'Teacher-wise earnings (company vs teacher)'), `<p class="mute">${T('এখনো চালু হয়নি।', 'Not active yet.')}</p>`) : '';
+    const share = m ? card(T('মেন্টরভিত্তিক আয় (কোম্পানি বনাম মেন্টর)', 'Teacher-wise earnings (company vs mentor)'), `<p class="mute">${T('এখনো চালু হয়নি।', 'Not active yet.')}</p>`) : '';
     return `<div class="kpis">${kpis}</div>${workCard}${recent}${share}`;
   };
   const profileView = lv => PX.ui.card(T('আমার প্রোফাইল', 'My profile'), `<dl class="adm-kv">${kv(T('নাম', 'Name'), esc(A.user.name))}${kv(T('ইমেইল', 'Email'), esc(A.user.email))}${kv(T('অ্যাডমিন স্তর', 'Admin level'), esc(lv))}</dl><p class="mute">${T('নাম ও ইমেইল আপনার Google অ্যাকাউন্ট থেকে আসে।', 'Name and e-mail come from your Google account.')}</p>`);
@@ -423,7 +423,7 @@
       const txn = b.dataset.txn, o = ((S.payments.data && S.payments.data.orders) || []).concat((S.summary.data && S.summary.data.money && S.summary.data.money.recent) || []).find(x => x.txn === txn); if (!o) return;
       PX.modal(T('রিফান্ড করবেন?', 'Refund this payment?'),
         `<p><b>${esc(o.name || '—')}</b> · ${esc(o.product || '')} · <b>${money(o.amount)}</b></p>
-        <p class="soft">${T('রিফান্ডের টাকা মোট আয়, কোর্সের আয় ও টিচারের আয় থেকে বাদ যাবে। ফুল রিফান্ডে স্টুডেন্টের কোর্স অ্যাক্সেসও বন্ধ হবে; পার্শিয়ালে কোর্স চালু থাকবে। এটা ফেরানো যাবে না।', 'The refunded amount is taken off total revenue, the course revenue and the teacher earnings. A full refund also ends the student’s access to the course; a partial refund keeps it. This cannot be undone.')}</p>
+        <p class="soft">${T('রিফান্ডের টাকা মোট আয়, কোর্সের আয় ও মেন্টরের আয় থেকে বাদ যাবে। ফুল রিফান্ডে স্টুডেন্টের কোর্স অ্যাক্সেসও বন্ধ হবে; পার্শিয়ালে কোর্স চালু থাকবে। এটা ফেরানো যাবে না।', 'The refunded amount is taken off total revenue, the course revenue and the mentor earnings. A full refund also ends the student’s access to the course; a partial refund keeps it. This cannot be undone.')}</p>
         <form data-ad-form="refund" data-txn="${esc(txn)}" data-paid="${Number(o.amount) || 0}" data-done="${Number(o.refund && o.refund.amount) || 0}" class="fgrid">
           <div class="fld rf-mode"><label><input type="radio" name="mode" value="full" checked> ${T('ফুল রিফান্ড (পুরো টাকা)', 'Full refund (the whole amount)')}</label><label><input type="radio" name="mode" value="part"> ${T('পার্শিয়াল রিফান্ড (শতাংশ)', 'Partial refund (percentage)')}</label></div>
           <div class="fld rf-pct" hidden><label>${T('কত শতাংশ ফেরত?', 'What percentage to refund?')} <b data-rf-p>50</b>%</label><input type="range" name="pct" min="1" max="100" value="50"></div>

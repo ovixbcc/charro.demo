@@ -1,4 +1,4 @@
-/* ডাটা এক্সপোর্ট (Excel / PDF), স্টুডেন্ট ও টিচারের প্রোফাইল ভিউ — অ্যাডমিন ও টিচার */
+/* ডাটা এক্সপোর্ট (Excel / PDF), স্টুডেন্ট ও মেন্টরের প্রোফাইল ভিউ — অ্যাডমিন ও মেন্টর */
 (function () {
   'use strict';
   const PX = window.PX, { T, n, mny, esc, fd, ic, COURSE, TEACH, TODAY } = PX, DB = PX.DB, UI = PX.ui, L = CH.L, A = PX.ACT;
@@ -15,20 +15,20 @@
   const adminSets = () => [
     { k: 'students', perm: 'students', bn: 'স্টুডেন্ট', en: 'Students', head: ['Student ID', 'Name', 'Phone', 'Email', 'District', 'Level', 'Joined', 'Courses', 'Guardian', 'Guardian phone', 'Status'],
       rows: () => DB.crm.map(u => [u.sid, u.name, u.phone, u.email, u.district, u.level, u.joined, u.courses.length, u.guardian.name, u.guardian.phone, u.blocked ? 'Blocked' : 'Active']) },
-    { k: 'teachers', perm: 'teachers', bn: 'টিচার', en: 'Teachers', head: ['Teacher ID', 'Name', 'Institution', 'Phone', 'Courses', 'Students', 'Gross (BDT)', 'Company share (BDT)', 'Teacher earning (BDT)', 'Status'],
+    { k: 'teachers', perm: 'teachers', bn: 'মেন্টর', en: 'Mentors', head: ['Mentor ID', 'Name', 'Institution', 'Phone', 'Courses', 'Students', 'Gross (BDT)', 'Company share (BDT)', 'Mentor earning (BDT)', 'Status'],
       rows: () => TEACHERS.map(t => { const e = PX.teacherEarn(t.id); return [t.pid, tt(t.n), tt(t.inst), t.phone, myCourses(t.id).length, new Set(myCourses(t.id).flatMap(c => PX.roster(c.id).map(u => u.id))).size, e.gross, e.company, e.mine, DB.banned[t.id] ? 'Banned' : 'Active']; }) },
-    { k: 'courses', perm: 'courses', bn: 'কোর্স', en: 'Courses', head: ['Course ID', 'Title', 'Teacher', 'Program', 'Class type', 'Price (BDT)', 'Seats left', 'Enrolled', 'Start', 'Days / week'],
+    { k: 'courses', perm: 'courses', bn: 'কোর্স', en: 'Courses', head: ['Course ID', 'Title', 'Mentor', 'Program', 'Class type', 'Price (BDT)', 'Seats left', 'Enrolled', 'Start', 'Days / week'],
       rows: () => COURSES.map(c => [c.pid, tt(c.title), tt(TEACH(c.teacher).n), prog(c), fmts(c), c.base, c.seats, c.enrolled || PX.roster(c.id).length, c.start, c.cpw]) },
     { k: 'payments', perm: 'payments', bn: 'পেমেন্ট', en: 'Payments', head: ['Receipt no.', 'Date', 'Student ID', 'Student', 'Course ID', 'Course', 'Method', 'Reference', 'List price (BDT)', 'Discount (BDT)', 'Paid (BDT)', 'Status'],
       rows: () => DB.pays.slice().sort((a, b) => b.date.localeCompare(a.date)).map(p => [p.id, p.date, stu(p.sid).sid, stu(p.sid).name, COURSE(p.cid).pid, tt(COURSE(p.cid).title), p.ch, p.ref || '', p.listAmount || p.amount, p.discount || 0, p.amount, pstat(p)]) },
-    { k: 'payouts', perm: 'payouts', bn: 'টিচার পেআউট', en: 'Teacher payouts', head: ['Teacher ID', 'Teacher', 'Gross (BDT)', 'Company share (BDT)', 'Teacher earning (BDT)', 'Paid (BDT)', 'Due (BDT)', 'Payout account'],
+    { k: 'payouts', perm: 'payouts', bn: 'মেন্টর পেআউট', en: 'Mentor payouts', head: ['Mentor ID', 'Mentor', 'Gross (BDT)', 'Company share (BDT)', 'Mentor earning (BDT)', 'Paid (BDT)', 'Due (BDT)', 'Payout account'],
       rows: () => TEACHERS.map(t => { const e = PX.teacherEarn(t.id), a = DB.payAcc[t.id] || {}, w = a.wallet ? 'Wallet ' + a.wallet.type + ' ' + a.wallet.phone : a.bank ? 'Bank ' + a.bank.bankName : '—'; return [t.pid, tt(t.n), e.gross, e.company, e.mine, e.paid, e.due, w]; }) },
-    { k: 'payoutlog', perm: 'payouts', bn: 'পেআউট ইতিহাস', en: 'Payout history', head: ['Payout ID', 'Date', 'Teacher ID', 'Teacher', 'Amount (BDT)', 'Reference / note'],
+    { k: 'payoutlog', perm: 'payouts', bn: 'পেআউট ইতিহাস', en: 'Payout history', head: ['Payout ID', 'Date', 'Mentor ID', 'Mentor', 'Amount (BDT)', 'Reference / note'],
       rows: () => DB.payouts.map(p => [p.id, p.date, TEACH(p.tid).pid, tt(TEACH(p.tid).n), p.amount, p.note || p.ref || '']) },
-    { k: 'applications', perm: 'applications', bn: 'টিচার আবেদন', en: 'Teacher applications', head: ['Name', 'Institution', 'Department', 'Year', 'Phone', 'Email', 'District', 'Applied', 'Status'],
+    { k: 'applications', perm: 'applications', bn: 'মেন্টর আবেদন', en: 'Mentor applications', head: ['Name', 'Institution', 'Department', 'Year', 'Phone', 'Email', 'District', 'Applied', 'Status'],
       rows: () => DB.apps.map(a => [a.name, a.inst, a.dept, a.year, a.phone, a.email, a.district, a.date, a.status]) },
     { k: 'tickets', perm: 'support', bn: 'সাপোর্ট টিকেট', en: 'Support tickets', head: ['Ticket', 'Date', 'From', 'Role', 'Category', 'Subject', 'Status'],
-      rows: () => DB.tickets.map(x => [x.id, x.date, x.name, x.by === 's' ? 'Student' : 'Teacher', x.cat, x.subject, x.status]) },
+      rows: () => DB.tickets.map(x => [x.id, x.date, x.name, x.by === 's' ? 'Student' : 'Mentor', x.cat, x.subject, x.status]) },
   ];
   const TID = 't01';
   const teacherSets = () => {
@@ -72,7 +72,7 @@
   PX.exportTop = (role, k) => `<div class="bar-t"><span class="soft">${T('এই তালিকা ডাউনলোড', 'Download this list')}</span><span class="bar-b">${PX.exportBtns(role, k)}</span></div>`;
   PX.exportBar = (role, k) => `<span class="bar-b"><button class="btn btn-o btn-sm" data-pa="exdl" data-role="${role}" data-k="${k}" data-fmt="xlsx">${ic('download')} Excel</button> <button class="btn btn-o btn-sm" data-pa="exdl" data-role="${role}" data-k="${k}" data-fmt="pdf">${ic('download')} PDF</button></span>`;
 
-  /* ---------- হিস্ট্রি: স্টুডেন্টের পেমেন্ট, টিচারের আয়, কোর্সের স্টুডেন্ট ---------- */
+  /* ---------- হিস্ট্রি: স্টুডেন্টের পেমেন্ট, মেন্টরের আয়, কোর্সের স্টুডেন্ট ---------- */
   const histOf = (kind, id) => {
     if (kind === 'spay') { const u = stu(id); return { name: 'pay-history-' + u.sid, title: 'Payment history — ' + u.name + ' (#' + u.sid + ')', head: ['Receipt no.', 'Date', 'Course', 'Method', 'Reference', 'List price (BDT)', 'Discount (BDT)', 'Paid (BDT)', 'Status'], rows: DB.pays.filter(p => p.sid === id).sort((a, b) => b.date.localeCompare(a.date)).map(p => [p.id, p.date, tt(p.title || COURSE(p.cid).title), p.ch, p.ref || '', p.listAmount || p.amount, p.discount || 0, p.amount, pstat(p)]) }; }
     if (kind === 'tpay') { const t = TEACH(id), ids = new Set(myCourses(id).map(c => c.id)); return { name: 'earning-history-' + t.pid, title: 'Earnings & payout history — ' + tt(t.n) + ' (#' + t.pid + ')', head: ['Date', 'Type', 'Details', 'Amount (BDT)'], rows: DB.pays.filter(p => ids.has(p.cid) && p.status === 'confirmed').map(p => [p.date, 'Collection', stu(p.sid).name + ' — ' + tt(COURSE(p.cid).title), p.amount]).concat(DB.payouts.filter(p => p.tid === id).map(p => [p.date, 'Payout', p.note || p.ref || '', -p.amount])).sort((a, b) => b[0].localeCompare(a[0])) }; }
@@ -103,23 +103,23 @@
   const photo = (r, nm) => r.photo ? `<img src="${r.photo}" alt="">` : `<span>${esc((nm || '?').trim().charAt(0))}</span>`;
   const stuData = u => { const r = demo(u.id, 's', u); return { r, pairs: [['Student ID', '#' + u.sid], ['Name', u.name], ['Phone', u.phone], ['Email', u.email], ['Date of birth', r.dob], ['District', u.district], ['Address', r.addr], ['Class / level', u.level], ['Joined', u.joined], ['Father', r.father], ['Mother', r.mother], ['Guardian / emergency', (r.emName || u.guardian.name) + ' · ' + (r.emPhone || u.guardian.phone)], ['Enrolled courses', u.courses.map(c => tt(COURSE(c).title)).join('; ') || '—'], ['Status', u.blocked ? 'Blocked' : 'Active']] }; };
   const tchData = t => { const r = demo(t.id, 't', { name: tt(t.n), phone: t.phone, email: t.id + '@chaatro.com', district: '', inst: tt(t.inst) }), a = DB.payAcc[t.id] || {}, e = PX.teacherEarn(t.id);
-    return { r, pairs: [['Teacher ID', '#' + t.pid], ['Name', tt(t.n)], ['Phone', t.phone], ['Email', r.email], ['Date of birth', r.dob], ['NID number', r.nid], ['Institution', tt(t.inst)], ['Department', tt(t.dept || {})], ['Year', tt(t.yr || {})], ['Address', r.addr], ['Emergency contact', r.emName + ' · ' + r.emPhone], ['Documents', r.docs.map(d => d.label + ' (' + d.name + ')').join('; ')], ['Courses', myCourses(t.id).map(c => tt(c.title)).join('; ') || '—'], ['Earning / paid / due', money(e.mine) + ' / ' + money(e.paid) + ' / ' + money(e.due)], ['Payout account', a.wallet ? 'Wallet: ' + a.wallet.type + ' ' + a.wallet.phone : a.bank ? 'Bank: ' + a.bank.bankName : '—'], ['Intro video', t.video || '—'], ['Status', DB.banned[t.id] ? 'Banned' : 'Active']] }; };
+    return { r, pairs: [['Mentor ID', '#' + t.pid], ['Name', tt(t.n)], ['Phone', t.phone], ['Email', r.email], ['Date of birth', r.dob], ['NID number', r.nid], ['Institution', tt(t.inst)], ['Department', tt(t.dept || {})], ['Year', tt(t.yr || {})], ['Address', r.addr], ['Emergency contact', r.emName + ' · ' + r.emPhone], ['Documents', r.docs.map(d => d.label + ' (' + d.name + ')').join('; ')], ['Courses', myCourses(t.id).map(c => tt(c.title)).join('; ') || '—'], ['Earning / paid / due', money(e.mine) + ' / ' + money(e.paid) + ' / ' + money(e.due)], ['Payout account', a.wallet ? 'Wallet: ' + a.wallet.type + ' ' + a.wallet.phone : a.bank ? 'Bank: ' + a.bank.bankName : '—'], ['Intro video', t.video || '—'], ['Status', DB.banned[t.id] ? 'Banned' : 'Active']] }; };
   A.profexp = a => {
     const t = a.dataset.kind === 't', o = t ? TEACH(a.dataset.id) : stu(a.dataset.id), d = t ? tchData(o) : stuData(o), nm = t ? tt(o.n) : o.name;
     if (a.dataset.fmt === 'xlsx') XL.save(XL.xlsx([{ name: 'Profile', head: ['Field', 'Value'], rows: d.pairs }]), 'chaatro-profile-' + (t ? o.pid : o.sid) + '.xlsx');
-    else XL.pdfKV((t ? 'Teacher' : 'Student') + ' profile — ' + nm, 'Generated ' + stamp(), d.pairs);
+    else XL.pdfKV((t ? 'Mentor' : 'Student') + ' profile — ' + nm, 'Generated ' + stamp(), d.pairs);
   };
   const profModal = (kind, id) => {
     const t = kind === 't', o = t ? TEACH(id) : stu(id), d = t ? tchData(o) : stuData(o), nm = t ? tt(o.n) : o.name, r = d.r;
     const web = t ? `<h4 class="sub">${T('ওয়েব প্রোফাইল (সাইটে যা দেখায়)', 'Web profile (as shown on the site)')}</h4><p class="soft">${esc(tt(o.bio || {}))}</p><p class="soft">${T('বিষয়', 'Subjects')}: ${(o.subs || []).map(s => esc(tt(SUBJECTS.find(x => x.id === s) || {}))).join(', ') || '—'} · <a class="lnk" href="#teacher-${o.id}" target="_blank">${T('পাবলিক পেজ', 'Public page')}</a></p>` : '';
-    PX.modal(`${esc(nm)} <small class="idt">#${t ? o.pid : o.sid}</small>`, `<div class="prof"><div class="ph-prev ph-lg">${photo(r, nm)}</div><div><b>${esc(nm)}</b><br><span class="soft">${t ? T('টিচার প্রোফাইল (সিস্টেম)', 'Teacher profile (system)') : T('স্টুডেন্ট প্রোফাইল', 'Student profile')}</span></div></div>` + kv(d.pairs) + web +
+    PX.modal(`${esc(nm)} <small class="idt">#${t ? o.pid : o.sid}</small>`, `<div class="prof"><div class="ph-prev ph-lg">${photo(r, nm)}</div><div><b>${esc(nm)}</b><br><span class="soft">${t ? T('মেন্টর প্রোফাইল (সিস্টেম)', 'Mentor profile (system)') : T('স্টুডেন্ট প্রোফাইল', 'Student profile')}</span></div></div>` + kv(d.pairs) + web +
       `<div class="btns"><button class="btn btn-p btn-sm" data-pa="profexp" data-kind="${kind}" data-id="${id}" data-fmt="pdf">${ic('download')} PDF</button> <button class="btn btn-o btn-sm" data-pa="profexp" data-kind="${kind}" data-id="${id}" data-fmt="xlsx">${ic('download')} Excel</button> <button class="btn btn-o btn-sm" data-pa="exhist" data-kind="${t ? 'tpay' : 'spay'}" data-id="${id}" data-fmt="pdf">${ic('download')} ${t ? T('আয়ের হিস্ট্রি PDF', 'Earnings history PDF') : T('পেমেন্ট হিস্ট্রি PDF', 'Payment history PDF')}</button> <button class="btn btn-o btn-sm" data-pa="exhist" data-kind="${t ? 'tpay' : 'spay'}" data-id="${id}" data-fmt="xlsx">${ic('download')} Excel</button> <button class="btn btn-o btn-sm" data-pa="msgto" data-kind="${kind}" data-id="${id}">${ic('chat')} ${T('মেইল / মেসেজ', 'Mail / message')}</button></div>`, true);
   };
   A.profview = a => profModal(a.dataset.kind, a.dataset.id);
   /* স্টুডেন্টের পেমেন্ট রিসিট */
   A.rcpt = a => {
     const p = DB.pays.find(x => x.id === a.dataset.id); if (!p) return; const u = stu(p.sid), c = COURSE(p.cid), t = TEACH(c.teacher);
-    XL.receipt({ heading: T('পেমেন্ট রিসিট', 'Payment receipt'), no: 'RCPT-' + p.id.toUpperCase(), date: p.date, lines: [[T('স্টুডেন্ট', 'Student'), u.name + ' (#' + u.sid + ')'], [T('ফোন', 'Phone'), u.phone], ...(p.bundle ? [[T('বান্ডেল', 'Bundle'), tt(p.title)]] : [[T('কোর্স', 'Course'), tt(c.title) + ' (#' + c.pid + ')'], [T('টিচার', 'Teacher'), tt(t.n)]]), [T('পেমেন্ট মাধ্যম', 'Payment method'), p.ch === 'cash' ? T('ক্যাশ', 'Cash') : p.ch]], amount: mny(p.amount), status: p.status === 'confirmed' ? T('নিশ্চিত', 'Confirmed') : T('অপেক্ষমাণ', 'Pending'), note: p.status === 'confirmed' ? '' : T('অ্যাডমিন নিশ্চিত করলে পেমেন্ট চূড়ান্ত হবে।', 'Payment is final once admin confirms it.') });
+    XL.receipt({ heading: T('পেমেন্ট রিসিট', 'Payment receipt'), no: 'RCPT-' + p.id.toUpperCase(), date: p.date, lines: [[T('স্টুডেন্ট', 'Student'), u.name + ' (#' + u.sid + ')'], [T('ফোন', 'Phone'), u.phone], ...(p.bundle ? [[T('বান্ডেল', 'Bundle'), tt(p.title)]] : [[T('কোর্স', 'Course'), tt(c.title) + ' (#' + c.pid + ')'], [T('মেন্টর', 'Mentor'), tt(t.n)]]), [T('পেমেন্ট মাধ্যম', 'Payment method'), p.ch === 'cash' ? T('ক্যাশ', 'Cash') : p.ch]], amount: mny(p.amount), status: p.status === 'confirmed' ? T('নিশ্চিত', 'Confirmed') : T('অপেক্ষমাণ', 'Pending'), note: p.status === 'confirmed' ? '' : T('অ্যাডমিন নিশ্চিত করলে পেমেন্ট চূড়ান্ত হবে।', 'Payment is final once admin confirms it.') });
   };
   window.addEventListener('hashchange', () => { if (PX.closeModal) PX.closeModal(); });
   PX.profModal = profModal;
@@ -127,7 +127,7 @@
   DB.outbox = DB.outbox || [];
   const FMAX = 5 * 1048576, FN = 5;
   const kb = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
-  const who = (kind, id) => kind === 't' ? (o => ({ name: tt(o.n), email: (PX.profRec(o.id, {}).email) || o.id + '@chaatro.com', phone: o.phone, tag: '#' + o.pid, role: T('টিচার', 'Teacher') }))(TEACH(id)) : (o => ({ name: o.name, email: o.email, phone: o.phone, tag: '#' + o.sid, role: T('স্টুডেন্ট', 'Student') }))(stu(id));
+  const who = (kind, id) => kind === 't' ? (o => ({ name: tt(o.n), email: (PX.profRec(o.id, {}).email) || o.id + '@chaatro.com', phone: o.phone, tag: '#' + o.pid, role: T('মেন্টর', 'Mentor') }))(TEACH(id)) : (o => ({ name: o.name, email: o.email, phone: o.phone, tag: '#' + o.sid, role: T('স্টুডেন্ট', 'Student') }))(stu(id));
   const hist = (kind, id) => DB.outbox.filter(m => m.kind === kind && m.id === id).slice(0, 4);
   A.msgto = a => {
     const kind = a.dataset.kind, id = a.dataset.id, w = who(kind, id), sender = a.dataset.from || 'a';

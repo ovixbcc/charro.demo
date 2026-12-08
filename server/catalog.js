@@ -85,7 +85,7 @@ const publicTeachers = async (ids, courses) => {
     const a = ap.find(x => x.user_id === p.id) || {}, mine = courses.filter(c => c.teacher === p.id);
     const stu = mine.reduce((s, c) => s + (+c.enrolled || 0), 0), rev = mine.reduce((s, c) => s + (+c.reviews || 0), 0);
     out[p.id] = {
-      id: p.id, n: two(p.full_name || 'Teacher'), inst: two(a.institution), inst2: two(a.institution2), dept: two(a.dept), yr: two(a.year),
+      id: p.id, n: two(p.full_name || 'Mentor'), inst: two(a.institution), inst2: two(a.institution2), dept: two(a.dept), yr: two(a.year),
       subs: Array.isArray(a.subjects) ? a.subjects.slice(0, 10) : [], exp: +a.experience_years || 0, bio: two(a.bio),
       rating: rev ? Math.round(mine.reduce((s, c) => s + (+c.rating || 0) * (+c.reviews || 0), 0) / rev * 10) / 10 : 0, reviews: rev, stu,
       badges: { id: true, pay: true, doc: true }, color: '#8C52FF', video: ytOk(a.video_url),
@@ -160,7 +160,7 @@ const seatsTaken = async (bundles) => {
   return m;
 };
 
-/* The real numbers behind each course's card and its teacher's profile: how many students have paid (a 1-to-1 student counts too),
+/* The real numbers behind each course's card and its mentor's profile: how many students have paid (a 1-to-1 student counts too),
    and the average of the star ratings an admin has approved (class reviews, table session_reviews). Returns { enrolled: Map, rating: Map } or null. */
 const courseStats = async (bundles) => {
   const live = String(process.env.VERCEL_ENV || '').trim() === 'production';

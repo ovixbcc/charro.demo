@@ -31,7 +31,7 @@ module.exports = async (req, res) => {
   if (w.role === 'admin' || w.role === 'teacher') {
     res.status(403).json({ ok: false, code: 'ROLE_CANNOT_BUY', error: w.role === 'admin'
       ? 'An admin account cannot buy a course. Please use a student account.'
-      : 'A teacher account cannot buy a course. Please use a student account.' }); return;
+      : 'A mentor account cannot buy a course. Please use a student account.' }); return;
   }
   const user = w.user;
   /* The purchase page is where a buyer may give their name and mobile number for the first time: when the profile has

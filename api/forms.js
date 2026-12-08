@@ -108,7 +108,7 @@ module.exports = async (req, res) => {
        e-mail is taken from the account, never from the form (so it cannot be pointed at somebody else). */
     if (!u) return bad(res, 401, 'LOGIN_REQUIRED');
     /* Only a plain account applies to teach. An admin account must not: approving the application would turn the
-       admin's own account into a teacher and take away the admin panel. An already approved teacher is stopped by
+       admin's own account into a mentor and take away the admin panel. An already approved mentor is stopped by
        the ALREADY_APPLIED check below. The role comes from the database, never from the browser. */
     const wf = await identify(req);
     if (wf.ok && wf.role === 'admin') return bad(res, 403, 'ADMIN_CANNOT_APPLY');

@@ -1,4 +1,4 @@
-/* ব্লগ: স্টুডেন্ট / টিচার / অ্যাডমিন সবাই লিখতে পারবে; স্টুডেন্ট-টিচারের লেখা অ্যাডমিনের কাছে রিকোয়েস্ট হিসেবে যায়, অ্যাডমিন পাবলিশ করলে সাইটের ব্লগে আসে */
+/* ব্লগ: স্টুডেন্ট / মেন্টর / অ্যাডমিন সবাই লিখতে পারবে; স্টুডেন্ট-মেন্টরের লেখা অ্যাডমিনের কাছে রিকোয়েস্ট হিসেবে যায়, অ্যাডমিন পাবলিশ করলে সাইটের ব্লগে আসে */
 (function () {
   const PX = window.PX, { T, n, esc, ic } = PX, DB = PX.DB, UI = PX.ui, L = CH.L;
   const MAX = 1.5 * 1048576;
@@ -11,7 +11,7 @@
   const bi = s => ({ bn: s, en: s });
   const nm = r => r === 's' ? DB.me.name : r === 't' ? CH.L(CH.byId(TEACHERS, 't01').n) : T('অ্যাডমিন', 'Admin');
   DB.blogReq = DB.blogReq || [
-    { id: 'br1', by: 't', author: 'Teacher', status: 'pending', date: '2026-11-19', title: 'Five habits of students who score well in math', cat: 'study',
+    { id: 'br1', by: 't', author: 'Mentor', status: 'pending', date: '2026-11-19', title: 'Five habits of students who score well in math', cat: 'study',
       topic: 'Small daily habits that raise math scores before cadet admission tests.', cover: '', note: '',
       blocks: [{ h: 'Why habits beat cramming', sub: 'Consistency compounds', p: 'Twenty focused minutes a day beats a three-hour session the night before the test.', img: '' },
         { h: 'The five habits', sub: 'Start with just one', p: 'Practise one topic daily.\nReview mistakes weekly.\nSolve timed sets on weekends.', img: '' }] },
@@ -141,7 +141,7 @@
     if (adm && S.f !== 'all') rows = rows.filter(x => x.status === S.f);
     const wr = adm ? canW() : true;
     const tb = UI.tbl([T('শিরোনাম', 'Title'), T('ক্যাটাগরি', 'Category'), ...(adm ? [T('লেখক', 'Author')] : []), T('তারিখ', 'Date'), T('অবস্থা', 'Status'), ''],
-      rows.map(q => [`<b>${esc(q.title)}</b><br><small class="mute">${esc(q.topic)}</small>`, esc(catL(q.cat)), ...(adm ? [esc(q.author) + ' · ' + (q.by === 's' ? T('স্টুডেন্ট', 'Student') : q.by === 't' ? T('টিচার', 'Teacher') : T('অ্যাডমিন', 'Admin'))] : []), CH.fdate(q.date), st(q) + (q.status === 'rejected' && q.note && !adm ? `<br><small class="mute">${esc(q.note)}</small>` : ''),
+      rows.map(q => [`<b>${esc(q.title)}</b><br><small class="mute">${esc(q.topic)}</small>`, esc(catL(q.cat)), ...(adm ? [esc(q.author) + ' · ' + (q.by === 's' ? T('স্টুডেন্ট', 'Student') : q.by === 't' ? T('মেন্টর', 'Mentor') : T('অ্যাডমিন', 'Admin'))] : []), CH.fdate(q.date), st(q) + (q.status === 'rejected' && q.note && !adm ? `<br><small class="mute">${esc(q.note)}</small>` : ''),
         `<button class="btn btn-o btn-sm" data-pa="blgview" data-id="${q.id}">${T('দেখুন', 'View')}</button>` +
         (wr && (adm || q.status !== 'published') ? ` <button class="btn btn-o btn-sm" data-pa="blgedit" data-id="${q.id}">${T('এডিট', 'Edit')}</button>` : '') +
         (adm && wr && q.status !== 'published' ? ` <button class="btn btn-p btn-sm" data-pa="blgpub" data-id="${q.id}">${T('প্রকাশ', 'Publish')}</button>` : '') +

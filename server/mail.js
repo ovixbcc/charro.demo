@@ -101,17 +101,17 @@ const teacherApproved = async ({ appId, email, name }) => {
     if (!on()) return false;
     const n = esc(first(name) || 'there');
     const en = ol([
-      '<b>Sign in</b> to the teacher portal.',
+      '<b>Sign in</b> to the mentor portal.',
       '<b>Complete your profile:</b> photo, subjects, bio and education. Your verified application photo stays as your profile picture.',
       '<b>Connect Zoom</b> so class meeting links are created for you.',
       '<b>Create your first course:</b> program, subject, price, weekly schedule and description.',
       '<b>Choose your formats:</b> one-to-one, group or both, and whether students can pay in instalments.',
       '<b>Go live:</b> an admin reviews the course, and you get an e-mail the moment it is live.',
       '<b>Teach and get paid:</b> run classes from the portal, take attendance, track earnings and request payouts.']);
-    const body = p(`Hi ${n}, congratulations. Your teacher application is approved and you are now a Chaatro teacher. Here is how to get your first class running:`) + en
-      + btn(SITE + '/#portal', 'Open teacher portal')
+    const body = p(`Hi ${n}, congratulations. Your mentor application is approved and you are now a Chaatro mentor. Here is how to get your first class running:`) + en
+      + btn(SITE + '/#portal', 'Open mentor portal')
       + p(`Need help? Write to <a href="mailto:${SUPPORT}" style="color:${BRAND}">${SUPPORT}</a>.`);
-    return await send({ to: email, subject: 'Congratulations, you are now a Chaatro teacher', html: frame('Welcome to Chaatro', body), key: appId ? 'tapproved-' + appId : null });
+    return await send({ to: email, subject: 'Congratulations, you are now a Chaatro mentor', html: frame('Welcome to Chaatro', body), key: appId ? 'tapproved-' + appId : null });
   } catch (e) { console.error('approved mail', String(e.message || e)); return false; }
 };
 
@@ -122,7 +122,7 @@ const teacherRejected = async ({ appId, email, name }) => {
     const n = esc(first(name) || 'there');
     const body = p(`Hi ${n}, thank you for applying. We are unable to approve your application at this time.`)
       + p(`If you think this is a mistake, write to <a href="mailto:${SUPPORT}" style="color:${BRAND}">${SUPPORT}</a>.`);
-    return await send({ to: email, subject: 'Update on your Chaatro teacher application', html: frame('Application update', body), key: appId ? 'trejected-' + appId : null });
+    return await send({ to: email, subject: 'Update on your Chaatro mentor application', html: frame('Application update', body), key: appId ? 'trejected-' + appId : null });
   } catch (e) { console.error('rejected mail', String(e.message || e)); return false; }
 };
 

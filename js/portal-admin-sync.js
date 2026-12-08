@@ -22,7 +22,7 @@
   /* text typed by the public may contain "<": swap the look-alike in, so saving a record that quotes it is not refused */
   const plain = (v, max) => String(v == null ? '' : v).replace(/<(?=[a-zA-Z/!?])/g, '‹').slice(0, max);
   const day = iso => { const t = Date.parse(iso); return isFinite(t) ? new Date(t + 6 * 3600000).toISOString().slice(0, 10) : ''; };   /* Dhaka date */
-  const TOPIC = { s: ['কোর্স সম্পর্কে', 'About a course'], t: ['টিচার হতে চাই', 'I want to teach'], p: ['পেমেন্ট', 'Payment'], o: ['অন্যান্য', 'Other'] };
+  const TOPIC = { s: ['কোর্স সম্পর্কে', 'About a course'], t: ['মেন্টর হতে চাই', 'I want to teach'], p: ['পেমেন্ট', 'Payment'], o: ['অন্যান্য', 'Other'] };
   const values = o => Object.keys(o).map(k => o[k]);
   const byKey = rows => { const o = {}; rows.forEach(r => { o[r.id] = clone(r.data); }); return o; };
   const newestFirst = rows => copies(rows).reverse().sort((a, b) => String(b.date).localeCompare(String(a.date)));
@@ -72,7 +72,7 @@
     const own = base && base.find(y => y.id === x.record), out = Object.assign({}, x);
     if (out.action === 'create' && (own || SINGLE.includes(x.c))) out.action = 'update';
     if (!out.title && own) out.title = own.title || own.name || own.bn || '';
-    if (x.c === 'referral') out.title = x.record === 's' ? T('স্টুডেন্ট রেফারেল', 'Student referral') : T('টিচার রেফারেল', 'Teacher referral');
+    if (x.c === 'referral') out.title = x.record === 's' ? T('স্টুডেন্ট রেফারেল', 'Student referral') : T('মেন্টর রেফারেল', 'Mentor referral');
     else if (!out.title && SINGLE.includes(x.c)) out.title = '—';
     return out;
   };
@@ -235,7 +235,7 @@
       out.push(...r.j.rows); if (r.j.next == null) return out; from = r.j.next;
     }
   };
-  /* approved teachers become the panel's teacher list (course form, course tables, payout rows).
+  /* approved teachers become the panel's mentor list (course form, course tables, payout rows).
      Only names are needed here, so always use the lightweight view=names (profiles only). The full
      applications query lives on the Teacher-applications page, which loads it on its own. */
   const loadTeachers = async () => {
@@ -248,7 +248,7 @@
   /* real teachers first, then a placeholder for any course whose teacher is not in that list */
   const teacherList = () => {
     fill(TEACHERS, (S.tch || []).slice().reverse().map((t, i) => teacher(t.id, t.name || t.email, t.sid || 1001 + i, t)));
-    COURSES.concat(DB.offList || []).map(c => c.teacher).concat((DB.newCourses || []).map(c => c.tid)).forEach(id => { if (id && !TEACHERS.some(t => t.id === id)) TEACHERS.push(teacher(id, T('(টিচার পাওয়া যায়নি)', '(teacher not found)'), 0)); });
+    COURSES.concat(DB.offList || []).map(c => c.teacher).concat((DB.newCourses || []).map(c => c.tid)).forEach(id => { if (id && !TEACHERS.some(t => t.id === id)) TEACHERS.push(teacher(id, T('(মেন্টর পাওয়া যায়নি)', '(mentor not found)'), 0)); });
   };
   const load = async sec => {
     if (S.loading) return; S.loading = true; S.err = ''; const gen = S.gen, need = missing(sec);
@@ -256,7 +256,7 @@
       /* the extra rows are a help, not a condition: if they cannot be read the page still opens and says so */
       const extra = c => (COLS[c].src ? COLS[c].src().catch(e => { if (typeof e !== 'number') console.error('admin data', e); return null; }) : null);
       /* the teacher name list is a help, not a condition: if it can't be read the page still opens (course/payout rows just miss names) */
-      const [tch, srcs, ...sets] = await Promise.all([need.teachers ? loadTeachers().catch(e => { S.srcErr.add('teachers'); if (typeof e !== 'number') console.error('admin teachers', e); return null; }) : null, Promise.all(need.cols.map(extra)), ...need.cols.map(rowsOf)]);
+      const [tch, srcs, ...sets] = await Promise.all([need.teachers ? loadTeachers().catch(e => { S.srcErr.add('teachers'); if (typeof e !== 'number') console.error('admin mentors', e); return null; }) : null, Promise.all(need.cols.map(extra)), ...need.cols.map(rowsOf)]);
       if (gen !== S.gen || !onAdmin()) { S.loading = false; redraw(); return; }
       /* lists that only exist for a real admin may not have been created yet: make sure each one is an array before filling it */
       ['payouts', 'tickets', 'inst', 'resched', 'tgroups', 'manualPays', 'subOrders', 'payoutReqs', 'holidays', 'stickets'].forEach(k => { if (!Array.isArray(DB[k])) DB[k] = []; });
@@ -293,7 +293,7 @@
     : r.status === 403 ? T('সেভ হয়নি: এই কাজের অনুমতি নেই।', 'Not saved: you are not allowed to do this.')
     : r.status === 401 ? T('সেভ হয়নি: সেশন শেষ। আবার লগইন করুন।', 'Not saved: session expired. Please log in again.')
     : r.j && r.j.code === 'OVER_PAYOUT' ? T('সেভ হয়নি: বাকির বেশি পেআউট দেওয়া যায় না' + (r.j.available != null ? ' (বাকি মাত্র ৳' + r.j.available + ')' : '') + '। সর্বশেষ তথ্য দেখানো হচ্ছে।', 'Not saved: a payout cannot be more than what is due' + (r.j.available != null ? ' (only ৳' + r.j.available + ' is due)' : '') + '. Showing the latest data.')
-    : r.j && r.j.code === 'NO_BALANCE' ? T('সেভ হয়নি: টিচারের আয়ের হিসাব এখন পড়া যায়নি। একটু পরে আবার চেষ্টা করুন।', 'Not saved: the teacher\'s earnings could not be read right now. Please try again shortly.')
+    : r.j && r.j.code === 'NO_BALANCE' ? T('সেভ হয়নি: মেন্টরের আয়ের হিসাব এখন পড়া যায়নি। একটু পরে আবার চেষ্টা করুন।', 'Not saved: the mentor\'s earnings could not be read right now. Please try again shortly.')
     : r.j && r.j.code === 'LOCKED' ? T('সেভ হয়নি: টাকার এই রেকর্ডটি আর বদলানো যায় না।', 'Not saved: this money record can no longer be changed.')
     : r.j && r.j.code === 'BAD_DATA' && /\.size$/.test(r.j.field || '') ? T('সেভ হয়নি: ছবি ও লেখা মিলিয়ে খুব বড় হয়ে গেছে। কিছু ছবি কমান।', 'Not saved: pictures and text together are too large. Remove some pictures.')
     : r.j && r.j.code === 'BAD_DATA' ? T('সেভ হয়নি: একটি ঘরের তথ্য গ্রহণযোগ্য নয় (', 'Not saved: a field was not accepted (') + (r.j.field || '') + ')'
@@ -373,20 +373,20 @@
   const enter = () => { S.leaving = false; S.shown = ''; if (!S.saving) reset(); };
   /* extra warnings for pages whose settings touch money or access */
   const NOTES = {
-    teachers: ['গ্রুপ, শেয়ার % ও ব্যান চিহ্ন সেভ হয়, কিন্তু এখনো কার্যকর হয় না। অর্থাৎ ব্যান চিহ্ন দিলেও টিচারের অ্যাকাউন্ট বন্ধ হবে না।', 'Groups, share % and the ban mark are saved but do not take effect yet: marking a ban does not close the teacher account.'],
+    teachers: ['গ্রুপ, শেয়ার % ও ব্যান চিহ্ন সেভ হয়, কিন্তু এখনো কার্যকর হয় না। অর্থাৎ ব্যান চিহ্ন দিলেও মেন্টরের অ্যাকাউন্ট বন্ধ হবে না।', 'Groups, share % and the ban mark are saved but do not take effect yet: marking a ban does not close the mentor account.'],
     students: ['নোট ও ব্লক চিহ্ন সেভ হয়, কিন্তু ব্লক চিহ্ন দিলেও স্টুডেন্টের অ্যাকাউন্ট বা ক্লাস বন্ধ হয় না। স্টুডেন্টরা নিজেরাই Google দিয়ে অ্যাকাউন্ট খোলেন।', 'Notes and the block mark are saved, but marking a block does not close the account or classes. Students create their own accounts with Google.'],
     payments: ['ম্যানুয়াল এন্ট্রি শুধু হিসাবের রেকর্ড। এতে স্টুডেন্ট কোর্সে ঢুকতে পারবে না, আর অনলাইন (EPS) অর্ডার বদলায় না।', 'A manual entry is only a record. It gives no course access and does not change online (EPS) orders.'],
-    payouts: ['এখানে শুধু রেকর্ড রাখা হয়; কোনো টাকা পাঠানো হয় না। টিচারের আয় ও পাওনা এখনো আসল পেমেন্ট থেকে হিসাব হয় না।', 'This only keeps records; no money is sent. Teacher earnings and amounts due are not calculated from real payments yet.'],
+    payouts: ['এখানে শুধু রেকর্ড রাখা হয়; কোনো টাকা পাঠানো হয় না। মেন্টরের আয় ও পাওনা এখনো আসল পেমেন্ট থেকে হিসাব হয় না।', 'This only keeps records; no money is sent. Mentor earnings and amounts due are not calculated from real payments yet.'],
     subs: ['তালিকাটি সফল পেমেন্ট থেকে বানানো, পরের ডিউর তারিখ আনুমানিক। রিমাইন্ডার পাঠানো এখনো চালু হয়নি, আর ব্লক চিহ্ন দিলেও ক্লাস বন্ধ হয় না।', 'This list is built from successful payments and the next due date is an estimate. Reminders are not sent yet, and a block mark does not stop classes.'],
-    schedule: ['রিশিডিউল সেভ হয়, কিন্তু স্টুডেন্ট ও টিচার এখনো নতুন সময় দেখবেন না। তাঁদের আলাদা করে জানাতে হবে।', 'A reschedule is saved, but students and teachers do not see the new time yet. Tell them separately.'],
+    schedule: ['রিশিডিউল সেভ হয়, কিন্তু স্টুডেন্ট ও মেন্টর এখনো নতুন সময় দেখবেন না। তাঁদের আলাদা করে জানাতে হবে।', 'A reschedule is saved, but students and mentors do not see the new time yet. Tell them separately.'],
     support: ['ওয়েবসাইটের "যোগাযোগ" ফর্মে আসা বার্তাগুলো এখানে দেখায়। এখান থেকে কোনো উত্তর পাঠানো হয় না; ফোনে যোগাযোগ করে নোট রাখুন।', 'Messages from the website contact form show here. No reply is sent from here: contact the person by phone and keep a note.'],
     inst: ['অনুমোদন, সিট ও কোর্স সেভ হয়, কিন্তু প্রতিষ্ঠানের লগইন এখনো চালু হয়নি এবং কোনো স্টুডেন্ট কোর্স পায় না।', 'Approval, seats and courses are saved, but organisation login is not active yet and no student gets a course.'],
     settings: ['পেমেন্ট চ্যানেল ও কোম্পানি শেয়ার % এখনো চেকআউট বা পেআউটে কার্যকর হয় না। অনলাইন পেমেন্ট আগের মতোই EPS দিয়ে চলে।', 'Payment channels and the company share do not affect checkout or payouts yet. Online payment still works through EPS as before.'],
     gateway: ['এখানকার চালু/বন্ধ ও নাম সেভ হয়, কিন্তু চেকআউটে এখনো কার্যকর হয় না। অর্থাৎ বন্ধ করলেও পেমেন্ট বন্ধ হবে না।', 'The on/off switch and names are saved but do not affect checkout yet: switching it off does not stop payments.'],
     pricing: ['এখানে বানানো কুপন চেকআউটে এখনো কাজ করবে না।', 'Coupons made here do not work at checkout yet.'],
-    referral: ['রেফারেল বোনাস এখনো হিসাব হয় না; স্টুডেন্ট ও টিচার প্যানেল যুক্ত হলে তালিকা আসবে।', 'Referral bonuses are not calculated yet; the list fills once the student and teacher panels are connected.'],
+    referral: ['রেফারেল বোনাস এখনো হিসাব হয় না; স্টুডেন্ট ও মেন্টর প্যানেল যুক্ত হলে তালিকা আসবে।', 'Referral bonuses are not calculated yet; the list fills once the student and mentor panels are connected.'],
     staff: ['এটি শুধু কর্মীদের তালিকা। এখানে যোগ করলে কারও লগইন বা অ্যাডমিন অ্যাক্সেস তৈরি হয় না, আর নিষ্ক্রিয় করলে অ্যাক্সেস বন্ধ হয় না।', 'This is only a staff list. Adding someone creates no login or admin access, and deactivating does not remove access.'],
-    badges: ['কে ব্যাজ অর্জন করেছেন তা স্টুডেন্ট ও টিচার প্যানেল যুক্ত হলে দেখা যাবে।', 'Who earned a badge will show once the student and teacher panels are connected.'],
+    badges: ['কে ব্যাজ অর্জন করেছেন তা স্টুডেন্ট ও মেন্টর প্যানেল যুক্ত হলে দেখা যাবে।', 'Who earned a badge will show once the student and mentor panels are connected.'],
   };
   /* draw(): the original page's body; returns HTML */
   const render = (sec, draw) => {
@@ -397,21 +397,21 @@
       if (!S.loading && !S.saving) setTimeout(() => load(sec), 0);   /* after a save in progress, it redraws and loads */
       return `<div class="card adm-msg">${T('লোড হচ্ছে…', 'Loading…')}</div>`;
     }
-    const liveNote = sec === 'holidays' ? `<div class="alert adm-db"><div><b>${T('এখানকার পরিবর্তন ডেটাবেজে সেভ হয়', 'Changes here are saved to the database')}</b><p>${T('ছুটির দিনগুলো ওয়েবসাইটে এবং স্টুডেন্ট ও টিচারের ক্যালেন্ডারে দেখায়, আর এই দিনগুলোতে নতুন ক্লাস তৈরি করা যায় না।', 'Holidays show on the website and on the student and teacher calendars, and no new class can be created on these days.')}</p></div></div>` : '';
+    const liveNote = sec === 'holidays' ? `<div class="alert adm-db"><div><b>${T('এখানকার পরিবর্তন ডেটাবেজে সেভ হয়', 'Changes here are saved to the database')}</b><p>${T('ছুটির দিনগুলো ওয়েবসাইটে এবং স্টুডেন্ট ও মেন্টরের ক্যালেন্ডারে দেখায়, আর এই দিনগুলোতে নতুন ক্লাস তৈরি করা যায় না।', 'Holidays show on the website and on the student and mentor calendars, and no new class can be created on these days.')}</p></div></div>` : '';
     /* what really happens to a change made on each page (kept in step with what the site reads from the database) */
     const SAVED = T('এখানকার পরিবর্তন ডেটাবেজে সেভ হয়', 'Changes here are saved to the database');
     const WHERE = {
       courses: 1, newcourse: 1, coursedit: 1, programs: 1, bundles: 1, website: 1,
       pricing: T('চালু ও অনুমোদিত কুপন চেকআউটে সাথে সাথে কাজ করে।', 'Active, approved coupons work at checkout right away.'),
       referral: T('রেফারেল ছাড় ও বোনাসের হার চেকআউটে সাথে সাথে কার্যকর হয়।', 'The referral discount and bonus rates take effect at checkout right away.'),
-      policies: T('এই পলিসিগুলো স্টুডেন্ট ও টিচার প্যানেলের “পলিসি” পেজে দেখায়। ওয়েবসাইটের পাবলিক পলিসি পেজগুলো আলাদা।', 'These policies show on the “Policies” page of the student and teacher panels. The public policy pages of the website are separate.'),
+      policies: T('এই পলিসিগুলো স্টুডেন্ট ও মেন্টর প্যানেলের “পলিসি” পেজে দেখায়। ওয়েবসাইটের পাবলিক পলিসি পেজগুলো আলাদা।', 'These policies show on the “Policies” page of the student and mentor panels. The public policy pages of the website are separate.'),
       content: T('“ফিচার্ড কোর্স” ওয়েবসাইটে দেখায়। ঘোষণাগুলো এখনো ওয়েবসাইট বা প্যানেলে দেখায় না।', '“Featured courses” show on the website. Announcements do not show on the website or the panels yet.'),
     };
-    const where = WHERE[sec] === 1 ? T('এগুলো ওয়েবসাইটে এবং স্টুডেন্ট ও টিচার প্যানেলে দেখায় — সাধারণত এক-দুই মিনিটের মধ্যে।', 'They show on the website and in the student and teacher panels, usually within a minute or two.') : WHERE[sec];
+    const where = WHERE[sec] === 1 ? T('এগুলো ওয়েবসাইটে এবং স্টুডেন্ট ও মেন্টর প্যানেলে দেখায় — সাধারণত এক-দুই মিনিটের মধ্যে।', 'They show on the website and in the student and mentor panels, usually within a minute or two.') : WHERE[sec];
     const siteNote = where ? `<div class="alert adm-db"><div><b>${SAVED}</b><p>${where}</p></div></div>` : '';
-    const note = liveNote || siteNote || `<div class="alert adm-db"><div><b>${T('এখানকার পরিবর্তন ডেটাবেজে সেভ হয়', 'Changes here are saved to the database')}</b><p>${T('তবে ওয়েবসাইটের পাবলিক পেজ এবং স্টুডেন্ট ও টিচার প্যানেলে এখনো দেখাবে না। সেটা যুক্ত করা পরের ধাপ।', 'They do not show on the public website or the student and teacher panels yet. Connecting that is a later step.')}</p></div></div>`;
-    const need = sec === 'reviews' ? T('রিভিউ যোগ করতে আগে একজন টিচার লাগবে।', 'A review needs a teacher first.') : T('কোর্স তৈরি করতে আগে একজন টিচার লাগবে।', 'A course needs a teacher first.');
-    const noTeacher = ['courses', 'newcourse', 'reviews'].includes(sec) && !TEACHERS.some(t => t.pid) ? `<div class="alert warn"><div><b>${T('কোনো অনুমোদিত টিচার নেই', 'No approved teacher yet')}</b><p>${need} <a href="#a-applications">${T('টিচার আবেদন খুলুন', 'Open teacher applications')}</a></p></div></div>` : '';
+    const note = liveNote || siteNote || `<div class="alert adm-db"><div><b>${T('এখানকার পরিবর্তন ডেটাবেজে সেভ হয়', 'Changes here are saved to the database')}</b><p>${T('তবে ওয়েবসাইটের পাবলিক পেজ এবং স্টুডেন্ট ও মেন্টর প্যানেলে এখনো দেখাবে না। সেটা যুক্ত করা পরের ধাপ।', 'They do not show on the public website or the student and mentor panels yet. Connecting that is a later step.')}</p></div></div>`;
+    const need = sec === 'reviews' ? T('রিভিউ যোগ করতে আগে একজন মেন্টর লাগবে।', 'A review needs a mentor first.') : T('কোর্স তৈরি করতে আগে একজন মেন্টর লাগবে।', 'A course needs a mentor first.');
+    const noTeacher = ['courses', 'newcourse', 'reviews'].includes(sec) && !TEACHERS.some(t => t.pid) ? `<div class="alert warn"><div><b>${T('কোনো অনুমোদিত মেন্টর নেই', 'No approved mentor yet')}</b><p>${need} <a href="#a-applications">${T('মেন্টর আবেদন খুলুন', 'Open mentor applications')}</a></p></div></div>` : '';
     const warn = NOTES[sec] ? `<div class="alert warn"><div><p><b>${T(NOTES[sec][0], NOTES[sec][1])}</b></p></div></div>` : '';
     const lost = PAGES[sec].cols.some(c => S.srcErr.has(c)) ? `<div class="alert warn"><div><b>${T('একটি তালিকা লোড করা যায়নি', 'One list could not be loaded')}</b><p>${sec === 'subs' ? T('পেমেন্টের তথ্য পড়া যায়নি।', 'The payments could not be read.') : T('ওয়েবসাইট ফর্মে আসা তথ্য পড়া যায়নি।', 'What came through the website form could not be read.')} <button class="btn btn-o btn-sm" type="button" data-pa="admreload">${T('আবার চেষ্টা করুন', 'Try again')}</button></p></div></div>` : '';
     return (sec === 'declog' || sec === 'export' ? '' : note) + warn + lost + noTeacher + draw();

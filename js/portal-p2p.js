@@ -1,4 +1,4 @@
-/* P2P সমস্যা সমাধান: স্টুডেন্ট নিজের সমস্যা + বাজেট পোস্ট করে, টিচাররা অ্যাপ্লাই/বিড করে, স্টুডেন্ট বেছে নিয়ে পেমেন্ট করে */
+/* P2P সমস্যা সমাধান: স্টুডেন্ট নিজের সমস্যা + বাজেট পোস্ট করে, মেন্টররা অ্যাপ্লাই/বিড করে, স্টুডেন্ট বেছে নিয়ে পেমেন্ট করে */
 (function () {
   'use strict';
   const PX = window.PX, { T, n, mny, esc, fd, ic, TODAY, TEACH, COURSE } = PX, UI = PX.ui, DB = PX.DB, L = CH.L, F = PX.FORMS, A = PX.ACT;
@@ -16,7 +16,7 @@
   const stuOf = sid => DB.crm.find(u => u.id === sid) || (sid === 'u1' ? ME() : { name: '—', sid: '', phone: '' });
   const SUBS = () => SUBJECTS.map(s => [s.id, L(s)]);
   const topicList = sub => (TOPICS[sub] || TOPICS.combined || []).map(x => [L(x.t), L(x.t)]);
-  const stChip = s => ({ open: UI.chip(T('খোলা — টিচারদের আবেদন চলছে', 'Open — teachers applying'), 'info'), accepted: UI.chip(T('টিচার বাছাই হয়েছে — পেমেন্ট বাকি', 'Teacher chosen — payment due'), 'warn'), paid: UI.chip(T('পেমেন্ট হয়েছে — ক্লাস চলছে', 'Paid — in progress'), 'ok'), done: UI.chip(T('সম্পন্ন', 'Completed'), 'ok'), closed: UI.chip(T('বন্ধ', 'Closed')), withdrawn: UI.chip(T('প্রত্যাহার করা', 'Withdrawn')) })[s] || '';
+  const stChip = s => ({ open: UI.chip(T('খোলা — মেন্টরদের আবেদন চলছে', 'Open — mentors applying'), 'info'), accepted: UI.chip(T('মেন্টর বাছাই হয়েছে — পেমেন্ট বাকি', 'Mentor chosen — payment due'), 'warn'), paid: UI.chip(T('পেমেন্ট হয়েছে — ক্লাস চলছে', 'Paid — in progress'), 'ok'), done: UI.chip(T('সম্পন্ন', 'Completed'), 'ok'), closed: UI.chip(T('বন্ধ', 'Closed')), withdrawn: UI.chip(T('প্রত্যাহার করা', 'Withdrawn')) })[s] || '';
   const subjName = id => L(SUBJECTS.find(s => s.id === id) || {});
   const progName = id => { const p = PROGRAMS.find(x => x.id === id); return p ? L(p.s) : ''; };
   const matches = (p, tid) => { const t = TEACH(tid); return (t.subs || []).includes(p.subject) || (p.cid && COURSE(p.cid) && COURSE(p.cid).teacher === tid); };
@@ -35,23 +35,23 @@
     ${UI.fi({ name: 'budget', label: T('মোট বাজেট (৳)', 'Total budget (৳)'), type: 'number', min: 100, val: 1000, half: 1, req: 1 })}
     <div class="fld"><div class="bud-q">${[500, 1000, 2000].map(v => `<button type="button" class="btn btn-o btn-sm" data-pa="p2pbud" data-v="${v}">${mny(v)}</button>`).join('')}</div></div>
     ${UI.fi({ name: 'pref', label: T('পছন্দের সময় (ঐচ্ছিক)', 'Preferred time (optional)'), val: '' })}
-    <div class="fld"><small class="hint">${T('এটি একজন টিচারের সঙ্গে আলাদা ১-টু-১ P2P সমস্যা সমাধান। পোস্টটি ওই বিষয় বা কোর্সের টিচারদের কাছে যাবে, তারা আবেদন করবেন, আপনি একজনকে বেছে পেমেন্ট করবেন।', 'This is a separate 1-to-1 P2P problem-solving session. Your post goes to teachers of that subject/course; they apply, you pick one and pay.')}</small><small class="err" id="pp-err" role="alert"></small><button class="btn btn-p">${T('পোস্ট করুন', 'Post request')}</button></div></form>`;
+    <div class="fld"><small class="hint">${T('এটি একজন মেন্টরের সঙ্গে আলাদা ১-টু-১ P2P সমস্যা সমাধান। পোস্টটি ওই বিষয় বা কোর্সের মেন্টরদের কাছে যাবে, তারা আবেদন করবেন, আপনি একজনকে বেছে পেমেন্ট করবেন।', 'This is a separate 1-to-1 P2P problem-solving session. Your post goes to mentors of that subject/course; they apply, you pick one and pay.')}</small><small class="err" id="pp-err" role="alert"></small><button class="btn btn-p">${T('পোস্ট করুন', 'Post request')}</button></div></form>`;
   const postCard = p => {
     const tc = p.tid ? TEACH(p.tid) : null;
     const bids = p.bids.map(b => { const t = TEACH(b.tid), acc = b.st === 'accepted';
-      return `<div class="bid ${acc ? 'on' : ''}"><div class="bid-h">${CH.avatar(t, 34)}<span><b><a href="#teacher-${t.id}">${esc(L(t.n))}</a></b><small>${esc(L(t.feat || t.inst))} · ★ ${t.rating}</small></span><em>${mny(b.price)}</em></div><p>${esc(b.msg || '')}</p>${p.status === 'open' ? `<button class="btn btn-p btn-sm" data-pa="p2pacc" data-id="${p.id}" data-tid="${b.tid}">${T('এঁকে বেছে নিন', 'Choose this teacher')}</button>` : acc ? UI.chip(T('বাছাই করা', 'Chosen'), 'ok') : UI.chip(T('বাদ', 'Not chosen'))}</div>`; }).join('');
+      return `<div class="bid ${acc ? 'on' : ''}"><div class="bid-h">${CH.avatar(t, 34)}<span><b><a href="#teacher-${t.id}">${esc(L(t.n))}</a></b><small>${esc(L(t.feat || t.inst))} · ★ ${t.rating}</small></span><em>${mny(b.price)}</em></div><p>${esc(b.msg || '')}</p>${p.status === 'open' ? `<button class="btn btn-p btn-sm" data-pa="p2pacc" data-id="${p.id}" data-tid="${b.tid}">${T('এঁকে বেছে নিন', 'Choose this mentor')}</button>` : acc ? UI.chip(T('বাছাই করা', 'Chosen'), 'ok') : UI.chip(T('বাদ', 'Not chosen'))}</div>`; }).join('');
     return `<div class="p2pc"><header><b>#P${p.no} · ${esc(subjName(p.subject))}${p.program ? ' · ' + esc(progName(p.program)) : ''}</b>${stChip(p.status)}<small>${fd(p.date)}</small></header>
       <p class="tpc">${p.topics.map(x => `<span class="tag">${esc(x)}</span>`).join(' ')}</p><p>${esc(p.problem)}</p>
       <p class="soft">${T('ক্লাস', 'Classes')}: ${n(p.classes)} · ${T('বাজেট', 'Budget')}: ${mny(p.budget)}${p.pref ? ' · ' + esc(p.pref) : ''}${p.cid ? ' · ' + esc(L(COURSE(p.cid).title)) : ''}</p>
-      ${p.status === 'open' ? `<h4 class="sub">${T('টিচারদের আবেদন', 'Teacher applications')} (${n(p.bids.length)})</h4>${bids || `<p class="soft">${T('এখনো কেউ আবেদন করেননি।', 'No applications yet.')}</p>`}<button class="btn btn-o btn-sm" data-pa="p2pclose" data-id="${p.id}">${T('রিকোয়েস্ট প্রত্যাহার', 'Withdraw request')}</button>` : ''}
-      ${p.status === 'accepted' ? `<div class="alert warn">${ic('clock')}<div><b>${CH.avatar(tc, 28)} ${T('টিচার: ', 'Teacher: ')}${esc(L(tc.n))} · ${mny(p.price)}</b><p>${T('পেমেন্ট করলেই আপনার ও টিচারের ব্যক্তিগত P2P ক্লাস শুরু হবে।', 'Once you pay, your private P2P classes with this teacher begin.')}</p></div></div><button class="btn btn-p" data-pa="p2ppay" data-id="${p.id}">${T('পেমেন্ট করুন', 'Pay now')} ${mny(p.price)}</button>` : ''}
-      ${p.status === 'paid' || p.status === 'done' ? `<div class="alert ok">${ic('check')}<div><b>${CH.avatar(tc, 28)} ${T('টিচার: ', 'Teacher: ')}<a href="#teacher-${tc.id}">${esc(L(tc.n))}</a> · ${mny(p.price)} ${T('পরিশোধিত', 'paid')} (${fd(p.paidAt)})</b><p>${T('টিচার আপনার সঙ্গে যোগাযোগ করে ক্লাসের সময় ঠিক করবেন। ফোন: ', 'The teacher will contact you to fix class times. Phone: ')}${esc(tc.phone || '')}</p></div></div>${p.status === 'paid' ? `<button class="btn btn-o btn-sm" data-pa="p2pdone" data-id="${p.id}">${T('সমাধান সম্পন্ন', 'Mark as solved')}</button>` : ''}` : ''}
+      ${p.status === 'open' ? `<h4 class="sub">${T('মেন্টরদের আবেদন', 'Mentor applications')} (${n(p.bids.length)})</h4>${bids || `<p class="soft">${T('এখনো কেউ আবেদন করেননি।', 'No applications yet.')}</p>`}<button class="btn btn-o btn-sm" data-pa="p2pclose" data-id="${p.id}">${T('রিকোয়েস্ট প্রত্যাহার', 'Withdraw request')}</button>` : ''}
+      ${p.status === 'accepted' ? `<div class="alert warn">${ic('clock')}<div><b>${CH.avatar(tc, 28)} ${T('মেন্টর: ', 'Mentor: ')}${esc(L(tc.n))} · ${mny(p.price)}</b><p>${T('পেমেন্ট করলেই আপনার ও মেন্টরের ব্যক্তিগত P2P ক্লাস শুরু হবে।', 'Once you pay, your private P2P classes with this mentor begin.')}</p></div></div><button class="btn btn-p" data-pa="p2ppay" data-id="${p.id}">${T('পেমেন্ট করুন', 'Pay now')} ${mny(p.price)}</button>` : ''}
+      ${p.status === 'paid' || p.status === 'done' ? `<div class="alert ok">${ic('check')}<div><b>${CH.avatar(tc, 28)} ${T('মেন্টর: ', 'Mentor: ')}<a href="#teacher-${tc.id}">${esc(L(tc.n))}</a> · ${mny(p.price)} ${T('পরিশোধিত', 'paid')} (${fd(p.paidAt)})</b><p>${T('মেন্টর আপনার সঙ্গে যোগাযোগ করে ক্লাসের সময় ঠিক করবেন। ফোন: ', 'The mentor will contact you to fix class times. Phone: ')}${esc(tc.phone || '')}</p></div></div>${p.status === 'paid' ? `<button class="btn btn-o btn-sm" data-pa="p2pdone" data-id="${p.id}">${T('সমাধান সম্পন্ন', 'Mark as solved')}</button>` : ''}` : ''}
       ${p.tid && ['accepted', 'paid', 'done'].includes(p.status) && (p.status !== 'accepted' || schedOf(p).length) ? schedBlock(p, 's') : ''}
     </div>`;
   };
   PX.sec.s.p2p = () => {
     const l = mine(), bids = l.filter(p => p.status === 'open').reduce((a, p) => a + p.bids.length, 0), tch = new Set(l.filter(p => p.tid).map(p => p.tid)).size;
-    return `<div class="kpis">${UI.kpi(T('আমার পোস্ট', 'My posts'), n(l.length))}${UI.kpi(T('খোলা পোস্টে আবেদন', 'Applications on open posts'), n(bids), '', bids ? 'warn' : '')}${UI.kpi(T('যে টিচারদের কাছ থেকে নিচ্ছি', 'Teachers I learn from'), n(tch), '', 'ok')}</div>` +
+    return `<div class="kpis">${UI.kpi(T('আমার পোস্ট', 'My posts'), n(l.length))}${UI.kpi(T('খোলা পোস্টে আবেদন', 'Applications on open posts'), n(bids), '', bids ? 'warn' : '')}${UI.kpi(T('যে মেন্টরদের কাছ থেকে নিচ্ছি', 'Mentors I learn from'), n(tch), '', 'ok')}</div>` +
       UI.card(T('নতুন P2P সমস্যা পোস্ট', 'Post a new P2P problem'), postForm()) +
       UI.card(T('আমার P2P পোস্ট', 'My P2P posts'), l.length ? l.map(postCard).join('') : UI.empty(T('এখনো কোনো পোস্ট নেই।', 'No posts yet.')));
   };
@@ -64,15 +64,15 @@
     if (!(cl >= 1 && cl <= 30)) return bad(T('ক্লাস ১–৩০ এর মধ্যে হতে হবে', 'Classes must be 1–30'));
     if (!(bg >= 100)) return bad(T('বাজেট কমপক্ষে ১০০ ৳', 'Budget must be at least ৳100'));
     DB.p2p.unshift({ id: 'pp' + (DB.p2p.length + 1), no: 8000 + DB.p2p.length + 1, sid: 'u1', subject: d.subject, program: d.program || '', cid: d.cid || '', topics: d.topics.slice(), problem: d.problem.trim(), classes: cl, budget: bg, pref: (d.pref || '').trim(), date: TODAY, status: 'open', tid: '', price: 0, bids: [] });
-    PX.toast(T('পোস্ট হয়েছে — সংশ্লিষ্ট টিচাররা দেখতে পাবেন', 'Posted — matching teachers can now see it')); PX.refresh();
+    PX.toast(T('পোস্ট হয়েছে — সংশ্লিষ্ট মেন্টররা দেখতে পাবেন', 'Posted — matching mentors can now see it')); PX.refresh();
   };
   A.p2pclose = a => { const p = DB.p2p.find(x => x.id === a.dataset.id); if (p) { p.status = 'withdrawn'; PX.toast(T('রিকোয়েস্ট প্রত্যাহার হয়েছে', 'Request withdrawn')); } PX.refresh(); };
-  A.p2pacc = a => { const p = DB.p2p.find(x => x.id === a.dataset.id), b = p && p.bids.find(x => x.tid === a.dataset.tid); if (!b) return; p.bids.forEach(x => { x.st = x === b ? 'accepted' : 'declined'; }); p.tid = b.tid; p.price = b.price; p.status = 'accepted'; PX.toast(T('টিচার বাছাই হয়েছে। এখন পেমেন্ট করুন', 'Teacher chosen. Now pay')); PX.refresh(); };
+  A.p2pacc = a => { const p = DB.p2p.find(x => x.id === a.dataset.id), b = p && p.bids.find(x => x.tid === a.dataset.tid); if (!b) return; p.bids.forEach(x => { x.st = x === b ? 'accepted' : 'declined'; }); p.tid = b.tid; p.price = b.price; p.status = 'accepted'; PX.toast(T('মেন্টর বাছাই হয়েছে। এখন পেমেন্ট করুন', 'Mentor chosen. Now pay')); PX.refresh(); };
   const epsOn = () => !!(window.PGW && PGW.epsOn());
   A.p2ppay = a => {
     const p = DB.p2p.find(x => x.id === a.dataset.id), t = TEACH(p.tid), on = epsOn(), ge = (window.PGW && PGW.get().eps) || {};
-    const sum = `<dl class="sum"><div><dt>${T('টিচার', 'Teacher')}</dt><dd>${esc(L(t.n))}</dd></div><div><dt>${T('ক্লাস', 'Classes')}</dt><dd>${n(p.classes)}</dd></div><div class="tot"><dt>${T('মোট', 'Total')}</dt><dd>${mny(p.price)}</dd></div></dl>`;
-    if (on) { PX.modal(T('P2P পেমেন্ট', 'P2P payment'), sum + `<form data-pf="p2peps" data-id="${p.id}" class="fgrid"><div class="fld"><div class="paybox"><label class="po"><input type="radio" checked disabled><span>${esc(T(ge.bn || 'অনলাইন পেমেন্ট (EPS)', ge.en || 'Online payment (EPS)'))} <em>${T('বিকাশ, নগদ, কার্ড ও ব্যাংকিং', 'bKash, Nagad, cards & banking')}</em></span></label></div><small class="hint">${T('পেমেন্ট সম্পন্ন হলেই টিচারের সঙ্গে P2P ক্লাসে যুক্ত হবেন।', 'You join the P2P class as soon as payment is complete.')}</small><p class="err" id="eps-p2p-err" style="color:#c0392b"></p><button class="btn btn-p">${T('পেমেন্ট করুন', 'Pay now')} ${mny(p.price)}</button></div></form>`); return; }
+    const sum = `<dl class="sum"><div><dt>${T('মেন্টর', 'Mentor')}</dt><dd>${esc(L(t.n))}</dd></div><div><dt>${T('ক্লাস', 'Classes')}</dt><dd>${n(p.classes)}</dd></div><div class="tot"><dt>${T('মোট', 'Total')}</dt><dd>${mny(p.price)}</dd></div></dl>`;
+    if (on) { PX.modal(T('P2P পেমেন্ট', 'P2P payment'), sum + `<form data-pf="p2peps" data-id="${p.id}" class="fgrid"><div class="fld"><div class="paybox"><label class="po"><input type="radio" checked disabled><span>${esc(T(ge.bn || 'অনলাইন পেমেন্ট (EPS)', ge.en || 'Online payment (EPS)'))} <em>${T('বিকাশ, নগদ, কার্ড ও ব্যাংকিং', 'bKash, Nagad, cards & banking')}</em></span></label></div><small class="hint">${T('পেমেন্ট সম্পন্ন হলেই মেন্টরের সঙ্গে P2P ক্লাসে যুক্ত হবেন।', 'You join the P2P class as soon as payment is complete.')}</small><p class="err" id="eps-p2p-err" style="color:#c0392b"></p><button class="btn btn-p">${T('পেমেন্ট করুন', 'Pay now')} ${mny(p.price)}</button></div></form>`); return; }
     PX.modal(T('P2P পেমেন্ট', 'P2P payment'), sum + `
       <form data-pf="p2ppaid" data-id="${p.id}" class="fgrid">${UI.fi({ name: 'ch', label: T('পেমেন্ট চ্যানেল', 'Payment channel'), opts: [['bkash', 'bKash'], ['nagad', 'Nagad'], ['cash', T('ক্যাশ (অফিসে)', 'Cash (office)')]] })}<div class="fld"><small class="hint">${T('ডেমোতে আসল পেমেন্ট হয় না।', 'No real payment in the demo.')}</small><button class="btn btn-p">${T('পেমেন্ট নিশ্চিত', 'Confirm payment')} ${mny(p.price)}</button></div></form>`);
   };
@@ -92,7 +92,7 @@
   A.p2pdone = a => { const p = DB.p2p.find(x => x.id === a.dataset.id); if (p) p.status = 'done'; PX.toast(T('সমাধান সম্পন্ন', 'Marked as solved')); PX.refresh(); };
 
 
-  /* ===== ক্লাস শিডিউল: টিচার/অ্যাডমিন প্রস্তাব করেন → স্টুডেন্ট গ্রহণ করেন ===== */
+  /* ===== ক্লাস শিডিউল: মেন্টর/অ্যাডমিন প্রস্তাব করেন → স্টুডেন্ট গ্রহণ করেন ===== */
   function canEdit() { return ['super', 'academic'].includes(PX.S.level); }
   function schedOf(p) { return (p.sched = p.sched || []); }
   const tm12 = t => { const [h, m] = (t || '00:00').split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
@@ -112,9 +112,9 @@
       if (!ed || s.st === 'cancelled' || s.st === 'done') return '';
       return (s.st === 'accepted' && p.status === 'paid' ? d('p2pschdone', p.id, 'btn-p', T('সম্পন্ন', 'Mark done'), s.id) : '') + (who === 'a' && s.st !== 'accepted' ? d('p2pschacc', p.id, 'btn-o', T('স্টুডেন্টের পক্ষে গ্রহণ', 'Accept for student'), s.id) : '') + (who === 'a' || s.st !== 'accepted' ? d('p2psch', p.id, 'btn-o', who === 'a' && s.st === 'accepted' ? T('রিশিডিউল (অ্যাডমিন)', 'Reschedule (admin)') : T('বদলান', 'Edit'), s.id) : '') + rsBtns(s) + d('p2pschdel', p.id, 'btn-o', T('বাতিল', 'Cancel'), s.id);
     };
-    const rsInfo = s => s.rs ? `<p class="soft rsn">${s.rs.st === 'declined' ? T('রিশিডিউল প্রত্যাখ্যাত — ক্লাস আগের সময়েই থাকছে', 'Reschedule declined — class stays as is') : `${T('রিশিডিউলের অনুরোধ', 'Reschedule requested')} (${s.rs.by === 't' ? T('টিচার', 'teacher') : T('স্টুডেন্ট', 'student')}) · ${T('অন্য পক্ষ অনুমোদন না করলে সময় বদলাবে না', 'the time does not change until the other side approves')}`}: <b>${fd(s.rs.at)} · ${tm12(s.rs.time)}</b>${s.rs.reason ? ' — ' + esc(s.rs.reason) : ''}</p>` : '';
+    const rsInfo = s => s.rs ? `<p class="soft rsn">${s.rs.st === 'declined' ? T('রিশিডিউল প্রত্যাখ্যাত — ক্লাস আগের সময়েই থাকছে', 'Reschedule declined — class stays as is') : `${T('রিশিডিউলের অনুরোধ', 'Reschedule requested')} (${s.rs.by === 't' ? T('মেন্টর', 'teacher') : T('স্টুডেন্ট', 'student')}) · ${T('অন্য পক্ষ অনুমোদন না করলে সময় বদলাবে না', 'the time does not change until the other side approves')}`}: <b>${fd(s.rs.at)} · ${tm12(s.rs.time)}</b>${s.rs.reason ? ' — ' + esc(s.rs.reason) : ''}</p>` : '';
     const rows = l.map(s => `<div class="sch ${s.st}"><div><b>${fd(s.at)} · ${tm12(s.time)}</b> <small>${n(s.dur)} ${T('মিনিট', 'min')}</small> ${sChip(s)}${s.note ? `<p class="soft">${esc(s.note)}</p>` : ''}${s.st === 'declined' && s.reason ? `<p class="soft">${T('স্টুডেন্টের কারণ', 'Student reason')}: ${esc(s.reason)}</p>` : ''}${rsInfo(s)}</div><div class="sch-a">${btns(s)}</div></div>`).join('');
-    return `<h4 class="sub">${T('ক্লাসের সময়সূচি', 'Class schedule')} · ${n(used)}/${n(p.classes)}</h4>${rows || `<p class="soft">${who === 's' ? T('টিচার সময় প্রস্তাব করলে এখানে দেখাবে, আপনি গ্রহণ করবেন।', 'Times proposed by your teacher will appear here for you to accept.') : T('এখনো কোনো ক্লাসের সময় দেওয়া হয়নি।', 'No class time set yet.')}</p>`}${canAdd ? `<button class="btn btn-o btn-sm" data-pa="p2psch" data-id="${p.id}" data-who="${who}">+ ${T('ক্লাসের সময় যোগ করুন', 'Add class time')}</button>` : ''}`;
+    return `<h4 class="sub">${T('ক্লাসের সময়সূচি', 'Class schedule')} · ${n(used)}/${n(p.classes)}</h4>${rows || `<p class="soft">${who === 's' ? T('মেন্টর সময় প্রস্তাব করলে এখানে দেখাবে, আপনি গ্রহণ করবেন।', 'Times proposed by your mentor will appear here for you to accept.') : T('এখনো কোনো ক্লাসের সময় দেওয়া হয়নি।', 'No class time set yet.')}</p>`}${canAdd ? `<button class="btn btn-o btn-sm" data-pa="p2psch" data-id="${p.id}" data-who="${who}">+ ${T('ক্লাসের সময় যোগ করুন', 'Add class time')}</button>` : ''}`;
   }
   const findS = a => { const p = DB.p2p.find(x => x.id === a.dataset.id); return [p, p && schedOf(p).find(x => x.id === a.dataset.sid)]; };
   const denied = who => who === 'a' && !canEdit() ? (PX.toast(T('এই লেভেলে অনুমতি নেই', 'Not allowed at this level')), true) : false;
@@ -140,13 +140,13 @@
   };
   A.p2pschacc = a => { const [p, s] = findS(a); if (!s || denied(a.dataset.who)) return; s.st = 'accepted'; s.reason = ''; PX.toast(T('ক্লাস নিশ্চিত হয়েছে', 'Class confirmed')); PX.refresh(); };
   A.p2pschno = a => { const [p, s] = findS(a); if (!s) return; PX.modal(T('অন্য সময় চান', 'Ask for another time'), `<p class="soft">${fd(s.at)} · ${tm12(s.time)}</p><form data-pf="p2pschno" data-id="${p.id}" data-sid="${s.id}" class="fgrid">${UI.fi({ name: 'reason', label: T('কেন বদলাতে চান / কোন সময় সুবিধা', 'Why / which time suits you'), rows: 3, req: 1 })}<div class="fld"><button class="btn btn-p">${T('অনুরোধ পাঠান', 'Send request')}</button></div></form>`); };
-  F.p2pschno = (f, d) => { const p = DB.p2p.find(x => x.id === f.dataset.id), s = p && schedOf(p).find(x => x.id === f.dataset.sid); if (!s) return; s.st = 'declined'; s.reason = (d.reason || '').trim(); PX.closeModal(); PX.toast(T('টিচারকে জানানো হয়েছে', 'The teacher has been told')); PX.refresh(); };
+  F.p2pschno = (f, d) => { const p = DB.p2p.find(x => x.id === f.dataset.id), s = p && schedOf(p).find(x => x.id === f.dataset.sid); if (!s) return; s.st = 'declined'; s.reason = (d.reason || '').trim(); PX.closeModal(); PX.toast(T('মেন্টরকে জানানো হয়েছে', 'The mentor has been told')); PX.refresh(); };
   A.p2pschdone = a => { const [p, s] = findS(a); if (!s || denied(a.dataset.who)) return; s.st = 'done'; PX.toast(T('ক্লাস সম্পন্ন', 'Class marked done')); PX.refresh(); };
   A.p2pschdel = a => { const [p, s] = findS(a); if (!s || denied(a.dataset.who)) return; if (s.st === 'accepted') s.st = 'cancelled'; else p.sched = p.sched.filter(x => x !== s); PX.toast(T('ক্লাস বাতিল', 'Class cancelled')); PX.refresh(); };
 
   A.p2prs = a => {
     const [p, s] = findS(a), who = a.dataset.who; if (!s) return;
-    PX.modal(`${T('রিশিডিউলের অনুরোধ', 'Request reschedule')} — #P${p.no}`, `<p class="soft">${T('বর্তমান', 'Current')}: <b>${fd(s.at)} · ${tm12(s.time)}</b>. ${who === 't' ? T('স্টুডেন্ট অনুমোদন দিলে তবেই সময় বদলাবে।', 'The time changes only after the student approves.') : T('টিচার অনুমোদন দিলে তবেই সময় বদলাবে।', 'The time changes only after the teacher approves.')}</p>
+    PX.modal(`${T('রিশিডিউলের অনুরোধ', 'Request reschedule')} — #P${p.no}`, `<p class="soft">${T('বর্তমান', 'Current')}: <b>${fd(s.at)} · ${tm12(s.time)}</b>. ${who === 't' ? T('স্টুডেন্ট অনুমোদন দিলে তবেই সময় বদলাবে।', 'The time changes only after the student approves.') : T('মেন্টর অনুমোদন দিলে তবেই সময় বদলাবে।', 'The time changes only after the mentor approves.')}</p>
       <form data-pf="p2prs" data-id="${p.id}" data-sid="${s.id}" data-who="${who}" class="fgrid">${UI.fi({ name: 'at', label: T('নতুন তারিখ', 'New date'), type: 'date', min: TODAY, req: 1, half: 1 })}${UI.fi({ name: 'time', label: T('নতুন সময়', 'New time'), type: 'time', req: 1, half: 1 })}${UI.fi({ name: 'reason', label: T('কারণ', 'Reason'), rows: 2, req: 1 })}<div class="fld"><small class="err" id="rs-err" role="alert"></small><button class="btn btn-p">${T('অনুরোধ পাঠান', 'Send request')}</button></div></form>`);
   };
   F.p2prs = (f, d) => {
@@ -163,7 +163,7 @@
   A.p2prsno = a => { const [p, s] = findS(a); if (!s || !s.rs || s.rs.by === a.dataset.who) return; s.rs.st = 'declined'; PX.toast(T('অনুরোধ প্রত্যাখ্যাত — ক্লাস আগের সময়েই', 'Declined — the class stays')); PX.refresh(); };
   A.p2prsdel = a => { const [p, s] = findS(a); if (!s) return; delete s.rs; PX.toast(T('অনুরোধ প্রত্যাহার হয়েছে', 'Request withdrawn')); PX.refresh(); };
 
-  /* ===== টিচার ===== */
+  /* ===== মেন্টর ===== */
   const tOpen = () => DB.p2p.filter(p => p.status === 'open' && matches(p, TID) && !myBid(p, TID));
   const tBids = () => DB.p2p.filter(p => myBid(p, TID) && (p.status === 'open' || myBid(p, TID).st === 'declined' || (p.tid !== TID && p.status !== 'open')));
   const tActive = () => DB.p2p.filter(p => p.tid === TID && p.status !== 'open');
@@ -200,9 +200,9 @@
   };
   A.p2pwd = a => { const p = DB.p2p.find(x => x.id === a.dataset.id); p.bids = p.bids.filter(b => b.tid !== TID); PX.toast(T('আবেদন প্রত্যাহার করা হয়েছে', 'Application withdrawn')); PX.refresh(); };
 
-  /* ===== অ্যাডমিন: দেখা, এডিট, টিচার অ্যাসাইন, শিডিউল (সুপার ও একাডেমিক অ্যাডমিন) ===== */
+  /* ===== অ্যাডমিন: দেখা, এডিট, মেন্টর অ্যাসাইন, শিডিউল (সুপার ও একাডেমিক অ্যাডমিন) ===== */
   const ST = ['open', 'accepted', 'paid', 'done', 'withdrawn'];
-  const stName = s => ({ open: T('খোলা', 'Open'), accepted: T('টিচার বাছাই — পেমেন্ট বাকি', 'Teacher chosen — payment due'), paid: T('পেমেন্ট হয়েছে', 'Paid'), done: T('সম্পন্ন', 'Completed'), withdrawn: T('প্রত্যাহার', 'Withdrawn') })[s];
+  const stName = s => ({ open: T('খোলা', 'Open'), accepted: T('মেন্টর বাছাই — পেমেন্ট বাকি', 'Mentor chosen — payment due'), paid: T('পেমেন্ট হয়েছে', 'Paid'), done: T('সম্পন্ন', 'Completed'), withdrawn: T('প্রত্যাহার', 'Withdrawn') })[s];
   const schedCnt = p => { const l = schedOf(p).filter(x => x.st !== 'cancelled'); return `${l.filter(x => x.st === 'accepted' || x.st === 'done').length}/${l.length}/${p.classes}`; };
   const assign = (p, tid, price, msg) => {
     const b = p.bids.find(x => x.tid === tid);
@@ -215,14 +215,14 @@
     const pendSch = all.reduce((a, p) => a + schedOf(p).filter(x => x.st === 'proposed' || x.st === 'declined').length, 0);
     return `<div class="kpis">${UI.kpi(T('মোট পোস্ট', 'Total posts'), n(all.length))}${UI.kpi(T('খোলা', 'Open'), n(cnt('open')), '', cnt('open') ? 'warn' : '')}${UI.kpi(T('পেমেন্ট বাকি', 'Payment due'), n(cnt('accepted')), '', cnt('accepted') ? 'warn' : '')}${UI.kpi(T('সক্রিয় (পেইড)', 'Active (paid)'), n(cnt('paid')), '', 'ok')}${UI.kpi(T('শিডিউল অপেক্ষায়/বদলের অনুরোধ', 'Schedules pending / change asked'), n(pendSch), '', pendSch ? 'warn' : '')}</div>` +
       UI.tabs('p2pa', [['all', T('সব', 'All') + ' (' + all.length + ')']].concat(ST.map(s => [s, stName(s).split(' —')[0] + ' (' + cnt(s) + ')'])), k) +
-      UI.card(T('P2P সমস্যা সমাধান', 'P2P problem solving'), UI.tbl([T('আইডি', 'ID'), T('স্টুডেন্ট আইডি', 'Student ID'), T('স্টুডেন্ট', 'Student'), T('বিষয়', 'Subject'), T('টপিক', 'Topics'), T('বাজেট', 'Budget'), T('আবেদন', 'Bids'), T('অবস্থা', 'Status'), T('টিচার আইডি', 'Teacher ID'), T('টিচার', 'Teacher'), T('মূল্য', 'Price'), T('প্ল্যাটফর্ম ফি', 'Platform fee'), T('ক্লাস (নিশ্চিত/দেওয়া/মোট)', 'Classes (confirmed/set/total)'), ''],
+      UI.card(T('P2P সমস্যা সমাধান', 'P2P problem solving'), UI.tbl([T('আইডি', 'ID'), T('স্টুডেন্ট আইডি', 'Student ID'), T('স্টুডেন্ট', 'Student'), T('বিষয়', 'Subject'), T('টপিক', 'Topics'), T('বাজেট', 'Budget'), T('আবেদন', 'Bids'), T('অবস্থা', 'Status'), T('মেন্টর আইডি', 'Mentor ID'), T('মেন্টর', 'Mentor'), T('মূল্য', 'Price'), T('প্ল্যাটফর্ম ফি', 'Platform fee'), T('ক্লাস (নিশ্চিত/দেওয়া/মোট)', 'Classes (confirmed/set/total)'), ''],
         l.map(p => { const s = stuOf(p.sid), t = p.tid ? TEACH(p.tid) : null; return [PX.idc ? PX.idc('P' + p.no) : '#P' + p.no, PX.idc ? PX.idc(s.sid || '—') : esc(s.sid || ''), `<b class="nm">${esc(s.name)}</b>`, esc(subjName(p.subject)), esc(p.topics.join(', ')), mny(p.budget), n(p.bids.length), stChip(p.status), t && PX.idc ? PX.idc(t.pid) : '—', t ? `<b class="nm">${esc(L(t.n))}</b>` : '—', t ? mny(p.price) : '—', t && (p.status === 'paid' || p.status === 'done') ? mny(PX.feeFor(p.tid, null, p.price)) : '—', t ? schedCnt(p) : '—', `<a class="btn btn-p btn-sm" href="#a-p2p-${p.id}">${T('খুলুন', 'Open')}</a>`]; })));
   };
   const adminDetail = id => {
     const p = DB.p2p.find(x => x.id === id); if (!p) return UI.card('', UI.empty(T('পোস্ট পাওয়া যায়নি', 'Post not found')));
     const s = stuOf(p.sid), ed = canEdit(), tc = p.tid ? TEACH(p.tid) : null, back = `<a class="btn btn-o btn-sm" href="#a-p2p">← ${T('তালিকায় ফিরুন', 'Back to list')}</a>`;
-    const kv = UI.tbl([T('বিষয়', 'Field'), T('তথ্য', 'Detail')], [[T('স্টুডেন্ট', 'Student'), `<b class="nm">${esc(s.name)}</b> ${PX.idc ? PX.idc(s.sid || '') : ''} · ${esc(s.phone || '')}`], [T('পোস্টের তারিখ', 'Posted'), fd(p.date)], [T('অবস্থা', 'Status'), stChip(p.status)], [T('টিচার', 'Teacher'), tc ? `<b class="nm">${esc(L(tc.n))}</b> ${PX.idc ? PX.idc(tc.pid) : ''} · ${esc(tc.phone || '')}` : '—'], [T('মূল্য', 'Price'), tc ? mny(p.price) : '—'], [T('পেমেন্ট', 'Payment'), p.paidAt ? `${fd(p.paidAt)} · ${esc(p.ch || '')}${p.txn ? ' · ' + esc(p.txn) : ''}` : '—']]);
-    const tOpts = [['', T('— টিচার বেছে নিন —', '— choose teacher —')]].concat(TEACHERS.slice().sort((a, b) => (matches(p, b.id) ? 1 : 0) - (matches(p, a.id) ? 1 : 0)).map(t => [t.id, `${L(t.n)} · #${t.pid}${matches(p, t.id) ? ' ★' : ''}`]));
+    const kv = UI.tbl([T('বিষয়', 'Field'), T('তথ্য', 'Detail')], [[T('স্টুডেন্ট', 'Student'), `<b class="nm">${esc(s.name)}</b> ${PX.idc ? PX.idc(s.sid || '') : ''} · ${esc(s.phone || '')}`], [T('পোস্টের তারিখ', 'Posted'), fd(p.date)], [T('অবস্থা', 'Status'), stChip(p.status)], [T('মেন্টর', 'Mentor'), tc ? `<b class="nm">${esc(L(tc.n))}</b> ${PX.idc ? PX.idc(tc.pid) : ''} · ${esc(tc.phone || '')}` : '—'], [T('মূল্য', 'Price'), tc ? mny(p.price) : '—'], [T('পেমেন্ট', 'Payment'), p.paidAt ? `${fd(p.paidAt)} · ${esc(p.ch || '')}${p.txn ? ' · ' + esc(p.txn) : ''}` : '—']]);
+    const tOpts = [['', T('— মেন্টর বেছে নিন —', '— choose mentor —')]].concat(TEACHERS.slice().sort((a, b) => (matches(p, b.id) ? 1 : 0) - (matches(p, a.id) ? 1 : 0)).map(t => [t.id, `${L(t.n)} · #${t.pid}${matches(p, t.id) ? ' ★' : ''}`]));
     const editF = `<form data-pf="p2padm" data-id="${p.id}" class="fgrid">
       ${UI.fi({ name: 'program', label: T('কোর্স টাইপ', 'Course type'), half: 1, opts: [['', T('যেকোনো', 'Any')]].concat(PROGRAMS.filter(x => !x.hidden).map(x => [x.id, L(x.s)])), val: p.program })}${UI.fi({ name: 'subject', label: T('বিষয়', 'Subject'), half: 1, req: 1, opts: SUBS(), val: p.subject }).replace('name="subject"', 'name="subject" data-pc="p2psub"')}
       <div id="p2p-topics" class="fld full">${UI.checks('topics', topicList(p.subject).concat(p.topics.filter(x => !topicList(p.subject).some(y => y[0] === x)).map(x => [x, x])), p.topics, T('টপিক', 'Topics'))}</div>
@@ -230,13 +230,13 @@
       ${UI.fi({ name: 'classes', label: T('ক্লাস সংখ্যা', 'Classes'), type: 'number', min: 1, val: p.classes, half: 1, req: 1 })}${UI.fi({ name: 'budget', label: T('বাজেট (৳)', 'Budget (৳)'), type: 'number', min: 100, val: p.budget, half: 1, req: 1 })}
       ${UI.fi({ name: 'pref', label: T('পছন্দের সময়', 'Preferred time'), val: p.pref, half: 1 })}${UI.fi({ name: 'status', label: T('অবস্থা', 'Status'), half: 1, opts: ST.map(x => [x, stName(x)]), val: p.status })}
       <div class="fld"><small class="err" id="pa-err" role="alert"></small><button class="btn btn-p">${T('পরিবর্তন সংরক্ষণ', 'Save changes')}</button></div></form>`;
-    const bids = p.bids.map(b => { const t = TEACH(b.tid); return `<div class="bid ${b.st === 'accepted' ? 'on' : ''}"><div class="bid-h"><span><b>${esc(L(t.n))}</b><small>#${t.pid} · ★ ${t.rating}${b.admin ? ' · ' + T('অ্যাডমিন অ্যাসাইন', 'admin assigned') : ''}</small></span><em>${mny(b.price)}</em></div><p>${esc(b.msg || '')}</p>${b.st === 'accepted' ? UI.chip(T('বাছাই করা', 'Chosen'), 'ok') : ed && ['open', 'accepted'].includes(p.status) ? `<button class="btn btn-p btn-sm" data-pa="p2padmpick" data-id="${p.id}" data-tid="${b.tid}">${T('এঁকে অ্যাসাইন করুন', 'Assign this teacher')}</button>` : UI.chip(b.st === 'declined' ? T('বাদ', 'Not chosen') : T('অপেক্ষমাণ', 'Pending'))}</div>`; }).join('');
-    const asg = `<form data-pf="p2passign" data-id="${p.id}" class="fgrid">${UI.fi({ name: 'tid', label: T('টিচার', 'Teacher'), opts: tOpts, val: p.tid, req: 1, half: 1 })}${UI.fi({ name: 'price', label: T('মোট মূল্য (৳)', 'Total price (৳)'), type: 'number', min: 100, val: p.price || p.budget, req: 1, half: 1 })}
-      <div class="fld"><small class="hint">${p.status === 'paid' || p.status === 'done' ? T('সতর্কতা: পেমেন্ট হয়ে গেছে — টিচার বদলালে আয়ের হিসাব নতুন টিচারের নামে যাবে।', 'Warning: already paid — changing the teacher moves the earnings to the new teacher.') : T('অ্যাসাইনের পর স্টুডেন্ট EPS-এ পেমেন্ট করলে P2P ক্লাস শুরু হবে।', 'After assigning, the student pays via EPS and the P2P classes begin.')}</small><small class="err" id="as-err" role="alert"></small><button class="btn btn-p">${p.tid ? T('টিচার বদলান', 'Change teacher') : T('টিচার অ্যাসাইন', 'Assign teacher')}</button>${p.status === 'accepted' ? ` <button type="button" class="btn btn-o" data-pa="p2padmun" data-id="${p.id}">${T('অ্যাসাইন বাতিল (আবার খোলা)', 'Unassign (reopen)')}</button>` : ''}</div></form>`;
+    const bids = p.bids.map(b => { const t = TEACH(b.tid); return `<div class="bid ${b.st === 'accepted' ? 'on' : ''}"><div class="bid-h"><span><b>${esc(L(t.n))}</b><small>#${t.pid} · ★ ${t.rating}${b.admin ? ' · ' + T('অ্যাডমিন অ্যাসাইন', 'admin assigned') : ''}</small></span><em>${mny(b.price)}</em></div><p>${esc(b.msg || '')}</p>${b.st === 'accepted' ? UI.chip(T('বাছাই করা', 'Chosen'), 'ok') : ed && ['open', 'accepted'].includes(p.status) ? `<button class="btn btn-p btn-sm" data-pa="p2padmpick" data-id="${p.id}" data-tid="${b.tid}">${T('এঁকে অ্যাসাইন করুন', 'Assign this mentor')}</button>` : UI.chip(b.st === 'declined' ? T('বাদ', 'Not chosen') : T('অপেক্ষমাণ', 'Pending'))}</div>`; }).join('');
+    const asg = `<form data-pf="p2passign" data-id="${p.id}" class="fgrid">${UI.fi({ name: 'tid', label: T('মেন্টর', 'Mentor'), opts: tOpts, val: p.tid, req: 1, half: 1 })}${UI.fi({ name: 'price', label: T('মোট মূল্য (৳)', 'Total price (৳)'), type: 'number', min: 100, val: p.price || p.budget, req: 1, half: 1 })}
+      <div class="fld"><small class="hint">${p.status === 'paid' || p.status === 'done' ? T('সতর্কতা: পেমেন্ট হয়ে গেছে — মেন্টর বদলালে আয়ের হিসাব নতুন মেন্টরের নামে যাবে।', 'Warning: already paid — changing the mentor moves the earnings to the new mentor.') : T('অ্যাসাইনের পর স্টুডেন্ট EPS-এ পেমেন্ট করলে P2P ক্লাস শুরু হবে।', 'After assigning, the student pays via EPS and the P2P classes begin.')}</small><small class="err" id="as-err" role="alert"></small><button class="btn btn-p">${p.tid ? T('মেন্টর বদলান', 'Change mentor') : T('মেন্টর অ্যাসাইন', 'Assign mentor')}</button>${p.status === 'accepted' ? ` <button type="button" class="btn btn-o" data-pa="p2padmun" data-id="${p.id}">${T('অ্যাসাইন বাতিল (আবার খোলা)', 'Unassign (reopen)')}</button>` : ''}</div></form>`;
     return UI.card(`#P${p.no} · ${esc(subjName(p.subject))}`, kv, back) +
-      (ed ? UI.card(T('পোস্ট এডিট', 'Edit post'), editF) + UI.card(T('টিচার অ্যাসাইন / বদল', 'Assign / change teacher'), asg) : `<div class="alert info">${ic('shield')}<div>${T('এডিটের অনুমতি শুধু সুপার ও একাডেমিক অ্যাডমিনের।', 'Only Super and Academic admins can edit.')}</div></div>`) +
-      UI.card(`${T('টিচারদের আবেদন', 'Teacher applications')} (${n(p.bids.length)})`, bids || `<p class="soft">${T('কোনো আবেদন নেই।', 'No applications.')}</p>`) +
-      UI.card(T('ক্লাসের সময়সূচি', 'Class schedule'), p.tid ? schedBlock(p, 'a') : `<p class="soft">${T('আগে টিচার অ্যাসাইন করুন।', 'Assign a teacher first.')}</p>`) +
+      (ed ? UI.card(T('পোস্ট এডিট', 'Edit post'), editF) + UI.card(T('মেন্টর অ্যাসাইন / বদল', 'Assign / change mentor'), asg) : `<div class="alert info">${ic('shield')}<div>${T('এডিটের অনুমতি শুধু সুপার ও একাডেমিক অ্যাডমিনের।', 'Only Super and Academic admins can edit.')}</div></div>`) +
+      UI.card(`${T('মেন্টরদের আবেদন', 'Mentor applications')} (${n(p.bids.length)})`, bids || `<p class="soft">${T('কোনো আবেদন নেই।', 'No applications.')}</p>`) +
+      UI.card(T('ক্লাসের সময়সূচি', 'Class schedule'), p.tid ? schedBlock(p, 'a') : `<p class="soft">${T('আগে মেন্টর অ্যাসাইন করুন।', 'Assign a mentor first.')}</p>`) +
       (ed && p.status !== 'withdrawn' && p.status !== 'done' ? `<div class="btns"><button class="btn btn-o" data-pa="p2padmclose" data-id="${p.id}">${T('পোস্ট প্রত্যাহার/বন্ধ করুন', 'Withdraw / close this post')}</button></div>` : '');
   };
   PX.sec.a.p2p = id => id ? adminDetail(id) : adminList();
@@ -247,7 +247,7 @@
     if (!(cl >= 1 && cl <= 30)) return bad(T('ক্লাস ১–৩০ এর মধ্যে', 'Classes must be 1–30'));
     if (cl < schedOf(p).filter(x => x.st !== 'cancelled').length) return bad(T('ইতোমধ্যে এর চেয়ে বেশি ক্লাসের সময় দেওয়া আছে', 'More classes are already scheduled than this'));
     if (!(bg >= 100)) return bad(T('বাজেট কমপক্ষে ১০০ ৳', 'Budget must be at least ৳100'));
-    if (d.status !== 'open' && d.status !== 'withdrawn' && !p.tid) return bad(T('এই অবস্থার জন্য আগে টিচার অ্যাসাইন করুন', 'Assign a teacher before using this status'));
+    if (d.status !== 'open' && d.status !== 'withdrawn' && !p.tid) return bad(T('এই অবস্থার জন্য আগে মেন্টর অ্যাসাইন করুন', 'Assign a mentor before using this status'));
     if (d.status === 'open' && p.tid) return bad(T('আবার খোলা করতে “অ্যাসাইন বাতিল” ব্যবহার করুন', 'Use “Unassign” to reopen'));
     Object.assign(p, { program: d.program || '', subject: d.subject, topics: d.topics.slice(), problem: d.problem.trim(), classes: cl, budget: bg, pref: (d.pref || '').trim() });
     if (d.status === 'paid' && !p.paidAt) { p.paidAt = TODAY; p.ch = 'Admin'; }
@@ -255,12 +255,12 @@
   };
   F.p2passign = (f, d) => {
     if (!canEdit()) return; const p = DB.p2p.find(x => x.id === f.dataset.id), er = f.querySelector('#as-err'), pr = Math.round(+d.price);
-    if (!d.tid) { er.textContent = T('টিচার বেছে নিন', 'Choose a teacher'); return; }
+    if (!d.tid) { er.textContent = T('মেন্টর বেছে নিন', 'Choose a mentor'); return; }
     if (!(pr >= 100)) { er.textContent = T('মূল্য কমপক্ষে ১০০ ৳', 'Price must be at least ৳100'); return; }
     if (p.status === 'withdrawn' || p.status === 'done') { er.textContent = T('এই অবস্থায় অ্যাসাইন করা যায় না', 'Cannot assign in this status'); return; }
-    assign(p, d.tid, pr); PX.toast(T('টিচার অ্যাসাইন হয়েছে', 'Teacher assigned')); PX.refresh();
+    assign(p, d.tid, pr); PX.toast(T('মেন্টর অ্যাসাইন হয়েছে', 'Mentor assigned')); PX.refresh();
   };
-  A.p2padmpick = a => { if (!canEdit()) return; const p = DB.p2p.find(x => x.id === a.dataset.id), b = p.bids.find(x => x.tid === a.dataset.tid); if (!b) return; assign(p, b.tid, b.price); PX.toast(T('টিচার অ্যাসাইন হয়েছে', 'Teacher assigned')); PX.refresh(); };
+  A.p2padmpick = a => { if (!canEdit()) return; const p = DB.p2p.find(x => x.id === a.dataset.id), b = p.bids.find(x => x.tid === a.dataset.tid); if (!b) return; assign(p, b.tid, b.price); PX.toast(T('মেন্টর অ্যাসাইন হয়েছে', 'Mentor assigned')); PX.refresh(); };
   A.p2padmun = a => { if (!canEdit()) return; const p = DB.p2p.find(x => x.id === a.dataset.id); if (!p || p.status !== 'accepted') return; p.bids = p.bids.filter(b => !b.admin); p.bids.forEach(b => { b.st = 'pending'; }); p.tid = ''; p.price = 0; p.status = 'open'; PX.toast(T('পোস্ট আবার খোলা হয়েছে', 'Post reopened')); PX.refresh(); };
   A.p2padmclose = a => { if (!canEdit()) return; const p = DB.p2p.find(x => x.id === a.dataset.id); if (p) { p.status = 'withdrawn'; PX.toast(T('পোস্ট বন্ধ করা হয়েছে', 'Post closed')); } PX.refresh(); };
 

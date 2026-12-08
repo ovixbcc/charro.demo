@@ -43,7 +43,7 @@ const history = async (res, level) => {
 };
 
 
-/* ---------- "never pay a teacher more than they earned" ----------
+/* ---------- "never pay a mentor more than they earned" ----------
    Checked here, on the server, for every way a payout can be written (create, approve a request, edit the amount),
    so a wrong click, a stale page or two admins at once cannot over-pay. Course earnings come from one ledger
    (server/teacher.js ledger, the very numbers the teacher portal shows). A referral cash-out is checked against its

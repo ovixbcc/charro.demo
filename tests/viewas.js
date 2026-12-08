@@ -11,7 +11,7 @@ const SUPER = '11111111-1111-4111-8111-111111111111', ACC = '11111111-1111-4111-
 const PROFILES = {
   [SUPER]: { id: SUPER, role: 'admin', admin_level: 'super', full_name: 'Boss', email: 'boss@x.com' },
   [ACC]: { id: ACC, role: 'admin', admin_level: 'accounts', full_name: 'Acc', email: 'acc@x.com' },
-  [TCH]: { id: TCH, role: 'teacher', full_name: 'Tina Teacher', email: 't@x.com' },
+  [TCH]: { id: TCH, role: 'teacher', full_name: 'Tina Mentor', email: 't@x.com' },
   [STU]: { id: STU, role: 'student', full_name: 'Sam Student', email: 's@x.com' },
   [ADM2]: { id: ADM2, role: 'admin', admin_level: 'dev', full_name: 'Dev', email: 'd@x.com' } };
 const LOG = []; let DEMOTED = false;
@@ -43,7 +43,7 @@ const rq = (tk, method, url, body) => ({ method, url, headers: { authorization: 
 
   /* who may get one */
   let r = await call(EP, rq('real-' + SUPER, 'POST', '/api/admin/viewas', { uid: TCH }));
-  ok('a super admin gets a pass for a teacher', r.code === 200 && r.body.ok && /^va1\./.test(r.body.token) && r.body.user.role === 'teacher', r);
+  ok('a super admin gets a pass for a mentor', r.code === 200 && r.body.ok && /^va1\./.test(r.body.token) && r.body.user.role === 'teacher', r);
   ok('the start is logged with who looked at whom', LOG.length === 1 && LOG[0].t === 'admin_history' && LOG[0].row.collection === 'viewas_log' && LOG[0].row.data.by === SUPER && LOG[0].row.data.target === TCH && LOG[0].row.data.event === 'start', LOG);
   r = await call(EP, rq('real-' + SUPER, 'POST', '/api/admin/viewas', { uid: STU }));
   ok('and for a student', r.code === 200 && r.body.user.role === 'student', r);
@@ -51,7 +51,7 @@ const rq = (tk, method, url, body) => ({ method, url, headers: { authorization: 
   r = await call(EP, rq('real-' + ACC, 'POST', '/api/admin/viewas', { uid: TCH }));
   ok('an accounts admin cannot', r.code === 403, r);
   r = await call(EP, rq('real-' + TCH, 'POST', '/api/admin/viewas', { uid: STU }));
-  ok('a teacher cannot', r.code === 403, r);
+  ok('a mentor cannot', r.code === 403, r);
   r = await call(EP, rq('real-' + SUPER, 'POST', '/api/admin/viewas', { uid: ADM2 }));
   ok('another admin cannot be viewed', r.code === 403 && r.body.code === 'NOT_VIEWABLE', r);
   r = await call(EP, rq('real-' + SUPER, 'POST', '/api/admin/viewas', { uid: 'nope' }));
@@ -63,7 +63,7 @@ const rq = (tk, method, url, body) => ({ method, url, headers: { authorization: 
 
   /* what a pass sees, and what it cannot do */
   const w = await A.identify(rq(t, 'GET', '/api/teacher'));
-  ok('with the pass the server sees the teacher, not the admin', w.ok && w.user.id === TCH && w.role === 'teacher' && w.viewAs && w.viewAs.by === SUPER, w);
+  ok('with the pass the server sees the mentor, not the admin', w.ok && w.user.id === TCH && w.role === 'teacher' && w.viewAs && w.viewAs.by === SUPER, w);
   const g = async (m, url, body) => (await A.identify(rq(t, m, url, body)));
   ok('reading pages is allowed', (await g('GET', '/api/me')).ok && (await g('GET', '/api/teacher?x=1')).ok);
   ok('opening the course room is allowed', (await g('POST', '/api/teacher', { op: 'room', act: 'list', cid: 'c1' })).ok && (await g('POST', '/api/me', { op: 'room', act: 'counts' })).ok);
@@ -80,7 +80,7 @@ const rq = (tk, method, url, body) => ({ method, url, headers: { authorization: 
   ok('a review is refused', await refused('POST', '/api/me', { op: 'review' }));
   ok('a PUT / DELETE is refused', await refused('DELETE', '/api/teacher') && await refused('PUT', '/api/me'));
   const plain = await A.identify(rq('real-' + TCH, 'POST', '/api/teacher', { op: 'payoutreq', data: {} }));
-  ok('the teacher themselves is not affected', plain.ok && !plain.viewAs, plain);
+  ok('the mentor themselves is not affected', plain.ok && !plain.viewAs, plain);
 
   /* the pass dies with the admin's rights */
   DEMOTED = true;
@@ -90,8 +90,8 @@ const rq = (tk, method, url, body) => ({ method, url, headers: { authorization: 
 
   /* the pages */
   const fs = require('fs'), src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-  ok('the admin teacher and student pages have the button, for a super admin only', /A\.level === 'super'/.test(src('js/portal-admin-live.js')) && /data-ad="viewas"/.test(src('js/portal-admin-live.js')));
-  ok('the Teachers CRM and Students CRM rows have the button too', /PX\.viewAsBtn\(t\.id, 'teacher'\)/.test(src('js/portal-admin-real.js')) && /PX\.viewAsBtn\(u\.id, 'student'\)/.test(src('js/portal-admin-live.js')));
+  ok('the admin mentor and student pages have the button, for a super admin only', /A\.level === 'super'/.test(src('js/portal-admin-live.js')) && /data-ad="viewas"/.test(src('js/portal-admin-live.js')));
+  ok('the Mentors CRM and Students CRM rows have the button too', /PX\.viewAsBtn\(t\.id, 'teacher'\)/.test(src('js/portal-admin-real.js')) && /PX\.viewAsBtn\(u\.id, 'student'\)/.test(src('js/portal-admin-live.js')));
   ok('the banner page is loaded', /js\/viewas\.js/.test(src('index.html')));
   ok('the pass is kept in this tab only', /sessionStorage\.setItem\(VKEY/.test(src('js/supabase-auth.js')) && !/localStorage\.setItem\(VKEY/.test(src('js/supabase-auth.js')));
 
@@ -99,12 +99,12 @@ const rq = (tk, method, url, body) => ({ method, url, headers: { authorization: 
   { const { JSDOM } = require('jsdom');
     const dom = new JSDOM('<!doctype html><body><div id="app"></div></body>', { runScripts: 'outside-only', url: 'http://localhost/#t-home' });
     const win = dom.window; let stopped = 0;
-    win.CHAUTH = { viewAs: { token: 'va1.x', exp: Date.now() + 29 * 60 * 1000, user: { id: TCH, name: 'Tina Teacher', email: 't@x.com', role: 'teacher' } }, stopViewAs() { stopped++; }, notify() {} };
+    win.CHAUTH = { viewAs: { token: 'va1.x', exp: Date.now() + 29 * 60 * 1000, user: { id: TCH, name: 'Tina Mentor', email: 't@x.com', role: 'teacher' } }, stopViewAs() { stopped++; }, notify() {} };
     win.fetch = () => Promise.resolve({ status: 200, clone() { return this; }, json: async () => ({}) });
     win.eval(require('fs').readFileSync(path.join(ROOT, 'js/viewas.js'), 'utf8'));
     await new Promise(r => setTimeout(r, 60));
     const bar = win.document.getElementById('viewas-bar');
-    ok('the red bar shows who is being viewed, and that it is read-only', bar && /Tina Teacher/.test(bar.textContent) && /read-only/.test(bar.textContent), bar && bar.textContent);
+    ok('the red bar shows who is being viewed, and that it is read-only', bar && /Tina Mentor/.test(bar.textContent) && /read-only/.test(bar.textContent), bar && bar.textContent);
     ok('it shows the time left', bar && /Left 2\d:\d\d/.test(bar.textContent), bar && bar.textContent);
     bar.querySelector('[data-viewas-exit]').click();
     ok('Exit ends the view', stopped === 1, stopped);

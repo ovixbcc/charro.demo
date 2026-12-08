@@ -18,16 +18,16 @@ const LOOK = `await new Promise(r => setTimeout(r, 600)); const t = el => (el ? 
     prices: [...document.querySelectorAll('.cc-price')].map(p => p.children.length), lang: document.documentElement.lang, nav: t(document.querySelector('#hd nav')) };`;
 (() => {
   const a = page('#teacher-' + T1, LOOK);
-  ok('a teacher who has published posts gets a blog section on their profile', a.has, a.heads);
+  ok('a mentor who has published posts gets a blog section on their profile', a.has, a.heads);
   ok('it is titled Blog & articles', a.title === 'Blog & articles', a.title);
-  ok('it lists only that teacher’s own posts', a.posts.length === 1 && /Karim on algebra/.test(a.posts[0]), a.posts);
+  ok('it lists only that mentor’s own posts', a.posts.length === 1 && /Karim on algebra/.test(a.posts[0]), a.posts);
   ok('and it comes after the courses', a.heads.indexOf('Blog & articles') > a.heads.findIndex(h => /course/i.test(h)), a.heads);
   ok('a course saved with two class types still shows one price on its card', a.prices.length > 0 && a.prices.every(n => n === 1), a.prices);
   ok('a first-time visitor sees the site in English', a.lang === 'en' && /Courses/.test(a.nav), [a.lang, a.nav.slice(0, 60)]);
   const b = page('#teacher-' + T2, LOOK);
-  ok('another teacher sees their own post, not the first one’s', b.posts.length === 1 && /Rahim on tenses/.test(b.posts[0]), b.posts);
+  ok('another mentor sees their own post, not the first one’s', b.posts.length === 1 && /Rahim on tenses/.test(b.posts[0]), b.posts);
   const c = page('#teacher-' + T1, LOOK, { BLOGS: '[]' });
-  ok('a teacher with no published post gets no empty heading', c.has === false, c.heads);
+  ok('a mentor with no published post gets no empty heading', c.has === false, c.heads);
   const d = page('#teacher-' + T1, LOOK, { LANG: 'bn' });
   ok('someone who chose Bangla keeps Bangla', d.lang === 'bn' && d.title === 'ব্লগ ও আর্টিকেল', [d.lang, d.title]);
   console.log('\n' + pass + ' passed, ' + fail + ' failed'); if (fail) process.exit(1);

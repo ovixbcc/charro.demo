@@ -1,7 +1,7 @@
 /* The approved-teacher side of course creation.
    A teacher owns only the rows in admin_records collection "course_requests" whose data.tid is their own profile id.
    That is the SAME table and collection the admin panel already reads and writes (js/portal-admin.js: the "Awaiting
-   approval" / "Draft courses" tables, F.cdec -> PX.publishCourse). So once a teacher submits a request here, the
+   approval" / "Draft courses" tables, F.cdec -> PX.publishCourse). So once a mentor submits a request here, the
    existing admin review page sees it, and approving it already creates the real "courses" record the normal way —
    nothing about the admin side needed to change.
    A teacher may only ever set status to 'draft' or 'review'; only admin (through /api/admin/data) may set
@@ -24,7 +24,7 @@ const myRequests = async tid => {
   return r;
 };
 const myCourses = async tid => {
-  const r = await SB.rest('admin_records?collection=eq.courses&deleted_at=is.null&data->>teacher=eq.' + tid + '&select=id,data&order=created_at.desc');
+  const r = await SB.rest('admin_records?collection=eq.courses&deleted_at=is.null&data->>mentor=eq.' + tid + '&select=id,data&order=created_at.desc');
   if (r === null) throw fail(503, 'DB_ERROR');
   return r;
 };
@@ -46,7 +46,7 @@ const createOne = async (userId, raw, status) => {
   if (!OWN_STATUS.includes(status)) throw fail(400, 'BAD_STATUS');
   await requireReady(userId);   /* a new course needs the teacher onboarding finished */
   descOk(raw, status);
-  if (status === 'review') throw fail(400, 'NEEDS_DRAFT_FIRST');   /* the course's Drive link is added to Teacher's Content after the draft exists */
+  if (status === 'review') throw fail(400, 'NEEDS_DRAFT_FIRST');   /* the course's Drive link is added to Mentor's Content after the draft exists */
   const data = Object.assign({}, raw, { tid: userId, status, date: K.todayDhaka(), liveId: undefined, reason: undefined });
   const v = check('course_requests', data);
   if (!v.ok) throw fail(400, 'BAD_DATA');
@@ -212,7 +212,7 @@ const myPayoutReqs = async tid => {
   if (r === null) throw fail(503, 'DB_ERROR');
   return r.map(x => x.data);
 };
-/* the teacher's recorded (paid) payouts — both admin-created and from their own approved requests — so the teacher
+/* the teacher's recorded (paid) payouts — both admin-created and from their own approved requests — so the mentor
    panel shows the same records as the admin panel (same status, method, reference, note). */
 const myPayouts = async tid => {
   const r = await SB.rest('admin_records?collection=eq.payouts&deleted_at=is.null&data->>tid=eq.' + encodeURIComponent(tid) + '&select=data&order=created_at.desc');
@@ -299,7 +299,7 @@ const saveWeb = async (tid, raw) => {
 };
 
 /* ---------- teacher onboarding: private Google Drive links + "profile ready" ----------
-   Teacher's Content holds ONLY Google Drive links (the teacher's own intro video and one per course). It is stored as
+   Mentor's Content holds ONLY Google Drive links (the mentor's own intro video and one per course). It is stored as
    admin_records "teacher_content" (id = the teacher's account id), read by admins, and is NEVER put into any public
    payload (server/catalog.js does not read it). The YouTube links are the public ones: the web profile video and the
    course video. A teacher is "ready" when the profile is complete AND they pressed Submit; only then can they
@@ -392,7 +392,7 @@ const deleteNotice = async (tid, id) => {
 
 /* ---------- the teacher's own numbers for the dashboard ----------
    Sales = successful payments for the teacher's own courses (the live site never counts a sandbox payment).
-   The teacher's share is what is left after the company share: a rate set for this teacher wins, then the rate
+   The teacher's share is what is left after the company share: a rate set for this mentor wins, then the rate
    saved in admin Settings, then DEFAULT_SHARE. Paid = payouts the admin has recorded (not voided). */
 const myStats = async (tid, courses) => {
   const live = String(process.env.VERCEL_ENV || '').trim() === 'production';
@@ -408,7 +408,7 @@ const myStats = async (tid, courses) => {
   out.paid = payouts.filter(x => x && !x.voided && !(x.reqId && refReq.has(x.reqId))).reduce((a, x) => a + (+x.amount || 0), 0);
   out.requested = preqs.filter(x => x && x.status === 'pending').reduce((a, x) => a + (+x.amount || 0), 0);
   /* The company's share of a sale. Three steps, in order:
-       1. a rate the admin set for THIS teacher (Teachers CRM) — it used to be saved and then ignored,
+       1. a rate the admin set for THIS teacher (Mentors CRM) — it used to be saved and then ignored,
           so the admin panel promised a custom rate that never reached the teacher's own earnings;
        2. the rate saved in admin Settings;
        3. DEFAULT_SHARE, so a payout is never blocked just because nobody has saved a number yet.

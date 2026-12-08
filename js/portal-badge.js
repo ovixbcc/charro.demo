@@ -1,4 +1,4 @@
-/* ব্যাজ: অ্যাডমিন সেটিংসে তৈরি/কাস্টমাইজ; শর্ত (মাইলস্টোন) পূরণ হলেই টিচার ও স্টুডেন্টের কাছে নিজে থেকে অ্যাসাইন হয় */
+/* ব্যাজ: অ্যাডমিন সেটিংসে তৈরি/কাস্টমাইজ; শর্ত (মাইলস্টোন) পূরণ হলেই মেন্টর ও স্টুডেন্টের কাছে নিজে থেকে অ্যাসাইন হয় */
 (function () {
   const PX = window.PX, { T, n, esc, ic } = PX, DB = PX.DB, UI = PX.ui;
   const TID = 't01';
@@ -46,24 +46,24 @@
     const l = DB.badges.filter(b => b.on && b.aud === aud), got = l.filter(b => status(b).ok).length;
     return UI.card(T('আমার ব্যাজ', 'My badges'), `<p class="soft">${T('শর্ত পূরণ হলে ব্যাজ নিজে থেকেই পেয়ে যাবেন।', 'Badges are awarded automatically when you reach the milestone.')} <b>${n(got)} / ${n(l.length)}</b></p><div class="bdg-grid">${l.map(b => tile(b, status(b))).join('')}</div>`);
   };
-  /* পাবলিক টিচার পেজে ছোট স্ট্রিপ */
+  /* পাবলিক মেন্টর পেজে ছোট স্ট্রিপ */
   window.PXB = { strip: tc => { const l = earnedFor('teacher', tc); return l.length ? `<div class="bdg-strip">${l.map(b => `<span class="bdg-chip" title="${esc(b.desc)}">${art(b, 26)}<b>${esc(b.name)}</b></span>`).join('')}</div>` : ''; } };
 
   /* ---------- অ্যাডমিন সেটিংস ---------- */
   const canW = () => DB.levels[PX.S.level].perms.settings >= 2;
   const holders = b => PX.realAdmin && PX.realAdmin() ? '—' : b.aud === 'student' ? (status(b).ok ? 1 : 0) + ' / 1' : TEACHERS.filter(t => status(b, t).ok).length + ' / ' + TEACHERS.length;
   PX.sec.a.badges = () => UI.card(T('ব্যাজ ম্যানেজার', 'Badge manager'),
-    `<p class="soft">${T('টিচার ও স্টুডেন্টদের জন্য ব্যাজ বানান: কী অর্জন করলে ব্যাজ মিলবে (মাইলস্টোন) ঠিক করুন, ছবি কাস্টমাইজ করুন। শর্ত পূরণ হলেই ব্যাজ নিজে থেকে অ্যাসাইন হবে।', 'Create badges for teachers and students: set the milestone that earns it and customise its image. Badges are assigned automatically once the milestone is met.')}</p>` +
+    `<p class="soft">${T('মেন্টর ও স্টুডেন্টদের জন্য ব্যাজ বানান: কী অর্জন করলে ব্যাজ মিলবে (মাইলস্টোন) ঠিক করুন, ছবি কাস্টমাইজ করুন। শর্ত পূরণ হলেই ব্যাজ নিজে থেকে অ্যাসাইন হবে।', 'Create badges for mentors and students: set the milestone that earns it and customise its image. Badges are assigned automatically once the milestone is met.')}</p>` +
     (canW() ? `<p><button class="btn btn-p btn-sm" data-pa="bgxnew">${ic('plus')} ${T('নতুন ব্যাজ', 'New badge')}</button></p>` : '') +
     UI.tbl(['', T('নাম', 'Name'), T('কার জন্য', 'For'), T('মাইলস্টোন', 'Milestone'), T('অর্জনকারী', 'Earned by'), T('অবস্থা', 'Status'), ''],
-      DB.badges.map(b => [art(b, 40), `<b>${esc(b.name)}</b><br><small class="mute">${esc(b.desc)}</small>`, b.aud === 'student' ? T('স্টুডেন্ট', 'Students') : T('টিচার', 'Teachers'), esc(rule(b)), holders(b),
+      DB.badges.map(b => [art(b, 40), `<b>${esc(b.name)}</b><br><small class="mute">${esc(b.desc)}</small>`, b.aud === 'student' ? T('স্টুডেন্ট', 'Students') : T('মেন্টর', 'Mentors'), esc(rule(b)), holders(b),
         b.on ? UI.chip(T('চালু', 'Active'), 'ok') : UI.chip(T('বন্ধ', 'Off'), ''),
         canW() ? `<button class="btn btn-o btn-sm" data-pa="bgxedit" data-id="${b.id}">${T('এডিট', 'Edit')}</button> <button class="btn btn-o btn-sm" data-pa="bgxtog" data-id="${b.id}">${b.on ? T('বন্ধ করুন', 'Turn off') : T('চালু করুন', 'Turn on')}</button> <button class="btn btn-o btn-sm" data-pa="bgxdel" data-id="${b.id}" aria-label="${T('মুছুন', 'Delete')}">${ic('close')}</button>` : '']))); 
   const metOpts = (aud, cur) => MET[aud].map(m => `<option value="${m[0]}"${m[0] === cur ? ' selected' : ''}>${T(m[1], m[2])}</option>`).join('');
   const form = b => {
     b = b || { aud: 'student', name: '', desc: '', metric: 'courses', target: 1, color: '#8C52FF', icon: 'star', img: '', on: true };
     PX.modal(b.id ? T('ব্যাজ এডিট', 'Edit badge') : T('নতুন ব্যাজ', 'New badge'), `<form data-pf="bgxsave" class="fgrid"><input type="hidden" name="id" value="${b.id || ''}">
-      <div class="fld"><label>${T('কার জন্য', 'Audience')}</label><select name="aud" data-pc="bgxaud"><option value="student"${b.aud === 'student' ? ' selected' : ''}>${T('স্টুডেন্ট', 'Students')}</option><option value="teacher"${b.aud === 'teacher' ? ' selected' : ''}>${T('টিচার', 'Teachers')}</option></select></div>
+      <div class="fld"><label>${T('কার জন্য', 'Audience')}</label><select name="aud" data-pc="bgxaud"><option value="student"${b.aud === 'student' ? ' selected' : ''}>${T('স্টুডেন্ট', 'Students')}</option><option value="teacher"${b.aud === 'teacher' ? ' selected' : ''}>${T('মেন্টর', 'Mentors')}</option></select></div>
       <div class="fld"><label>${T('ব্যাজের নাম', 'Badge name')}<b class="rq"> *</b></label><input name="name" value="${esc(b.name)}" maxlength="40" autocomplete="off"></div>
       <div class="fld full"><label>${T('বিবরণ', 'Description')}</label><input name="desc" value="${esc(b.desc)}" maxlength="90" autocomplete="off"></div>
       <div class="fld"><label>${T('মাইলস্টোন: কীসের ওপর', 'Milestone: based on')}</label><select name="metric">${metOpts(b.aud, b.metric)}</select></div>
@@ -90,11 +90,11 @@
   };
   const pn = PX.nav.a; PX.nav.a = () => { const l = pn(); if (DB.levels[PX.S.level].perms.settings) l.push({ k: 'badges', l: T('ব্যাজ', 'Badges'), i: 'award', also: [], badge: '' }); return l; };
 
-  /* ---------- স্টুডেন্ট/টিচার পোর্টালে ---------- */
+  /* ---------- স্টুডেন্ট/মেন্টর পোর্টালে ---------- */
   const sh = PX.sec.s.home; PX.sec.s.home = (...a) => sh(...a) + myCard('student');
   PX.sec.s.profile = (p => (...a) => p(...a) + myCard('student'))(PX.sec.s.profile);
 
-  /* ---------- টিচারের ভেরিফিকেশন গ্রাফিক ---------- */
+  /* ---------- মেন্টরের ভেরিফিকেশন গ্রাফিক ---------- */
   const step = (ok, icn, lbl) => `<div class="vs ${ok ? 'ok' : 'wait'}"><span class="vs-c">${ic(ok ? icn : 'clock')}${ok ? `<i>${ic('check')}</i>` : ''}</span><small>${lbl}</small></div>`;
   PX.verifyGraphic = (b) => { const k = [[b.id, 'user', T('আইডি', 'ID')], [b.doc, 'file', T('ডকুমেন্ট', 'Documents')], [b.pay, 'award', T('পেমেন্ট', 'Payment')]], got = k.filter(x => x[0]).length;
     return `<div class="vgraph" role="img" aria-label="${T('যাচাই', 'Verification')} ${got}/3"><div class="vg-ring" style="--p:${Math.round(got / 3 * 100)}"><b>${n(got)}/${n(3)}</b></div><div class="vg-steps">${k.map(x => step(x[0], x[1], x[2])).join('')}</div></div>`; };
