@@ -1263,7 +1263,7 @@
 
         <h3 class="fs-t">${t('fs_edu')}</h3>
         <div class="row">${instFld()}${fld({ name: 'dept', label: t('f_dept'), req: true, half: true })}</div>
-        <div class="row">${selFld({ name: 'status', label: t('f_status'), req: true, half: true, opts: [['', t('choose')], ['student', t('st_student')], ['faculty', t('st_faculty')], ['grad', t('st_grad')]] })}${fld({ name: 'year', label: t('f_year'), half: true, ph: t('f_year_ph') })}</div>
+        <div class="row">${selFld({ name: 'status', label: t('f_status'), req: true, half: true, opts: [['', t('choose')]].concat(['student', 'grad', 'faculty', 'freelancer', 'artist', 'musician', 'entrepreneur', 'corporate', 'professional', 'other'].map(k => [k, t('st_' + k)])) })}${selFld({ name: 'year', label: t('f_year'), half: true, opts: [['', t('choose')]].concat(Array.from({ length: 86 }, (_, i) => { const y = String(2035 - i); return [y, num(y)]; })) })}</div>
 
         <h3 class="fs-t">${t('fs_teach')}</h3>
         ${checks('versions', VERSION_OPTS(), t('f_versions'), true)}

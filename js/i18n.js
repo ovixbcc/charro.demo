@@ -328,9 +328,16 @@ add('f_inst', 'সর্বশেষ প্রতিষ্ঠান', 'Latest in
 add('f_dept', 'বিভাগ', 'Department');
 add('f_status', 'আপনি', 'You are');
 add('st_student', 'শিক্ষার্থী', 'A student');
-add('st_faculty', 'শিক্ষক', 'Faculty');
+add('st_faculty', 'শিক্ষক / প্রভাষক', 'Faculty / Lecturer');
+add('st_freelancer', 'ফ্রিল্যান্সার', 'Freelancer');
+add('st_artist', 'আর্টিস্ট / ক্রিয়েটর', 'Artist / Creator');
+add('st_musician', 'মিউজিশিয়ান', 'Musician');
+add('st_entrepreneur', 'উদ্যোক্তা', 'Entrepreneur');
+add('st_corporate', 'কর্পোরেট চাকরিজীবী', 'Corporate professional');
+add('st_professional', 'পেশাজীবী (ডাক্তার, ইঞ্জিনিয়ার ইত্যাদি)', 'Professional (doctor, engineer, etc.)');
+add('st_other', 'অন্যান্য', 'Other');
 add('st_grad', 'গ্র্যাজুয়েট', 'A graduate');
-add('f_year', 'বর্ষ / সেশন', 'Year / session');
+add('f_year', 'গ্র্যাজুয়েশনের বছর', 'Year of graduation');
 add('f_year_ph', 'যেমন: ৩য় বর্ষ', 'e.g. 3rd year');
 add('fs_teach', 'পড়ানোর তথ্য', 'Teaching details');
 add('f_subjects', 'যে বিষয়ে পড়াবেন', 'Subjects you will teach');

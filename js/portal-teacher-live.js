@@ -325,7 +325,7 @@
     const verified = UI.card(T('যাচাই করা তথ্য (অনুমোদিত আবেদন থেকে)', 'Verified details (from your approved application)'),
       `<dl class="adm-kv">${kv(T('প্রতিষ্ঠান', 'Institution'), esc(p.institution || ''))}`
       + kv(T('বিভাগ', 'Department'), esc(p.dept || ''))
-      + kv(T('বর্ষ / অবস্থা', 'Year / status'), esc([p.year, p.status].filter(Boolean).join(' · ')))
+      + kv(T('গ্র্যাজুয়েশনের বছর / পরিচয়', 'Graduation year / role'), esc([p.year, p.status].filter(Boolean).join(' · ')))
       + kv(T('জেলা', 'District'), esc(p.district || ''))
       + kv(T('ভার্সন', 'Version'), vlist(p.versions))
       + kv(T('বিষয়', 'Subjects'), lst(p.subjects, typeof SUBJECTS !== 'undefined' ? SUBJECTS : null) + (p.subjectsOther ? ' · ' + esc(p.subjectsOther) : ''))
@@ -337,7 +337,7 @@
     if (isPending()) {
       const ap = r.d.application;
       const DOC0 = { cv: T('সিভি', 'CV'), idDoc: T('পরিচয়পত্র', 'ID document'), certs: T('সার্টিফিকেট', 'Certificate'), photo: T('ছবি', 'Photo') };
-      const STAT = { student: T('শিক্ষার্থী', 'Student'), faculty: T('শিক্ষক/ফ্যাকাল্টি', 'Faculty'), grad: T('গ্র্যাজুয়েট', 'Graduate') };
+      const STAT = { student: T('শিক্ষার্থী', 'Student'), faculty: T('শিক্ষক/ফ্যাকাল্টি', 'Faculty'), grad: T('গ্র্যাজুয়েট', 'Graduate'), freelancer: T('ফ্রিল্যান্সার', 'Freelancer'), artist: T('আর্টিস্ট / ক্রিয়েটর', 'Artist / Creator'), musician: T('মিউজিশিয়ান', 'Musician'), entrepreneur: T('উদ্যোক্তা', 'Entrepreneur'), corporate: T('কর্পোরেট চাকরিজীবী', 'Corporate professional'), professional: T('পেশাজীবী', 'Professional'), other: T('অন্যান্য', 'Other') };
       const types = typeof CTYPES !== 'undefined' ? CTYPES : null;
       const change = `<div class="alert info"><div><p><b>${T('কোনো তথ্য বদলাতে হলে সাপোর্টে যোগাযোগ করুন।', 'Please contact Support for any change.')}</b> <a href="#t-support">${T('সাপোর্ট খুলুন', 'Open Support')}</a></p></div></div>`;
       const appCard = !ap
@@ -348,7 +348,7 @@
           + kv(T('জমার তারিখ', 'Submitted'), ap.at ? fd(String(ap.at).slice(0, 10)) : '')
           + kv(T('নাম', 'Name'), esc(ap.name)) + kv(T('মোবাইল', 'Mobile'), esc(ap.phone)) + kv(T('ইমেইল', 'Email'), esc(ap.email)) + kv(T('জেলা', 'District'), esc(ap.district))
           + kv(T('প্রতিষ্ঠান', 'Institution'), esc(ap.institution)) + kv(T('বিভাগ', 'Department'), esc(ap.dept))
-          + kv(T('বর্ষ / অবস্থা', 'Year / status'), esc([ap.year, STAT[ap.status] || ap.status].filter(Boolean).join(' · ')))
+          + kv(T('গ্র্যাজুয়েশনের বছর / পরিচয়', 'Graduation year / role'), esc([ap.year, STAT[ap.status] || ap.status].filter(Boolean).join(' · ')))
           + kv(T('ভার্সন', 'Version'), vlist(ap.versions))
           + kv(T('শ্রেণি / প্রোগ্রাম', 'Classes / programs'), lst(ap.programs, typeof PROGRAMS !== 'undefined' ? PROGRAMS : null))
           + kv(T('বিষয়', 'Subjects'), lst(ap.subjects, typeof SUBJECTS !== 'undefined' ? SUBJECTS : null) + (ap.subjectsOther ? ' · ' + esc(ap.subjectsOther) : ''))

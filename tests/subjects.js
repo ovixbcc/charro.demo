@@ -15,4 +15,9 @@ ok('the pick list has a search box', /mp-q/.test(app) && /function mpFilter/.tes
 ok('the application form has no video field', !/name="video"|video_url/.test(app) && !/video_url/.test(forms));
 const live = fs.readFileSync(path.join(root, 'js/portal-teacher-live.js'), 'utf8') + fs.readFileSync(path.join(root, 'js/portal-admin-live.js'), 'utf8');
 ok('no "Video link" on the application views', !/Video link/.test(live));
+const i18n = fs.readFileSync(path.join(root, 'js/i18n.js'), 'utf8');
+['freelancer', 'artist', 'musician', 'entrepreneur', 'corporate', 'professional', 'other'].forEach(k => ok('who-you-are option ' + k, new RegExp("add\\('st_" + k + "'").test(i18n)));
+ok('no government option', !/government/i.test(i18n.split('\n').filter(l => /add\('st_/.test(l)).join('')));
+ok('graduation year is a list from 2035 down to 1950', /length: 86/.test(app) && /2035 - i/.test(app));
+ok('year label says graduation', /Year of graduation/.test(i18n));
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);
