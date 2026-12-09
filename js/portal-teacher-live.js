@@ -249,6 +249,11 @@
   const wbBox = (k, label, rows, withD) => `<div class="fld full"><label>${label}</label>
     <div class="wb" data-wb="${k}" data-d="${withD ? 1 : ''}">${(rows || []).map(x => wbRow(k, x, withD)).join('')}</div>
     <button type="button" class="btn btn-o btn-sm wb-add" data-tl="wbadd" data-k="${k}">${PX.ic('plus')} ${T('আরেকটি যোগ করুন', 'Add another')}</button></div>`;
+  /* optional social links: the network's name, a label and an example. A link is kept only if it is on that network's own site (the server checks again). */
+  const SOC = [['facebook', 'Facebook', 'https://facebook.com/your.name', /^(www\.|m\.|web\.)?(facebook\.com|fb\.com|fb\.me)$/i], ['linkedin', 'LinkedIn', 'https://linkedin.com/in/your-name', /^(www\.|[a-z]{2}\.)?linkedin\.com$/i],
+    ['youtube', 'YouTube', 'https://youtube.com/@yourchannel', /^(www\.|m\.)?(youtube\.com|youtu\.be)$/i], ['tiktok', 'TikTok', 'https://tiktok.com/@yourname', /^(www\.|m\.|vm\.)?tiktok\.com$/i],
+    ['instagram', 'Instagram', 'https://instagram.com/yourname', /^(www\.)?(instagram\.com|instagr\.am)$/i]];
+  const socOk = (re, v) => { v = String(v || '').replace(/\s/g, ''); if (!v) return true; if (!/^https?:\/\//i.test(v)) { if (/^[a-z]+:/i.test(v)) return false; v = 'https://' + v; } try { const u = new URL(v); return re.test(u.hostname) && (u.pathname.length > 1 || !!u.search); } catch (e) { return false; } };
   const webForm = w => {
     w = w || {};
     const prev = w.video && window.CH && CH.ytId(w.video) ? `<div class="ytp" style="margin:.4rem 0">${CH.player(w.video, '', '')}</div>` : '';
@@ -259,6 +264,8 @@
       + UI.fi({ name: 'video', label: T('পরিচিতি ভিডিও (ইউটিউব লিংক)', 'Intro video (YouTube link)'), val: w.video || '', ph: 'https://youtu.be/…' })
       + UI.fi({ name: 'bio', label: T('পরিচিতি (বায়ো)', 'About you (bio)'), rows: 4, val: w.bio || '' })
       + WB.map(x => wbBox(x[0], x[1], w[x[0]], x[4])).join('')
+      + `<div class="fld full"><label>${T('সোশ্যাল মিডিয়া লিংক (সব ঐচ্ছিক)', 'Social media links (all optional)')}</label><p class="soft" style="margin:.1rem 0 .5rem">${T('যেগুলোর লিংক দেবেন শুধু সেগুলোই আপনার পাবলিক প্রোফাইলের শেষে আইকন হিসেবে দেখাবে।', 'Only the networks you fill in appear, as icons, at the end of your public profile.')}</p><div class="soc-f">`
+      + SOC.map(x => `<label class="soc-r"><span>${x[1]}</span><input type="url" inputmode="url" name="soc_${x[0]}" maxlength="300" value="${esc((w.social || {})[x[0]] || '')}" placeholder="${x[2]}" autocomplete="off"></label>`).join('') + '</div></div>'
       + WORDS.map(x => `<div class="fld full"><label for="pf-${x[0]}">${x[1]}</label><textarea id="pf-${x[0]}" name="${x[0]}" rows="3" placeholder="${esc(x[2])}">${esc((Array.isArray(w[x[0]]) ? w[x[0]] : []).join('\n'))}</textarea></div>`).join('')
       + `<div class="fld full"><small class="err" data-tlwebe role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('সংরক্ষণ করুন', 'Save')}</button></div></form>`);
   };
@@ -1083,7 +1090,10 @@
     const linesOf = k => String((f.elements[k] && f.elements[k].value) || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 30);
     const g = k => String((f.elements[k] && f.elements[k].value) || '').trim();
     const ye = PX.ytCheck ? PX.ytCheck(g('video')) : ''; if (ye) { if (er) er.textContent = ye; return; }
-    const data = { tagline: g('tagline'), edu: rowsOf('edu'), teach: rowsOf('teach'), work: rowsOf('work'), certs: rowsOf('certs'),
+    const social = {}; let socBad = '';
+    SOC.forEach(x => { const v = g('soc_' + x[0]); if (v) { if (socOk(x[3], v)) social[x[0]] = v; else if (!socBad) socBad = x[1]; } });
+    if (socBad) { if (er) er.textContent = T(socBad + '-এর লিংকটি ঠিক নয়। ওই সাইটেরই পুরো লিংক দিন, অথবা ঘরটি খালি রাখুন।', 'The ' + socBad + ' link is not valid. Paste the full link from that site, or leave the box empty.'); return; }
+    const data = { tagline: g('tagline'), social, edu: rowsOf('edu'), teach: rowsOf('teach'), work: rowsOf('work'), certs: rowsOf('certs'),
       special: linesOf('special'), co: linesOf('co'), interests: linesOf('interests'), hobbies: linesOf('hobbies') };
     if (btn) btn.disabled = true;
     /* the intro video and the bio live with the application, so they are saved the usual way alongside this */
@@ -1097,7 +1107,7 @@
       OK(T('আপনার ওয়েব প্রোফাইল সেভ হয়েছে — এখনই পাবলিক প্রোফাইলে দেখাবে।', 'Your web profile is saved — it shows on your public profile now.'), { title: T('প্রোফাইল সেভ হয়েছে', 'Profile saved') });
       if (!(rp.status === 200 && rp.j && rp.j.ok) && er) er.textContent = T('বাকি সব সেভ হয়েছে, কিন্তু ভিডিও ও বায়ো সেভ করা যায়নি।', 'Everything else was saved, but the video and bio could not be.');
       if (PX.refresh) PX.refresh();
-    } else { const c = rw.j && rw.j.code; if (er) er.textContent = c === 'BAD_DATA' ? T('তথ্য ঠিকভাবে পূরণ করুন (HTML বা বিশেষ চিহ্ন বাদ দিন)।', 'Please check the fields (no HTML or odd characters).') : c === 'CONFLICT' ? T('এটি এর মধ্যে বদলে গেছে। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।', 'This changed in the meantime. Refresh and try again.') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'); }
+    } else { const c = rw.j && rw.j.code; if (er) er.textContent = c === 'BAD_SOCIAL' ? T('একটি সোশ্যাল লিংক ঠিক নয়। সেই সাইটেরই পুরো লিংক দিন।', 'A social link is not valid. Paste the full link from that site.') : c === 'BAD_DATA' ? T('তথ্য ঠিকভাবে পূরণ করুন (HTML বা বিশেষ চিহ্ন বাদ দিন)।', 'Please check the fields (no HTML or odd characters).') : c === 'CONFLICT' ? T('এটি এর মধ্যে বদলে গেছে। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।', 'This changed in the meantime. Refresh and try again.') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'); }
   });
 
   /* Mentor's Content: save the private Drive links */

@@ -1359,3 +1359,14 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .ch-sub-b small { display: block; color: var(--mute); margin-top: .15rem; }
 .ch-sub-b .ch-spin { width: 30px; height: 30px; flex: none; }
 .ch-spin-s { display: inline-block; width: 16px; height: 16px; border-width: 2.5px; vertical-align: -3px; border-color: rgba(255,255,255,.4); border-top-color: #fff; }
+
+/* a mentor's social icons: one slim horizontal card at the end of the public profile */
+.soc-card{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:.9rem 1.2rem;border:1px solid var(--line);border-radius:16px;background:#fff}
+.soc-l{font-weight:600}
+.soc-i{display:flex;gap:.55rem;flex-wrap:wrap}
+.soc-a{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--pl);color:var(--pd);transition:transform .15s,background .15s,color .15s}
+.soc-a:hover{transform:translateY(-2px);background:var(--p);color:#fff}
+.soc-facebook:hover{background:#1877F2}.soc-linkedin:hover{background:#0A66C2}.soc-youtube:hover{background:#FF0000}.soc-tiktok:hover{background:#111}.soc-instagram:hover{background:#D6249F}
+.soc-f{display:grid;gap:.5rem}
+.soc-r{display:grid;grid-template-columns:96px 1fr;gap:.6rem;align-items:center;font-size:.92rem}
+@media (max-width:560px){.soc-r{grid-template-columns:1fr}}

@@ -1081,7 +1081,22 @@
       + (m.certs.length ? `<section class="blk tp-sec" id="tp-cert"><h2>${B ? 'সনদ ও অর্জন' : 'Certification'}</h2><div class="cgrid">${m.certs.map(x => `<div class="ccert">${ic('award')}<div><b>${esc(x.t)}</b>${x.o ? `<small>${esc(x.o)}</small>` : ''}${x.y ? `<em>${esc(x.y)}</em>` : ''}</div></div>`).join('')}</div></section>` : '')
       + (m.co.length ? `<section class="blk tp-sec" id="tp-co"><h2>${t('cocur')}</h2>${bul(m.co)}</section>` : '')
       + (m.interests.length || m.hobbies.length ? `<section class="blk tp-sec" id="tp-int"><h2>${B ? 'আগ্রহ ও শখ' : 'Interests & hobbies'}</h2><div class="tp-ih">${m.interests.length ? `<div><h3>${t('tp_interest')}</h3>${bul(m.interests)}</div>` : ''}${m.hobbies.length ? `<div><h3>${t('tp_hobby')}</h3>${bul(m.hobbies)}</div>` : ''}</div></section>` : '')
-      + rate;
+      + rate + socialCard(tc);
+  }
+  /* the mentor's social icons, one small horizontal card at the very end of the profile; only the networks they filled in */
+  const SOCIAL_ICO = {
+    facebook: '<path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.8v3h2.6V21z"/>',
+    linkedin: '<path d="M6.9 9.2H4V20h2.9zM5.5 4a1.7 1.7 0 100 3.4 1.7 1.7 0 000-3.4zM20 20v-5.9c0-2.9-1.5-4.2-3.6-4.2-1.6 0-2.4.9-2.8 1.5V9.2h-2.9V20h2.9v-6c0-1.6.8-2.4 1.9-2.4 1.1 0 1.7.8 1.7 2.4V20z"/>',
+    youtube: '<path d="M21.6 7.2a2.5 2.5 0 00-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.5 2.5 0 002.4 7.2C2 8.8 2 12 2 12s0 3.2.4 4.8a2.5 2.5 0 001.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.5 2.5 0 001.8-1.8c.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8zM10 15V9l5.2 3z"/>',
+    tiktok: '<path d="M16.6 3h-3v11.6a2.6 2.6 0 11-2.6-2.6c.3 0 .5 0 .8.1V9a5.6 5.6 0 105.8 5.6V8.8a7 7 0 004 1.3V7.1a4 4 0 01-4-4.1z"/>',
+    instagram: '<path d="M12 7.3A4.7 4.7 0 1016.7 12 4.7 4.7 0 0012 7.3zm0 7.7a3 3 0 113-3 3 3 0 01-3 3zM17 6a1.1 1.1 0 101.1 1.1A1.1 1.1 0 0017 6z"/><path d="M16 2H8a6 6 0 00-6 6v8a6 6 0 006 6h8a6 6 0 006-6V8a6 6 0 00-6-6zm4 14a4 4 0 01-4 4H8a4 4 0 01-4-4V8a4 4 0 014-4h8a4 4 0 014 4z"/>',
+  };
+  const SOCIAL_NAME = { facebook: 'Facebook', linkedin: 'LinkedIn', youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram' };
+  function socialCard(tc) {
+    const so = (tc.web && tc.web.social) || {};
+    const list = Object.keys(SOCIAL_ICO).filter(k => typeof so[k] === 'string' && /^https:\/\//i.test(so[k]));
+    if (!list.length) return '';
+    return `<section class="blk tp-sec tp-soc" id="tp-soc"><div class="soc-card"><span class="soc-l">${lang === 'bn' ? esc(L(tc.n)) + '-কে ফলো করুন' : 'Follow ' + esc(L(tc.n))}</span><div class="soc-i">${list.map(k => `<a class="soc-a soc-${k}" href="${esc(so[k])}" target="_blank" rel="noopener noreferrer nofollow" aria-label="${SOCIAL_NAME[k]}" title="${SOCIAL_NAME[k]}"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">${SOCIAL_ICO[k]}</svg></a>`).join('')}</div></div></section>`;
   }
 
   /* where a teacher studies or works: both organisations on one line */

@@ -78,7 +78,7 @@ const publicTeachers = async (ids, courses) => {
   const wwords = (v, n, max) => (Array.isArray(v) ? v : []).slice(0, max).map(x => wtxt(x, n)).filter(Boolean);
   const webRow = w => ({ tagline: wtxt(w && w.tagline, 160), edu: wrows(w && w.edu, 20), work: wrows(w && w.work, 20), teach: wrows(w && w.teach, 20),
     certs: wrows(w && w.certs, 30), co: wwords(w && w.co, 160, 30), interests: wwords(w && w.interests, 80, 30),
-    hobbies: wwords(w && w.hobbies, 80, 30), special: wwords(w && w.special, 120, 30) });
+    hobbies: wwords(w && w.hobbies, 80, 30), special: wwords(w && w.special, 120, 30), social: require('./social').clean(w && w.social) });
   /* the teacher's public intro video: only a real YouTube link is passed through (the site shows its thumbnail and plays it) */
   const ytOk = u => (typeof u === 'string' && /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(u.trim()) ? u.trim().slice(0, 300) : '');
   pr.forEach(p => {

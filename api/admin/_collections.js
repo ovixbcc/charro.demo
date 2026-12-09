@@ -118,6 +118,8 @@ const C = {
     interests: opt(arr(str(80, 1), 0, 30)),
     hobbies: opt(arr(str(80, 1), 0, 30)),
     special: opt(arr(str(120, 1), 0, 30)),
+    /* optional social links (https, on the network's own site); see server/social.js */
+    social: opt(obj({ facebook: opt(str(300)), linkedin: opt(str(300)), youtube: opt(str(300)), tiktok: opt(str(300)), instagram: opt(str(300)) })),
   }) },
   /* The teacher's PRIVATE Google Drive links (their intro video and one per course) and whether they have submitted their
      profile. Written by the teacher portal (server/teacher.js), read by admins only. Never served on the public site. */

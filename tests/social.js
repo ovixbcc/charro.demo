@@ -1,0 +1,23 @@
+/* Mentors can add optional social links (Facebook, LinkedIn, YouTube, TikTok, Instagram) to the web profile;
+   the public profile ends with one slim card showing only the networks that were filled in. */
+const fs = require('fs'), path = require('path');
+const root = path.join(__dirname, '..');
+let fails = 0; const ok = (n, c, d) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(d))); if (!c) fails++; };
+const S = require('../server/social'), rd = f => fs.readFileSync(path.join(root, f), 'utf8');
+const c = S.clean({ facebook: 'facebook.com/abc', linkedin: 'https://www.linkedin.com/in/x-y', youtube: 'https://youtu.be/abc', tiktok: 'https://www.tiktok.com/@me', instagram: 'https://instagram.com/me' });
+ok('all five networks are accepted', Object.keys(c).length === 5, c);
+ok('a link typed without https gets https', c.facebook === 'https://facebook.com/abc', c.facebook);
+ok('empty boxes are left out', Object.keys(S.clean({ facebook: '', linkedin: '  ' })).length === 0);
+ok('a link on another site is dropped', !S.clean({ youtube: 'https://evil.com/youtube.com/x' }).youtube && !S.clean({ facebook: 'https://facebook.com.evil.com/x' }).facebook);
+ok('javascript: and data: are dropped', !S.clean({ linkedin: 'javascript:alert(1)' }).linkedin && !S.clean({ instagram: 'data:text/html,x' }).instagram);
+ok('a login in the link is dropped', !S.clean({ facebook: 'https://a:b@facebook.com/x' }).facebook);
+ok('the bare home page is not a profile', !S.clean({ instagram: 'https://instagram.com/' }).instagram);
+ok('bad() names the invalid ones', JSON.stringify(S.bad({ linkedin: 'javascript:1', facebook: 'fb.com/me', youtube: '' })) === '["linkedin"]', S.bad({ linkedin: 'javascript:1', facebook: 'fb.com/me' }));
+ok('the save stores clean links and rejects invalid ones', /SOCIAL\.clean\(raw && raw\.social\)/.test(rd('server/teacher.js')) && /BAD_SOCIAL/.test(rd('server/teacher.js')));
+ok('the public catalog passes only clean links', /require\('\.\/social'\)\.clean\(w && w\.social\)/.test(rd('server/catalog.js')));
+ok('the stored record allows the five optional links', /social: opt\(obj\(\{ facebook: opt\(str\(300\)\)/.test(rd('api/admin/_collections.js')));
+const app = rd('js/app.js'), tl = rd('js/portal-teacher-live.js');
+ok('the profile ends with the social card, after ratings', /\+ rate \+ socialCard\(tc\)/.test(app) && /soc-card/.test(app));
+ok('the card only shows https links that were filled in', /\^https:\\\/\\\//.test(app) && /if \(!list\.length\) return ''/.test(app));
+ok('the mentor portal has five optional link boxes', /name="soc_\$\{x\[0\]\}"/.test(tl) && /SOC\.forEach/.test(tl));
+console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

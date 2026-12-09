@@ -266,7 +266,8 @@ const createPayoutReq = async (tid, tname, raw, opts) => {
    from the approved application and cannot be changed from the browser. Stored in admin_records as "teacher_web",
    one record per teacher, so no database change is needed. */
 const WKEY = tid => 'admin_records?collection=eq.teacher_web&id=eq.' + encodeURIComponent(tid);
-const EMPTY_WEB = { tagline: '', edu: [], work: [], teach: [], certs: [], co: [], interests: [], hobbies: [], special: [] };
+const SOCIAL = require('./social');
+const EMPTY_WEB = { tagline: '', edu: [], work: [], teach: [], certs: [], co: [], interests: [], hobbies: [], special: [], social: {} };
 const myWeb = async tid => {
   const r = await SB.rest(WKEY(tid) + '&deleted_at=is.null&select=data,version');
   if (r === null) return Object.assign({ version: 0 }, EMPTY_WEB);   /* never block the profile page on this */
@@ -283,7 +284,9 @@ const saveWeb = async (tid, raw) => {
     edu: rows(raw && raw.edu, true), work: rows(raw && raw.work, true), teach: rows(raw && raw.teach, true),
     certs: (Array.isArray(raw && raw.certs) ? raw.certs : []).slice(0, 30).map(x => ({ t: txt(x && x.t, 160), o: txt(x && x.o, 160), y: txt(x && x.y, 60) })).filter(x => x.t),
     co: words(raw && raw.co, 160, 30), interests: words(raw && raw.interests, 80, 30),
-    hobbies: words(raw && raw.hobbies, 80, 30), special: words(raw && raw.special, 120, 30) };
+    hobbies: words(raw && raw.hobbies, 80, 30), special: words(raw && raw.special, 120, 30),
+    social: SOCIAL.clean(raw && raw.social) };
+  if (SOCIAL.bad(raw && raw.social).length) throw fail(400, 'BAD_SOCIAL');
   const v = check('teacher_web', data); if (!v.ok) throw fail(400, 'BAD_DATA');
   const cur = await SB.rest(WKEY(tid) + '&select=id,version,deleted_at');
   if (cur === null) throw fail(503, 'DB_ERROR');
