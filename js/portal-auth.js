@@ -32,7 +32,7 @@
 
   /* Build "My courses" + "Payment history" from the student's real PAID orders (Supabase orders table). */
   let synced = '', syncing = false, tries = 0, loaded = false;
-  setTimeout(() => { if (!loaded) { loaded = true; if (PX.refresh && /^#s-/.test(location.hash)) PX.refresh(); } }, 6000);   /* never hang on the loading card */
+  setTimeout(() => { if (!loaded) { loaded = true; softRefresh(); } }, 6000);   /* never hang on the loading card */
   const addMonths = (d, m) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCMonth(x.getUTCMonth() + m); return x.toISOString().slice(0, 10); };
   /* a paid bundle order (orders.cid = bundle id) enrolls the student in every course of that bundle, paid in full */
   const addBundle = (D, r) => {
@@ -46,6 +46,13 @@
     });
     D.pays.unshift({ id: 'p' + D.nextPid++, sid: 'u1', cid: cs[0].id, bundle: b.id, title: b.title, amount: Number(r.amount), ch: 'EPS', status: 'confirmed', date, note: 'EPS ' + r.txn, txn: r.txn });
   };
+  /* A background re-draw of the page must never wipe a form the student is filling in (blog post, profile, support ticket…):
+     skip it while a field has focus or has been typed into on this page. The data is already updated and shows on the next visit. */
+  let dirty = false;
+  document.addEventListener('input', e => { if (e.target && e.target.closest && e.target.closest('form')) dirty = true; }, true);
+  window.addEventListener('hashchange', () => { dirty = false; });
+  const busy = () => { const a = document.activeElement; return dirty || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest && a.closest('form')); };
+  const softRefresh = () => { if (/^#s-/.test(location.hash) && PX.refresh && !busy()) PX.refresh(); };
   const sync = async () => {
     const D = PX.DB; if (!A.user || A.provisional || !D || syncing) return; syncing = true;
     try {
@@ -62,9 +69,9 @@
         e.paid++; if (e.m > 0) e.nextDue = addMonths(e.nextDue || date, e.m);
         D.pays.unshift({ id: 'p' + D.nextPid++, sid: 'u1', cid, amount: Number(r.amount), ch: 'EPS', status: 'confirmed', date, note: 'EPS ' + r.txn, txn: r.txn });
       });
-      if (/^#s-/.test(location.hash) && PX.refresh) PX.refresh();
+      softRefresh();
       if (!rows.length && tries < 3) { tries++; synced = ''; setTimeout(sync, tries * 2500); }   /* first query can run before the new session is attached: try again */
-    } finally { syncing = false; if (!loaded) { loaded = true; if (/^#s-/.test(location.hash) && PX.refresh) PX.refresh(); } }
+    } finally { syncing = false; if (!loaded) { loaded = true; softRefresh(); } }
   };
   window.addEventListener('chauth', () => { if (A.user) sync(); });
   if (A.ready) A.ready.then(() => { if (A.user) sync(); });
