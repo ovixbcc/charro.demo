@@ -1342,6 +1342,12 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .mban-e{display:inline-flex;align-items:center;gap:.4rem;background:rgba(255,255,255,.18);padding:.28rem .8rem;border-radius:99px;font-size:.85rem;font-weight:600;margin-bottom:.8rem}
 .mban-e svg{width:1rem;height:1rem}
 .mban h2{color:#fff;margin:0 0 .5rem}
+/* "Teach nationwide / globally": the two words take turns (3 s each); both sit in the same spot, so the card never changes size */
+.mban-rot{display:inline-grid;vertical-align:bottom;overflow:hidden;color:#FFE9A8}
+.mban-rot>span{grid-area:1/1;opacity:0;transform:translateY(60%);animation:mbrot 6s ease-in-out infinite}
+.mban-rot>span:nth-child(2){animation-delay:3s}
+@keyframes mbrot{0%{opacity:0;transform:translateY(60%)}8%,42%{opacity:1;transform:none}50%,100%{opacity:0;transform:translateY(-60%)}}
+@media (prefers-reduced-motion:reduce){.mban-rot>span{animation:none}.mban-rot>span:first-child{opacity:1;transform:none}}
 .mban p{color:#EFE6FF;margin:0}
 .mban-p{list-style:none;display:flex;gap:.6rem;flex-wrap:wrap;margin:1.1rem 0 0;padding:0}
 .mban-p li{display:inline-flex;align-items:center;gap:.4rem;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);padding:.35rem .8rem;border-radius:99px;font-size:.9rem}
@@ -1349,6 +1355,13 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .mban-b{display:flex;flex-direction:column;align-items:flex-start;gap:.6rem}
 .mban-b small{color:#EFE6FF}
 .mban .btn-w{color:var(--pd)}
+/* the mentor photo: on a wide screen it sits at the right end of the card and bleeds to its edge (card size unchanged), its left edge
+   melting into the card and a light theme-colour tint over it; on a small screen it is a faint picture behind the text */
+.mban-ph{position:absolute;top:0;right:0;bottom:0;width:62%;z-index:0;pointer-events:none;opacity:.22}
+.mban-ph{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 50%);mask-image:linear-gradient(to right,transparent 0,#000 50%)}
+.mban-ph img{width:100%;height:100%;object-fit:cover;object-position:62% 30%;display:block}
+.mban-ph::after{content:"";position:absolute;inset:0;background:linear-gradient(to right,rgba(106,51,219,.55),rgba(140,82,255,.28) 60%,rgba(181,139,255,.18))}
+@media (min-width:1200px){.mban{gap:1.5rem}.mban-ph{position:relative;inset:auto;flex:0 0 250px;width:250px;align-self:stretch;margin:-2.6rem -2.6rem -2.6rem 0;opacity:1}.mban-ph img{object-position:60% 25%}.mban-ph::after{background:linear-gradient(to right,rgba(106,51,219,.5),rgba(140,82,255,.22) 55%,rgba(181,139,255,.12))}}
 @media (max-width:640px){.mban{padding:1.7rem}.mban-b,.mban-b .btn{width:100%}}
 
 /* the "Submitting…" panel that covers the page while an application is on its way */
@@ -1370,3 +1383,19 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .soc-f{display:grid;gap:.5rem}
 .soc-r{display:grid;grid-template-columns:96px 1fr;gap:.6rem;align-items:center;font-size:.92rem}
 @media (max-width:560px){.soc-r{grid-template-columns:1fr}}
+
+/* Desktop hero slider: the photo is cropped to the full slider height on the right side and melts into the slide's
+   own theme colour on its left edge (mask), with a faint theme tint over the picture so it blends in. */
+@media (min-width: 821px) {
+  .slide:has(.sl-img) { grid-template-columns: 1fr; }
+  .slide:has(.sl-img) .sl-txt { max-width: 56%; }
+  .sl-art:has(.sl-img) { position: absolute; top: 0; right: 0; bottom: 0; width: 46%; display: block; padding: 0; z-index: 0;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 38%); mask-image: linear-gradient(90deg, transparent 0, #000 38%); }
+  .sl-art:has(.sl-img) .sl-img { width: 100%; height: 100%; max-height: none; border-radius: 0; object-fit: cover; object-position: 50% 30%; }
+  .sl-4:has(.sl-img) .sl-img { object-position: 50% 14%; }
+  .sl-art:has(.sl-img)::after { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; }
+  .sl-1 .sl-art:has(.sl-img)::after { background: linear-gradient(90deg, rgba(110, 60, 230, .55), rgba(150, 100, 255, .25)); }
+  .sl-2 .sl-art:has(.sl-img)::after { background: linear-gradient(90deg, rgba(58, 38, 114, .6), rgba(58, 38, 114, .2)); }
+  .sl-3 .sl-art:has(.sl-img)::after { background: linear-gradient(90deg, rgba(190, 165, 255, .5), rgba(240, 232, 255, .15)); }
+  .sl-4 .sl-art:has(.sl-img)::after { background: linear-gradient(90deg, rgba(110, 22, 52, .6), rgba(178, 58, 94, .2)); }
+}
