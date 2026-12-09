@@ -10,5 +10,5 @@ ok('the strip below it turns every 4 seconds', /showHw\(hwAt \+ 1\), 4000\)/.tes
 ok('the photo ships with the site', fs.existsSync(path.join(root, 'img/slide-s4.webp')) && fs.statSync(path.join(root, 'img/slide-s4.webp')).size > 20000);
 const i18n = fs.readFileSync(path.join(root, 'js/i18n.js'), 'utf8');
 ok('the slide has its words in both languages', ['e', 't', 'd', 'c'].every(x => new RegExp("add\\('s4_" + x + "', '[^']+', '[^']+'\\)").test(i18n)));
-ok('the words are about the cadet college', /ক্যাডেট কলেজ অ্যাডমিশনের জন্য সেরা মেন্টর/.test(i18n) && !/ক্যারিয়ার অ্যাডমিশনের সেরা/.test(i18n));
+ok('the words are about the cadet college', /ক্যাডেট কলেজ অ্যাডমিশনের প্রস্তুতি/.test(i18n) && !/ক্যারিয়ার অ্যাডমিশনের সেরা/.test(i18n));
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);
