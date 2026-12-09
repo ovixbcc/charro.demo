@@ -33,6 +33,18 @@
   const qp = new URLSearchParams(raw);
   A.callback = /(^|&)(access_token|refresh_token|error|error_description|error_code|code)=/.test(raw);
   A.cbError = qp.get('error_description') || qp.get('error') || '';
+  /* While we are coming back from Google the page shows only "Please wait" (js/app.js asks A.pending): the library wipes the tokens
+     from the address, which would otherwise make the site draw the home page and then jump on to the real destination. */
+  A.pending = A.callback;
+  /* leave the "Please wait" state and open `dest`; a same-address jump fires no hashchange, so draw once by hand */
+  const finish = dest => {
+    if (!A.pending) return; A.pending = false;
+    const url = location.pathname + location.search.replace(/[?&](code|error[^&]*)=[^&]*/g, '') + dest, before = location.href;
+    location.replace(url);
+    if (location.href === before) window.dispatchEvent(new Event('hashchange'));
+  };
+  /* never leave anyone stuck on "Please wait" */
+  if (A.pending) setTimeout(() => { if (A.pending) finish('#home'); }, 12000);
 
   /* "View as": a super admin looking at one teacher's or student's account, read-only (see api/_viewas.js).
      The pass lives in this tab only (sessionStorage) and lasts 30 minutes. While it is on, this page behaves as that person:
@@ -131,7 +143,7 @@
   /* read the session once at start-up (supabase-js parses the callback tokens first), then open the portal after a Google return */
   A.ready = (async () => {
     const sb = await load();
-    if (!sb) { A.settled = true; if (A.provisional) { A.user = null; A.provisional = false; try { localStorage.removeItem(HINT); } catch (e) {} emit(); } if (A.callback) { A.notify(tx('Google লগইন এখন চালু নেই।', 'Google sign-in is not available right now.')); if (/access_token|error|code/.test(location.hash)) location.replace(location.pathname + '#login'); } return null; }
+    if (!sb) { A.settled = true; if (A.provisional) { A.user = null; A.provisional = false; try { localStorage.removeItem(HINT); } catch (e) {} emit(); } if (A.callback) { A.notify(tx('Google লগইন এখন চালু নেই।', 'Google sign-in is not available right now.')); finish('#login'); } return null; }
     let s = null, err = '';
     try { const r = await sb.auth.getSession(); s = r.data && r.data.session; err = r.error ? r.error.message : ''; } catch (e) { err = String(e.message || e); }
     A.settled = true; setUser(s ? s.user : null);
@@ -142,9 +154,15 @@
            or the teacher-application form); otherwise the user's own portal home */
         let dest = A.home();
         try { const rt = localStorage.getItem(RET); if (rt) dest = rt; localStorage.removeItem(RET); } catch (e) {}
-        location.replace(location.pathname + location.search.replace(/[?&](code|error[^&]*)=[^&]*/g, '') + dest);
+        /* no mobile number yet: ask for it here, on the "Please wait" page, and only then open the destination (the order form
+           of a purchase asks for the number itself, so those pages do not wait) */
+        if (A.needProfile && !/^#(checkout|bpay)/.test(dest)) {
+          window.dispatchEvent(new CustomEvent('chauth'));
+          await new Promise(res => { const chk = () => { if (!A.needProfile || !A.user) { window.removeEventListener('chauth', chk); res(); } }; window.addEventListener('chauth', chk); chk(); });
+        }
+        finish(dest);
       }
-      else { A.notify(tx('Google লগইন সফল হয়নি: ', 'Google sign-in failed: ') + (A.cbError || err || tx('আবার চেষ্টা করুন।', 'please try again.')), true); location.replace(location.pathname + '#login'); }
+      else { A.notify(tx('Google লগইন সফল হয়নি: ', 'Google sign-in failed: ') + (A.cbError || err || tx('আবার চেষ্টা করুন।', 'please try again.')), true); finish('#login'); }
     }
     return s ? A.user : null;
   })();
@@ -201,8 +219,9 @@
     /* remember where to come back to: a course/checkout the user was buying, or the teacher-application
        form. From the plain login/signup page there is nothing to return to, so send them to their portal. */
     try {
-      const h = location.hash || '';
-      if (/^#(course|checkout|bpay|bundle|become)/.test(h)) localStorage.setItem(RET, h); else localStorage.removeItem(RET);
+      let h = location.hash || '';
+      if (/^#(login|signup)/.test(h)) { try { h = sessionStorage.getItem('chaatro_prev') || ''; } catch (e2) { h = ''; } }   /* "Log in" from the top menu: go back to the page the person was reading */
+      if (/^#(course|checkout|bpay|bundle|become|teacher|courses|teachers|blog|post)/.test(h)) localStorage.setItem(RET, h); else localStorage.removeItem(RET);
       /* signing in from the "Become a mentor" page means they came to apply: once back, take them to the form
          itself rather than the top of the page. Read and cleared once, by js/app.js. */
       if (/^#become/.test(h)) localStorage.setItem(GOFORM, '1'); else localStorage.removeItem(GOFORM);

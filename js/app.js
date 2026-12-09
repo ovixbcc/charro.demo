@@ -360,7 +360,7 @@
   function maybeProfilePrompt() {
     if (!window.CHAUTH) return;
     if (!CHAUTH.user) { profileShown = false; closeModal(true); return; }
-    const r = route(); if (r.name === 'login' || r.name === 'signup' || r.name === 'authcb') return;
+    const r = route(); if (r.name === 'login' || r.name === 'signup' || (r.name === 'authcb' && !CHAUTH.pending)) return;   /* back from Google ("Please wait"): the phone pop-up may show here, before the destination opens */
     /* the purchase pages are the exception: the buyer types their name and mobile number in the order form itself,
        and the server saves that number on the account, so no separate pop-up is shown there */
     if (r.name === 'checkout' || r.name === 'bpay' || r.name === 'epsres') { const m = $('#modal'); if (m && m.classList.contains('m-lock')) closeModal(true); return; }
@@ -1807,6 +1807,7 @@
   })();
   function route() {
     const h = (location.hash || '#home').slice(1) || 'home';
+    if (window.CHAUTH && CHAUTH.pending) return { name: 'authcb' };   /* coming back from Google: show "Please wait" until the real destination is known */
     if (/^(access_token|refresh_token|error|error_description|error_code|code|type|provider_token)=/.test(h)) return { name: 'authcb' };
     if (h === 'portal') return { name: 'portal', role: null };
     const pm = h.match(/^([stai])-([a-z0-9]+)(?:-(.+))?$/);
@@ -1843,6 +1844,7 @@
     stopSlides(); stopHw();
     userMenu = false;   /* the profile menu never survives a page change */
     const r = route();
+    if (r.name !== 'login' && r.name !== 'signup' && r.name !== 'authcb') { try { sessionStorage.setItem('chaatro_prev', location.hash || ''); } catch (e) {} }   /* "Log in" from the top menu returns here */
     if ((r.name === 'login' || r.name === 'signup') && authUser() && roleReady()) { location.replace(homeHash()); return; }
     /* portals need a real Supabase login; teacher/admin/institution roles do not exist server-side yet (PX.view blocks them) */
     if (r.name === 'portal') { if (!authUser()) { if (window.CHAUTH && !CHAUTH.settled) { $('#app').innerHTML = `<section class="sec"><div class="wrap" style="padding:80px 0;text-align:center">${lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'}</div></section>`; return; } location.replace('#login'); return; } if (!roleReady()) { $('#app').innerHTML = `<section class="sec"><div class="wrap" style="padding:80px 0;text-align:center">${lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'}</div></section>`; return; } if (!r.role) { location.replace(homeHash()); return; } }
@@ -2112,7 +2114,10 @@
     maybeProfilePrompt();   /* the portal pages return early from render(), so ask here too */
     if (!toPortal) requestAnimationFrame(() => requestAnimationFrame(bootSplashHide));
   });
-  window.addEventListener('chauth', () => { const r = route(); if (r.name === 'login' || r.name === 'signup') { if (authUser() && roleReady()) location.replace(homeHash()); return; } if (r.name === 'portal' || r.name === 'become-teacher' || r.name === 'checkout' || r.name === 'bpay') render(true); else if (r.name !== 'authcb') { $('#hd').innerHTML = header(r); prefillAuth(); } maybeProfilePrompt(); });
+  /* sign-in sends several 'chauth' signals one after another (user, role, session): handle them together, so the page is drawn once, not flickering */
+  let chauthT = 0;
+  window.addEventListener('chauth', () => { clearTimeout(chauthT); chauthT = setTimeout(onChauth, 80); });
+  const onChauth = () => { const r = route(); if (r.name === 'login' || r.name === 'signup') { if (authUser() && roleReady()) location.replace(homeHash()); return; } if (r.name === 'portal' || r.name === 'become-teacher' || r.name === 'checkout' || r.name === 'bpay') render(true); else if (r.name !== 'authcb') { $('#hd').innerHTML = header(r); prefillAuth(); } maybeProfilePrompt(); };
   /* the first page is drawn once the live catalog has arrived (catalog-live.js waits at most 3 seconds) */
   const boot = () => { render(false); };
   const first = () => (window.CHCAT ? CHCAT.ready : Promise.resolve()).then(boot);
