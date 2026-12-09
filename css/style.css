@@ -1247,7 +1247,7 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .tp-card:nth-child(4n+1) { background: #F6F2FF; } .tp-card:nth-child(4n+2) { background: #EEF6FF; } .tp-card:nth-child(4n+3) { background: #EFF9F3; } .tp-card:nth-child(4n+4) { background: #FFF5EA; }
 .tp-card .tl li { margin-bottom: .7rem; }
 .tp-rate { display: grid; align-content: center; justify-items: center; text-align: center; gap: .3rem; background: #FFF8E1 !important; }
-.tp-big { display: flex; align-items: center; gap: .4rem; font-size: 2.6rem; } .tp-big .ic { width: 2.4rem; height: 2.4rem; }
+.tp-big { display: flex; align-items: center; gap: .4rem; font-size: 2.6rem; } .tp-big .ic { width: 2.4rem; height: 2.4rem; } .tp-big small { font-size: 1rem; font-weight: 500; color: var(--mute, #6b6b80); line-height: 1.3; }
 /* course and teacher pages: one long page with a tab bar that stays under the header (tap = scroll there) */
 .sticky-tabs { position: sticky; top: 64px; z-index: 20; background: rgba(255, 255, 255, .97); backdrop-filter: blur(8px); margin: 0 -.2rem 1rem; padding: .5rem .2rem; border-bottom: 1px solid var(--line); }
 .cd-tw { display: flex; flex-direction: column; }
