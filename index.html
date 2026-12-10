@@ -95,10 +95,10 @@
   <!--Start of Tawk.to Script-->
   <script type="text/javascript">
   var Tawk_API = Tawk_API || {}, Tawk_LoadStart = new Date();
-  /* bottom right, a little above the edge (clears the STAGING strip) */
+  /* bottom LEFT, a little above the edge (clears the STAGING strip) */
   Tawk_API.customStyle = { visibility: {
-    desktop: { position: 'br', xOffset: 20, yOffset: 30 },
-    mobile: { position: 'br', xOffset: 12, yOffset: 30 } } };
+    desktop: { position: 'bl', xOffset: 20, yOffset: 30 },
+    mobile: { position: 'bl', xOffset: 12, yOffset: 30 } } };
   var chaatroTawkShown = null, chaatroTawkQueued = false;
   var chaatroTawkW = 130, chaatroTawkH = 145;   /* corner used by the button and its "We are here" picture */
   /* true while a menu or pop-up is open, or while the chat button would sit on top of a pay button */
@@ -108,13 +108,13 @@
     [].forEach.call(document.querySelectorAll('iframe[title*="chat" i]'), function (f) {
       var r = f.getBoundingClientRect();
       if (r.width < 2 || r.height < 2 || r.height > window.innerHeight * 0.6) return;   /* hidden, or the open chat window */
-      chaatroTawkW = Math.max(chaatroTawkW, window.innerWidth - r.left);
+      chaatroTawkW = Math.max(chaatroTawkW, r.right);
       chaatroTawkH = Math.max(chaatroTawkH, window.innerHeight - r.top);
     });
-    var x = window.innerWidth - chaatroTawkW, y = window.innerHeight - chaatroTawkH;
+    var x = chaatroTawkW, y = window.innerHeight - chaatroTawkH;   /* the chat corner is now the bottom-left */
     return [].some.call(document.querySelectorAll('#ck-wrap button[type="submit"], [data-pa="paynow"]'), function (el) {
       var r = el.getBoundingClientRect();
-      return r.width > 0 && r.right > x && r.bottom > y && r.top < window.innerHeight;
+      return r.width > 0 && r.left < x && r.bottom > y && r.top < window.innerHeight;
     });
   }
   /* onlyIfChanged is true for scroll / screen updates, so Tawk is not called again and again */
