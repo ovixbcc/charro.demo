@@ -413,8 +413,22 @@
         <img src="img/pay-eps-dark-m.png" alt="${lang === 'bn' ? 'ভিসা, মাস্টারকার্ড, বিকাশ-সহ সব মাধ্যমে পেমেন্ট করুন — EPS দ্বারা যাচাইকৃত' : 'Pay with Visa, Mastercard, mobile wallets and more. Verified by EPS.'}" width="1100" height="190" loading="lazy" decoding="async">
       </picture></div>
       <nav class="ft-eps" aria-label="payment policies">${(window.EPS_POLICIES || []).map(s => `<a href="#policy-${s}">${esc(polTitle(s))}</a>`).join('')}${lk('faq', 'nav_faq')}${lk('contact', 'nav_contact')}</nav>
-      <div class="ft-bot"><span>${BR().copyright ? esc(BR().copyright) : `© ${num(2026)} ${esc(sname())} · ${t('ft_rights')}`}</span></div>
+      <div class="ft-bot"><span>${BR().copyright ? esc(BR().copyright) : `© ${num(2026)} ${esc(sname())} · ${t('ft_rights')}`}</span>${footSocial()}</div>
     </div>`;
+  }
+  /* footer social icons (set in admin > Website settings), right of the copyright line; only the filled ones, https only */
+  const FS_ICO = {
+    facebook: '<path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.8v3h2.6V21z"/>',
+    whatsapp: '<path d="M12 3.2a8.7 8.7 0 00-7.5 13.1L3.2 20.8l4.6-1.2A8.7 8.7 0 1012 3.2zm0 1.6a7.1 7.1 0 11-3.7 13.2l-.3-.2-2.1.6.6-2-.2-.3A7.1 7.1 0 0112 4.8zM9 8.4c-.2 0-.5.1-.7.4-.3.3-.9 1-.9 2.2s.9 2.5 1 2.6c.1.2 1.8 2.8 4.4 3.8 2.2.8 2.6.6 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2-.1-.1-.2-.2-.5-.3l-1.5-.7c-.2-.1-.4-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1-.8-.4-1.6-.9-2.3-1.6-.6-.6-1-1.2-1.2-1.5-.1-.2 0-.3.1-.4l.4-.5c.1-.1.2-.3.2-.4.1-.1 0-.3 0-.4l-.7-1.6c-.2-.4-.4-.4-.5-.4z"/>',
+    tiktok: '<path d="M16.6 3h-3v11.6a2.6 2.6 0 11-2.6-2.6c.3 0 .5 0 .8.1V9a5.6 5.6 0 105.8 5.6V8.8a7 7 0 004 1.3V7.1a4 4 0 01-4-4.1z"/>',
+    linkedin: '<path d="M6.9 9.2H4V20h2.9zM5.5 4a1.7 1.7 0 100 3.4 1.7 1.7 0 000-3.4zM20 20v-5.9c0-2.9-1.5-4.2-3.6-4.2-1.6 0-2.4.9-2.8 1.5V9.2h-2.9V20h2.9v-6c0-1.6.8-2.4 1.9-2.4 1.1 0 1.7.8 1.7 2.4V20z"/>',
+    x: '<path d="M17.8 4h2.8l-6.1 7 7.2 9.5h-5.6l-4.4-5.8-5 5.8H3.8l6.5-7.5L3.4 4h5.8l4 5.3zm-1 15.2h1.5L8.1 5.7H6.5z"/>',
+  };
+  const FS_NAME = { facebook: 'Facebook', whatsapp: 'WhatsApp', tiktok: 'TikTok', linkedin: 'LinkedIn', x: 'X' };
+  function footSocial() {
+    const so = BR().social || {}, list = Object.keys(FS_ICO).filter(k => typeof so[k] === 'string' && /^https:\/\//i.test(so[k]));
+    if (!list.length) return '';
+    return `<span class="ft-soc">${list.map(k => `<a href="${esc(so[k])}" target="_blank" rel="noopener noreferrer" aria-label="${FS_NAME[k]}" title="${FS_NAME[k]}"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">${FS_ICO[k]}</svg></a>`).join('')}</span>`;
   }
 
   /* ---------- filter bar ---------- */

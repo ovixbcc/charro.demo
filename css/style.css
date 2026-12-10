@@ -1370,3 +1370,9 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .soc-f{display:grid;gap:.5rem}
 .soc-r{display:grid;grid-template-columns:96px 1fr;gap:.6rem;align-items:center;font-size:.92rem}
 @media (max-width:560px){.soc-r{grid-template-columns:1fr}}
+
+/* footer social icons: right of the copyright line, big enough to tap (44px target) */
+.ft-bot { align-items: center; }
+.ft-soc { display: inline-flex; gap: .5rem; margin-left: auto; opacity: 1; }
+.ft-soc a { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #fff; background: rgba(255, 255, 255, .1); transition: background .2s, transform .2s; }
+.ft-soc a:hover, .ft-soc a:focus-visible { background: var(--p); transform: translateY(-2px); }

@@ -13,6 +13,8 @@ const one = list => (v, p) => (list.includes(v) ? v : fail(p));
 const id = (v, p) => (typeof v === 'string' && ID.test(v) ? v : fail(p));
 const image = (v, p) => (v === '' || (typeof v === 'string' && v.length <= 400000 && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(v) || /^https:\/\/[^\s"'<>`]{1,500}$/.test(v))) ? v : fail(p));
 const link = (v, p) => (typeof v === 'string' && v.length <= 300 && !/["'<>`]/.test(v) && !/^\s*(javascript|data|vbscript):/i.test(v) ? v : fail(p));
+/* footer social links: empty, or a full https link */
+const httpsLink = (v, p) => (v === '' || (typeof v === 'string' && /^https:\/\/[^\s"'<>`]{3,280}$/.test(v)) ? v : fail(p));
 const arr = (of, lo, hi) => (v, p) => (Array.isArray(v) && v.length >= lo && v.length <= hi ? v.map((x, i) => of(x, p + '.' + i)) : fail(p));
 const opt = of => Object.assign((v, p) => of(v, p), { optional: true });
 const nul = of => Object.assign((v, p) => (v === null ? null : of(v, p)), { optional: true });
@@ -45,7 +47,7 @@ const date = str(10);
 
 /* website settings: one record per part of the site */
 const SITE_PARTS = {
-  brand: obj({ id, name: str(80), logo: image, logoFooter: image, favicon: image, color, copyright: str(300) }),
+  brand: obj({ id, name: str(80), logo: image, logoFooter: image, favicon: image, color, copyright: str(300), social: opt(obj({ facebook: opt(httpsLink), whatsapp: opt(httpsLink), tiktok: opt(httpsLink), linkedin: opt(httpsLink), x: opt(httpsLink) })) }),
   bar: obj({ id, on: bool, text: two(300), link, bg: color }),
   nav: obj({ id, hidden: map(bool, 40) }),
   texts: obj({ id, bn: map(str(5000), 900), en: map(str(5000), 900) }),

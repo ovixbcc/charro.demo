@@ -38,6 +38,7 @@
   A.sitetxtreset = a => { delete SD().texts.bn[a.dataset.k]; delete SD().texts.en[a.dataset.k]; done(T('ডিফল্টে ফিরেছে', 'Reset to default')); };
 
   /* ---- ব্র্যান্ড ও লোগো ---- */
+  const SOC_F = [['facebook', 'Facebook', 'https://facebook.com/yourpage'], ['whatsapp', 'WhatsApp', 'https://wa.me/8801XXXXXXXXX'], ['tiktok', 'TikTok', 'https://tiktok.com/@yourname'], ['linkedin', 'LinkedIn', 'https://linkedin.com/company/yourpage'], ['x', 'X', 'https://x.com/yourname']];
   const brand = () => { const b = SD().brand; return UI.card(T('ব্র্যান্ড, লোগো ও রং', 'Brand, logo & colour'), `<form data-pf="sitebrand" class="fgrid">
     ${UI.fi({ name: 'name', label: T('সাইটের নাম (ব্রাউজার ট্যাব ও লোগোর alt)', 'Site name (browser tab & logo alt)'), val: b.name, ph: 'ছাত্র.com' })}
     ${imgField('logo', b.logo, T('হেডার লোগো', 'Header logo'), 'logo')}
@@ -45,9 +46,12 @@
     ${imgField('favicon', b.favicon, T('ফেভিকন (ব্রাউজার ট্যাবের আইকন)', 'Favicon (browser tab icon)'), 'favicon')}
     <div class="fld half"><label>${T('প্রধান রং', 'Primary colour')}</label><div class="clr"><input type="color" name="colorpick" value="${/^#[0-9a-f]{6}$/i.test(b.color) ? b.color : '#8C52FF'}" data-pi="sitecolor"><input name="color" value="${esc(b.color)}" placeholder="#8C52FF" maxlength="7"></div><small class="soft">${T('ফাঁকা = ডিফল্ট বেগুনি', 'Blank = default purple')}</small></div>
     ${UI.fi({ name: 'copyright', label: T('ফুটারের কপিরাইট লাইন (ফাঁকা = ডিফল্ট)', 'Footer copyright line (blank = default)'), half: 1, val: b.copyright })}
+    <div class="fld full"><label>${T('ফুটারের সোশ্যাল লিংক (ফাঁকা = দেখাবে না; https:// দিয়ে পুরো লিংক)', 'Footer social links (blank = hidden; full https:// link)')}</label></div>
+    ${SOC_F.map(x => UI.fi({ name: 'soc_' + x[0], label: x[1], half: 1, val: (b.social || {})[x[0]] || '', ph: x[2] })).join('')}
     <div class="fld"><small class="err" id="sb-err" role="alert"></small><button class="btn btn-p">${T('সংরক্ষণ ও প্রয়োগ', 'Save & apply')}</button></div></form>`); };
   PX.CHG.sitecolor = el => { el.form.elements.color.value = el.value; };
-  F.sitebrand = (f, d) => { const er = f.querySelector('#sb-err'), c = (d.color || '').trim(); if (c && !/^#[0-9a-f]{6}$/i.test(c)) { er.textContent = T('রং #RRGGBB ফরম্যাটে দিন', 'Colour must be like #8C52FF'); return; } Object.assign(SD().brand, { name: (d.name || '').trim(), logo: d.logo || '', logoFooter: d.logoFooter || '', favicon: d.favicon || '', color: c, copyright: (d.copyright || '').trim() }); done(T('ব্র্যান্ড সেটিংস প্রয়োগ হয়েছে', 'Brand settings applied')); };
+  F.sitebrand = (f, d) => { const er = f.querySelector('#sb-err'), c = (d.color || '').trim(); if (c && !/^#[0-9a-f]{6}$/i.test(c)) { er.textContent = T('রং #RRGGBB ফরম্যাটে দিন', 'Colour must be like #8C52FF'); return; } const social = {}; for (const x of SOC_F) { const v = (d['soc_' + x[0]] || '').trim(); if (v && !/^https:\/\/[^\s"'<>`]{3,280}$/.test(v)) { er.textContent = T(x[1] + ' লিংক ঠিক নয়। https:// দিয়ে পুরো লিংক দিন', x[1] + ' link is not valid. Use a full https:// link'); return; } if (v) social[x[0]] = v; }
+    Object.assign(SD().brand, { social, name: (d.name || '').trim(), logo: d.logo || '', logoFooter: d.logoFooter || '', favicon: d.favicon || '', color: c, copyright: (d.copyright || '').trim() }); done(T('ব্র্যান্ড সেটিংস প্রয়োগ হয়েছে', 'Brand settings applied')); };
 
   /* ---- ব্যানার ---- */
   const banners = () => { const b = SD().bar;
