@@ -1405,3 +1405,11 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .ft-soc { display: inline-flex; gap: .5rem; margin-left: auto; opacity: 1; }
 .ft-soc a { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #fff; background: rgba(255, 255, 255, .1); transition: background .2s, transform .2s; }
 .ft-soc a:hover, .ft-soc a:focus-visible { background: var(--p); transform: translateY(-2px); }
+/* phones: the icons stay on the same row as the copyright line, on the right, a little smaller */
+@media (max-width: 720px) {
+  .ft-bot { flex-wrap: nowrap; gap: .6rem; }
+  .ft-bot > span:first-child { min-width: 0; }
+  .ft-soc { gap: .3rem; flex: none; }
+  .ft-soc a { width: 32px; height: 32px; }
+  .ft-soc svg { width: 16px; height: 16px; }
+}
