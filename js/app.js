@@ -432,9 +432,24 @@
   }
 
   /* ---------- filter bar ---------- */
+  /* an option may carry a 3rd value (a group heading): options with the same heading are listed together under it */
   function sel(name, label, opts, val) {
-    return `<label class="sel" for="f-${name}"><span>${label}</span><select id="f-${name}" data-f="${name}">${opts.map(o => `<option value="${o[0]}"${String(o[0]) === String(val) ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select></label>`;
+    const one = o => `<option value="${o[0]}"${String(o[0]) === String(val) ? ' selected' : ''}>${esc(o[1])}</option>`;
+    let html = '', i = 0;
+    while (i < opts.length) {
+      const g = opts[i][2];
+      if (!g) { html += one(opts[i++]); continue; }
+      let grp = ''; while (i < opts.length && opts[i][2] === g) grp += one(opts[i++]);
+      html += `<optgroup label="${esc(g)}">${grp}</optgroup>`;
+    }
+    return `<label class="sel" for="f-${name}"><span>${label}</span><select id="f-${name}" data-f="${name}">${html}</select></label>`;
   }
+  /* the subject filter: "All", then school/college subjects, then skills, each under its heading (busiest first inside a heading) */
+  const SUBJ_FILTER = () => {
+    const all = subjOrder(), skill = s => s.grp === 'skill', rest = s => !skill(s) && s.id !== 'other' && s.id !== 'combined';
+    return [['all', t('all')]].concat(all.filter(rest).map(s => [s.id, L(s), t('grp_acad')]), all.filter(skill).map(s => [s.id, L(s), t('grp_skill')]),
+      all.filter(s => s.id === 'combined' || s.id === 'other').map(s => [s.id, L(s)]));
+  };
   function chips() {
     const cnt = id => liveCourses().filter(c => c.program === id).length;
     return `<button class="chip" data-pick="program" data-val="all" aria-pressed="${F.program === 'all'}">${t('all')}<em>${num(liveCourses().length)}</em></button>` +
@@ -444,7 +459,7 @@
     if (simple) { Object.assign(F, { q: '', kind: 'all', teacher: 'all', sort: 'rec' }); return `<div class="fb fb-s" id="filter" role="search">
       <div class="chips" id="chips" role="group" aria-label="${t('f_program')}">${chips()}</div>
       <div class="fb-row">
-        ${sel('subject', t('f_subject'), [['all', t('all')]].concat(subjOrder().map(s => [s.id, L(s)])), F.subject)}
+        ${sel('subject', t('f_subject'), SUBJ_FILTER(), F.subject)}
         ${sel('medium', t('f_medium'), [['all', t('all')]].concat(VERSION_OPTS()), F.medium)}
         ${sel('format', t('f_format'), [['all', t('all')]].concat(CTYPES.filter(x => x.on).map(x => [x.id, L(x)])), F.format)}
         <label class="rng" for="f-max"><span>${t('f_price')} <b id="maxv">${money(F.max)}</b></span><input id="f-max" data-f="max" type="range" min="1500" max="${MAXP}" step="50" value="${F.max}"></label>
@@ -458,7 +473,7 @@
       </div>
       <div class="chips" id="chips" role="group" aria-label="${t('f_program')}">${chips()}</div>
       <div class="fb-row">
-        ${sel('subject', t('f_subject'), [['all', t('all')]].concat(subjOrder().map(s => [s.id, L(s)])), F.subject)}
+        ${sel('subject', t('f_subject'), SUBJ_FILTER(), F.subject)}
         ${sel('medium', t('f_medium'), [['all', t('all')]].concat(VERSION_OPTS()), F.medium)}
         ${sel('kind', t('f_kind'), [['all', t('all')], ['regular', t('regular')], ['crash', t('crash')]], F.kind)}
         ${sel('format', t('f_format'), [['all', t('all')]].concat(CTYPES.filter(x => x.on).map(x => [x.id, L(x)])), F.format)}
@@ -1030,7 +1045,7 @@
       (!pubTeachers().length ? soonSec() : sec('sec-filter', '', `<div class="fb"><div class="fb-top"><label class="srch" for="t-q">${ic('search')}<input id="t-q" data-tf="q" type="search" value="${esc(TF.q)}" placeholder="${t('t_ph')}" autocomplete="off"></label></div>
       <div class="fb-row">
         ${instChoices().length > 1 ? sel('t-inst', t('t_inst'), [['all', t('all')]].concat(instChoices().map(i => [i, i])), TF.inst).replace('data-f="t-inst"', 'data-tf="inst"') : ''}
-        ${sel('t-subj', t('f_subject'), [['all', t('all')]].concat(subjOrder().map(s => [s.id, L(s)])), TF.subject).replace('data-f="t-subj"', 'data-tf="subject"')}
+        ${sel('t-subj', t('f_subject'), SUBJ_FILTER(), TF.subject).replace('data-f="t-subj"', 'data-tf="subject"')}
       </div></div><div class="rhead" aria-live="polite"><b id="tcount"></b></div><div class="grid grid-t" id="tresults"></div>`));
   }
 
@@ -1729,7 +1744,7 @@
         <ul class="outs">${[1, 2, 3].map(i => `<li>${ic('check')}${t('au_p' + i)}</li>`).join('')}</ul></div>
       <div class="auth-card"><div class="seg" role="tablist"><a href="#login" role="tab" aria-selected="${!su}">${t('login')}</a><a href="#signup" role="tab" aria-selected="${su}">${t('signup')}</a></div>
         <div class="auth-g">
-          <button class="btn btn-p btn-lg btn-block" type="button" data-google>${gIcon}${lang === 'bn' ? 'Google দিয়ে ' + (su ? 'সাইন আপ' : 'লগইন') + ' করুন' : (su ? 'Sign up' : 'Log in') + ' with Google'}</button>
+          <button class="btn btn-p btn-lg btn-block" type="button" data-google${su ? " data-google-new" : ""}>${gIcon}${lang === 'bn' ? 'Google দিয়ে ' + (su ? 'সাইন আপ' : 'লগইন') + ' করুন' : (su ? 'Sign up' : 'Log in') + ' with Google'}</button>
           <p class="mute sm center">${lang === 'bn' ? 'এখন শুধু Google অ্যাকাউন্ট দিয়ে লগইন করা যায়।' : 'Sign-in is currently available with your Google account only.'}</p>
           <p class="mute sm center">${su ? `${t('have_acc')} <a href="#login">${t('login')}</a>` : `${t('no_acc')} <a href="#signup">${t('signup')}</a>`}</p>
           <p class="mute sm center">${t('teacher_q')} <a href="#become-teacher">${t('nav_become')}</a></p>

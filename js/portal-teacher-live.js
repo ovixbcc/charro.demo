@@ -842,7 +842,12 @@
     const glance = '<aside class="onb-side"><b>পাঁচ ধাপ এক নজরে</b><ol><li>দুটি ভিডিও বানান</li><li>আপলোড করে লিংক দিন</li><li>ওয়েব প্রোফাইল তৈরি</li><li>কোর্স চালু করুন</li><li>অধিকার ও নিরাপত্তা</li></ol></aside>';
     return `<div class="onb"><div class="onb-hero"><h1>আপনার প্রথম কোর্স লঞ্চ করুন</h1><p>সম্মানিত মেন্টর, আমাদের সাথে থাকার জন্য ধন্যবাদ। আপনার ওয়েব প্রোফাইল ও দুটি ভিডিও তৈরি হলেই কোর্স চালুর সুযোগ খুলে যায়। অনুগ্রহ করে ধাপগুলো একে একে সম্পন্ন করুন; আমরা সবসময় সাহায্যের জন্য আছি।</p></div><div class="onb-grid"><div class="onb-main">${s1}${s2}${s3}${s4}${s5}</div>${glance}</div></div>`;
   };
-  const onboardView = () => (window.CH && CH.lang() === 'bn' ? onboardBn() : onboardEn());
+  /* the admin can set a YouTube guide video (Website settings); when set, it plays at the top of the onboarding guide */
+  const onbVideo = () => {
+    const b = window.SITE && SITE.data && SITE.data.brand, u = b && b.onboardVideo; if (!u || !window.CH || !CH.ytId(u)) return '';
+    return `<div class="onb-guide-v">${CH.player(u, '', T('অনবোর্ডিং ভিডিও', 'Onboarding video'))}<p class="mute">${T('শুরু করার আগে এই ছোট ভিডিওটি দেখে নিন।', 'Please watch this short video before you start.')}</p></div>`;
+  };
+  const onboardView = () => onbVideo() + (window.CH && CH.lang() === 'bn' ? onboardBn() : onboardEn());
 
   const NAV = () => [
     { k: 'home', l: T('ড্যাশবোর্ড', 'Dashboard'), i: 'home' },

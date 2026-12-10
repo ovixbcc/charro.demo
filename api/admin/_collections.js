@@ -47,7 +47,7 @@ const date = str(10);
 
 /* website settings: one record per part of the site */
 const SITE_PARTS = {
-  brand: obj({ id, name: str(80), logo: image, logoFooter: image, favicon: image, color, copyright: str(300), social: opt(obj({ facebook: opt(httpsLink), whatsapp: opt(httpsLink), tiktok: opt(httpsLink), linkedin: opt(httpsLink), x: opt(httpsLink) })) }),
+  brand: obj({ id, name: str(80), logo: image, logoFooter: image, favicon: image, color, copyright: str(300), onboardVideo: opt(httpsLink), social: opt(obj({ facebook: opt(httpsLink), whatsapp: opt(httpsLink), tiktok: opt(httpsLink), linkedin: opt(httpsLink), x: opt(httpsLink) })) }),
   bar: obj({ id, on: bool, text: two(300), link, bg: color }),
   nav: obj({ id, hidden: map(bool, 40) }),
   texts: obj({ id, bn: map(str(5000), 900), en: map(str(5000), 900) }),
