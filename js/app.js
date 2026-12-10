@@ -1902,7 +1902,7 @@
   function startSlides() {
     slide = 0;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    timer = setInterval(() => showSlide(slide + 1), 3000);   /* every 3 seconds; after the last slide it comes back to the first */
+    timer = setInterval(() => showSlide(slide + 1), 4000);   /* every 4 seconds; after the last slide it comes back to the first */
   }
   function stopSlides() { if (timer) { clearInterval(timer); timer = null; } }
 
