@@ -732,9 +732,10 @@
 
     ${sec('', '', `<div class="cta"><div><h2>${t('cta_t')}</h2><p>${t('cta_d')}</p></div><div class="cta-b">${authUser() ? `<a class="btn btn-w" href="#courses">${t('nav_courses')}</a><a class="btn btn-ow" href="${homeHash()}">${lang === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard'}</a>` : `<a class="btn btn-w" href="#signup">${t('signup')}</a>`}</div></div>`)}
     ${authUser() ? '' : sec('', '', `<div class="mban"><span class="mban-o mban-o1"></span><span class="mban-o mban-o2"></span>
-      <div class="mban-t"><span class="mban-e">${ic('award')}${t('mb_e')}</span><h2>${t('mb_t')}</h2><p>${t('mb_d')}</p>
+      <div class="mban-t"><span class="mban-e">${ic('award')}${t('mb_e')}</span><h2>${t('mb_t1')} <span class="mban-rot"><span>${t('mb_w1')}</span><span>${t('mb_w2')}</span></span><br>${t('mb_t2')}</h2><p>${t('mb_d')}</p>
         <ul class="mban-p"><li>${ic('users')}${t('mb_p1')}</li><li>${ic('calendar')}${t('mb_p2')}</li><li>${ic('shield')}${t('mb_p3')}</li></ul></div>
-      <div class="mban-b"><a class="btn btn-w btn-lg" href="#become-teacher">${t('nav_become')}${ic('arrow')}</a><small>${t('mb_n')}</small></div></div>`)}`;
+      <div class="mban-b"><a class="btn btn-w btn-lg" href="#become-teacher">${t('nav_become')}${ic('arrow')}</a><small>${t('mb_n')}</small></div>
+      <div class="mban-ph" aria-hidden="true"><img src="img/mentor-banner.webp" alt="" width="660" height="591" loading="lazy" decoding="async"></div></div>`)}`;
   }
 
   function reviewCard(r) {
@@ -1915,7 +1916,7 @@
   function startSlides() {
     slide = 0;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    timer = setInterval(() => showSlide(slide + 1), 3000);   /* every 3 seconds; after the last slide it comes back to the first */
+    timer = setInterval(() => showSlide(slide + 1), 4000);   /* every 4 seconds; after the last slide it comes back to the first */
   }
   function stopSlides() { if (timer) { clearInterval(timer); timer = null; } }
 
