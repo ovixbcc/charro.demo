@@ -116,6 +116,14 @@
       "destination": "/api/public?page=sitemap"
     },
     {
+      "source": "/cadet-college-admission",
+      "destination": "/api/public?page=cadet-college-admission"
+    },
+    {
+      "source": "/bn/cadet-college-admission",
+      "destination": "/api/public?page=cadet-college-admission&lang=bn"
+    },
+    {
       "source": "/about",
       "destination": "/api/public?page=about"
     },

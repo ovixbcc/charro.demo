@@ -8,7 +8,7 @@
   let lang = 'en';
   try { const v = localStorage.getItem('chaatro-lang'); if (v === 'en' || v === 'bn') lang = v; } catch (e) { /* ignore */ }
   /* the address decides the language of a clean-address page: /bn/... is Bangla, the other clean addresses are English (and the choice is remembered) */
-  const BNP = /^\/bn(\/|$)/, EN_PAGES = /^\/(about|faq|contact|how-it-works|courses|course\/|mentors|mentor\/|blog|policies\/)/;
+  const BNP = /^\/bn(\/|$)/, EN_PAGES = /^\/(cadet-college-admission|about|faq|contact|how-it-works|courses|course\/|mentors|mentor\/|blog|policies\/)/;
   try { const pth = location.pathname, want = BNP.test(pth) ? 'bn' : EN_PAGES.test(pth) ? 'en' : ''; if (want) { lang = want; localStorage.setItem('chaatro-lang', want); } } catch (e) { /* ignore */ }
 
   const t = k => { const o = SITE.data.texts[lang]; if (o && o[k]) return o[k]; return I[lang] && I[lang][k] != null ? I[lang][k] : (I.bn[k] != null ? I.bn[k] : k); };
@@ -400,7 +400,7 @@
     const lk = (h, k) => `<a href="${/^(about|faq|contact|how-it-works|blog)$/.test(h) ? '/' + h : '#' + h}">${t(k)}</a>`;
     return `<div class="wrap">
       <div class="ft-top"><a class="logo" href="#home" aria-label="${esc(sname())}"><img src="${BR().logoFooter || BR().logo || 'img/logo-footer.png'}" alt="${esc(sname())}" width="800" height="240"></a><p>${t('ft_short')}</p></div>
-      <nav class="ft-links" aria-label="footer">${lk('about', 'nav_about')}${lk('how-it-works', 'nav_how')}${lk('blog', 'nav_blog')}${lk('faq', 'nav_faq')}${lk('become-teacher', 'nav_become')}<a href="#institution-onboard">${lang === 'bn' ? 'ইনস্টিটিউশন হিসেবে অনবোর্ড হন' : 'Onboard as an institution'}</a>${lk('contact', 'nav_contact')}</nav>
+      <nav class="ft-links" aria-label="footer"><a href="/cadet-college-admission">${t('nav_cadet')}</a>${lk('about', 'nav_about')}${lk('how-it-works', 'nav_how')}${lk('blog', 'nav_blog')}${lk('faq', 'nav_faq')}${lk('become-teacher', 'nav_become')}<a href="#institution-onboard">${lang === 'bn' ? 'ইনস্টিটিউশন হিসেবে অনবোর্ড হন' : 'Onboard as an institution'}</a>${lk('contact', 'nav_contact')}</nav>
       <nav class="ft-pol" aria-label="policies">${polOrder().map(s => `<a href="/policies/${s}">${esc(polTitle(s))}</a>`).join('')}</nav>
       <div class="ft-contact">
         <h3>${t('ft_reach')}</h3>
@@ -1721,6 +1721,15 @@
       sec('sec-soft', sechead(t('ab_t3')), `<div class="grid grid-3">${[1, 2, 3].map(i => `<div class="vcard"><h3>${t('ab_w' + i + 't')}</h3><p>${t('ab_w' + i + 'd')}</p></div>`).join('')}</div>`);
   }
 
+  /* Cadet College admission landing page: same text as the search-engine version (server/pages.js) */
+  function viewCadet() {
+    return pagehead(t('cd_h1'), t('cd_lead'), `<span>/</span><span>${t('cd_h1')}</span>`) +
+      sec('', '', `<div class="two"><div class="prose"><h2>${t('cd_t1')}</h2><p>${t('cd_p1')}</p><h2>${t('cd_t2')}</h2><ul>${[1, 2, 3, 4].map(i => `<li>${t('cd_s' + i)}</li>`).join('')}</ul><p>${t('cd_p2')}</p></div>
+      <div class="prose"><h2>${t('cd_t3')}</h2><ul>${[1, 2, 3, 4].map(i => `<li>${t('cd_c' + i)}</li>`).join('')}</ul></div></div>`) +
+      sec('sec-soft', sechead(lang === 'bn' ? 'সাধারণ প্রশ্নোত্তর' : 'Frequently asked questions'), `<div class="acc acc-w">${[1, 2, 3, 4].map(i => `<details ${i === 1 ? 'open' : ''}><summary>${esc(t('cd_q' + i))}</summary><p>${esc(t('cd_a' + i))}</p></details>`).join('')}</div>
+      <div class="cta cta-s"><div><h2>${t('cd_cta_t')}</h2><p>${t('cd_cta_d')}</p></div><div class="cta-b"><a class="btn btn-w" href="/courses">${t('cd_btn1')}</a><a class="btn btn-w" href="/contact">${t('cd_btn2')}</a></div></div>`);
+  }
+
   function viewFaq() {
     return pagehead(t('nav_faq'), t('faq_d'), `<span>/</span><span>${t('nav_faq')}</span>`) +
       sec('', '', `<div class="acc acc-w">${FAQS.map((f, i) => `<details ${i === 0 ? 'open' : ''}><summary>${esc(L(f.q))}</summary><p>${esc(L(f.a))}</p></details>`).join('')}</div>
@@ -1841,7 +1850,7 @@
     } catch (e) { /* ignore */ }
   })();
   /* clean addresses for the pages search engines index: /about /faq /contact /how-it-works /policies/<name>. A #-address, when there is one, still wins, so every old link keeps working. */
-  const PATHPAGES = { '/about': 'about', '/faq': 'faq', '/contact': 'contact', '/how-it-works': 'how-it-works', '/courses': 'courses', '/mentors': 'teachers', '/blog': 'blog' };
+  const PATHPAGES = { '/cadet-college-admission': 'cadet', '/about': 'about', '/faq': 'faq', '/contact': 'contact', '/how-it-works': 'how-it-works', '/courses': 'courses', '/mentors': 'teachers', '/blog': 'blog' };
   const pathRoute = p => {
     p = String(p || '').replace(/\/+$/, '') || '/'; p = p.replace(BNP, '/').replace(/\/+$/, '') || '/';
     if (PATHPAGES[p]) return { name: PATHPAGES[p] };
@@ -1886,7 +1895,7 @@
     if (m) return { name: m[1], id: m[2] };
     return { name: h };
   }
-  const TITLES = { home: 'nav_home', courses: 'nav_courses', teachers: 'nav_teachers', 'become-teacher': 'nav_become', 'how-it-works': 'nav_how', about: 'nav_about', faq: 'nav_faq', blog: 'nav_blog', contact: 'nav_contact', login: 'login', signup: 'signup' };
+  const TITLES = { home: 'nav_home', courses: 'nav_courses', teachers: 'nav_teachers', 'become-teacher': 'nav_become', 'how-it-works': 'nav_how', cadet: 'nav_cadet', about: 'nav_about', faq: 'nav_faq', blog: 'nav_blog', contact: 'nav_contact', login: 'login', signup: 'signup' };
 
   function snapshot() {
     const snap = {};
@@ -1920,7 +1929,7 @@
     const snap = keep && r.name !== 'portal' ? snapshot() : null;
     const V = {
       home: viewHome, blog: viewBlog, post: () => viewPost(r.id), checkout: () => viewCheckout(r.id), epsres: () => viewEpsRes(r.id), bundles: viewBundles, bundle: () => viewBundle(r.id), bpay: () => viewBundlePay(r.id), courses: viewCourses, course: () => viewCourse(r.id), teachers: viewTeachers, teacher: () => viewTeacher(r.id),
-      'become-teacher': viewBecome, 'institution-onboard': viewInstOnboard, 'how-it-works': viewHow, about: viewAbout, faq: viewFaq, contact: viewContact,
+      'become-teacher': viewBecome, 'institution-onboard': viewInstOnboard, 'how-it-works': viewHow, about: viewAbout, cadet: viewCadet, faq: viewFaq, contact: viewContact,
       login: () => viewAuth('login'), signup: () => viewAuth('signup'), authcb: viewAuthCb, policy: () => viewPolicy(r.id),
     };
     const fn = V[r.name] || view404;
@@ -2195,7 +2204,7 @@
     setTimeout(() => { if (sp && sp.parentNode && sp.classList.contains('boot-hide')) sp.parentNode.removeChild(sp); }, 450);
   }
   /* in Bangla every link to a clean-address page goes to its /bn/ twin (so a copied or middle-clicked link opens the Bangla page) */
-  const CLEANP = /^\/(about|faq|contact|how-it-works|courses|course\/|mentors|mentor\/|blog|policies\/)/;
+  const CLEANP = /^\/(cadet-college-admission|about|faq|contact|how-it-works|courses|course\/|mentors|mentor\/|blog|policies\/)/;
   function bnLinks(root) {
     if (lang !== 'bn' || !root || !root.querySelectorAll) return;
     const fix = a => { const h = a.getAttribute('href'); if (h && h[0] === '/' && !BNP.test(h) && CLEANP.test(h)) a.setAttribute('href', '/bn' + h); };
