@@ -8,6 +8,21 @@ const C = require('../server/content');
 
 module.exports = async (req, res) => {
   if (req.method !== 'GET') { res.setHeader('Cache-Control', 'no-store'); return res.status(405).json({ ok: false, code: 'METHOD' }); }
+  /* search-engine pages (/about, /faq, /contact, /how-it-works, /policies/<name>): the normal page with its own title, text and structured data already in it.
+     Reached through the rewrites in vercel.json; it never reads the database. Any failure sends the visitor to the old #-address so nothing breaks. */
+  const pg = req.query && req.query.page;
+  if (pg) {
+    const name = String(pg).replace(/[^a-z-]/g, ''), slug = String((req.query && req.query.slug) || '').replace(/[^a-z0-9-]/g, '');
+    try {
+      const P = require('../server/pages');
+      const html = P.render(name, slug, req.query.lang === 'bn' ? 'bn' : 'en');
+      if (!html) { res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'public, s-maxage=300'); return res.status(404).send(P.notFound()); }
+      res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
+      return res.status(200).send(html);
+    } catch (e) {
+      res.setHeader('Cache-Control', 'no-store'); res.writeHead(302, { Location: '/#' + (name === 'policy' && slug ? 'policy-' + slug : name || 'home') }); return res.end();
+    }
+  }
   /* a teacher's own uploaded picture (a small image stored on the profile row): served as an image, mentors only */
   const apic = req.query && req.query.avatar;
   if (apic) {

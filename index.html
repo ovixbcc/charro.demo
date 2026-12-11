@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ছাত্র.com (Chaatro) – Best Teachers Across Bangladesh, Online</title>
   <meta name="description" content="Live online classes with the best teachers from across Bangladesh. Top preparation for Cadet College, BUET, medical and other admissions, plus SSC and HSC.">
@@ -182,7 +183,7 @@
   /* onlyIfChanged is true for scroll / screen updates, so Tawk is not called again and again */
   function chaatroTawkToggle(onlyIfChanged) {
     if (!Tawk_API.hideWidget) return;
-    var h = location.hash.slice(1) || 'home';
+    var h = location.hash.slice(1) || (location.pathname === '/' ? 'home' : 'page');
     var show = ['home', 's-home', 't-home'].indexOf(h) !== -1 ||
                h.indexOf('checkout-') === 0 || h.indexOf('bpay-') === 0;
     var chatting = Tawk_API.isChatMaximized && Tawk_API.isChatMaximized();   /* do not close an open chat while scrolling */

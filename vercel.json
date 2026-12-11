@@ -12,6 +12,9 @@
     },
     "api/catalog.js": {
       "includeFiles": "js/data.js"
+    },
+    "api/public.js": {
+      "includeFiles": "{index.html,js/data.js,js/i18n.js,js/policies.js}"
     }
   },
   "headers": [
@@ -111,6 +114,26 @@
         }
       ],
       "destination": "/sitemap-live.xml"
+    },
+    {
+      "source": "/about",
+      "destination": "/api/public?page=about"
+    },
+    {
+      "source": "/faq",
+      "destination": "/api/public?page=faq"
+    },
+    {
+      "source": "/contact",
+      "destination": "/api/public?page=contact"
+    },
+    {
+      "source": "/how-it-works",
+      "destination": "/api/public?page=how-it-works"
+    },
+    {
+      "source": "/policies/:slug",
+      "destination": "/api/public?page=policy&slug=:slug"
     }
   ]
 }

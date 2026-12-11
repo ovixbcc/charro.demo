@@ -393,11 +393,11 @@
   }
 
   function footer() {
-    const lk = (h, k) => `<a href="#${h}">${t(k)}</a>`;
+    const lk = (h, k) => `<a href="${/^(about|faq|contact|how-it-works)$/.test(h) ? '/' + h : '#' + h}">${t(k)}</a>`;
     return `<div class="wrap">
       <div class="ft-top"><a class="logo" href="#home" aria-label="${esc(sname())}"><img src="${BR().logoFooter || BR().logo || 'img/logo-footer.png'}" alt="${esc(sname())}" width="800" height="240"></a><p>${t('ft_short')}</p></div>
       <nav class="ft-links" aria-label="footer">${lk('about', 'nav_about')}${lk('how-it-works', 'nav_how')}${lk('blog', 'nav_blog')}${lk('faq', 'nav_faq')}${lk('become-teacher', 'nav_become')}<a href="#institution-onboard">${lang === 'bn' ? 'ইনস্টিটিউশন হিসেবে অনবোর্ড হন' : 'Onboard as an institution'}</a>${lk('contact', 'nav_contact')}</nav>
-      <nav class="ft-pol" aria-label="policies">${polOrder().map(s => `<a href="#policy-${s}">${esc(polTitle(s))}</a>`).join('')}</nav>
+      <nav class="ft-pol" aria-label="policies">${polOrder().map(s => `<a href="/policies/${s}">${esc(polTitle(s))}</a>`).join('')}</nav>
       <div class="ft-contact">
         <h3>${t('ft_reach')}</h3>
         <ul>
@@ -412,7 +412,7 @@
         <source srcset="img/pay-eps-dark-m.webp" type="image/webp">
         <img src="img/pay-eps-dark-m.png" alt="${lang === 'bn' ? 'ভিসা, মাস্টারকার্ড, বিকাশ-সহ সব মাধ্যমে পেমেন্ট করুন — EPS দ্বারা যাচাইকৃত' : 'Pay with Visa, Mastercard, mobile wallets and more. Verified by EPS.'}" width="1100" height="190" loading="lazy" decoding="async">
       </picture></div>
-      <nav class="ft-eps" aria-label="payment policies">${(window.EPS_POLICIES || []).map(s => `<a href="#policy-${s}">${esc(polTitle(s))}</a>`).join('')}${lk('faq', 'nav_faq')}${lk('contact', 'nav_contact')}</nav>
+      <nav class="ft-eps" aria-label="payment policies">${(window.EPS_POLICIES || []).map(s => `<a href="/policies/${s}">${esc(polTitle(s))}</a>`).join('')}${lk('faq', 'nav_faq')}${lk('contact', 'nav_contact')}</nav>
       <div class="ft-bot"><span>${BR().copyright ? esc(BR().copyright) : `© ${num(2026)} ${esc(sname())} · ${t('ft_rights')}`}</span>${footSocial()}</div>
     </div>`;
   }
@@ -604,7 +604,7 @@
         <a class="btn btn-p btn-block" href="#bundle-${b.id}">${t('details')}${ic('arrow')}</a></div></article>`;
   }
   /* shown wherever the catalog is empty: no sample courses, teachers or reviews exist */
-  const soonSec = () => sec('sec-soft', '', `<div class="bt-form done-w"><div class="done"><span class="done-i">${ic('clock')}</span><h3>${t('soon_t')}</h3><p>${t('soon_d')}</p><div class="btns">${authUser() ? '' : `<a class="btn btn-p" href="#become-teacher">${t('nav_become')}</a> `}<a class="btn btn-o" href="#how-it-works">${t('tb3')}</a></div></div></div>`);
+  const soonSec = () => sec('sec-soft', '', `<div class="bt-form done-w"><div class="done"><span class="done-i">${ic('clock')}</span><h3>${t('soon_t')}</h3><p>${t('soon_d')}</p><div class="btns">${authUser() ? '' : `<a class="btn btn-p" href="#become-teacher">${t('nav_become')}</a> `}<a class="btn btn-o" href="/how-it-works">${t('tb3')}</a></div></div></div>`);
   function viewBundles() {
     const l = BUNDLES.filter(b => b.active && bundleCourses(b).length > 1);
     return pagehead(t('bd_t'), t('bd_d'), `<span>/</span><span>${t('bd_t')}</span>`) + sec('', '', l.length ? `<div class="grid grid-c">${l.map(bundleCard).join('')}</div>` : `<p class="mute">${t('bd_none')}</p>`);
@@ -910,7 +910,7 @@
           ${revs.length ? `<div class="grid grid-r2">${revs.map(reviewCard).join('')}</div>` : `<p class="mute">${t('no_reviews')}</p>`}</section>
 
         <section class="blk pol" data-cdp="policy"><h2>${t('policies')}</h2>
-          <div class="pol-g"><a href="#policy-refund">${t('p_refund')}${ic('arrow')}</a><a href="#policy-payment">${t('p_payment')}${ic('arrow')}</a><a href="#policy-terms">${t('p_terms')}${ic('arrow')}</a></div></section>
+          <div class="pol-g"><a href="/policies/refund">${t('p_refund')}${ic('arrow')}</a><a href="/policies/payment">${t('p_payment')}${ic('arrow')}</a><a href="/policies/terms">${t('p_terms')}${ic('arrow')}</a></div></section>
 
         </div>
         ${sameT.length ? `<section class="blk"><h2>${t('related')}</h2><div class="grid grid-c2">${sameT.map(courseCard).join('')}</div></section>` : ''}
@@ -1721,7 +1721,7 @@
   function viewFaq() {
     return pagehead(t('nav_faq'), t('faq_d'), `<span>/</span><span>${t('nav_faq')}</span>`) +
       sec('', '', `<div class="acc acc-w">${FAQS.map((f, i) => `<details ${i === 0 ? 'open' : ''}><summary>${esc(L(f.q))}</summary><p>${esc(L(f.a))}</p></details>`).join('')}</div>
-      <div class="cta cta-s"><div><h2>${t('faq_more')}</h2><p>${t('faq_more_d')}</p></div><div class="cta-b"><a class="btn btn-w" href="#contact">${t('nav_contact')}</a></div></div>`);
+      <div class="cta cta-s"><div><h2>${t('faq_more')}</h2><p>${t('faq_more_d')}</p></div><div class="cta-b"><a class="btn btn-w" href="/contact">${t('nav_contact')}</a></div></div>`);
   }
 
   function viewContact() {
@@ -1772,10 +1772,10 @@
     const p = POL(slug); if (!p) return view404();
     const x = (b, e) => lang === 'bn' ? b : e;
     const audTxt = p.aud === 'student' ? x('স্টুডেন্টদের জন্য', 'For students') : p.aud === 'teacher' ? x('মেন্টরদের জন্য', 'For mentors') : x('স্টুডেন্ট ও মেন্টর', 'Students & mentors');
-    const links = polOrder().map(s => `<a href="#policy-${s}"${s === slug ? ' class="on"' : ''}>${esc(polTitle(s))}</a>`).join('');
+    const links = polOrder().map(s => `<a href="/policies/${s}"${s === slug ? ' class="on"' : ''}>${esc(polTitle(s))}</a>`).join('');
     return pagehead(L(p.title), audTxt, `<span>/</span><span>${esc(L(p.title))}</span>`) +
       sec('', '', `<div class="prose narrow"><p class="soft">${esc(L(p.intro))}</p><ol class="pol-list">${(p.points || []).map(pt => `<li>${esc(L(pt))}</li>`).join('')}</ol>
-      <p class="soft">${x('কিছু জানার থাকলে', 'Questions?')} <a href="#faq">${t('nav_faq')}</a> ${x('দেখুন বা', 'or')} <a href="#contact">${t('nav_contact')}</a>।</p>
+      <p class="soft">${x('কিছু জানার থাকলে', 'Questions?')} <a href="/faq">${t('nav_faq')}</a> ${x('দেখুন বা', 'or')} <a href="/contact">${t('nav_contact')}</a>।</p>
       <div class="pol-g">${links}</div></div>`);
   }
 
@@ -1832,10 +1832,14 @@
       const code = m[1].toUpperCase();
       if (/^CHT-[A-Z0-9]{5}$/.test(code)) localStorage.setItem(REFKEY, JSON.stringify({ code, at: Date.now() }));
       const hash = (location.hash || '').replace(/\?ref=[^&#]*/i, '');
-      history.replaceState(null, '', location.pathname + (hash && hash !== '#' ? hash : '#courses'));
+      history.replaceState(null, '', location.pathname + (hash && hash !== '#' ? hash : (location.pathname === '/' ? '#courses' : '')));
     } catch (e) { /* ignore */ }
   })();
+  /* clean addresses for the pages search engines index: /about /faq /contact /how-it-works /policies/<name>. A #-address, when there is one, still wins, so every old link keeps working. */
+  const PATHPAGES = { '/about': 'about', '/faq': 'faq', '/contact': 'contact', '/how-it-works': 'how-it-works' };
+  const pathRoute = p => { p = String(p || '').replace(/\/+$/, '') || '/'; if (PATHPAGES[p]) return { name: PATHPAGES[p] }; const m = p.match(/^\/policies\/([a-z0-9-]+)$/); return m ? { name: 'policy', id: m[1] } : null; };
   function route() {
+    if (!location.hash || location.hash === '#') { const pr = pathRoute(location.pathname); if (pr) return pr; }
     const h = (location.hash || '#home').slice(1) || 'home';
     if (window.CHAUTH && CHAUTH.pending) return { name: 'authcb' };   /* coming back from Google: show "Please wait" until the real destination is known */
     if (/^(access_token|refresh_token|error|error_description|error_code|code|type|provider_token)=/.test(h)) return { name: 'authcb' };
@@ -1874,7 +1878,7 @@
     stopSlides(); stopHw();
     userMenu = false;   /* the profile menu never survives a page change */
     const r = route();
-    if (r.name !== 'login' && r.name !== 'signup' && r.name !== 'authcb') { try { sessionStorage.setItem('chaatro_prev', location.hash || ''); } catch (e) {} }   /* "Log in" from the top menu returns here */
+    if (r.name !== 'login' && r.name !== 'signup' && r.name !== 'authcb') { try { sessionStorage.setItem('chaatro_prev', location.hash || (location.pathname !== '/' ? location.pathname : '')); } catch (e) {} }   /* "Log in" from the top menu returns here */
     if ((r.name === 'login' || r.name === 'signup') && authUser() && roleReady()) { location.replace(homeHash()); return; }
     /* portals need a real Supabase login; teacher/admin/institution roles do not exist server-side yet (PX.view blocks them) */
     if (r.name === 'portal') { if (!authUser()) { if (window.CHAUTH && !CHAUTH.settled) { $('#app').innerHTML = `<section class="sec"><div class="wrap" style="padding:80px 0;text-align:center">${lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'}</div></section>`; return; } location.replace('#login'); return; } if (!roleReady()) { $('#app').innerHTML = `<section class="sec"><div class="wrap" style="padding:80px 0;text-align:center">${lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'}</div></section>`; return; } if (!r.role) { location.replace(homeHash()); return; } }
@@ -2140,13 +2144,35 @@
     sp.classList.add('boot-hide');
     setTimeout(() => { if (sp && sp.parentNode && sp.classList.contains('boot-hide')) sp.parentNode.removeChild(sp); }, 450);
   }
-  window.addEventListener('hashchange', () => {
+  /* one place for "the address changed": a #-change, or a clean-address page opened/left with the back button or a click */
+  let lastPath = location.pathname;
+  const onNav = () => {
     menuOpen = false; { const m0 = $('#modal'); if (m0 && m0.dataset.keep) m0.removeAttribute('data-keep'); else closeModal(); } if (CH.beforeRoute) CH.beforeRoute();
     const toPortal = route().name === 'portal';
     if (!toPortal) bootSplashShow();
     render(false);
     maybeProfilePrompt();   /* the portal pages return early from render(), so ask here too */
     if (!toPortal) requestAnimationFrame(() => requestAnimationFrame(bootSplashHide));
+  };
+  window.addEventListener('hashchange', () => {
+    /* on a clean-address page (e.g. /about), opening a #-page makes the address "/#page" so it stays tidy */
+    if (location.pathname !== '/' && pathRoute(location.pathname) && location.hash && location.hash !== '#') { try { history.replaceState(null, '', '/' + location.search + location.hash); lastPath = '/'; } catch (e) { /* ignore */ } }
+    onNav();
+  });
+  window.addEventListener('popstate', () => { if (location.pathname !== lastPath) { lastPath = location.pathname; onNav(); } });
+  /* clicking a link to a clean-address page (or to a #-page while on one) changes the page without a full reload */
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+    let u; try { u = new URL(a.href, location.href); } catch (x) { return; }
+    if (u.origin !== location.origin) return;
+    const toPage = pathRoute(u.pathname) && !u.hash;
+    const toHash = u.pathname === '/' && u.hash && u.hash !== '#' && location.pathname !== '/';
+    if (!toPage && !toHash) return;
+    if (u.pathname === location.pathname && u.hash === location.hash) { e.preventDefault(); return; }
+    e.preventDefault();
+    try { history.pushState(null, '', u.pathname + u.search + u.hash); } catch (x) { location.href = u.href; return; }
+    lastPath = location.pathname; onNav();
   });
   /* sign-in sends several 'chauth' signals one after another (user, role, session): handle them together, so the page is drawn once, not flickering */
   let chauthT = 0;
