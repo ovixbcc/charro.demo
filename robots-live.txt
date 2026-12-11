@@ -3,4 +3,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://chaatro.com/sitemap.xml
+Sitemap: https://www.chaatro.com/sitemap.xml
