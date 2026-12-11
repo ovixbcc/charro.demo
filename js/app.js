@@ -395,6 +395,7 @@
     </div>`;
   }
 
+  /* The office address and phone are shown on the Contact page only; the footer keeps just the e-mail. */
   function footer() {
     const lk = (h, k) => `<a href="${/^(about|faq|contact|how-it-works|blog)$/.test(h) ? '/' + h : '#' + h}">${t(k)}</a>`;
     return `<div class="wrap">
@@ -405,8 +406,6 @@
         <h3>${t('ft_reach')}</h3>
         <ul>
           <li>${ic('mail')}<a href="mailto:${esc(t('ft_email'))}">${esc(t('ft_email'))}</a></li>
-          <li>${ic('phone')}<a href="tel:${esc(String(t('ft_phone')).replace(/[^0-9+]/g, ''))}">${esc(t('ft_phone'))}</a></li>
-          <li>${ic('pin')}<span><b>${esc(t('ft_addr_t'))}:</b> ${esc(t('ft_addr'))}</span></li>
         </ul>
       </div>
       <div class="ft-pay"><picture>
@@ -1738,6 +1737,8 @@
         ${areaFld({ name: 'c_msg', label: t('ct_msg'), req: true, rows: 5 })}
         <button class="btn btn-p btn-lg btn-block" type="submit">${t('ct_send')}</button></form></div>
         <div class="info info-1"><div>${ic('mail')}<span><small>${t('ct_email')}</small><b>hello@chaatro.com</b></span></div>
+          <div>${ic('phone')}<span><small>${t('f_phone')}</small><b><a href="tel:${esc(String(t('ft_phone')).replace(/[^0-9+]/g, ''))}">${esc(t('ft_phone'))}</a></b></span></div>
+          <div>${ic('pin')}<span><small>${esc(t('ft_addr_t'))}</small><b>${esc(t('ft_addr'))}</b></span></div>
       </div></div>`);
   }
 

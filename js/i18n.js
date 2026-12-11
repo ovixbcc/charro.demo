@@ -157,7 +157,7 @@ add('rev_t', 'শিক্ষার্থী ও অভিভাবকদের 
    Website settings without touching the code. */
 add('ft_reach', 'যোগাযোগ', 'Get in touch');
 add('ft_email', 'hello@chaatro.com', 'hello@chaatro.com');
-add('ft_phone', '01332-092905', '01332-092905');
+add('ft_phone', '01618-630645', '01618-630645');
 add('ft_addr_t', 'অফিস', 'Office');
 add('ft_addr', 'House 998, Road 9A, Avenue 11, Mirpur DOHS, Dhaka-1216', 'House 998, Road 9A, Avenue 11, Mirpur DOHS, Dhaka-1216');
 add('rev_d', 'সারা দেশের শিক্ষার্থীদের অভিজ্ঞতা।', 'Experiences from students across the country.');
