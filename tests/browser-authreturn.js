@@ -57,8 +57,9 @@ const FAKE = (phone) => `
   const CASES = [
     { name: 'course, has phone', ret: '#course-c1', phone: '+8801711111111', want: '#course-c1' },
     { name: 'no return page, has phone', ret: '', phone: '+8801711111111', want: '#s-home' },
-    { name: 'course, no phone yet', ret: '#course-c1', phone: '', want: '#course-c1', askPhone: true },
-    { name: 'dashboard, no phone yet', ret: '', phone: '', want: '#s-home', askPhone: true },
+    { name: 'course, no phone yet: no phone pop-up, straight to the course', ret: '#course-c1', phone: '', want: '#course-c1' },
+    { name: 'dashboard, no phone yet: no phone pop-up, straight to the dashboard', ret: '', phone: '', want: '#s-home' },
+    { name: 'mentor page, no phone yet: straight to the application form', ret: '#become-teacher', phone: '', want: '#become-teacher' },
   ];
   for (const c of CASES) {
     const ctx = await br.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
@@ -84,9 +85,11 @@ const FAKE = (phone) => `
       const h1 = await pg.evaluate(() => location.hash);
       if (/^#(home|)$/.test(h1) && !(await pg.evaluate(() => /Please wait|অপেক্ষা/.test(document.body.innerText)))) fail(c.name, 'phone form shown over the home page, hash=' + JSON.stringify(h1));
       if (/^#(course|s-)/.test(h1)) fail(c.name, 'destination opened before the phone number was saved: ' + h1);
+      if (c.slow) await pg.waitForTimeout(14000);   /* the old 12-second rescue timer sent slow typists to the home page */
       await pg.fill('#pf_name', 'Test User'); await pg.fill('#pf_phone', '1799999999'); await pg.click('.m-prof button[type=submit]');
     }
     await pg.waitForTimeout(3500);
+    if (await pg.$('.m-prof')) fail(c.name, 'a phone pop-up was shown: the number is no longer asked at sign-in');
     const end = await pg.evaluate(() => location.hash || (window.CH && CH.routeHash ? CH.routeHash() : '')), log = await pg.evaluate(() => window.__log);
     if (end !== c.want) fail(c.name, 'ended on', JSON.stringify(end), 'wanted', c.want);
     const homeSeen = log.filter(x => /^( |#home)? ?\|/.test(x) || /^#home\b/.test(x) || /^ \|/.test(x) && /Learn|Home|হোম|Find|ছাত্র/i.test(x));
@@ -98,5 +101,5 @@ const FAKE = (phone) => `
     if (process.env.V) console.log(c.name, JSON.stringify(log.filter((x, i) => i === 0 || x !== log[i - 1]).slice(0, 12)));
     await ctx.close();
   }
-  console.log(bad ? bad + ' problems' : 'Coming back from Google: no home flash, phone asked first, one jump to the right page'); await br.close(); srv.close(); process.exit(bad ? 1 : 0);
+  console.log(bad ? bad + ' problems' : 'Coming back from Google: no home flash, no phone pop-up, one jump to the right page'); await br.close(); srv.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('HARNESS FAILED', e.stack); process.exit(1); });

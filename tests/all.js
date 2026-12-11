@@ -34,6 +34,7 @@ const SUITES = [
   ['find.js', 'searching the admin lists: by id, phone, e-mail, transaction, a date range, rows a page'],
   ['findui.js', 'the bar above each admin table, in a real DOM: search, dates, rows a page, page numbers'],
   ['applyphone.js', 'a mentor who gave a phone number on the application is not asked for it again'],
+  ['formsphone.js', 'the mentor application saves the mobile number on the account (once)'],
   ['popularity.js', 'home order: cadet college first, then by number of courses (programs, subjects, mentors) and by enrollment'],
   ['progorder.js', 'program order: cadet college first; courses follow it'],
   ['pixel.js', 'Meta Pixel + Google Tag Manager (GA4): off without an ID, page views on every route, a purchase counted once, sign-up once per new account'],
