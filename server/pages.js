@@ -62,7 +62,7 @@ function build(name, slug, lang) {
     title = x('যোগাযোগ – ছাত্র.com', 'Contact – ছাত্র.com (Chaatro)');
     desc = x('প্রশ্ন বা সহায়তার জন্য ছাত্র.com-এর টিমকে লিখুন। ইমেইল, ফোন ও ঠিকানা এখানে।', 'Write to the ছাত্র.com team for questions or help. Email, phone and address are here.');
     body = `<section><ul><li><b>${esc(t('ct_email'))}:</b> <a href="mailto:hello@chaatro.com">hello@chaatro.com</a></li>
-<li><b>${esc(x('ফোন', 'Phone'))}:</b> <a href="tel:+8801617630645">+880 1617-630645</a></li>
+<li><b>${esc(x('ফোন', 'Phone'))}:</b> <a href="tel:+8801618630645">+880 1618-630645</a></li>
 <li><b>${esc(t('ft_addr_t'))}:</b> ${esc(t('ft_addr'))}</li></ul></section>`;
     extra.push({ '@context': 'https://schema.org', '@type': 'ContactPage', url: ORIGIN + '/contact', name: title });
   } else if (name === 'policy') {
