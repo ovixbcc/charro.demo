@@ -8,6 +8,45 @@ const C = require('../server/content');
 
 module.exports = async (req, res) => {
   if (req.method !== 'GET') { res.setHeader('Cache-Control', 'no-store'); return res.status(405).json({ ok: false, code: 'METHOD' }); }
+  /* search-engine pages (/about, /faq, /contact, /how-it-works, /policies/<name>): the normal page with its own title, text and structured data already in it.
+     Reached through the rewrites in vercel.json; it never reads the database. Any failure sends the visitor to the old #-address so nothing breaks. */
+  const pg = req.query && req.query.page;
+  /* pages made from the live catalog: the course and mentor lists and one page for each course and each mentor */
+  if (req.query && /^(courses|course|mentors|mentor|blog|post|category)$/.test(String(req.query.page))) {
+    const bnL = req.query.lang === 'bn', kind = String(req.query.page), param = String((req.query && req.query.slug) || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 200);
+    try {
+      const P = require('../server/pages');
+      const r = await P.renderData(kind, param, req.query.lang === 'bn' ? 'bn' : 'en');
+      if (!r) { res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'public, s-maxage=60'); return res.status(404).send(P.notFound()); }
+      const want = kind === 'course' ? '/course/' + param : kind === 'mentor' ? '/mentor/' + param : kind === 'post' ? '/blog/' + param : kind === 'category' ? '/courses/' + param : r.path;
+      if (want !== r.path) { res.setHeader('Cache-Control', 'public, s-maxage=60'); res.writeHead(301, { Location: (bnL ? '/bn' : '') + r.path }); return res.end(); }   /* an old or shortened name goes to the right address */
+      res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+      return res.status(200).send(r.html);
+    } catch (e) {
+      res.setHeader('Cache-Control', 'no-store'); res.writeHead(302, { Location: '/#' + (kind === 'mentors' ? 'teachers' : kind === 'courses' || kind === 'category' ? 'courses' : kind === 'blog' ? 'blog' : kind === 'post' ? 'post-' : kind === 'mentor' ? 'teacher-' : 'course-') }); return res.end();
+    }
+  }
+  /* the sitemap search engines read (live host only: the staging address has no sitemap, and its robots file says "Disallow: /") */
+  if (pg === 'sitemap') {
+    let r = null;
+    try { r = await require('../server/pages').sitemap(); } catch (e) { r = null; }
+    if (!r) { res.setHeader('Cache-Control', 'no-store'); return res.status(503).end(); }
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', r.full ? 'public, s-maxage=3600, stale-while-revalidate=86400' : 'public, s-maxage=60');
+    return res.status(200).send(r.xml);
+  }
+  if (pg) {
+    const name = String(pg).replace(/[^a-z-]/g, ''), slug = String((req.query && req.query.slug) || '').replace(/[^a-z0-9-]/g, '');
+    try {
+      const P = require('../server/pages');
+      const html = P.render(name, slug, req.query.lang === 'bn' ? 'bn' : 'en');
+      if (!html) { res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'public, s-maxage=300'); return res.status(404).send(P.notFound()); }
+      res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
+      return res.status(200).send(html);
+    } catch (e) {
+      res.setHeader('Cache-Control', 'no-store'); res.writeHead(302, { Location: '/#' + (name === 'policy' && slug ? 'policy-' + slug : name || 'home') }); return res.end();
+    }
+  }
   /* a teacher's own uploaded picture (a small image stored on the profile row): served as an image, mentors only */
   const apic = req.query && req.query.avatar;
   if (apic) {

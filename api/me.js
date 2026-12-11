@@ -192,10 +192,13 @@ module.exports = async (req, res) => {
        answer is yes, so nobody loses a course they bought before they started teaching. */
     let bought = false;
     try { const bo = await SB.rest('orders?user_id=eq.' + enc(w.user.id) + '&status=eq.SUCCESS&cid=not.is.null&select=cid&limit=1'); bought = Array.isArray(bo) && bo.length > 0; } catch (e) { /* no student side is assumed */ }
-    let teacherPending = false, teacherStatus = null;
+    let teacherPending = false, teacherStatus = null, mentorIntent = false;
     if (w.role === 'student') {   /* only a student account waits in the teacher portal; an admin or institution keeps its own panel */
       const ta = await SB.rest('teacher_applications?user_id=eq.' + enc(w.user.id) + '&select=review_status,created_at&order=created_at.desc&limit=1');
       if (Array.isArray(ta) && ta[0]) { teacherStatus = ta[0].review_status || 'pending'; teacherPending = teacherStatus !== 'approved'; }
+      /* someone who signed in from the "Become a mentor" page but has not sent the application yet: every later login takes them back to that page
+         (the profiles.mentor_intent column; if it does not exist yet this reads as "no", nothing breaks) */
+      if (!teacherStatus) { try { const mi = await SB.rest('profiles?id=eq.' + enc(w.user.id) + '&select=mentor_intent&limit=1'); mentorIntent = Array.isArray(mi) && !!(mi[0] && mi[0].mentor_intent === true); } catch (e) { /* no */ } }
     }
     /* A teacher gave a name and phone number on the application form. If the account has no phone of its own yet,
        use that one (and keep it on the account) instead of asking for it again with the "your name and phone" popup. */
@@ -209,7 +212,7 @@ module.exports = async (req, res) => {
     }
     let myPhoto = w.photo || '', photoLocked = false;
     if (w.role === 'teacher') { try { if (await verifiedPhoto(w.user.id)) { myPhoto = '/api/public?tphoto=' + w.user.id; photoLocked = true; } } catch (e) { /* keep the saved picture */ } }
-    return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level, name: w.name || '', phone: myPhone, joined: w.joined || '', photo: myPhoto, photoLocked, guardianName: w.guardianName || '', guardianPhone: w.guardianPhone || '', teacherPending, teacherStatus, bought });
+    return res.status(200).json({ ok: true, id: w.user.id, email: w.user.email, role: w.role, level: w.level, name: w.name || '', phone: myPhone, joined: w.joined || '', photo: myPhoto, photoLocked, guardianName: w.guardianName || '', guardianPhone: w.guardianPhone || '', teacherPending, teacherStatus, bought, mentorIntent });
   }
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
@@ -247,6 +250,14 @@ module.exports = async (req, res) => {
       if (guardianSaved) return res.status(200).json({ ok: true, name, phone: keepPhone, phoneSaved, guardianSaved, guardianName: gName, guardianPhone: gPhone });
     }
     return res.status(200).json({ ok: true, name, phone: keepPhone, phoneSaved, guardianSaved });
+  }
+
+  /* "I came here to become a mentor": saved when someone signs in from the Become-a-mentor page, so that signing in again before the application
+     is sent opens that page again (not the student portal). Only a student account can set it, only on itself; it stops mattering once an application exists. */
+  if (op === 'mentor_intent') {
+    if (w.role !== 'student') return res.status(200).json({ ok: true, mentorIntent: false });
+    const saved = await SB.patchRows('profiles?id=eq.' + enc(w.user.id), { mentor_intent: true });
+    return res.status(200).json({ ok: true, mentorIntent: saved === true, saved: saved === true });
   }
 
   /* The user's own profile picture. An empty value puts the Google account photo back.

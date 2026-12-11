@@ -42,7 +42,7 @@
     const d = SITE.data, b = d.brand || {}, bar = d.bar || {}, tx = d.texts || {}, hidden = {};
     Object.keys((d.nav || {}).hidden || {}).forEach(k => { hidden[k] = !!d.nav.hidden[k]; });
     return [
-      { id: 'brand', name: str(b.name), logo: str(b.logo), logoFooter: str(b.logoFooter), favicon: str(b.favicon), color: str(b.color), copyright: str(b.copyright), social: ['facebook', 'whatsapp', 'tiktok', 'linkedin', 'x'].reduce((o, k) => { o[k] = str((b.social || {})[k]); return o; }, {}) },
+      { id: 'brand', name: str(b.name), logo: str(b.logo), logoFooter: str(b.logoFooter), favicon: str(b.favicon), color: str(b.color), copyright: str(b.copyright), onboardVideo: str(b.onboardVideo), social: ['facebook', 'whatsapp', 'tiktok', 'linkedin', 'x'].reduce((o, k) => { o[k] = str((b.social || {})[k]); return o; }, {}) },
       { id: 'bar', on: !!bar.on, text: { bn: str((bar.text || {}).bn), en: str((bar.text || {}).en) }, link: str(bar.link), bg: str(bar.bg) },
       { id: 'nav', hidden },
       { id: 'texts', bn: Object.assign({}, tx.bn), en: Object.assign({}, tx.en) },

@@ -46,7 +46,7 @@ const PROBE = (W) => {
     for (const wd of widths) {
       const ctx = await br.newContext({ viewport: { width: wd, height: 800 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
       await ctx.route('**/*', async rt => { const u = new URL(rt.request().url()); if (u.hostname !== '127.0.0.1') return rt.abort(); if (u.pathname.startsWith('/api/')) { const a = answer(u.pathname + u.search); return rt.fulfill({ status: a.__s || 200, contentType: 'application/json', body: JSON.stringify(a) }); } return rt.continue(); });
-      const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
+      const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack || '').split('\n').slice(1, 4).join(' | ')));
       await pg.goto(base + '/#home'); await pg.waitForTimeout(500);
       if (role !== 'visitor') await pg.evaluate(async uid => { const A = window.CHAUTH; A.token = async () => 'tok'; A.settled = true; A.provisional = false; A.user = { id: uid, email: 'stu@example.com', name: 'Test User', avatar: '' }; A._rid = null; A.orders = async () => []; await A.loadRole(); window.dispatchEvent(new Event('chauth')); }, UID);
       for (const [name, hash, mode] of list) {

@@ -403,6 +403,40 @@ const liveCourses = () => COURSES.filter(c => !c.off && progOn(c.program));   /*
 /* ---------- হিসাব / helpers ---------- */
 const round50 = x => Math.round(x / 50) * 50;
 
+/* ---------- page addresses (SEO) ----------
+   A course or mentor page is /course/<name>-<id> or /mentor/<name>-<id>. The name is for people and search engines; the id is what
+   the site looks up, so renaming a course never breaks a link (the old name is sent on to the new one). Same code on the server. */
+const chSlug = (() => {
+  const C = { 'ক': 'k', 'খ': 'kh', 'গ': 'g', 'ঘ': 'gh', 'ঙ': 'ng', 'চ': 'ch', 'ছ': 'chh', 'জ': 'j', 'ঝ': 'jh', 'ঞ': 'n', 'ট': 't', 'ঠ': 'th', 'ড': 'd', 'ঢ': 'dh', 'ণ': 'n', 'ত': 't', 'থ': 'th', 'দ': 'd', 'ধ': 'dh', 'ন': 'n', 'প': 'p', 'ফ': 'f', 'ব': 'b', 'ভ': 'bh', 'ম': 'm', 'য': 'j', 'র': 'r', 'ল': 'l', 'শ': 'sh', 'ষ': 'sh', 'স': 's', 'হ': 'h', 'ড়': 'r', 'ঢ়': 'rh', 'য়': 'y', 'ৎ': 't', 'ং': 'ng', 'ঃ': 'h', 'ঁ': '' };
+  const V = { 'অ': 'o', 'আ': 'a', 'ই': 'i', 'ঈ': 'i', 'উ': 'u', 'ঊ': 'u', 'ঋ': 'ri', 'এ': 'e', 'ঐ': 'oi', 'ও': 'o', 'ঔ': 'ou' };
+  const M = { 'া': 'a', 'ি': 'i', 'ী': 'i', 'ু': 'u', 'ূ': 'u', 'ৃ': 'ri', 'ে': 'e', 'ৈ': 'oi', 'ো': 'o', 'ৌ': 'ou' };
+  const translit = s => {
+    s = String(s || '').normalize('NFC').replace(/[০-৯]/g, d => String('০১২৩৪৫৬৭৮৯'.indexOf(d))).replace(/(.)়/g, (m, a) => ({ 'ড': 'ড়', 'ঢ': 'ঢ়', 'য': 'য়' })[a] || a);
+    let o = '';
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i], n = s[i + 1];
+      if (C[c] != null) { o += C[c]; if (!(n && (M[n] != null || n === '্')) && n && C[n] != null) o += 'o'; }
+      else if (V[c]) o += V[c];
+      else if (M[c]) o += M[c];
+      else if (c === '্') { /* joins two consonants: no vowel */ }
+      else o += c;
+    }
+    return o;
+  };
+  const clean = s => String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  /* o = { en, bn }: the English words when there are any, otherwise the Bangla written in English letters */
+  return o => {
+    const en = clean(o && o.en);
+    let w = en.length >= 3 ? en : clean(translit(o && (o.bn || o.en)));
+    if (w.length > 60) { w = w.slice(0, 60); const k = w.lastIndexOf('-'); if (k > 20) w = w.slice(0, k); }
+    return w.replace(/-+$/, '');
+  };
+})();
+const chCoursePath = c => '/course/' + [chSlug(c && c.title), c.id].filter(Boolean).join('-');
+const chMentorPath = t => '/mentor/' + [chSlug(t && t.n), t.id].filter(Boolean).join('-');
+/* "<name>-<id>" -> the item whose id the text ends with (the longest id wins); null when none */
+const chFind = (list, text) => { const s = String(text || ''); let best = null; (list || []).forEach(x => { if (x && x.id && (s === x.id || s.endsWith('-' + x.id)) && (!best || x.id.length > best.id.length)) best = x; }); return best; };
+
 function pricingFor(c) {
   const mk = (mult, off, seats) => {
     const fullA = round50(c.base * mult), fullD = round50(c.base * mult * off);

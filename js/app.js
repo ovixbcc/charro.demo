@@ -7,6 +7,9 @@
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   let lang = 'en';
   try { const v = localStorage.getItem('chaatro-lang'); if (v === 'en' || v === 'bn') lang = v; } catch (e) { /* ignore */ }
+  /* the address decides the language of a clean-address page: /bn/... is Bangla, the other clean addresses are English (and the choice is remembered) */
+  const BNP = /^\/bn(\/|$)/, EN_PAGES = /^\/(about|faq|contact|how-it-works|courses|course\/|mentors|mentor\/|blog|policies\/)/;
+  try { const pth = location.pathname, want = BNP.test(pth) ? 'bn' : EN_PAGES.test(pth) ? 'en' : ''; if (want) { lang = want; localStorage.setItem('chaatro-lang', want); } } catch (e) { /* ignore */ }
 
   const t = k => { const o = SITE.data.texts[lang]; if (o && o[k]) return o[k]; return I[lang] && I[lang][k] != null ? I[lang][k] : (I.bn[k] != null ? I.bn[k] : k); };
   const BR = () => SITE.data.brand, sname = () => BR().name || 'ছাত্র.com';
@@ -203,7 +206,7 @@
     const f0 = c.formats[0], gf = f0 !== 'one' ? f0 : null, g = gf ? pr[gf] : null, one = f0 === 'one' ? pr.one : null;
     const seats = g ? Math.max(0, c.seats) : null;
     return `<article class="cc" style="--cc:${progColor(c.program)}">
-      <a class="cc-top" href="#course-${c.id}" aria-label="${esc(L(c.title))}">
+      <a class="cc-top" href="${chCoursePath(c)}" aria-label="${esc(L(c.title))}">
         ${c.thumb ? `<img class="cc-thumb" src="${c.thumb}" alt="">` : courseArt(c.program)}<span class="cc-shade"></span>
         <span class="cc-code">${esc(prog.code)}</span>
         <span class="cc-prog">${esc(c.program === 'other' && c.programOther ? c.programOther : L(prog.s))}</span>
@@ -212,8 +215,8 @@
       </a>
       <div class="cc-body">
         <div class="tags">${fmtTag(c)}${kindTag(c)}${mediumTag(c)}<span class="tag">${esc(subName(c))}</span></div>
-        <h3 class="cc-title"><a href="#course-${c.id}">${esc(L(c.title))}</a></h3>
-        <a class="cc-teacher" href="#teacher-${tc.id}">${avatar(tc, 30)}<span><b>${esc(L(tc.n))}</b><small>${esc(instOf(tc))}</small></span></a>
+        <h3 class="cc-title"><a href="${chCoursePath(c)}">${esc(L(c.title))}</a></h3>
+        <a class="cc-teacher" href="${chMentorPath(tc)}">${avatar(tc, 30)}<span><b>${esc(L(tc.n))}</b><small>${esc(instOf(tc))}</small></span></a>
         <ul class="meta">
           <li>${ic('calendar')}${num(c.cpw)} ${t('cls_week')}</li>
           <li>${ic('clock')}${num(c.weeks)} ${t('weeks')}</li>
@@ -224,7 +227,7 @@
           ${g ? `<div><small>${esc(ctName(gf))}</small>${fromPrice(c, gf)}</div>` : ''}
           ${one ? `<div><small>${esc(ctName('one'))}</small>${fromPrice(c, 'one')}</div>` : ''}
         </div>
-        <a class="btn btn-p btn-block" href="#course-${c.id}">${t('details')}${ic('arrow')}</a>
+        <a class="btn btn-p btn-block" href="${chCoursePath(c)}">${t('details')}${ic('arrow')}</a>
       </div>
     </article>`;
   }
@@ -232,7 +235,7 @@
   function teacherCard(tc) {
     const cs = liveCourses().filter(c => c.teacher === tc.id);
     return `<article class="tcard">
-      <a href="#teacher-${tc.id}" class="tc-head">${avatar(tc, 64)}
+      <a href="${chMentorPath(tc)}" class="tc-head">${avatar(tc, 64)}
         <span><h3>${esc(L(tc.n))}</h3><small>${esc(instOf(tc))}</small></span></a>
       <p class="tc-dept">${esc(L(tc.dept))} · ${esc(L(tc.yr))}</p>
       <div class="tags">${tc.subs.map(s => `<span class="tag">${esc(L(byId(SUBJECTS, s)))}</span>`).join('')}</div>
@@ -242,7 +245,7 @@
         <li>${ic('book')}${num(cs.length)} ${t('courses_n')}</li>
       </ul>
       <div class="vbadges">${verBadges(tc, true)}</div>
-      <a class="btn btn-o btn-block" href="#teacher-${tc.id}">${t('view_profile')}</a>
+      <a class="btn btn-o btn-block" href="${chMentorPath(tc)}">${t('view_profile')}</a>
     </article>`;
   }
 
@@ -264,7 +267,7 @@
 
   /* logged-in (Supabase) user: name + Log out instead of "Log in" */
   const authUser = () => (window.CHAUTH && CHAUTH.user) || null;
-  const homeHash = () => (window.CHAUTH && CHAUTH.home ? CHAUTH.home() : '#s-home');
+  const homeHash = (land) => (window.CHAUTH && CHAUTH.home ? CHAUTH.home(land) : '#s-home');
   const roleReady = () => !window.CHAUTH || !CHAUTH.user || CHAUTH.roleLoaded;
   /* ---------- the profile menu (avatar + dropdown), used by the site header AND every portal top bar ----------
      CHUM.html(name, email, size) draws the button; the dropdown opens on click (data-act="umenu") and closes when
@@ -379,7 +382,7 @@
     return `${siteBar()}<div class="wrap hd-in">
       ${logoH()}
       <nav class="nav ${menuOpen ? 'open' : ''}" id="nav" aria-label="main">
-        ${navOn('home') ? `<a href="#home"${act('home')}>${t('nav_home')}</a>` : ''}${navOn('courses') ? `<a href="#courses"${act('courses')}>${t('nav_courses')}</a>` : ''}${navOn('teachers') ? `<a href="#teachers"${act('teachers')}>${t('nav_teachers')}</a>` : ''}${navOn('blog') ? `<a href="#blog"${act('blog')}>${t('nav_blog')}</a>` : ''}${myCoursesLink()}
+        ${navOn('home') ? `<a href="#home"${act('home')}>${t('nav_home')}</a>` : ''}${navOn('courses') ? `<a href="/courses"${act('courses')}>${t('nav_courses')}</a>` : ''}${navOn('teachers') ? `<a href="/mentors"${act('teachers')}>${t('nav_teachers')}</a>` : ''}${navOn('blog') ? `<a href="/blog"${act('blog')}>${t('nav_blog')}</a>` : ''}${myCoursesLink()}
         <div class="nav-end">
           ${authNav(act)}
           ${navOn('become') && !authUser() ? `<a class="btn btn-p btn-sm becomet" href="#become-teacher"${act('become-teacher')}>${ic('award')}${t('nav_become')}</a>` : ''}
@@ -393,11 +396,11 @@
   }
 
   function footer() {
-    const lk = (h, k) => `<a href="#${h}">${t(k)}</a>`;
+    const lk = (h, k) => `<a href="${/^(about|faq|contact|how-it-works|blog)$/.test(h) ? '/' + h : '#' + h}">${t(k)}</a>`;
     return `<div class="wrap">
       <div class="ft-top"><a class="logo" href="#home" aria-label="${esc(sname())}"><img src="${BR().logoFooter || BR().logo || 'img/logo-footer.png'}" alt="${esc(sname())}" width="800" height="240"></a><p>${t('ft_short')}</p></div>
       <nav class="ft-links" aria-label="footer">${lk('about', 'nav_about')}${lk('how-it-works', 'nav_how')}${lk('blog', 'nav_blog')}${lk('faq', 'nav_faq')}${lk('become-teacher', 'nav_become')}<a href="#institution-onboard">${lang === 'bn' ? 'ইনস্টিটিউশন হিসেবে অনবোর্ড হন' : 'Onboard as an institution'}</a>${lk('contact', 'nav_contact')}</nav>
-      <nav class="ft-pol" aria-label="policies">${polOrder().map(s => `<a href="#policy-${s}">${esc(polTitle(s))}</a>`).join('')}</nav>
+      <nav class="ft-pol" aria-label="policies">${polOrder().map(s => `<a href="/policies/${s}">${esc(polTitle(s))}</a>`).join('')}</nav>
       <div class="ft-contact">
         <h3>${t('ft_reach')}</h3>
         <ul>
@@ -412,7 +415,7 @@
         <source srcset="img/pay-eps-dark-m.webp" type="image/webp">
         <img src="img/pay-eps-dark-m.png" alt="${lang === 'bn' ? 'ভিসা, মাস্টারকার্ড, বিকাশ-সহ সব মাধ্যমে পেমেন্ট করুন — EPS দ্বারা যাচাইকৃত' : 'Pay with Visa, Mastercard, mobile wallets and more. Verified by EPS.'}" width="1100" height="190" loading="lazy" decoding="async">
       </picture></div>
-      <nav class="ft-eps" aria-label="payment policies">${(window.EPS_POLICIES || []).map(s => `<a href="#policy-${s}">${esc(polTitle(s))}</a>`).join('')}${lk('faq', 'nav_faq')}${lk('contact', 'nav_contact')}</nav>
+      <nav class="ft-eps" aria-label="payment policies">${(window.EPS_POLICIES || []).map(s => `<a href="/policies/${s}">${esc(polTitle(s))}</a>`).join('')}${lk('faq', 'nav_faq')}${lk('contact', 'nav_contact')}</nav>
       <div class="ft-bot"><span>${BR().copyright ? esc(BR().copyright) : `© ${num(2026)} ${esc(sname())} · ${t('ft_rights')}`}</span>${footSocial()}</div>
     </div>`;
   }
@@ -432,9 +435,24 @@
   }
 
   /* ---------- filter bar ---------- */
+  /* an option may carry a 3rd value (a group heading): options with the same heading are listed together under it */
   function sel(name, label, opts, val) {
-    return `<label class="sel" for="f-${name}"><span>${label}</span><select id="f-${name}" data-f="${name}">${opts.map(o => `<option value="${o[0]}"${String(o[0]) === String(val) ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select></label>`;
+    const one = o => `<option value="${o[0]}"${String(o[0]) === String(val) ? ' selected' : ''}>${esc(o[1])}</option>`;
+    let html = '', i = 0;
+    while (i < opts.length) {
+      const g = opts[i][2];
+      if (!g) { html += one(opts[i++]); continue; }
+      let grp = ''; while (i < opts.length && opts[i][2] === g) grp += one(opts[i++]);
+      html += `<optgroup label="${esc(g)}">${grp}</optgroup>`;
+    }
+    return `<label class="sel" for="f-${name}"><span>${label}</span><select id="f-${name}" data-f="${name}">${html}</select></label>`;
   }
+  /* the subject filter: "All", then school/college subjects, then skills, each under its heading (busiest first inside a heading) */
+  const SUBJ_FILTER = () => {
+    const all = subjOrder(), skill = s => s.grp === 'skill', rest = s => !skill(s) && s.id !== 'other' && s.id !== 'combined';
+    return [['all', t('all')]].concat(all.filter(rest).map(s => [s.id, L(s), t('grp_acad')]), all.filter(skill).map(s => [s.id, L(s), t('grp_skill')]),
+      all.filter(s => s.id === 'combined' || s.id === 'other').map(s => [s.id, L(s)]));
+  };
   function chips() {
     const cnt = id => liveCourses().filter(c => c.program === id).length;
     return `<button class="chip" data-pick="program" data-val="all" aria-pressed="${F.program === 'all'}">${t('all')}<em>${num(liveCourses().length)}</em></button>` +
@@ -444,7 +462,7 @@
     if (simple) { Object.assign(F, { q: '', kind: 'all', teacher: 'all', sort: 'rec' }); return `<div class="fb fb-s" id="filter" role="search">
       <div class="chips" id="chips" role="group" aria-label="${t('f_program')}">${chips()}</div>
       <div class="fb-row">
-        ${sel('subject', t('f_subject'), [['all', t('all')]].concat(subjOrder().map(s => [s.id, L(s)])), F.subject)}
+        ${sel('subject', t('f_subject'), SUBJ_FILTER(), F.subject)}
         ${sel('medium', t('f_medium'), [['all', t('all')]].concat(VERSION_OPTS()), F.medium)}
         ${sel('format', t('f_format'), [['all', t('all')]].concat(CTYPES.filter(x => x.on).map(x => [x.id, L(x)])), F.format)}
         <label class="rng" for="f-max"><span>${t('f_price')} <b id="maxv">${money(F.max)}</b></span><input id="f-max" data-f="max" type="range" min="1500" max="${MAXP}" step="50" value="${F.max}"></label>
@@ -458,7 +476,7 @@
       </div>
       <div class="chips" id="chips" role="group" aria-label="${t('f_program')}">${chips()}</div>
       <div class="fb-row">
-        ${sel('subject', t('f_subject'), [['all', t('all')]].concat(subjOrder().map(s => [s.id, L(s)])), F.subject)}
+        ${sel('subject', t('f_subject'), SUBJ_FILTER(), F.subject)}
         ${sel('medium', t('f_medium'), [['all', t('all')]].concat(VERSION_OPTS()), F.medium)}
         ${sel('kind', t('f_kind'), [['all', t('all')], ['regular', t('regular')], ['crash', t('crash')]], F.kind)}
         ${sel('format', t('f_format'), [['all', t('all')]].concat(CTYPES.filter(x => x.on).map(x => [x.id, L(x)])), F.format)}
@@ -589,7 +607,7 @@
         <a class="btn btn-p btn-block" href="#bundle-${b.id}">${t('details')}${ic('arrow')}</a></div></article>`;
   }
   /* shown wherever the catalog is empty: no sample courses, teachers or reviews exist */
-  const soonSec = () => sec('sec-soft', '', `<div class="bt-form done-w"><div class="done"><span class="done-i">${ic('clock')}</span><h3>${t('soon_t')}</h3><p>${t('soon_d')}</p><div class="btns">${authUser() ? '' : `<a class="btn btn-p" href="#become-teacher">${t('nav_become')}</a> `}<a class="btn btn-o" href="#how-it-works">${t('tb3')}</a></div></div></div>`);
+  const soonSec = () => sec('sec-soft', '', `<div class="bt-form done-w"><div class="done"><span class="done-i">${ic('clock')}</span><h3>${t('soon_t')}</h3><p>${t('soon_d')}</p><div class="btns">${authUser() ? '' : `<a class="btn btn-p" href="#become-teacher">${t('nav_become')}</a> `}<a class="btn btn-o" href="/how-it-works">${t('tb3')}</a></div></div></div>`);
   function viewBundles() {
     const l = BUNDLES.filter(b => b.active && bundleCourses(b).length > 1);
     return pagehead(t('bd_t'), t('bd_d'), `<span>/</span><span>${t('bd_t')}</span>`) + sec('', '', l.length ? `<div class="grid grid-c">${l.map(bundleCard).join('')}</div>` : `<p class="mute">${t('bd_none')}</p>`);
@@ -742,7 +760,7 @@
     const c = byId(COURSES, r.course);
     return `<figure class="rv"><div class="rv-s">${Array.from({ length: 5 }, (_, i) => `<span class="${i < r.rating ? 'on' : ''}">${star}</span>`).join('')}</div>
       <blockquote>${esc(L(r.text))}</blockquote>
-      <figcaption class="rv-by"><span class="av av-img" style="--s:46px" aria-hidden="true">${r.photo ? `<img src="${r.photo}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : cartoon(RLOOK[Math.max(0, REVIEWS.indexOf(r)) % RLOOK.length])}</span><div><b>${esc(L(r.name))}</b><small>${esc(L(r.from))}</small>${c ? `<a href="#course-${c.id}">${esc(L(c.title))}</a>` : (r.teacher && byId(TEACHERS, r.teacher) ? `<a href="#teacher-${r.teacher}">${esc(L(byId(TEACHERS, r.teacher).n))}</a>` : '')}</div></figcaption></figure>`;
+      <figcaption class="rv-by"><span class="av av-img" style="--s:46px" aria-hidden="true">${r.photo ? `<img src="${r.photo}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : cartoon(RLOOK[Math.max(0, REVIEWS.indexOf(r)) % RLOOK.length])}</span><div><b>${esc(L(r.name))}</b><small>${esc(L(r.from))}</small>${c ? `<a href="${chCoursePath(c)}">${esc(L(c.title))}</a>` : (r.teacher && byId(TEACHERS, r.teacher) ? `<a href="/mentor/${r.teacher}">${esc(L(byId(TEACHERS, r.teacher).n))}</a>` : '')}</div></figcaption></figure>`;
   }
 
   function viewCourses() {
@@ -862,9 +880,9 @@
       <ul class="meta meta-w"><li>${ic('calendar')}${t('starts')}: ${fdate(c.start)}</li><li>${ic('clock')}${num(c.weeks)} ${t('weeks')} · ${num(c.cpw)} ${t('cls_week')}</li><li>${ic('users')}${num(c.enrolled)} ${t('enrolled')}</li><li>${rateN(c.rating, c.reviews)}</li></ul>
       <div class="cd-hero">
         <div class="cd-hero-v">${(c.video && ytId(c.video)) || c.thumb ? player(c.video, c.thumb, L(c.title)) : `<div class="video"><span class="vplay">${ic('play')}</span><div><b>${t('intro_video')}</b><small>${t('video_note')}</small></div></div>`}</div>
-        <div class="cd-hero-t"><a class="thl" href="#teacher-${tc.id}">${avatar(tc, 64)}<span><b>${esc(L(tc.n))}</b><small>${esc(instOf(tc))}${L(tc.dept) ? ' · ' + esc(L(tc.dept)) : ''}</small><span class="meta"><span>${rateN(tc.rating, tc.reviews)}</span><span>${ic('users')}${num(tc.stu)} ${t('students')}</span><span>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</span></span></span></a>
+        <div class="cd-hero-t"><a class="thl" href="${chMentorPath(tc)}">${avatar(tc, 64)}<span><b>${esc(L(tc.n))}</b><small>${esc(instOf(tc))}${L(tc.dept) ? ' · ' + esc(L(tc.dept)) : ''}</small><span class="meta"><span>${rateN(tc.rating, tc.reviews)}</span><span>${ic('users')}${num(tc.stu)} ${t('students')}</span><span>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</span></span></span></a>
           <p>${esc(L(tc.bio))}</p><div class="vbadges">${verBadges(tc)}</div>${window.PXB ? PXB.strip(tc) : ''}
-          <a class="btn btn-o btn-sm" href="#teacher-${tc.id}">${t('view_profile')}${ic('arrow')}</a></div>
+          <a class="btn btn-o btn-sm" href="${chMentorPath(tc)}">${t('view_profile')}${ic('arrow')}</a></div>
       </div>
     </div></div>
     <div class="wrap cd">
@@ -895,7 +913,7 @@
           ${revs.length ? `<div class="grid grid-r2">${revs.map(reviewCard).join('')}</div>` : `<p class="mute">${t('no_reviews')}</p>`}</section>
 
         <section class="blk pol" data-cdp="policy"><h2>${t('policies')}</h2>
-          <div class="pol-g"><a href="#policy-refund">${t('p_refund')}${ic('arrow')}</a><a href="#policy-payment">${t('p_payment')}${ic('arrow')}</a><a href="#policy-terms">${t('p_terms')}${ic('arrow')}</a></div></section>
+          <div class="pol-g"><a href="/policies/refund">${t('p_refund')}${ic('arrow')}</a><a href="/policies/payment">${t('p_payment')}${ic('arrow')}</a><a href="/policies/terms">${t('p_terms')}${ic('arrow')}</a></div></section>
 
         </div>
         ${sameT.length ? `<section class="blk"><h2>${t('related')}</h2><div class="grid grid-c2">${sameT.map(courseCard).join('')}</div></section>` : ''}
@@ -1030,7 +1048,7 @@
       (!pubTeachers().length ? soonSec() : sec('sec-filter', '', `<div class="fb"><div class="fb-top"><label class="srch" for="t-q">${ic('search')}<input id="t-q" data-tf="q" type="search" value="${esc(TF.q)}" placeholder="${t('t_ph')}" autocomplete="off"></label></div>
       <div class="fb-row">
         ${instChoices().length > 1 ? sel('t-inst', t('t_inst'), [['all', t('all')]].concat(instChoices().map(i => [i, i])), TF.inst).replace('data-f="t-inst"', 'data-tf="inst"') : ''}
-        ${sel('t-subj', t('f_subject'), [['all', t('all')]].concat(subjOrder().map(s => [s.id, L(s)])), TF.subject).replace('data-f="t-subj"', 'data-tf="subject"')}
+        ${sel('t-subj', t('f_subject'), SUBJ_FILTER(), TF.subject).replace('data-f="t-subj"', 'data-tf="subject"')}
       </div></div><div class="rhead" aria-live="polite"><b id="tcount"></b></div><div class="grid grid-t" id="tresults"></div>`));
   }
 
@@ -1059,12 +1077,12 @@
         <section class="blk"><h2>${t('about_teacher')}</h2><p>${esc(L(tc.bio))}</p>
           <div class="tags">${tc.subs.map(s => `<span class="tag">${esc(L(byId(SUBJECTS, s)))}</span>`).join('')}</div></section>
         ${tpSections(tpModel(tc, revs), tc, revs)}
-        <section class="blk" id="tp-crs"><h2>${t('batches')}</h2><div class="bt">${cs.map(c => `<a href="#course-${c.id}"><span><b>${esc(L(c.title))}</b><small>${esc(schedule(c))}</small></span><span class="bt-r"><small>${t('upcoming')}</small><b>${fdate(c.start)}</b></span></a>`).join('')}</div></section>
+        <section class="blk" id="tp-crs"><h2>${t('batches')}</h2><div class="bt">${cs.map(c => `<a href="${chCoursePath(c)}"><span><b>${esc(L(c.title))}</b><small>${esc(schedule(c))}</small></span><span class="bt-r"><small>${t('upcoming')}</small><b>${fdate(c.start)}</b></span></a>`).join('')}</div></section>
         <section class="blk"><h2>${t('t_courses')}</h2><div class="grid grid-c2">${cs.map(courseCard).join('')}</div></section>
         ${posts.length ? `<section class="blk tp-blog"><h2>${t('tp_blog')}</h2><div class="grid grid-c2">${posts.map(blogCard).join('')}</div></section>` : ''}
       </div>
       <aside class="tp-side"><div class="checkout"><h3>${t('start_learning')}</h3><p class="mute sm">${t('start_learning_d')}</p>
-        <a class="btn btn-p btn-block" href="#course-${cs[0].id}">${t('see_course')}${ic('arrow')}</a>
+        <a class="btn btn-p btn-block" href="${chCoursePath(cs[0])}">${t('see_course')}${ic('arrow')}</a>
         <ul class="facts"><li><small>${t('feat_pending')}</small></li></ul></div></aside>
     </div>`;
   }
@@ -1452,11 +1470,12 @@
   };
   const blogArt = (id, cls = 'bc-art') => { const f = BART[id]; if (!f) return ''; const a = f(); return `<svg class="${cls}" viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="bg-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a[0]}"/><stop offset="1" stop-color="${a[1]}"/></linearGradient></defs><rect width="400" height="200" fill="url(#bg-${id})"/><circle cx="360" cy="20" r="70" fill="#fff" opacity=".16"/><circle cx="30" cy="190" r="60" fill="#fff" opacity=".12"/>${a[2]}</svg>`; };
 
+  const blogPath = b => '/blog/' + [chSlug(b.title), String(b.id).replace(/^bp/, '')].filter(Boolean).join('-');
   function blogCard(b) {
-    return `<article class="bc"><a class="bc-top" href="#post-${b.id}" style="--cc:${b.color}">${b.cover ? `<img class="bc-art" src="${esc(b.cover)}" alt="" loading="lazy" style="object-fit:cover">` : blogArt(b.id)}<span>${esc(L(b.tag))}</span></a>
+    return `<article class="bc"><a class="bc-top" href="${blogPath(b)}" style="--cc:${b.color}">${b.cover ? `<img class="bc-art" src="${esc(b.cover)}" alt="" loading="lazy" style="object-fit:cover">` : blogArt(b.id)}<span>${esc(L(b.tag))}</span></a>
       <div class="bc-body"><div class="tags"><span class="tag">${esc(L(b.tag))}</span></div><small class="mute">${fdate(b.date)} · ${num(b.min)} ${t('min_read')}</small>
-      <h3><a href="#post-${b.id}">${esc(L(b.title))}</a></h3><p>${esc(L(b.ex))}</p>
-      <a class="more-l" href="#post-${b.id}">${t('read_more')}${ic('arrow')}</a></div></article>`;
+      <h3><a href="${blogPath(b)}">${esc(L(b.title))}</a></h3><p>${esc(L(b.ex))}</p>
+      <a class="more-l" href="${blogPath(b)}">${t('read_more')}${ic('arrow')}</a></div></article>`;
   }
   function viewBlog() {
     return pagehead(t('blog_t'), t('blog_d'), `<span>/</span><span>${t('nav_blog')}</span>`) +
@@ -1522,7 +1541,7 @@
       if (!h.Authorization) throw new Error(lang === 'bn' ? 'কোর্স কিনতে আগে লগইন করুন।' : 'Please log in to buy this course.');
       const r = await fetch('/api/eps/init', { method: 'POST', headers: h, body: JSON.stringify({ kind: 'course', cid: c.id, fmt: CO.fmt, plan: k.opt.key, code: couponFor(c, CO.code) ? CO.code : '', ref: CO.ref || '', wallet: wApp, orderId: oid, name: nm, phone: ph, email: em, product: L(c.title) }) });
       const d = await r.json().catch(() => ({}));
-      if (!d.ok) throw new Error(d.code === 'NOT_CONFIGURED' ? (lang === 'bn' ? 'অনলাইন পেমেন্ট এখনও সম্পূর্ণ চালু হয়নি। অনুগ্রহ করে একটু পরে আবার চেষ্টা করুন।' : 'Online payment is not fully set up yet. Please try again later.') : d.code === 'ALREADY_ENROLLED' ? (lang === 'bn' ? 'আপনি এই কোর্সে আগে থেকেই এনরোল করা আছেন — একই কোর্স দুবার কেনা যায় না।' : 'You are already enrolled in this course — it cannot be bought twice.') : d.code === 'SEATS_FULL' ? t('seats_full') : d.code === 'TIME_CONFLICT' ? (lang === 'bn' ? 'এই কোর্সের ক্লাসের সময় আপনার আগের একটি কোর্সের সাথে মিলে যাচ্ছে — একই সময়ে দুটি কোর্সে এনরোল করা যাবে না।' : (d.error || 'This clashes with a course you are already enrolled in at the same time.')) : d.code === 'PROFILE_INCOMPLETE' ? (lang === 'bn' ? 'কোর্স কেনার আগে প্রোফাইলে আপনার মোবাইল নম্বর যোগ করুন।' : 'Please add your mobile number to your profile before buying a course.') : (d.error || 'Payment could not start'));
+      if (!d.ok) throw new Error(d.code === 'NOT_CONFIGURED' ? (lang === 'bn' ? 'অনলাইন পেমেন্ট এখনও সম্পূর্ণ চালু হয়নি। অনুগ্রহ করে একটু পরে আবার চেষ্টা করুন।' : 'Online payment is not fully set up yet. Please try again later.') : d.code === 'ALREADY_ENROLLED' ? (lang === 'bn' ? 'আপনি এই কোর্সে আগে থেকেই এনরোল করা আছেন — একই কোর্স দুবার কেনা যায় না।' : 'You are already enrolled in this course — it cannot be bought twice.') : d.code === 'SEATS_FULL' ? t('seats_full') : d.code === 'SEATS_HELD' ? (lang === 'bn' ? 'শেষ সিটটি এখন আরেকজন স্টুডেন্টের পেমেন্টের জন্য ধরে রাখা আছে। কয়েক মিনিট পর আবার চেষ্টা করুন।' : 'The last seat is held for another student who is paying right now. Please try again in a few minutes.') : d.code === 'TIME_CONFLICT' ? (lang === 'bn' ? 'এই কোর্সের ক্লাসের সময় আপনার আগের একটি কোর্সের সাথে মিলে যাচ্ছে — একই সময়ে দুটি কোর্সে এনরোল করা যাবে না।' : (d.error || 'This clashes with a course you are already enrolled in at the same time.')) : d.code === 'PROFILE_INCOMPLETE' ? (lang === 'bn' ? 'কোর্স কেনার আগে প্রোফাইলে আপনার মোবাইল নম্বর যোগ করুন।' : 'Please add your mobile number to your profile before buying a course.') : (d.error || 'Payment could not start'));
       try { localStorage.setItem(PEND, JSON.stringify({ txn: d.txn, cid: c.id, fmt: CO.fmt, pref: CO.pref || '', amount: payNow, ref: CO.ref || '', oid, name: nm, phone: ph, email: em, at: Date.now() })); } catch (e) {}
       if (d.free) { location.hash = '#eps-return-' + d.txn; return; }   /* a 100% discount: nothing to pay, the enrollment is already recorded */
       location.href = d.redirectUrl;
@@ -1652,7 +1671,7 @@
     try { if (window.MP) MP.once('ic:' + c.id, 'InitiateCheckout', { content_name: (c.title && c.title.en) || L(c.title), content_ids: [c.id], content_type: 'product', num_items: 1, value: afterRef, currency: 'BDT' }); } catch (e) { /* ignore */ }
     if (authUser() && WALLET.bal === null) setTimeout(loadWallet, 0);
     const wbal = WALLET.bal || 0, wAvail = wbal > 0 ? Math.min(wbal, Math.max(0, afterRef - 1)) : 0, wApp = CO.wallet > 0 ? wAvail : 0, payNow = Math.max(0, afterRef - wApp);
-    return pagehead(t('ck_t'), t('ck_d'), `<span>/</span><a href="#course-${c.id}">${esc(L(c.title))}</a><span>/</span><span>${t('ck_t')}</span>`) +
+    return pagehead(t('ck_t'), t('ck_d'), `<span>/</span><a href="${chCoursePath(c)}">${esc(L(c.title))}</a><span>/</span><span>${t('ck_t')}</span>`) +
       sec('', '', `<div class="ck-wrap" id="ck-wrap">
       ${authUser() && !buyBlock(c) ? `<form class="bt-form ck-form" data-form="checkout" novalidate>
         <div class="ck-d"><h3 class="fs-t">${t('ck_details')}</h3>
@@ -1680,7 +1699,7 @@
         <div class="ck-c" style="--cc:${progColor(c.program)}"><span><b>${esc(L(c.title))}${c.parent ? ` · ${lang === 'bn' ? 'সেকশন' : 'Section'} ${num(c.secNo)}` : ''}</b><small>${avatar(tc, 20)} ${esc(L(tc.n))}${instOf(tc) ? ' · ' + esc(instOf(tc)) : ''}</small></span></div>
         <ul class="ck-l"><li><span>${t('co_fmt')}</span><b>${esc(ctName(CO.fmt))}</b></li><li><span>${t('co_plan')}</span><b>${planLabel(k.opt)}</b></li><li><span>${t('starts')}</span><b>${fdate(c.start)}</b></li>${CO.fmt === 'one' ? `<li><span>${t('pref_time')}</span><b>${esc(CO.pref || t('pref_none'))}</b></li>` : `<li><span>${t('batch_l')}</span><b>${t('batch_v')}</b></li>`}</ul>
         <dl class="sum"><div><dt>${t('sum_price')}</dt><dd>${money(k.disc)}</dd></div>${k.cut ? `<div class="ok"><dt>${t('sum_cp')}</dt><dd>− ${money(k.cut)}</dd></div>` : ''}<div class="tot"><dt>${t('sum_total')}</dt><dd>${money(k.total)}</dd></div>${rc ? `<div class="ok"><dt>${t('sum_ref')}</dt><dd>− ${money(rc)}</dd></div>` : ''}${wApp ? `<div class="ok"><dt>${t('sum_wallet')}</dt><dd>− ${money(wApp)}</dd></div>` : ''}<div class="now"><dt>${k.one ? t('sum_now') : t('sum_first')}</dt><dd>${money(payNow)}</dd></div></dl>
-        <a class="btn btn-o btn-block" href="#course-${c.id}">${t('ck_change')}</a>
+        <a class="btn btn-o btn-block" href="${chCoursePath(c)}">${t('ck_change')}</a>
         <p class="co-note">${ic('video')}${t('co_note')}</p></aside></div>`);
   }
 
@@ -1706,7 +1725,7 @@
   function viewFaq() {
     return pagehead(t('nav_faq'), t('faq_d'), `<span>/</span><span>${t('nav_faq')}</span>`) +
       sec('', '', `<div class="acc acc-w">${FAQS.map((f, i) => `<details ${i === 0 ? 'open' : ''}><summary>${esc(L(f.q))}</summary><p>${esc(L(f.a))}</p></details>`).join('')}</div>
-      <div class="cta cta-s"><div><h2>${t('faq_more')}</h2><p>${t('faq_more_d')}</p></div><div class="cta-b"><a class="btn btn-w" href="#contact">${t('nav_contact')}</a></div></div>`);
+      <div class="cta cta-s"><div><h2>${t('faq_more')}</h2><p>${t('faq_more_d')}</p></div><div class="cta-b"><a class="btn btn-w" href="/contact">${t('nav_contact')}</a></div></div>`);
   }
 
   function viewContact() {
@@ -1729,7 +1748,7 @@
         <ul class="outs">${[1, 2, 3].map(i => `<li>${ic('check')}${t('au_p' + i)}</li>`).join('')}</ul></div>
       <div class="auth-card"><div class="seg" role="tablist"><a href="#login" role="tab" aria-selected="${!su}">${t('login')}</a><a href="#signup" role="tab" aria-selected="${su}">${t('signup')}</a></div>
         <div class="auth-g">
-          <button class="btn btn-p btn-lg btn-block" type="button" data-google>${gIcon}${lang === 'bn' ? 'Google দিয়ে ' + (su ? 'সাইন আপ' : 'লগইন') + ' করুন' : (su ? 'Sign up' : 'Log in') + ' with Google'}</button>
+          <button class="btn btn-p btn-lg btn-block" type="button" data-google${su ? " data-google-new" : ""}>${gIcon}${lang === 'bn' ? 'Google দিয়ে ' + (su ? 'সাইন আপ' : 'লগইন') + ' করুন' : (su ? 'Sign up' : 'Log in') + ' with Google'}</button>
           <p class="mute sm center">${lang === 'bn' ? 'এখন শুধু Google অ্যাকাউন্ট দিয়ে লগইন করা যায়।' : 'Sign-in is currently available with your Google account only.'}</p>
           <p class="mute sm center">${su ? `${t('have_acc')} <a href="#login">${t('login')}</a>` : `${t('no_acc')} <a href="#signup">${t('signup')}</a>`}</p>
           <p class="mute sm center">${t('teacher_q')} <a href="#become-teacher">${t('nav_become')}</a></p>
@@ -1757,10 +1776,10 @@
     const p = POL(slug); if (!p) return view404();
     const x = (b, e) => lang === 'bn' ? b : e;
     const audTxt = p.aud === 'student' ? x('স্টুডেন্টদের জন্য', 'For students') : p.aud === 'teacher' ? x('মেন্টরদের জন্য', 'For mentors') : x('স্টুডেন্ট ও মেন্টর', 'Students & mentors');
-    const links = polOrder().map(s => `<a href="#policy-${s}"${s === slug ? ' class="on"' : ''}>${esc(polTitle(s))}</a>`).join('');
+    const links = polOrder().map(s => `<a href="/policies/${s}"${s === slug ? ' class="on"' : ''}>${esc(polTitle(s))}</a>`).join('');
     return pagehead(L(p.title), audTxt, `<span>/</span><span>${esc(L(p.title))}</span>`) +
       sec('', '', `<div class="prose narrow"><p class="soft">${esc(L(p.intro))}</p><ol class="pol-list">${(p.points || []).map(pt => `<li>${esc(L(pt))}</li>`).join('')}</ol>
-      <p class="soft">${x('কিছু জানার থাকলে', 'Questions?')} <a href="#faq">${t('nav_faq')}</a> ${x('দেখুন বা', 'or')} <a href="#contact">${t('nav_contact')}</a>।</p>
+      <p class="soft">${x('কিছু জানার থাকলে', 'Questions?')} <a href="/faq">${t('nav_faq')}</a> ${x('দেখুন বা', 'or')} <a href="/contact">${t('nav_contact')}</a>।</p>
       <div class="pol-g">${links}</div></div>`);
   }
 
@@ -1817,10 +1836,44 @@
       const code = m[1].toUpperCase();
       if (/^CHT-[A-Z0-9]{5}$/.test(code)) localStorage.setItem(REFKEY, JSON.stringify({ code, at: Date.now() }));
       const hash = (location.hash || '').replace(/\?ref=[^&#]*/i, '');
-      history.replaceState(null, '', location.pathname + (hash && hash !== '#' ? hash : '#courses'));
+      history.replaceState(null, '', location.pathname + (hash && hash !== '#' ? hash : (location.pathname === '/' ? '#courses' : '')));
     } catch (e) { /* ignore */ }
   })();
+  /* clean addresses for the pages search engines index: /about /faq /contact /how-it-works /policies/<name>. A #-address, when there is one, still wins, so every old link keeps working. */
+  const PATHPAGES = { '/about': 'about', '/faq': 'faq', '/contact': 'contact', '/how-it-works': 'how-it-works', '/courses': 'courses', '/mentors': 'teachers', '/blog': 'blog' };
+  const pathRoute = p => {
+    p = String(p || '').replace(/\/+$/, '') || '/'; p = p.replace(BNP, '/').replace(/\/+$/, '') || '/';
+    if (PATHPAGES[p]) return { name: PATHPAGES[p] };
+    let m = p.match(/^\/policies\/([a-z0-9-]+)$/); if (m) return { name: 'policy', id: m[1] };
+    /* /course/<name>-<id> and /mentor/<name>-<id>: the id is what counts (the name may be old or shortened) */
+    m = p.match(/^\/course\/([A-Za-z0-9_-]+)$/); if (m) { const f = chFind(COURSES.concat(typeof SECS !== 'undefined' ? SECS : []), m[1]); return { name: 'course', id: f ? f.id : m[1] }; }
+    m = p.match(/^\/blog\/([A-Za-z0-9_-]+)$/); if (m) { const f = BLOG.find(b => m[1] === String(b.id).replace(/^bp/, '') || m[1].endsWith('-' + String(b.id).replace(/^bp/, ''))); return { name: 'post', id: f ? f.id : m[1] }; }
+    m = p.match(/^\/courses\/([a-z0-9_-]+)$/); if (m) return { name: 'courses', prog: m[1] };
+    m = p.match(/^\/mentor\/([A-Za-z0-9_-]+)$/); if (m) { const f = chFind(TEACHERS, m[1]); return { name: 'teacher', id: f ? f.id : m[1] }; }
+    return null;
+  };
+  /* old #-addresses and the clean ones are the same pages: hashPath("#course-7") -> "/course/<name>-7" (null when it has no clean address or the item is not loaded yet) */
+  const bnPre = () => lang === 'bn' ? '/bn' : '';
+  function hashPath(h) {
+    h = String(h || '').replace(/^#/, ''); let m;
+    if (/^(about|faq|contact|how-it-works|blog)$/.test(h)) return '/' + h;
+    if (h === 'courses') return '/courses'; if (h === 'teachers') return '/mentors';
+    if ((m = h.match(/^policy-([a-z0-9-]+)$/))) return POL(m[1]) ? '/policies/' + m[1] : null;
+    if ((m = h.match(/^course-(.+)$/))) { let c = byId(COURSES, m[1]); if (c && c.parent) c = byId(COURSES, c.parent) || c; return c ? chCoursePath(c) : null; }
+    if ((m = h.match(/^teacher-(.+)$/))) { const x = byId(TEACHERS, m[1]); return x && !x.off ? chMentorPath(x) : null; }
+    if ((m = h.match(/^post-(.+)$/))) { const b = byId(BLOG, m[1]); return b ? blogPath(b) : null; }
+    return null;
+  }
+  /* the #-form of the page being shown (used to come back to it after a sign-in): "#course-7" for /course/<name>-7 */
+  function routeHash() {
+    if (location.hash && location.hash !== '#') return location.hash;
+    const r = pathRoute(location.pathname); if (!r) return '';
+    if (r.name === 'teachers') return '#teachers';
+    if (r.name === 'courses') return '#courses';
+    return '#' + r.name + (r.id ? '-' + r.id : '');
+  }
   function route() {
+    if (!location.hash || location.hash === '#') { const pr = pathRoute(location.pathname); if (pr) return pr; }
     const h = (location.hash || '#home').slice(1) || 'home';
     if (window.CHAUTH && CHAUTH.pending) return { name: 'authcb' };   /* coming back from Google: show "Please wait" until the real destination is known */
     if (/^(access_token|refresh_token|error|error_description|error_code|code|type|provider_token)=/.test(h)) return { name: 'authcb' };
@@ -1859,8 +1912,8 @@
     stopSlides(); stopHw();
     userMenu = false;   /* the profile menu never survives a page change */
     const r = route();
-    if (r.name !== 'login' && r.name !== 'signup' && r.name !== 'authcb') { try { sessionStorage.setItem('chaatro_prev', location.hash || ''); } catch (e) {} }   /* "Log in" from the top menu returns here */
-    if ((r.name === 'login' || r.name === 'signup') && authUser() && roleReady()) { location.replace(homeHash()); return; }
+    if (r.name !== 'login' && r.name !== 'signup' && r.name !== 'authcb') { try { sessionStorage.setItem('chaatro_prev', routeHash()); } catch (e) {} }   /* "Log in" from the top menu returns here */
+    if ((r.name === 'login' || r.name === 'signup') && authUser() && roleReady()) { location.replace(homeHash(true)); return; }
     /* portals need a real Supabase login; teacher/admin/institution roles do not exist server-side yet (PX.view blocks them) */
     if (r.name === 'portal') { if (!authUser()) { if (window.CHAUTH && !CHAUTH.settled) { $('#app').innerHTML = `<section class="sec"><div class="wrap" style="padding:80px 0;text-align:center">${lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'}</div></section>`; return; } location.replace('#login'); return; } if (!roleReady()) { $('#app').innerHTML = `<section class="sec"><div class="wrap" style="padding:80px 0;text-align:center">${lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'}</div></section>`; return; } if (!r.role) { location.replace(homeHash()); return; } }
     const snap = keep && r.name !== 'portal' ? snapshot() : null;
@@ -1873,6 +1926,13 @@
     if (r.name === 'portal') {
       document.body.classList.add('in-portal');
       $('#hd').innerHTML = ''; $('#ft').innerHTML = '';
+      if (window.CHPORTAL && !CHPORTAL.ready()) {   /* the portal code is fetched on demand (js/portal-loader.js); it redraws this page itself when it has arrived */
+        const bnL = lang === 'bn';
+        $('#app').innerHTML = `<section class="sec"><div class="wrap" style="padding:80px 0;text-align:center" id="pt-wait">${bnL ? 'লোড হচ্ছে…' : 'Loading…'}</div></section>`;
+        CHPORTAL.load().catch(() => { const e = $('#pt-wait'); if (e) e.innerHTML = (bnL ? 'পেজটি খোলা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।' : 'Could not open this page. Check your connection and try again.') + ' <a href="" onclick="location.reload();return false">' + (bnL ? 'আবার চেষ্টা' : 'Try again') + '</a>'; });
+        document.documentElement.lang = bnL ? 'bn' : 'en';
+        return;
+      }
       $('#app').innerHTML = window.PX ? PX.view(r.role, r.sec, r.arg) : '';
       document.documentElement.lang = lang === 'bn' ? 'bn' : 'en';
       document.title = (window.PX && PX.title ? PX.title() + ' | ' : '') + sname();
@@ -1905,6 +1965,8 @@
     if (snap) restore(snap);
     prefillAuth();
     mpSync();
+    /* an old #-address is shown at its clean address (so shared old links and bookmarks end up on the real page) */
+    if (location.hash && location.hash !== '#') { const cp = hashPath(location.hash); if (cp) { try { history.replaceState(null, '', bnPre() + cp + location.search); lastPath = location.pathname; doneHref = location.href; } catch (e) { /* ignore */ } } }
     if (!keep) window.scrollTo(0, 0);
     maybeProfilePrompt();   /* the mandatory name + mobile-number gate, on every page */
     goToApplyForm();        /* just signed in to apply as a teacher: land on the form, not the top of the page */
@@ -1983,7 +2045,13 @@
     }
     const a = e.target.closest('[data-act]'); if (!a) return;
     const act = a.dataset.act;
-    if (act === 'lang') { lang = lang === 'bn' ? 'en' : 'bn'; try { localStorage.setItem('chaatro-lang', lang); } catch (x) { /* ignore */ } closeModal(); render(true); }
+    if (act === 'lang') {
+      lang = lang === 'bn' ? 'en' : 'bn'; try { localStorage.setItem('chaatro-lang', lang); } catch (x) { /* ignore */ }
+      /* on a clean-address page the address changes with the language (/about <-> /bn/about) */
+      { const pth = location.pathname, base = pth.replace(BNP, '/').replace(/\/+$/, '') || '/';
+        if (BNP.test(pth) || pathRoute(pth)) { const np = lang === 'bn' ? (base === '/' ? '/bn' : '/bn' + base) : base; if (np !== pth) { try { history.replaceState(null, '', np + location.search + location.hash); lastPath = np; } catch (x) { /* ignore */ } } } }
+      closeModal(); render(true); bnLinks(document);
+    }
     else if (act === 'scr') { const tr = a.parentElement.querySelector('.scr-t'); tr.scrollBy({ left: +a.dataset.dir * Math.max(240, tr.clientWidth * .85), behavior: 'smooth' }); }
     else if (act === 'logout') { Promise.resolve(window.CHAUTH && CHAUTH.signOut()).then(() => { if (route().name === 'portal') location.hash = '#home'; else render(true); }); }
     else if (act === 'menu') { menuOpen = !menuOpen; $('#hd').innerHTML = header(route()); }
@@ -2112,7 +2180,7 @@
     if (ev === 'drop' && e.dataTransfer) addFiles(z.dataset.dz, e.dataTransfer.files);
   }));
 
-  window.CH = { rich, plain, SLIDES: SLIDES_ALL, ytId, player, lang: () => lang, num, money, esc, L, fdate, byId, ic, avatar, rate, PCOLOR, planOptions, planLabel, firstOf, cyc, couponFor, rerender: () => render(true), t };
+  window.CH = { routeHash, rich, plain, SLIDES: SLIDES_ALL, ytId, player, lang: () => lang, num, money, esc, L, fdate, byId, ic, avatar, rate, PCOLOR, planOptions, planLabel, firstOf, cyc, couponFor, rerender: () => render(true), t };
   /* the ছাত্র logo loading animation, shown while a new website page is drawn (same look as the first-load splash).
      It covers the moment the new page is being rendered, then fades out once the page has painted. Website pages only. */
   function bootSplashShow() {
@@ -2125,20 +2193,55 @@
     sp.classList.add('boot-hide');
     setTimeout(() => { if (sp && sp.parentNode && sp.classList.contains('boot-hide')) sp.parentNode.removeChild(sp); }, 450);
   }
-  window.addEventListener('hashchange', () => {
+  /* in Bangla every link to a clean-address page goes to its /bn/ twin (so a copied or middle-clicked link opens the Bangla page) */
+  const CLEANP = /^\/(about|faq|contact|how-it-works|courses|course\/|mentors|mentor\/|blog|policies\/)/;
+  function bnLinks(root) {
+    if (lang !== 'bn' || !root || !root.querySelectorAll) return;
+    const fix = a => { const h = a.getAttribute('href'); if (h && h[0] === '/' && !BNP.test(h) && CLEANP.test(h)) a.setAttribute('href', '/bn' + h); };
+    if (root.matches && root.matches('a[href]')) fix(root);
+    root.querySelectorAll('a[href^="/"]').forEach(fix);
+  }
+  try { const mo = new MutationObserver(ms => { if (lang !== 'bn') return; ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) bnLinks(n); })); }); ['hd', 'app', 'ft'].forEach(id => { const el = document.getElementById(id); if (el) mo.observe(el, { childList: true, subtree: true }); }); } catch (e) { /* links stay English */ }
+  /* one place for "the address changed": a #-change, or a clean-address page opened/left with the back button or a click */
+  let lastPath = location.pathname, doneHref = '';
+  const onNav = () => {
+    doneHref = location.href;
+    { const pr = pathRoute(location.pathname); if (pr && pr.name === 'courses') F.program = pr.prog && PROGRAMS.some(p => p.id === pr.prog) ? pr.prog : 'all'; }   /* /courses/<program> opens the list already filtered */
     menuOpen = false; { const m0 = $('#modal'); if (m0 && m0.dataset.keep) m0.removeAttribute('data-keep'); else closeModal(); } if (CH.beforeRoute) CH.beforeRoute();
     const toPortal = route().name === 'portal';
     if (!toPortal) bootSplashShow();
     render(false);
     maybeProfilePrompt();   /* the portal pages return early from render(), so ask here too */
     if (!toPortal) requestAnimationFrame(() => requestAnimationFrame(bootSplashHide));
+  };
+  window.addEventListener('hashchange', () => {
+    if (location.href === doneHref) return;   /* the back button changed the page and the #: already handled */
+    /* on a clean-address page (e.g. /about), opening a #-page makes the address "/#page" so it stays tidy */
+    if (location.pathname !== '/' && pathRoute(location.pathname) && location.hash && location.hash !== '#') { try { history.replaceState(null, '', '/' + location.search + location.hash); lastPath = '/'; } catch (e) { /* ignore */ } }
+    onNav();
+  });
+  window.addEventListener('popstate', () => { if (location.pathname !== lastPath) { lastPath = location.pathname; onNav(); window.dispatchEvent(new Event('chpage')); } });
+  /* clicking a link to a clean-address page (or to a #-page while on one) changes the page without a full reload */
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+    let u; try { u = new URL(a.href, location.href); } catch (x) { return; }
+    if (u.origin !== location.origin) return;
+    const toPage = pathRoute(u.pathname) && !u.hash;
+    const toHash = u.pathname === '/' && u.hash && u.hash !== '#' && location.pathname !== '/';
+    if (!toPage && !toHash) return;
+    if (u.pathname === location.pathname && u.hash === location.hash) { e.preventDefault(); return; }
+    e.preventDefault();
+    const cp = toHash ? hashPath(u.hash) : null;
+    try { history.pushState(null, '', cp ? bnPre() + cp + u.search : u.pathname + u.search + u.hash); } catch (x) { location.href = u.href; return; }
+    lastPath = location.pathname; onNav(); window.dispatchEvent(new Event('chpage'));
   });
   /* sign-in sends several 'chauth' signals one after another (user, role, session): handle them together, so the page is drawn once, not flickering */
   let chauthT = 0;
   window.addEventListener('chauth', () => { clearTimeout(chauthT); chauthT = setTimeout(onChauth, 80); });
-  const onChauth = () => { const r = route(); if (r.name === 'login' || r.name === 'signup') { if (authUser() && roleReady()) location.replace(homeHash()); return; } if (r.name === 'portal' || r.name === 'become-teacher' || r.name === 'checkout' || r.name === 'bpay') render(true); else if (r.name !== 'authcb') { $('#hd').innerHTML = header(r); prefillAuth(); } maybeProfilePrompt(); };
+  const onChauth = () => { const r = route(); if (r.name === 'login' || r.name === 'signup') { if (authUser() && roleReady()) location.replace(homeHash(true)); return; } if (r.name === 'portal' || r.name === 'become-teacher' || r.name === 'checkout' || r.name === 'bpay') render(true); else if (r.name !== 'authcb') { $('#hd').innerHTML = header(r); prefillAuth(); } maybeProfilePrompt(); };
   /* the first page is drawn once the live catalog has arrived (catalog-live.js waits at most 3 seconds) */
-  const boot = () => { render(false); };
+  const boot = () => { { const pr = pathRoute(location.pathname); if (pr && pr.name === 'courses' && pr.prog && PROGRAMS.some(p => p.id === pr.prog) && (!location.hash || location.hash === '#')) F.program = pr.prog; } render(false); };
   const first = () => (window.CHCAT ? CHCAT.ready : Promise.resolve()).then(boot);
   if (document.readyState !== 'loading') first(); else document.addEventListener('DOMContentLoaded', first);
 })();

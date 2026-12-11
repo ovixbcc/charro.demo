@@ -1413,3 +1413,5 @@ img.av-img { object-fit: cover; background: #ece7fb; }
   .ft-soc a { width: 32px; height: 32px; }
   .ft-soc svg { width: 16px; height: 16px; }
 }
+.onb-guide-v { max-width: 720px; margin: 0 auto 1.2rem; }
+.onb-guide-v .vp { border-radius: 14px; overflow: hidden; }

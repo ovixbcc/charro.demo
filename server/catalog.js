@@ -114,6 +114,10 @@ const load = async () => {
   /* a saved note about a program that is no longer on the list (a picture, a hidden flag) is not a program */
   const progAll = merge(B.PROGRAMS, programs).filter(p => p && (p.en || p.bn)), typeAll = merge(B.CTYPES, ctypes), subAll = merge(B.SUBJECTS, subjects);
   const progOk = new Map(progAll.map(p => [p.id, p])), subOk = new Set(subAll.map(s => s.id));
+  /* ONE class size: a 1-to-1 course always has 1 seat; every other course has the size of its class type (e.g. Group of 7 = 7).
+     The number saved inside a course when it was made is ignored, so changing a type's size can never leave old courses on another number. */
+  const tSize = new Map(typeAll.map(t => [t.id, Number(t.seats) || 0]));
+  courses.forEach(c => { const f = Array.isArray(c.formats) ? c.formats[0] : null; if (f === 'one') c.seats = 1; else if (f && tSize.get(f) > 0) c.seats = tSize.get(f); });
   const okTeachers = await teacherIds(courses.filter(c => c.state === 'live').map(c => c.teacher));
   const sale = courses.map(c => Object.assign({}, c, { featured: star.has(c.id) })).filter(c => c.state === 'live' && okTeachers.has(c.teacher) && progOk.has(c.program) && !progOk.get(c.program).hidden && subOk.has(c.subject) && Array.isArray(c.formats) && c.formats.length >= 1);
   const ids = new Set(sale.map(c => c.id));
@@ -160,6 +164,50 @@ const seatsTaken = async (bundles) => {
   return m;
 };
 
+/* A seat is also held for a student who is in the middle of paying. A payment that was started but never finished frees its seat after this long. */
+const HOLD_MIN = 30;
+/* Everyone who holds a seat, per course id, in the order they got it: paid students first (oldest first), then students whose payment started
+   in the last HOLD_MIN minutes. A bundle holds a seat in each of its courses. Entries: { u: user key, paid: bool }. Returns null when orders cannot be read. */
+const seatQueue = async (bundles) => {
+  const live = String(process.env.VERCEL_ENV || '').trim() === 'production';
+  const sb = live ? '&sandbox=eq.false' : '';
+  const since = encodeURIComponent(new Date(Date.now() - HOLD_MIN * 60000).toISOString());
+  const [paid, wait] = await Promise.all([
+    SB.rest('orders?status=eq.SUCCESS' + sb + '&select=txn,user_id,kind,cid,created_at&order=created_at.asc&limit=20000'),
+    SB.rest('orders?status=eq.PENDING&created_at=gte.' + since + sb + '&select=txn,user_id,kind,cid,created_at&order=created_at.asc&limit=5000'),
+  ]);
+  if (!Array.isArray(paid)) return null;
+  const inBundle = {}; (bundles || []).forEach(b => { inBundle[b.id] = Array.isArray(b.courses) ? b.courses : []; });
+  const q = new Map(), seen = new Set();
+  const add = (cid, u, ok) => { if (!cid) return; const key = cid + '|' + u; if (seen.has(key)) return; seen.add(key); if (!q.has(cid)) q.set(cid, []); q.get(cid).push({ u, paid: ok }); };
+  const feed = (rows, ok) => (Array.isArray(rows) ? rows : []).forEach((r, i) => {
+    if (!r || !r.cid || (r.kind !== 'course' && r.kind !== 'bundle' && r.kind != null)) return;
+    const u = r.user_id || ((ok ? 'guest' : 'hold') + i);
+    if (r.kind === 'bundle') (inBundle[r.cid] || []).forEach(id => add(id, u, ok)); else add(r.cid, u, ok);
+  });
+  feed(paid, true); feed(wait, false);
+  return q;
+};
+
+/* May this student have a seat in every course of this purchase? -> null (yes) or { code: 'SEATS_FULL' | 'SEATS_HELD', cid }.
+   Used before the payment starts AND again right after the order is saved, so two students racing for the last seat cannot both get it:
+   whoever came first keeps it. Cannot be read (database trouble) -> null, a paying student is never turned away by a failed lookup. */
+const seatCheck = async (K0, pr, uid) => {
+  const ids = pr.course ? [pr.course.id] : (pr.bundle && Array.isArray(pr.bundle.courses) ? pr.bundle.courses : []);
+  if (!ids.length) return null;
+  const q = await seatQueue(K0.bundles); if (!q) return null;
+  const key = uid || '';
+  for (const id of ids) {
+    const c = (K0.courses || []).find(x => x.id === id); if (!c) continue;
+    const cap = SEC.capacity(c); if (!(cap > 0)) continue;
+    const list = q.get(id) || [], i = key ? list.findIndex(x => x.u === key) : -1;
+    if (i >= 0 && i < cap) continue;                       /* already holds one of the seats */
+    const ahead = i >= 0 ? i : list.length;                /* people in front of this student */
+    if (ahead >= cap) return { code: list.filter(x => x.paid && x.u !== key).length >= cap ? 'SEATS_FULL' : 'SEATS_HELD', cid: id };
+  }
+  return null;
+};
+
 /* The real numbers behind each course's card and its mentor's profile: how many students have paid (a 1-to-1 student counts too),
    and the average of the star ratings an admin has approved (class reviews, table session_reviews). Returns { enrolled: Map, rating: Map } or null. */
 const courseStats = async (bundles) => {
@@ -189,6 +237,9 @@ const publicView = async () => {
   const kids = k.courses.filter(SEC.isSection), mains = k.courses.filter(c => !SEC.isSection(c));
   const byP = {}; kids.forEach(c => { (byP[c.parent] = byP[c.parent] || []).push(c); });
   const secOf = (c, no) => ({ id: c.id, no, days: c.days || [], time: c.time, slots: c.slots || null, start: c.start || '', cap: SEC.capacity(c), left: tk ? left(c) : SEC.capacity(c), full: tk ? left(c) <= 0 : false });
+  /* the lowest full price a student pays (for search-engine pages and cards); the checkout always prices again on the server */
+  try { k.B.CTYPES.length = 0; k.ctypes.forEach(x => k.B.CTYPES.push(x)); } catch (e) { /* built-in types stay */ }
+  const fromPrice = c => { try { const pr = k.B.pricingFor(c); const v = (c.formats || []).map(f => pr[f] && pr[f].fullD).filter(x => x > 0); return v.length ? Math.min.apply(null, v) : 0; } catch (e) { return 0; } };
   const out = mains.map(c => {
     const mine = (byP[c.id] || []).sort((a, b) => (a.secNo || 0) - (b.secNo || 0));
     const all = [c].concat(mine);
@@ -196,7 +247,7 @@ const publicView = async () => {
     /* the course card counts every section's students and reviews together */
     const en = all.reduce((n, x) => n + (+x.enrolled || 0), 0), rv = all.reduce((n, x) => n + (+x.reviews || 0), 0);
     const rt = rv ? Math.round(all.reduce((n, x) => n + (+x.rating || 0) * (+x.reviews || 0), 0) / rv * 10) / 10 : 0;
-    return Object.assign({}, base, { enrolled: en, reviews: rv, rating: rt, secs: all.map((x, i) => secOf(x, i === 0 ? 1 : (x.secNo || i + 1))) });
+    return Object.assign({}, base, { fromPrice: fromPrice(c), enrolled: en, reviews: rv, rating: rt, secs: all.map((x, i) => secOf(x, i === 0 ? 1 : (x.secNo || i + 1))) });
   });
   const t = await publicTeachers(out.map(c => c.teacher), out);
   /* coupon codes are NOT sent to the browser: the checkout asks the server to check one typed code (couponCheck) */
@@ -227,4 +278,4 @@ const ownView = async (userId, sandboxOk, liveCourses) => {
   return { courses: mine, teachers: Object.values(t), notices };
 };
 
-module.exports = { courseStats, withStats, load, seatsTaken, couponCheck, publicView, ownView, todayDhaka, fail };
+module.exports = { courseStats, withStats, load, seatsTaken, seatQueue, seatCheck, HOLD_MIN, couponCheck, publicView, ownView, todayDhaka, fail };

@@ -2,10 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ছাত্র.com (Chaatro) – Best Teachers Across Bangladesh, Online</title>
   <meta name="description" content="Live online classes with the best teachers from across Bangladesh. Top preparation for Cadet College, BUET, medical and other admissions, plus SSC and HSC.">
   <link rel="canonical" href="https://www.chaatro.com/">
+  <link rel="alternate" hreflang="en" href="https://www.chaatro.com/">
+  <link rel="alternate" hreflang="bn" href="https://www.chaatro.com/bn">
+  <link rel="alternate" hreflang="x-default" href="https://www.chaatro.com/">
   <meta name="theme-color" content="#8C52FF">
   <script type="application/ld+json">{
   "@context": "https://schema.org",
@@ -111,38 +115,10 @@
   <script src="js/countries.js"></script>
   <script src="js/policies.js"></script>
   <script src="js/app.js"></script>
-  <script src="js/portal-core.js"></script>
-  <script src="js/portal-student.js"></script>
-  <script src="js/portal-media.js"></script>
-  <script src="js/portal-export.js"></script>
-  <script src="js/portal-teacher.js"></script>
-  <script src="js/portal-admin.js"></script>
-  <script src="js/portal-site.js"></script>
-  <script src="js/portal-profile.js"></script>
-  <script src="js/portal-bundle.js"></script>
-  <script src="js/portal-access.js"></script>
-  <script src="js/portal-ids.js"></script>
-  <script src="js/portal-payout.js"></script>
+  <script src="js/public-blog.js"></script>
+  <!-- The portal scripts (student, mentor, admin: about 1.1 MB) are loaded by js/portal-loader.js, only for someone who is signed in or opens a portal page. -->
+  <script src="js/portal-loader.js"></script>
   <!-- P2P is closed for now. To reopen it, restore the portal-p2p.js script tag here AND add server-side P2P pricing in api/_price.js. -->
-  <script src="js/portal-resched.js"></script>
-  <script src="js/portal-blog.js"></script>
-  <script src="js/portal-badge.js"></script>
-  <script src="js/portal-confirm.js"></script>
-  <script src="js/portal-appview.js"></script>
-  <script src="js/portal-gateway.js"></script>
-  <script src="js/portal-inst.js"></script>
-  <script src="js/portal-curr.js"></script>
-  <script src="js/portal-settings.js"></script>
-  <script src="js/portal-fav.js"></script>
-  <script src="js/portal-admin-real.js"></script>
-  <script src="js/portal-admin-sync.js"></script>
-  <script src="js/portal-admin-live.js"></script>
-  <script src="js/portal-classlink.js"></script>
-  <script src="js/portal-room.js"></script>
-  <script src="js/portal-teacher-live.js"></script>
-  <script src="js/portal-student-live.js"></script>
-  <script src="js/portal-auth.js"></script>
-  <script src="js/portal-boot.js"></script>
   <script>
   /* hide the loading splash once the app has rendered its first view into #app (fallback: a few seconds) */
   (function () {
@@ -182,7 +158,7 @@
   /* onlyIfChanged is true for scroll / screen updates, so Tawk is not called again and again */
   function chaatroTawkToggle(onlyIfChanged) {
     if (!Tawk_API.hideWidget) return;
-    var h = location.hash.slice(1) || 'home';
+    var h = location.hash.slice(1) || (location.pathname === '/' ? 'home' : 'page');
     var show = ['home', 's-home', 't-home'].indexOf(h) !== -1 ||
                h.indexOf('checkout-') === 0 || h.indexOf('bpay-') === 0;
     var chatting = Tawk_API.isChatMaximized && Tawk_API.isChatMaximized();   /* do not close an open chat while scrolling */
