@@ -17,7 +17,7 @@ function content() {
   const win = {};
   const ctx = vm.createContext({ window: win, console: { log() {}, warn() {}, error() {} }, localStorage: { getItem() { return null; }, setItem() {} }, document: {}, navigator: {} });
   ['js/data.js', 'js/i18n.js', 'js/policies.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }));
-  CONTENT = vm.runInContext('({ I: I, DAYS: DAYS, coursePath: chCoursePath, mentorPath: chMentorPath, find: chFind, FAQS: FAQS, POLICIES: window.POLICIES || {}, ORDER: window.POLICY_ORDER || Object.keys(window.POLICIES || {}) })', ctx);
+  CONTENT = vm.runInContext('({ I: I, DAYS: DAYS, slug: chSlug, coursePath: chCoursePath, mentorPath: chMentorPath, find: chFind, FAQS: FAQS, POLICIES: window.POLICIES || {}, ORDER: window.POLICY_ORDER || Object.keys(window.POLICIES || {}) })', ctx);
   return CONTENT;
 }
 function shell() { return SHELL || (SHELL = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')); }
@@ -118,7 +118,7 @@ const catalog = () => KAT || (KAT = require('./catalog'));
 async function buildData(kind, param, lang) {
   const C = content(), I = C.I[lang] || C.I.en, L = o => (o && (o[lang] || o.en || o.bn)) || '';
   const t = k => I[k] || '', x = (b, e) => lang === 'bn' ? b : e;
-  const v = await catalog().publicView();
+  const v = (kind === 'blog' || kind === 'post') ? { courses: [], teachers: [], programs: [], subjects: [] } : await catalog().publicView();
   const courses = v.courses, teachers = v.teachers;
   const prog = id => (v.programs || []).find(p => p.id === id) || {}, subj = id => (v.subjects || []).find(p => p.id === id) || {};
   const tById = id => teachers.find(m => m.id === id);
@@ -129,9 +129,53 @@ async function buildData(kind, param, lang) {
   const wrap = (head, body) => `<div class="phead"><div class="wrap">${head}</div></div><section class="sec"><div class="wrap prose">${body}</div></section>`;
   const dayList = c => (c.days || []).map(d => L(C.DAYS[d])).filter(Boolean).join(' · ');
 
+  const progPath = id => '/courses/' + id;
+  const blogSlug = b => [C.slug({ en: b.title, bn: b.title }), b.id].filter(Boolean).join('-');
+  const blogPath = b => '/blog/' + blogSlug(b);
+  const okImg = u => typeof u === 'string' && (/^\/(?:img|media)\/[A-Za-z0-9._\-\/]+\.(?:png|jpe?g|webp)$/i.test(u) || /^https:\/\/[^\s"'<>]{4,400}$/i.test(u)) ? (u[0] === '/' ? ORIGIN + u : u) : '';
+  const loadBlogs = async () => (await require('./content').blogs()).filter(b => b && b.id && b.title);
+  const paras = txt => String(txt || '').replace(/\*\*?/g, '').split(/\n\s*\n|\n/).map(y => y.trim()).filter(Boolean).map(y => `<p>${esc(y)}</p>`).join('');
+  const CATN = { admission: ['ভর্তি প্রস্তুতি', 'Admission prep'], study: ['পড়ার কৌশল', 'Study tips'], exam: ['পরীক্ষা গাইড', 'Exam guide'], career: ['ক্যারিয়ার', 'Career'], parent: ['অভিভাবকদের জন্য', 'For parents'], tech: ['প্রযুক্তি', 'Technology'], story: ['সাফল্যের গল্প', 'Success story'], other: ['অন্যান্য', 'Other'] };
+  const catName = k => (CATN[k] || CATN.other)[lang === 'bn' ? 0 : 1];
+
+  if (kind === 'blog') {
+    const posts = await loadBlogs();
+    const body = posts.length ? `<ul>${posts.map(b => `<li><a href="${blogPath(b)}">${esc(b.title)}</a> – ${esc(catName(b.cat))}${b.date ? ' – ' + esc(b.date) : ''}${b.topic ? `<br>${esc(shorten(b.topic, 160))}` : ''}</li>`).join('')}</ul>` : `<p>${esc(x('এখনও কোনো লেখা প্রকাশিত হয়নি।', 'No posts have been published yet.'))}</p>`;
+    return { path: '/blog', title: x('ব্লগ – ছাত্র.com', 'Blog: study tips, admission guides and success stories – ছাত্র.com'), desc: x('ভর্তি প্রস্তুতি, পড়ার কৌশল, পরীক্ষা গাইড ও সাফল্যের গল্প। ছাত্র.com-এর শিক্ষক ও শিক্ষার্থীদের লেখা।', 'Admission preparation, study tips, exam guides and success stories written by the teachers and students of ছাত্র.com.'),
+      html: wrap(`${bc([[t('nav_blog'), null]])}<h1>${esc(t('blog_t'))}</h1><p>${esc(t('blog_d'))}</p>`, body),
+      ld: [crumbs([[t('nav_home'), '/'], [t('nav_blog'), '/blog']])] };
+  }
+  if (kind === 'post') {
+    const posts = await loadBlogs();
+    const b = posts.find(y => param === y.id || param.endsWith('-' + y.id));
+    if (!b) return null;
+    const path = blogPath(b), more = posts.filter(y => y.id !== b.id).slice(0, 3);
+    const cover = okImg(b.cover);
+    const body = `<article>${cover ? `<img src="${esc(cover)}" alt="${esc(b.title)}" loading="lazy">` : ''}${(b.blocks || []).map(k => `${k.h ? `<h2>${esc(k.h)}</h2>` : ''}${k.sub ? `<h3>${esc(k.sub)}</h3>` : ''}${okImg(k.img) ? `<img src="${esc(okImg(k.img))}" alt="${esc(k.h || b.title)}" loading="lazy">` : ''}${paras(k.p)}`).join('')}</article>
+${more.length ? `<section><h2>${esc(t('more_posts'))}</h2><ul>${more.map(y => `<li><a href="${blogPath(y)}">${esc(y.title)}</a></li>`).join('')}</ul></section>` : ''}
+<p><a href="/blog">${esc(t('nav_blog'))}</a> · <a href="/courses">${esc(t('nav_courses'))}</a></p>`;
+    const ld = { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: shorten(b.title, 110), description: shorten(b.topic, 200) || undefined, datePublished: b.date || undefined, dateModified: b.date || undefined, inLanguage: /[\u0980-\u09FF]/.test(b.title) ? 'bn' : 'en',
+      author: b.author ? { '@type': 'Person', name: b.author } : { '@type': 'Organization', name: SITE }, publisher: { '@type': 'Organization', name: SITE, logo: { '@type': 'ImageObject', url: ORIGIN + '/img/favicon-512.png' } }, mainEntityOfPage: ORIGIN + path, image: cover || undefined };
+    return { path, title: shorten(b.title, 58) + ' – ' + SITE, desc: shorten(b.topic || (b.blocks && b.blocks[0] && b.blocks[0].p) || b.title, 155),
+      html: wrap(`${bc([[t('nav_blog'), '/blog'], [shorten(b.title, 60), null]])}<h1>${esc(b.title)}</h1><p>${esc([catName(b.cat), b.author, b.date].filter(Boolean).join(' · '))}</p>`, body),
+      ld: [crumbs([[t('nav_home'), '/'], [t('nav_blog'), '/blog'], [shorten(b.title, 60), path]]), ld] };
+  }
+  if (kind === 'category') {
+    const pg = (v.programs || []).find(p => p.id === param);
+    const list = pg ? courses.filter(c => c.program === pg.id) : [];
+    if (!pg || !list.length) return null;
+    const pn = L(pg), path = progPath(pg.id);
+    const mentors = [...new Set(list.map(c => c.teacher))].map(id => tById(id)).filter(Boolean);
+    const body = `<section><ul>${list.map(c => { const m = tById(c.teacher); return `<li>${cLink(c)}${m ? ' – ' + esc(L(m.n)) : ''}${c.fromPrice ? ' – ' + esc(x('শুরু ', 'from ')) + taka(c.fromPrice) : ''}</li>`; }).join('')}</ul></section>
+<section><h2>${esc(t('nav_teachers'))}</h2><ul>${mentors.map(m => `<li><a href="${C.mentorPath(m)}">${esc(L(m.n))}</a>${L(m.inst) ? ' – ' + esc(L(m.inst)) : ''}</li>`).join('')}</ul></section>
+<p><a href="/courses">${esc(t('nav_courses'))}</a></p>`;
+    return { path, title: x(pn + ' কোর্স – ছাত্র.com', pn + ' online courses with the best teachers – ছাত্র.com'), desc: x(pn + '-এর লাইভ অনলাইন কোর্স: সারা বাংলাদেশের সেরা শিক্ষকদের সাথে ১-টু-১ ও গ্রুপ ক্লাস। ' + list.length + 'টি কোর্স।', 'Live online ' + pn + ' courses with the best teachers across Bangladesh: 1-to-1 and group classes. ' + list.length + ' course' + (list.length > 1 ? 's' : '') + '.'),
+      html: wrap(`${bc([[t('nav_courses'), '/courses'], [pn, null]])}<h1>${esc(x(pn + ' কোর্স', pn + ' courses'))}</h1>`, body),
+      ld: [crumbs([[t('nav_home'), '/'], [t('nav_courses'), '/courses'], [pn, path]])] };
+  }
   if (kind === 'courses') {
     const groups = {}; courses.forEach(c => { (groups[c.program] = groups[c.program] || []).push(c); });
-    const body = Object.keys(groups).map(pid => `<section><h2>${esc(L(prog(pid)) || pid)}</h2><ul>${groups[pid].map(c => { const m = tById(c.teacher); return `<li>${cLink(c)}${m ? ' – ' + esc(L(m.n)) : ''}${c.fromPrice ? ' – ' + esc(x('শুরু ', 'from ')) + taka(c.fromPrice) : ''}</li>`; }).join('')}</ul></section>`).join('') || `<p>${esc(x('শীঘ্রই কোর্স আসছে।', 'Courses are coming soon.'))}</p>`;
+    const body = Object.keys(groups).map(pid => `<section><h2><a href="/courses/${pid}">${esc(L(prog(pid)) || pid)}</a></h2><ul>${groups[pid].map(c => { const m = tById(c.teacher); return `<li>${cLink(c)}${m ? ' – ' + esc(L(m.n)) : ''}${c.fromPrice ? ' – ' + esc(x('শুরু ', 'from ')) + taka(c.fromPrice) : ''}</li>`; }).join('')}</ul></section>`).join('') || `<p>${esc(x('শীঘ্রই কোর্স আসছে।', 'Courses are coming soon.'))}</p>`;
     return { path: '/courses', title: x('সব কোর্স – ছাত্র.com', 'Online courses with the best teachers in Bangladesh – ছাত্র.com'), desc: x('ক্যাডেট কলেজ, BUET, মেডিকেল, SSC ও HSC-সহ সব কোর্স: সারা বাংলাদেশের সেরা শিক্ষকদের সাথে লাইভ ১-টু-১ ও গ্রুপ ক্লাস।', 'All courses on ছাত্র.com: live 1-to-1 and group classes with the best teachers across Bangladesh for Cadet College, BUET, medical, SSC and HSC.'),
       html: wrap(`${bc([[t('nav_courses'), null]])}<h1>${esc(t('nav_courses'))}</h1><p>${esc(t('courses_d'))}</p>`, body),
       ld: [crumbs([[t('nav_home'), '/'], [t('nav_courses'), '/courses']])] };

@@ -85,6 +85,25 @@ const call = (query) => new Promise(resolve => {
   ok(pj && pj.name === 'Mahmudul Hasan' && !/phone|email|district/i.test(JSON.stringify(pj)), 'Person data, nothing private');
   const ml = await call({ page: 'mentors' }), cl = await call({ page: 'courses' });
   ok(ml.code === 200 && /href="\/mentor\//.test(ml.body) && cl.code === 200 && /href="\/course\/ssc-math-course-1-c1"/.test(cl.body), 'the lists link to every page');
+
+  /* ---- blog and program pages ---- */
+  const BL = [{ id: 'brabc12', date: '2026-11-20', title: 'Five habits of students who score well', topic: 'Small daily habits that raise maths scores before admission tests.', cat: 'study', cover: 'https://example.com/c.jpg', author: 'Mahmudul Hasan', by: 't', tid: tid, blocks: [{ h: 'Why habits win', sub: 'Consistency', p: 'Twenty focused minutes a day beats a long session.\n\nSecond paragraph here.', img: '' }, { h: 'Next', sub: '', p: 'Practise **daily**.', img: 'data:image/png;base64,AAAA' }] }, { id: 'brxyz99', date: '2026-11-10', title: 'এসএসসি পরীক্ষার প্রস্তুতি', topic: 'বাংলা বিবরণ', cat: 'exam', cover: '', author: '', by: 'a', tid: '', blocks: [{ h: '', sub: '', p: 'লেখা', img: '' }] }];
+  const CN = require('../server/content'); CN.blogs = async () => BL;
+  const bl = await call({ page: 'blog' });
+  ok(bl.code === 200 && /href="\/blog\/five-habits-of-students-who-score-well-brabc12"/.test(bl.body) && /<h1>[^<]*Blog<\/h1>/.test(bl.body), 'the blog list links each post');
+  ok(/href="\/blog\/[a-z0-9-]+-brxyz99"/.test(bl.body), 'a Bangla post gets an English-letter address');
+  const bp = await call({ page: 'post', slug: 'five-habits-of-students-who-score-well-brabc12' });
+  ok(bp.code === 200 && /<h1>Five habits of students who score well<\/h1>/.test(bp.body) && /<h2>Why habits win<\/h2>/.test(bp.body) && /Second paragraph here/.test(bp.body), 'a blog post has its title, headings and text');
+  ok(!/data:image/.test(bp.body) && !/\*\*/.test(bp.body), 'no heavy inline picture and no markdown marks in the page');
+  const bj = [...bp.body.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1])).find(o => o['@type'] === 'BlogPosting');
+  ok(bj && bj.headline && bj.datePublished === '2026-11-20' && bj.author.name === 'Mahmudul Hasan', 'BlogPosting structured data');
+  const bw = await call({ page: 'post', slug: 'old-title-brabc12' });
+  ok(bw.code === 301 && bw.h.location === '/blog/five-habits-of-students-who-score-well-brabc12', 'an old post name is sent on');
+  ok((await call({ page: 'post', slug: 'nope-zz' })).code === 404, 'unknown post is a 404');
+  const cat = await call({ page: 'category', slug: 'ssc' });
+  ok(cat.code === 200 && /<h1>SSC courses<\/h1>/.test(cat.body) && /href="\/course\/ssc-math-course-1-c1"/.test(cat.body) && /rel="canonical" href="https:\/\/www\.chaatro\.com\/courses\/ssc"/.test(cat.body), 'a program page lists its courses');
+  ok((await call({ page: 'category', slug: 'nothing' })).code === 404, 'unknown program is a 404');
+  ok(/href="\/courses\/ssc"/.test(cl.body), 'the course list links to each program');
   K.publicView = async () => { throw new Error('db down'); };
   const down = await call({ page: 'course', slug: 'x-c1' });
   ok(down.code === 302 && /^\/#course-/.test(down.h.location), 'if the database is down the visitor is sent to the old address');
@@ -94,6 +113,7 @@ const call = (query) => new Promise(resolve => {
   const vj = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
   const has = (s, d) => vj.rewrites.some(r => r.source === s && r.destination === d);
   ok(has('/about', '/api/public?page=about') && has('/faq', '/api/public?page=faq') && has('/contact', '/api/public?page=contact') && has('/how-it-works', '/api/public?page=how-it-works') && has('/policies/:slug', '/api/public?page=policy&slug=:slug'), 'vercel.json rewrites the five addresses');
+  ok(has('/blog', '/api/public?page=blog') && has('/blog/:slug', '/api/public?page=post&slug=:slug') && has('/courses/:slug', '/api/public?page=category&slug=:slug'), 'vercel.json rewrites blog and program addresses');
   ok(has('/courses', '/api/public?page=courses') && has('/mentors', '/api/public?page=mentors') && has('/course/:slug', '/api/public?page=course&slug=:slug') && has('/mentor/:slug', '/api/public?page=mentor&slug=:slug'), 'vercel.json rewrites the catalog addresses');
   ok(vj.headers.some(h => h.source === '/api/(.*)'), 'the /api noindex header is still there');
   ok(vj.headers.some(h => (h.has || []).some(x => /staging/.test(x.value))), 'staging stays noindex');
@@ -102,12 +122,12 @@ const call = (query) => new Promise(resolve => {
   /* ---- part 2: the real browser ---- */
   const { chromium } = require(process.env.PW || '/opt/npm-tools/node_modules/playwright');
   const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain', '.xml': 'application/xml' };
-  const REW = { '/courses': { page: 'courses' }, '/mentors': { page: 'mentors' }, '/about': { page: 'about' }, '/faq': { page: 'faq' }, '/contact': { page: 'contact' }, '/how-it-works': { page: 'how-it-works' } };
+  const REW = { '/blog': { page: 'blog' }, '/courses': { page: 'courses' }, '/mentors': { page: 'mentors' }, '/about': { page: 'about' }, '/faq': { page: 'faq' }, '/contact': { page: 'contact' }, '/how-it-works': { page: 'how-it-works' } };
   const srv = http.createServer(async (q, r) => {
     const u = new URL(q.url, 'http://x'); let p = decodeURIComponent(u.pathname);
-    if (p.startsWith('/api/')) { r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify(p === '/api/catalog' ? Object.assign({ ok: true }, CAT) : p === '/api/public' ? { ok: true, site: [], holidays: [] } : { ok: true })); }
+    if (p.startsWith('/api/')) { r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify(p === '/api/catalog' ? Object.assign({ ok: true }, CAT) : p === '/api/public' ? (u.searchParams.has('blogs') ? { ok: true, blogs: BL } : { ok: true, site: [], holidays: [] }) : { ok: true })); }
     const m = p.match(/^\/policies\/([a-z0-9-]+)$/);
-    const mc = p.match(/^\/(course|mentor)\/([A-Za-z0-9_-]+)$/);
+    const mc0 = p.match(/^\/(course|mentor|blog|courses)\/([A-Za-z0-9_-]+)$/), mc = mc0 && { 1: 0 } && { 1: ({ course: 'course', mentor: 'mentor', blog: 'post', courses: 'category' })[mc0[1]], 2: mc0[2] };
     const qq = REW[p] || (m ? { page: 'policy', slug: m[1] } : mc ? { page: mc[1], slug: mc[2] } : null);
     if (qq) { const x = await call(qq); r.writeHead(x.code, Object.assign({ 'content-type': 'text/html; charset=utf-8' }, x.h.location ? { location: x.h.location } : {})); return r.end(x.body); }
     if (p === '/') p = '/index.html';
@@ -189,6 +209,17 @@ const call = (query) => new Promise(resolve => {
   ok(/Mahmudul Hasan/.test(await h1()), 'the old #teacher-… link still works');
   await pgx.goto(base + '/courses'); await wait(1200);
   ok(await pgx.evaluate(() => !!document.querySelector('#results, .cc')), 'the course list works at /courses');
+
+  /* blog and program pages in the browser */
+  await pgx.goto(base + '/blog'); await wait(1500);
+  ok(await pgx.evaluate(() => !!document.querySelector('#app a[href="/blog/five-habits-of-students-who-score-well-brabc12"]')), 'the blog page links posts to clean addresses');
+  await pgx.evaluate(() => { window.__same3 = 1; });
+  await pgx.click('#app a[href="/blog/five-habits-of-students-who-score-well-brabc12"]'); await wait(900);
+  ok(/Five habits/.test(await h1()) && pgx.url().endsWith('-brabc12') && await pgx.evaluate(() => window.__same3 === 1), 'a post opens without a reload: ' + pgx.url());
+  await pgx.goto(base + '/blog/old-name-brabc12'); await wait(1500);
+  ok(/Five habits/.test(await h1()), 'an old post name opens the right post');
+  await pgx.goto(base + '/courses/ssc'); await wait(1500);
+  ok(await pgx.evaluate(() => { const f = document.querySelector('#f-program'); return !f || f.value === 'ssc'; }), 'a program address opens the list filtered to it');
   /* home, login and the language switch */
   await pgx.goto(base + '/'); await wait(1000);
   ok(await pgx.evaluate(() => /Best Teachers Across Bangladesh/.test(document.title)), 'the home page keeps its own title');

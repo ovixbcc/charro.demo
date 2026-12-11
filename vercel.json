@@ -150,6 +150,18 @@
     {
       "source": "/mentor/:slug",
       "destination": "/api/public?page=mentor&slug=:slug"
+    },
+    {
+      "source": "/blog",
+      "destination": "/api/public?page=blog"
+    },
+    {
+      "source": "/blog/:slug",
+      "destination": "/api/public?page=post&slug=:slug"
+    },
+    {
+      "source": "/courses/:slug",
+      "destination": "/api/public?page=category&slug=:slug"
     }
   ]
 }

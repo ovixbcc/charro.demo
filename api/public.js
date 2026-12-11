@@ -12,18 +12,18 @@ module.exports = async (req, res) => {
      Reached through the rewrites in vercel.json; it never reads the database. Any failure sends the visitor to the old #-address so nothing breaks. */
   const pg = req.query && req.query.page;
   /* pages made from the live catalog: the course and mentor lists and one page for each course and each mentor */
-  if (req.query && /^(courses|course|mentors|mentor)$/.test(String(req.query.page))) {
+  if (req.query && /^(courses|course|mentors|mentor|blog|post|category)$/.test(String(req.query.page))) {
     const kind = String(req.query.page), param = String((req.query && req.query.slug) || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 200);
     try {
       const P = require('../server/pages');
       const r = await P.renderData(kind, param, req.query.lang === 'bn' ? 'bn' : 'en');
       if (!r) { res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'public, s-maxage=60'); return res.status(404).send(P.notFound()); }
-      const want = kind === 'course' ? '/course/' + param : kind === 'mentor' ? '/mentor/' + param : r.path;
+      const want = kind === 'course' ? '/course/' + param : kind === 'mentor' ? '/mentor/' + param : kind === 'post' ? '/blog/' + param : kind === 'category' ? '/courses/' + param : r.path;
       if (want !== r.path) { res.setHeader('Cache-Control', 'public, s-maxage=60'); res.writeHead(301, { Location: r.path }); return res.end(); }   /* an old or shortened name goes to the right address */
       res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
       return res.status(200).send(r.html);
     } catch (e) {
-      res.setHeader('Cache-Control', 'no-store'); res.writeHead(302, { Location: '/#' + (kind === 'mentors' ? 'teachers' : kind === 'courses' ? 'courses' : kind === 'mentor' ? 'teacher-' : 'course-') }); return res.end();
+      res.setHeader('Cache-Control', 'no-store'); res.writeHead(302, { Location: '/#' + (kind === 'mentors' ? 'teachers' : kind === 'courses' || kind === 'category' ? 'courses' : kind === 'blog' ? 'blog' : kind === 'post' ? 'post-' : kind === 'mentor' ? 'teacher-' : 'course-') }); return res.end();
     }
   }
   if (pg) {

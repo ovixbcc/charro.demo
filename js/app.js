@@ -379,7 +379,7 @@
     return `${siteBar()}<div class="wrap hd-in">
       ${logoH()}
       <nav class="nav ${menuOpen ? 'open' : ''}" id="nav" aria-label="main">
-        ${navOn('home') ? `<a href="#home"${act('home')}>${t('nav_home')}</a>` : ''}${navOn('courses') ? `<a href="/courses"${act('courses')}>${t('nav_courses')}</a>` : ''}${navOn('teachers') ? `<a href="/mentors"${act('teachers')}>${t('nav_teachers')}</a>` : ''}${navOn('blog') ? `<a href="#blog"${act('blog')}>${t('nav_blog')}</a>` : ''}${myCoursesLink()}
+        ${navOn('home') ? `<a href="#home"${act('home')}>${t('nav_home')}</a>` : ''}${navOn('courses') ? `<a href="/courses"${act('courses')}>${t('nav_courses')}</a>` : ''}${navOn('teachers') ? `<a href="/mentors"${act('teachers')}>${t('nav_teachers')}</a>` : ''}${navOn('blog') ? `<a href="/blog"${act('blog')}>${t('nav_blog')}</a>` : ''}${myCoursesLink()}
         <div class="nav-end">
           ${authNav(act)}
           ${navOn('become') && !authUser() ? `<a class="btn btn-p btn-sm becomet" href="#become-teacher"${act('become-teacher')}>${ic('award')}${t('nav_become')}</a>` : ''}
@@ -393,7 +393,7 @@
   }
 
   function footer() {
-    const lk = (h, k) => `<a href="${/^(about|faq|contact|how-it-works)$/.test(h) ? '/' + h : '#' + h}">${t(k)}</a>`;
+    const lk = (h, k) => `<a href="${/^(about|faq|contact|how-it-works|blog)$/.test(h) ? '/' + h : '#' + h}">${t(k)}</a>`;
     return `<div class="wrap">
       <div class="ft-top"><a class="logo" href="#home" aria-label="${esc(sname())}"><img src="${BR().logoFooter || BR().logo || 'img/logo-footer.png'}" alt="${esc(sname())}" width="800" height="240"></a><p>${t('ft_short')}</p></div>
       <nav class="ft-links" aria-label="footer">${lk('about', 'nav_about')}${lk('how-it-works', 'nav_how')}${lk('blog', 'nav_blog')}${lk('faq', 'nav_faq')}${lk('become-teacher', 'nav_become')}<a href="#institution-onboard">${lang === 'bn' ? 'ইনস্টিটিউশন হিসেবে অনবোর্ড হন' : 'Onboard as an institution'}</a>${lk('contact', 'nav_contact')}</nav>
@@ -1467,11 +1467,12 @@
   };
   const blogArt = (id, cls = 'bc-art') => { const f = BART[id]; if (!f) return ''; const a = f(); return `<svg class="${cls}" viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="bg-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a[0]}"/><stop offset="1" stop-color="${a[1]}"/></linearGradient></defs><rect width="400" height="200" fill="url(#bg-${id})"/><circle cx="360" cy="20" r="70" fill="#fff" opacity=".16"/><circle cx="30" cy="190" r="60" fill="#fff" opacity=".12"/>${a[2]}</svg>`; };
 
+  const blogPath = b => '/blog/' + [chSlug(b.title), String(b.id).replace(/^bp/, '')].filter(Boolean).join('-');
   function blogCard(b) {
-    return `<article class="bc"><a class="bc-top" href="#post-${b.id}" style="--cc:${b.color}">${b.cover ? `<img class="bc-art" src="${esc(b.cover)}" alt="" loading="lazy" style="object-fit:cover">` : blogArt(b.id)}<span>${esc(L(b.tag))}</span></a>
+    return `<article class="bc"><a class="bc-top" href="${blogPath(b)}" style="--cc:${b.color}">${b.cover ? `<img class="bc-art" src="${esc(b.cover)}" alt="" loading="lazy" style="object-fit:cover">` : blogArt(b.id)}<span>${esc(L(b.tag))}</span></a>
       <div class="bc-body"><div class="tags"><span class="tag">${esc(L(b.tag))}</span></div><small class="mute">${fdate(b.date)} · ${num(b.min)} ${t('min_read')}</small>
-      <h3><a href="#post-${b.id}">${esc(L(b.title))}</a></h3><p>${esc(L(b.ex))}</p>
-      <a class="more-l" href="#post-${b.id}">${t('read_more')}${ic('arrow')}</a></div></article>`;
+      <h3><a href="${blogPath(b)}">${esc(L(b.title))}</a></h3><p>${esc(L(b.ex))}</p>
+      <a class="more-l" href="${blogPath(b)}">${t('read_more')}${ic('arrow')}</a></div></article>`;
   }
   function viewBlog() {
     return pagehead(t('blog_t'), t('blog_d'), `<span>/</span><span>${t('nav_blog')}</span>`) +
@@ -1836,12 +1837,14 @@
     } catch (e) { /* ignore */ }
   })();
   /* clean addresses for the pages search engines index: /about /faq /contact /how-it-works /policies/<name>. A #-address, when there is one, still wins, so every old link keeps working. */
-  const PATHPAGES = { '/about': 'about', '/faq': 'faq', '/contact': 'contact', '/how-it-works': 'how-it-works', '/courses': 'courses', '/mentors': 'teachers' };
+  const PATHPAGES = { '/about': 'about', '/faq': 'faq', '/contact': 'contact', '/how-it-works': 'how-it-works', '/courses': 'courses', '/mentors': 'teachers', '/blog': 'blog' };
   const pathRoute = p => {
     p = String(p || '').replace(/\/+$/, '') || '/'; if (PATHPAGES[p]) return { name: PATHPAGES[p] };
     let m = p.match(/^\/policies\/([a-z0-9-]+)$/); if (m) return { name: 'policy', id: m[1] };
     /* /course/<name>-<id> and /mentor/<name>-<id>: the id is what counts (the name may be old or shortened) */
     m = p.match(/^\/course\/([A-Za-z0-9_-]+)$/); if (m) { const f = chFind(COURSES.concat(typeof SECS !== 'undefined' ? SECS : []), m[1]); return { name: 'course', id: f ? f.id : m[1] }; }
+    m = p.match(/^\/blog\/([A-Za-z0-9_-]+)$/); if (m) { const f = BLOG.find(b => m[1] === String(b.id).replace(/^bp/, '') || m[1].endsWith('-' + String(b.id).replace(/^bp/, ''))); return { name: 'post', id: f ? f.id : m[1] }; }
+    m = p.match(/^\/courses\/([a-z0-9_-]+)$/); if (m) return { name: 'courses', prog: m[1] };
     m = p.match(/^\/mentor\/([A-Za-z0-9_-]+)$/); if (m) { const f = chFind(TEACHERS, m[1]); return { name: 'teacher', id: f ? f.id : m[1] }; }
     return null;
   };
@@ -2155,6 +2158,7 @@
   let lastPath = location.pathname, doneHref = '';
   const onNav = () => {
     doneHref = location.href;
+    { const pr = pathRoute(location.pathname); if (pr && pr.name === 'courses') F.program = pr.prog && PROGRAMS.some(p => p.id === pr.prog) ? pr.prog : 'all'; }   /* /courses/<program> opens the list already filtered */
     menuOpen = false; { const m0 = $('#modal'); if (m0 && m0.dataset.keep) m0.removeAttribute('data-keep'); else closeModal(); } if (CH.beforeRoute) CH.beforeRoute();
     const toPortal = route().name === 'portal';
     if (!toPortal) bootSplashShow();
@@ -2188,7 +2192,7 @@
   window.addEventListener('chauth', () => { clearTimeout(chauthT); chauthT = setTimeout(onChauth, 80); });
   const onChauth = () => { const r = route(); if (r.name === 'login' || r.name === 'signup') { if (authUser() && roleReady()) location.replace(homeHash()); return; } if (r.name === 'portal' || r.name === 'become-teacher' || r.name === 'checkout' || r.name === 'bpay') render(true); else if (r.name !== 'authcb') { $('#hd').innerHTML = header(r); prefillAuth(); } maybeProfilePrompt(); };
   /* the first page is drawn once the live catalog has arrived (catalog-live.js waits at most 3 seconds) */
-  const boot = () => { render(false); };
+  const boot = () => { { const pr = pathRoute(location.pathname); if (pr && pr.name === 'courses' && pr.prog && PROGRAMS.some(p => p.id === pr.prog) && (!location.hash || location.hash === '#')) F.program = pr.prog; } render(false); };
   const first = () => (window.CHCAT ? CHCAT.ready : Promise.resolve()).then(boot);
   if (document.readyState !== 'loading') first(); else document.addEventListener('DOMContentLoaded', first);
 })();
