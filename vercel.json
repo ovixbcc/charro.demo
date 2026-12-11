@@ -134,6 +134,22 @@
     {
       "source": "/policies/:slug",
       "destination": "/api/public?page=policy&slug=:slug"
+    },
+    {
+      "source": "/courses",
+      "destination": "/api/public?page=courses"
+    },
+    {
+      "source": "/mentors",
+      "destination": "/api/public?page=mentors"
+    },
+    {
+      "source": "/course/:slug",
+      "destination": "/api/public?page=course&slug=:slug"
+    },
+    {
+      "source": "/mentor/:slug",
+      "destination": "/api/public?page=mentor&slug=:slug"
     }
   ]
 }

@@ -189,6 +189,9 @@ const publicView = async () => {
   const kids = k.courses.filter(SEC.isSection), mains = k.courses.filter(c => !SEC.isSection(c));
   const byP = {}; kids.forEach(c => { (byP[c.parent] = byP[c.parent] || []).push(c); });
   const secOf = (c, no) => ({ id: c.id, no, days: c.days || [], time: c.time, slots: c.slots || null, start: c.start || '', cap: SEC.capacity(c), left: tk ? left(c) : SEC.capacity(c), full: tk ? left(c) <= 0 : false });
+  /* the lowest full price a student pays (for search-engine pages and cards); the checkout always prices again on the server */
+  try { k.B.CTYPES.length = 0; k.ctypes.forEach(x => k.B.CTYPES.push(x)); } catch (e) { /* built-in types stay */ }
+  const fromPrice = c => { try { const pr = k.B.pricingFor(c); const v = (c.formats || []).map(f => pr[f] && pr[f].fullD).filter(x => x > 0); return v.length ? Math.min.apply(null, v) : 0; } catch (e) { return 0; } };
   const out = mains.map(c => {
     const mine = (byP[c.id] || []).sort((a, b) => (a.secNo || 0) - (b.secNo || 0));
     const all = [c].concat(mine);
@@ -196,7 +199,7 @@ const publicView = async () => {
     /* the course card counts every section's students and reviews together */
     const en = all.reduce((n, x) => n + (+x.enrolled || 0), 0), rv = all.reduce((n, x) => n + (+x.reviews || 0), 0);
     const rt = rv ? Math.round(all.reduce((n, x) => n + (+x.rating || 0) * (+x.reviews || 0), 0) / rv * 10) / 10 : 0;
-    return Object.assign({}, base, { enrolled: en, reviews: rv, rating: rt, secs: all.map((x, i) => secOf(x, i === 0 ? 1 : (x.secNo || i + 1))) });
+    return Object.assign({}, base, { fromPrice: fromPrice(c), enrolled: en, reviews: rv, rating: rt, secs: all.map((x, i) => secOf(x, i === 0 ? 1 : (x.secNo || i + 1))) });
   });
   const t = await publicTeachers(out.map(c => c.teacher), out);
   /* coupon codes are NOT sent to the browser: the checkout asks the server to check one typed code (couponCheck) */

@@ -203,7 +203,7 @@
     const f0 = c.formats[0], gf = f0 !== 'one' ? f0 : null, g = gf ? pr[gf] : null, one = f0 === 'one' ? pr.one : null;
     const seats = g ? Math.max(0, c.seats) : null;
     return `<article class="cc" style="--cc:${progColor(c.program)}">
-      <a class="cc-top" href="#course-${c.id}" aria-label="${esc(L(c.title))}">
+      <a class="cc-top" href="${chCoursePath(c)}" aria-label="${esc(L(c.title))}">
         ${c.thumb ? `<img class="cc-thumb" src="${c.thumb}" alt="">` : courseArt(c.program)}<span class="cc-shade"></span>
         <span class="cc-code">${esc(prog.code)}</span>
         <span class="cc-prog">${esc(c.program === 'other' && c.programOther ? c.programOther : L(prog.s))}</span>
@@ -212,8 +212,8 @@
       </a>
       <div class="cc-body">
         <div class="tags">${fmtTag(c)}${kindTag(c)}${mediumTag(c)}<span class="tag">${esc(subName(c))}</span></div>
-        <h3 class="cc-title"><a href="#course-${c.id}">${esc(L(c.title))}</a></h3>
-        <a class="cc-teacher" href="#teacher-${tc.id}">${avatar(tc, 30)}<span><b>${esc(L(tc.n))}</b><small>${esc(instOf(tc))}</small></span></a>
+        <h3 class="cc-title"><a href="${chCoursePath(c)}">${esc(L(c.title))}</a></h3>
+        <a class="cc-teacher" href="${chMentorPath(tc)}">${avatar(tc, 30)}<span><b>${esc(L(tc.n))}</b><small>${esc(instOf(tc))}</small></span></a>
         <ul class="meta">
           <li>${ic('calendar')}${num(c.cpw)} ${t('cls_week')}</li>
           <li>${ic('clock')}${num(c.weeks)} ${t('weeks')}</li>
@@ -224,7 +224,7 @@
           ${g ? `<div><small>${esc(ctName(gf))}</small>${fromPrice(c, gf)}</div>` : ''}
           ${one ? `<div><small>${esc(ctName('one'))}</small>${fromPrice(c, 'one')}</div>` : ''}
         </div>
-        <a class="btn btn-p btn-block" href="#course-${c.id}">${t('details')}${ic('arrow')}</a>
+        <a class="btn btn-p btn-block" href="${chCoursePath(c)}">${t('details')}${ic('arrow')}</a>
       </div>
     </article>`;
   }
@@ -232,7 +232,7 @@
   function teacherCard(tc) {
     const cs = liveCourses().filter(c => c.teacher === tc.id);
     return `<article class="tcard">
-      <a href="#teacher-${tc.id}" class="tc-head">${avatar(tc, 64)}
+      <a href="${chMentorPath(tc)}" class="tc-head">${avatar(tc, 64)}
         <span><h3>${esc(L(tc.n))}</h3><small>${esc(instOf(tc))}</small></span></a>
       <p class="tc-dept">${esc(L(tc.dept))} · ${esc(L(tc.yr))}</p>
       <div class="tags">${tc.subs.map(s => `<span class="tag">${esc(L(byId(SUBJECTS, s)))}</span>`).join('')}</div>
@@ -242,7 +242,7 @@
         <li>${ic('book')}${num(cs.length)} ${t('courses_n')}</li>
       </ul>
       <div class="vbadges">${verBadges(tc, true)}</div>
-      <a class="btn btn-o btn-block" href="#teacher-${tc.id}">${t('view_profile')}</a>
+      <a class="btn btn-o btn-block" href="${chMentorPath(tc)}">${t('view_profile')}</a>
     </article>`;
   }
 
@@ -379,7 +379,7 @@
     return `${siteBar()}<div class="wrap hd-in">
       ${logoH()}
       <nav class="nav ${menuOpen ? 'open' : ''}" id="nav" aria-label="main">
-        ${navOn('home') ? `<a href="#home"${act('home')}>${t('nav_home')}</a>` : ''}${navOn('courses') ? `<a href="#courses"${act('courses')}>${t('nav_courses')}</a>` : ''}${navOn('teachers') ? `<a href="#teachers"${act('teachers')}>${t('nav_teachers')}</a>` : ''}${navOn('blog') ? `<a href="#blog"${act('blog')}>${t('nav_blog')}</a>` : ''}${myCoursesLink()}
+        ${navOn('home') ? `<a href="#home"${act('home')}>${t('nav_home')}</a>` : ''}${navOn('courses') ? `<a href="/courses"${act('courses')}>${t('nav_courses')}</a>` : ''}${navOn('teachers') ? `<a href="/mentors"${act('teachers')}>${t('nav_teachers')}</a>` : ''}${navOn('blog') ? `<a href="#blog"${act('blog')}>${t('nav_blog')}</a>` : ''}${myCoursesLink()}
         <div class="nav-end">
           ${authNav(act)}
           ${navOn('become') && !authUser() ? `<a class="btn btn-p btn-sm becomet" href="#become-teacher"${act('become-teacher')}>${ic('award')}${t('nav_become')}</a>` : ''}
@@ -757,7 +757,7 @@
     const c = byId(COURSES, r.course);
     return `<figure class="rv"><div class="rv-s">${Array.from({ length: 5 }, (_, i) => `<span class="${i < r.rating ? 'on' : ''}">${star}</span>`).join('')}</div>
       <blockquote>${esc(L(r.text))}</blockquote>
-      <figcaption class="rv-by"><span class="av av-img" style="--s:46px" aria-hidden="true">${r.photo ? `<img src="${r.photo}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : cartoon(RLOOK[Math.max(0, REVIEWS.indexOf(r)) % RLOOK.length])}</span><div><b>${esc(L(r.name))}</b><small>${esc(L(r.from))}</small>${c ? `<a href="#course-${c.id}">${esc(L(c.title))}</a>` : (r.teacher && byId(TEACHERS, r.teacher) ? `<a href="#teacher-${r.teacher}">${esc(L(byId(TEACHERS, r.teacher).n))}</a>` : '')}</div></figcaption></figure>`;
+      <figcaption class="rv-by"><span class="av av-img" style="--s:46px" aria-hidden="true">${r.photo ? `<img src="${r.photo}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : cartoon(RLOOK[Math.max(0, REVIEWS.indexOf(r)) % RLOOK.length])}</span><div><b>${esc(L(r.name))}</b><small>${esc(L(r.from))}</small>${c ? `<a href="${chCoursePath(c)}">${esc(L(c.title))}</a>` : (r.teacher && byId(TEACHERS, r.teacher) ? `<a href="/mentor/${r.teacher}">${esc(L(byId(TEACHERS, r.teacher).n))}</a>` : '')}</div></figcaption></figure>`;
   }
 
   function viewCourses() {
@@ -877,9 +877,9 @@
       <ul class="meta meta-w"><li>${ic('calendar')}${t('starts')}: ${fdate(c.start)}</li><li>${ic('clock')}${num(c.weeks)} ${t('weeks')} · ${num(c.cpw)} ${t('cls_week')}</li><li>${ic('users')}${num(c.enrolled)} ${t('enrolled')}</li><li>${rateN(c.rating, c.reviews)}</li></ul>
       <div class="cd-hero">
         <div class="cd-hero-v">${(c.video && ytId(c.video)) || c.thumb ? player(c.video, c.thumb, L(c.title)) : `<div class="video"><span class="vplay">${ic('play')}</span><div><b>${t('intro_video')}</b><small>${t('video_note')}</small></div></div>`}</div>
-        <div class="cd-hero-t"><a class="thl" href="#teacher-${tc.id}">${avatar(tc, 64)}<span><b>${esc(L(tc.n))}</b><small>${esc(instOf(tc))}${L(tc.dept) ? ' · ' + esc(L(tc.dept)) : ''}</small><span class="meta"><span>${rateN(tc.rating, tc.reviews)}</span><span>${ic('users')}${num(tc.stu)} ${t('students')}</span><span>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</span></span></span></a>
+        <div class="cd-hero-t"><a class="thl" href="${chMentorPath(tc)}">${avatar(tc, 64)}<span><b>${esc(L(tc.n))}</b><small>${esc(instOf(tc))}${L(tc.dept) ? ' · ' + esc(L(tc.dept)) : ''}</small><span class="meta"><span>${rateN(tc.rating, tc.reviews)}</span><span>${ic('users')}${num(tc.stu)} ${t('students')}</span><span>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</span></span></span></a>
           <p>${esc(L(tc.bio))}</p><div class="vbadges">${verBadges(tc)}</div>${window.PXB ? PXB.strip(tc) : ''}
-          <a class="btn btn-o btn-sm" href="#teacher-${tc.id}">${t('view_profile')}${ic('arrow')}</a></div>
+          <a class="btn btn-o btn-sm" href="${chMentorPath(tc)}">${t('view_profile')}${ic('arrow')}</a></div>
       </div>
     </div></div>
     <div class="wrap cd">
@@ -1074,12 +1074,12 @@
         <section class="blk"><h2>${t('about_teacher')}</h2><p>${esc(L(tc.bio))}</p>
           <div class="tags">${tc.subs.map(s => `<span class="tag">${esc(L(byId(SUBJECTS, s)))}</span>`).join('')}</div></section>
         ${tpSections(tpModel(tc, revs), tc, revs)}
-        <section class="blk" id="tp-crs"><h2>${t('batches')}</h2><div class="bt">${cs.map(c => `<a href="#course-${c.id}"><span><b>${esc(L(c.title))}</b><small>${esc(schedule(c))}</small></span><span class="bt-r"><small>${t('upcoming')}</small><b>${fdate(c.start)}</b></span></a>`).join('')}</div></section>
+        <section class="blk" id="tp-crs"><h2>${t('batches')}</h2><div class="bt">${cs.map(c => `<a href="${chCoursePath(c)}"><span><b>${esc(L(c.title))}</b><small>${esc(schedule(c))}</small></span><span class="bt-r"><small>${t('upcoming')}</small><b>${fdate(c.start)}</b></span></a>`).join('')}</div></section>
         <section class="blk"><h2>${t('t_courses')}</h2><div class="grid grid-c2">${cs.map(courseCard).join('')}</div></section>
         ${posts.length ? `<section class="blk tp-blog"><h2>${t('tp_blog')}</h2><div class="grid grid-c2">${posts.map(blogCard).join('')}</div></section>` : ''}
       </div>
       <aside class="tp-side"><div class="checkout"><h3>${t('start_learning')}</h3><p class="mute sm">${t('start_learning_d')}</p>
-        <a class="btn btn-p btn-block" href="#course-${cs[0].id}">${t('see_course')}${ic('arrow')}</a>
+        <a class="btn btn-p btn-block" href="${chCoursePath(cs[0])}">${t('see_course')}${ic('arrow')}</a>
         <ul class="facts"><li><small>${t('feat_pending')}</small></li></ul></div></aside>
     </div>`;
   }
@@ -1667,7 +1667,7 @@
     try { if (window.MP) MP.once('ic:' + c.id, 'InitiateCheckout', { content_name: (c.title && c.title.en) || L(c.title), content_ids: [c.id], content_type: 'product', num_items: 1, value: afterRef, currency: 'BDT' }); } catch (e) { /* ignore */ }
     if (authUser() && WALLET.bal === null) setTimeout(loadWallet, 0);
     const wbal = WALLET.bal || 0, wAvail = wbal > 0 ? Math.min(wbal, Math.max(0, afterRef - 1)) : 0, wApp = CO.wallet > 0 ? wAvail : 0, payNow = Math.max(0, afterRef - wApp);
-    return pagehead(t('ck_t'), t('ck_d'), `<span>/</span><a href="#course-${c.id}">${esc(L(c.title))}</a><span>/</span><span>${t('ck_t')}</span>`) +
+    return pagehead(t('ck_t'), t('ck_d'), `<span>/</span><a href="${chCoursePath(c)}">${esc(L(c.title))}</a><span>/</span><span>${t('ck_t')}</span>`) +
       sec('', '', `<div class="ck-wrap" id="ck-wrap">
       ${authUser() && !buyBlock(c) ? `<form class="bt-form ck-form" data-form="checkout" novalidate>
         <div class="ck-d"><h3 class="fs-t">${t('ck_details')}</h3>
@@ -1695,7 +1695,7 @@
         <div class="ck-c" style="--cc:${progColor(c.program)}"><span><b>${esc(L(c.title))}${c.parent ? ` · ${lang === 'bn' ? 'সেকশন' : 'Section'} ${num(c.secNo)}` : ''}</b><small>${avatar(tc, 20)} ${esc(L(tc.n))}${instOf(tc) ? ' · ' + esc(instOf(tc)) : ''}</small></span></div>
         <ul class="ck-l"><li><span>${t('co_fmt')}</span><b>${esc(ctName(CO.fmt))}</b></li><li><span>${t('co_plan')}</span><b>${planLabel(k.opt)}</b></li><li><span>${t('starts')}</span><b>${fdate(c.start)}</b></li>${CO.fmt === 'one' ? `<li><span>${t('pref_time')}</span><b>${esc(CO.pref || t('pref_none'))}</b></li>` : `<li><span>${t('batch_l')}</span><b>${t('batch_v')}</b></li>`}</ul>
         <dl class="sum"><div><dt>${t('sum_price')}</dt><dd>${money(k.disc)}</dd></div>${k.cut ? `<div class="ok"><dt>${t('sum_cp')}</dt><dd>− ${money(k.cut)}</dd></div>` : ''}<div class="tot"><dt>${t('sum_total')}</dt><dd>${money(k.total)}</dd></div>${rc ? `<div class="ok"><dt>${t('sum_ref')}</dt><dd>− ${money(rc)}</dd></div>` : ''}${wApp ? `<div class="ok"><dt>${t('sum_wallet')}</dt><dd>− ${money(wApp)}</dd></div>` : ''}<div class="now"><dt>${k.one ? t('sum_now') : t('sum_first')}</dt><dd>${money(payNow)}</dd></div></dl>
-        <a class="btn btn-o btn-block" href="#course-${c.id}">${t('ck_change')}</a>
+        <a class="btn btn-o btn-block" href="${chCoursePath(c)}">${t('ck_change')}</a>
         <p class="co-note">${ic('video')}${t('co_note')}</p></aside></div>`);
   }
 
@@ -1836,8 +1836,15 @@
     } catch (e) { /* ignore */ }
   })();
   /* clean addresses for the pages search engines index: /about /faq /contact /how-it-works /policies/<name>. A #-address, when there is one, still wins, so every old link keeps working. */
-  const PATHPAGES = { '/about': 'about', '/faq': 'faq', '/contact': 'contact', '/how-it-works': 'how-it-works' };
-  const pathRoute = p => { p = String(p || '').replace(/\/+$/, '') || '/'; if (PATHPAGES[p]) return { name: PATHPAGES[p] }; const m = p.match(/^\/policies\/([a-z0-9-]+)$/); return m ? { name: 'policy', id: m[1] } : null; };
+  const PATHPAGES = { '/about': 'about', '/faq': 'faq', '/contact': 'contact', '/how-it-works': 'how-it-works', '/courses': 'courses', '/mentors': 'teachers' };
+  const pathRoute = p => {
+    p = String(p || '').replace(/\/+$/, '') || '/'; if (PATHPAGES[p]) return { name: PATHPAGES[p] };
+    let m = p.match(/^\/policies\/([a-z0-9-]+)$/); if (m) return { name: 'policy', id: m[1] };
+    /* /course/<name>-<id> and /mentor/<name>-<id>: the id is what counts (the name may be old or shortened) */
+    m = p.match(/^\/course\/([A-Za-z0-9_-]+)$/); if (m) { const f = chFind(COURSES.concat(typeof SECS !== 'undefined' ? SECS : []), m[1]); return { name: 'course', id: f ? f.id : m[1] }; }
+    m = p.match(/^\/mentor\/([A-Za-z0-9_-]+)$/); if (m) { const f = chFind(TEACHERS, m[1]); return { name: 'teacher', id: f ? f.id : m[1] }; }
+    return null;
+  };
   function route() {
     if (!location.hash || location.hash === '#') { const pr = pathRoute(location.pathname); if (pr) return pr; }
     const h = (location.hash || '#home').slice(1) || 'home';
@@ -2145,8 +2152,9 @@
     setTimeout(() => { if (sp && sp.parentNode && sp.classList.contains('boot-hide')) sp.parentNode.removeChild(sp); }, 450);
   }
   /* one place for "the address changed": a #-change, or a clean-address page opened/left with the back button or a click */
-  let lastPath = location.pathname;
+  let lastPath = location.pathname, doneHref = '';
   const onNav = () => {
+    doneHref = location.href;
     menuOpen = false; { const m0 = $('#modal'); if (m0 && m0.dataset.keep) m0.removeAttribute('data-keep'); else closeModal(); } if (CH.beforeRoute) CH.beforeRoute();
     const toPortal = route().name === 'portal';
     if (!toPortal) bootSplashShow();
@@ -2155,11 +2163,12 @@
     if (!toPortal) requestAnimationFrame(() => requestAnimationFrame(bootSplashHide));
   };
   window.addEventListener('hashchange', () => {
+    if (location.href === doneHref) return;   /* the back button changed the page and the #: already handled */
     /* on a clean-address page (e.g. /about), opening a #-page makes the address "/#page" so it stays tidy */
     if (location.pathname !== '/' && pathRoute(location.pathname) && location.hash && location.hash !== '#') { try { history.replaceState(null, '', '/' + location.search + location.hash); lastPath = '/'; } catch (e) { /* ignore */ } }
     onNav();
   });
-  window.addEventListener('popstate', () => { if (location.pathname !== lastPath) { lastPath = location.pathname; onNav(); } });
+  window.addEventListener('popstate', () => { if (location.pathname !== lastPath) { lastPath = location.pathname; onNav(); window.dispatchEvent(new Event('chpage')); } });
   /* clicking a link to a clean-address page (or to a #-page while on one) changes the page without a full reload */
   document.addEventListener('click', e => {
     const a = e.target.closest && e.target.closest('a[href]');
@@ -2172,7 +2181,7 @@
     if (u.pathname === location.pathname && u.hash === location.hash) { e.preventDefault(); return; }
     e.preventDefault();
     try { history.pushState(null, '', u.pathname + u.search + u.hash); } catch (x) { location.href = u.href; return; }
-    lastPath = location.pathname; onNav();
+    lastPath = location.pathname; onNav(); window.dispatchEvent(new Event('chpage'));
   });
   /* sign-in sends several 'chauth' signals one after another (user, role, session): handle them together, so the page is drawn once, not flickering */
   let chauthT = 0;

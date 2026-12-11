@@ -17,7 +17,7 @@ function content() {
   const win = {};
   const ctx = vm.createContext({ window: win, console: { log() {}, warn() {}, error() {} }, localStorage: { getItem() { return null; }, setItem() {} }, document: {}, navigator: {} });
   ['js/data.js', 'js/i18n.js', 'js/policies.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }));
-  CONTENT = vm.runInContext('({ I: I, FAQS: FAQS, POLICIES: window.POLICIES || {}, ORDER: window.POLICY_ORDER || Object.keys(window.POLICIES || {}) })', ctx);
+  CONTENT = vm.runInContext('({ I: I, DAYS: DAYS, coursePath: chCoursePath, mentorPath: chMentorPath, find: chFind, FAQS: FAQS, POLICIES: window.POLICIES || {}, ORDER: window.POLICY_ORDER || Object.keys(window.POLICIES || {}) })', ctx);
   return CONTENT;
 }
 function shell() { return SHELL || (SHELL = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')); }
@@ -86,9 +86,7 @@ function build(name, slug, lang) {
 }
 
 /* the full page: index.html with this page's head tags and text */
-function render(name, slug, lang) {
-  const p = build(name, slug, lang || 'en');
-  if (!p) return null;
+function frame(p) {
   const url = ORIGIN + p.path;
   let h = shell();
   const set = (re, to) => { h = h.replace(re, () => to); };
@@ -104,8 +102,101 @@ function render(name, slug, lang) {
   set(/<main id="app"><\/main>/, `<main id="app">${p.html}</main>`);
   return h;
 }
+function render(name, slug, lang) {
+  const p = build(name, slug, lang || 'en');
+  return p ? frame(p) : null;
+}
+
+/* ---- pages made from the live catalog: /courses, /course/<name>-<id>, /mentors, /mentor/<name>-<id> ---- */
+const plain = t => String(t == null ? '' : t).replace(/\*\*?/g, '').replace(/^\s*[-•]\s+/gm, '').replace(/\s+/g, ' ').trim();
+const taka = n => '৳' + Math.round(n).toLocaleString('en-US');
+const shorten = (t, n) => { t = plain(t); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t; };
+const ownImg = u => (typeof u === 'string' && (/^\/(?:img|media)\/[A-Za-z0-9._\-\/]+\.(?:png|jpe?g|webp)$/i.test(u) || /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//i.test(u))) ? (u[0] === '/' ? ORIGIN + u : u) : '';
+let KAT = null;
+const catalog = () => KAT || (KAT = require('./catalog'));
+
+async function buildData(kind, param, lang) {
+  const C = content(), I = C.I[lang] || C.I.en, L = o => (o && (o[lang] || o.en || o.bn)) || '';
+  const t = k => I[k] || '', x = (b, e) => lang === 'bn' ? b : e;
+  const v = await catalog().publicView();
+  const courses = v.courses, teachers = v.teachers;
+  const prog = id => (v.programs || []).find(p => p.id === id) || {}, subj = id => (v.subjects || []).find(p => p.id === id) || {};
+  const tById = id => teachers.find(m => m.id === id);
+  const cLink = c => `<a href="${C.coursePath(c)}">${esc(L(c.title))}</a>`;
+  const frameLd = (arr, extra) => arr.concat(extra || []);
+  const crumbs = (items) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c[0], item: ORIGIN + c[1] })) });
+  const bc = (items) => `<nav aria-label="breadcrumb"><a href="/">${esc(t('nav_home'))}</a>${items.map(c => ` / ${c[1] ? `<a href="${c[1]}">${esc(c[0])}</a>` : `<span>${esc(c[0])}</span>`}`).join('')}</nav>`;
+  const wrap = (head, body) => `<div class="phead"><div class="wrap">${head}</div></div><section class="sec"><div class="wrap prose">${body}</div></section>`;
+  const dayList = c => (c.days || []).map(d => L(C.DAYS[d])).filter(Boolean).join(' · ');
+
+  if (kind === 'courses') {
+    const groups = {}; courses.forEach(c => { (groups[c.program] = groups[c.program] || []).push(c); });
+    const body = Object.keys(groups).map(pid => `<section><h2>${esc(L(prog(pid)) || pid)}</h2><ul>${groups[pid].map(c => { const m = tById(c.teacher); return `<li>${cLink(c)}${m ? ' – ' + esc(L(m.n)) : ''}${c.fromPrice ? ' – ' + esc(x('শুরু ', 'from ')) + taka(c.fromPrice) : ''}</li>`; }).join('')}</ul></section>`).join('') || `<p>${esc(x('শীঘ্রই কোর্স আসছে।', 'Courses are coming soon.'))}</p>`;
+    return { path: '/courses', title: x('সব কোর্স – ছাত্র.com', 'Online courses with the best teachers in Bangladesh – ছাত্র.com'), desc: x('ক্যাডেট কলেজ, BUET, মেডিকেল, SSC ও HSC-সহ সব কোর্স: সারা বাংলাদেশের সেরা শিক্ষকদের সাথে লাইভ ১-টু-১ ও গ্রুপ ক্লাস।', 'All courses on ছাত্র.com: live 1-to-1 and group classes with the best teachers across Bangladesh for Cadet College, BUET, medical, SSC and HSC.'),
+      html: wrap(`${bc([[t('nav_courses'), null]])}<h1>${esc(t('nav_courses'))}</h1><p>${esc(t('courses_d'))}</p>`, body),
+      ld: [crumbs([[t('nav_home'), '/'], [t('nav_courses'), '/courses']])] };
+  }
+  if (kind === 'mentors') {
+    const body = `<ul>${teachers.map(m => `<li><a href="${C.mentorPath(m)}">${esc(L(m.n))}</a>${L(m.inst) ? ' – ' + esc([L(m.inst), L(m.dept)].filter(Boolean).join(', ')) : ''}</li>`).join('')}</ul>`;
+    return { path: '/mentors', title: x('আমাদের শিক্ষক – ছাত্র.com', 'Our teachers – the best mentors across Bangladesh – ছাত্র.com'), desc: x('ছাত্র.com-এর যাচাই করা শিক্ষক ও মেন্টরদের তালিকা। প্রোফাইল দেখে নিজের পছন্দের শিক্ষক বেছে নিন।', 'Meet the verified teachers and mentors on ছাত্র.com. Browse their profiles and choose the right teacher for you.'),
+      html: wrap(`${bc([[t('nav_teachers'), null]])}<h1>${esc(t('nav_teachers'))}</h1>`, body),
+      ld: [crumbs([[t('nav_home'), '/'], [t('nav_teachers'), '/mentors']])] };
+  }
+  if (kind === 'course') {
+    let c = C.find(courses, param);
+    if (!c) { const sec = C.find(v.sections || [], param); if (sec && sec.parent) c = courses.find(y => y.id === sec.parent) || null; }
+    if (!c) return null;
+    const m = tById(c.teacher) || {}, pg = prog(c.program), sb = subj(c.subject);
+    const secs = c.secs || [];
+    const first = secs[0] || c;
+    const same = courses.filter(y => y.id !== c.id && y.teacher === c.teacher).slice(0, 6);
+    const topics = (Array.isArray(c.topics) ? c.topics : []).map(y => typeof y === 'string' ? { t: y } : y).filter(y => y && y.t);
+    const path = C.coursePath(c), name = L(c.title), about = plain(L(c.short));
+    const mentorName = L(m.n);
+    const desc = shorten(about || name, 155) || name;
+    const body = `<section><h2>${esc(t('about_course'))}</h2><p>${esc(about)}</p></section>
+<section><ul>${[[x('প্রোগ্রাম', 'Program'), L(pg)], [x('বিষয়', 'Subject'), L(sb)], [x('শুরু', 'Starts'), first.start || c.start], [t('duration'), c.weeks ? c.weeks + ' ' + t('weeks') : ''], [x('সপ্তাহে ক্লাস', 'Classes per week'), c.cpw]].filter(r => r[1]).map(r => `<li><b>${esc(r[0])}:</b> ${esc(r[1])}</li>`).join('')}${c.fromPrice ? `<li><b>${esc(x('ফি', 'Fee'))}:</b> ${esc(x('শুরু ', 'from '))}${taka(c.fromPrice)}</li>` : ''}</ul></section>
+${secs.length ? `<section><h2>${esc(t('batch_sched'))}</h2><ul>${secs.map(sx => `<li>${esc(dayList(sx))}${sx.time ? ' · ' + esc(L(sx.time)) : ''}${sx.start ? ' · ' + esc(x('শুরু ', 'starts ')) + esc(sx.start) : ''}</li>`).join('')}</ul></section>` : ''}
+${topics.length ? `<section><h2>${esc(t('content'))}</h2><ol>${topics.map(y => `<li>${esc(y.t)}</li>`).join('')}</ol></section>` : ''}
+${m.id ? `<section><h2>${esc(t('about_teacher'))}</h2><p><a href="${C.mentorPath(m)}">${esc(mentorName)}</a>${L(m.inst) ? ' – ' + esc([L(m.inst), L(m.dept)].filter(Boolean).join(', ')) : ''}</p>${L(m.bio) ? `<p>${esc(shorten(L(m.bio), 400))}</p>` : ''}</section>` : ''}
+${same.length ? `<section><h2>${esc(x('এই শিক্ষকের আরও কোর্স', 'More courses by this teacher'))}</h2><ul>${same.map(y => `<li>${cLink(y)}</li>`).join('')}</ul></section>` : ''}
+<p><a href="/courses">${esc(t('nav_courses'))}</a> · <a href="/mentors">${esc(t('nav_teachers'))}</a> · <a href="/faq">${esc(t('nav_faq'))}</a></p>`;
+    const course = { '@context': 'https://schema.org', '@type': 'Course', name, description: about || name, url: ORIGIN + path, inLanguage: c.medium === 'bm' ? 'bn' : lang, provider: { '@type': 'EducationalOrganization', name: SITE, url: ORIGIN + '/' }, educationalLevel: L(pg) || undefined,
+      hasCourseInstance: { '@type': 'CourseInstance', courseMode: 'online', startDate: first.start || undefined, instructor: m.id ? { '@type': 'Person', name: mentorName, url: ORIGIN + C.mentorPath(m) } : undefined } };
+    if (c.fromPrice) course.offers = { '@type': 'Offer', category: 'Paid', price: String(c.fromPrice), priceCurrency: 'BDT', url: ORIGIN + path, availability: 'https://schema.org/InStock' };
+    if (c.reviews > 0 && c.rating > 0) course.aggregateRating = { '@type': 'AggregateRating', ratingValue: String(c.rating), reviewCount: String(c.reviews) };
+    return { path, title: shorten(name, 52) + ' – ' + SITE, desc,
+      html: wrap(`${bc([[t('nav_courses'), '/courses'], [name, null]])}<h1>${esc(name)}</h1>${mentorName ? `<p>${esc(x('শিক্ষক: ', 'Teacher: '))}${esc(mentorName)}</p>` : ''}`, body),
+      ld: [crumbs([[t('nav_home'), '/'], [t('nav_courses'), '/courses'], [name, path]]), course] };
+  }
+  if (kind === 'mentor') {
+    const m = C.find(teachers, param); if (!m) return null;
+    const mine = courses.filter(c => c.teacher === m.id);
+    const path = C.mentorPath(m), name = L(m.n), w = m.web || {};
+    const subs = (m.subs || []).map(id => L(subj(id))).filter(Boolean);
+    const rows = (list, h) => list && list.length ? `<section><h2>${esc(h)}</h2><ul>${list.map(r => `<li>${esc([r.t, r.o, r.y].filter(Boolean).join(' – '))}</li>`).join('')}</ul></section>` : '';
+    const inst = [L(m.inst), L(m.dept), L(m.yr)].filter(Boolean).join(', ');
+    const bio = plain(L(m.bio));
+    const body = `${w.tagline ? `<p>${esc(w.tagline)}</p>` : ''}${bio ? `<section><h2>${esc(t('about_teacher'))}</h2><p>${esc(bio)}</p></section>` : ''}
+${subs.length ? `<section><h2>${esc(x('বিষয়', 'Subjects'))}</h2><p>${esc(subs.join(', '))}</p></section>` : ''}
+${m.exp ? `<p><b>${esc(x('অভিজ্ঞতা', 'Experience'))}:</b> ${m.exp} ${esc(t('yrs_exp'))}</p>` : ''}
+${rows(w.edu, x('শিক্ষা', 'Education'))}${rows(w.work, x('কর্মজীবন', 'Work'))}${rows(w.certs, x('সনদ', 'Certificates'))}
+<section><h2>${esc(t('t_courses'))}</h2><ul>${mine.map(c => `<li>${cLink(c)}${c.fromPrice ? ' – ' + esc(x('শুরু ', 'from ')) + taka(c.fromPrice) : ''}</li>`).join('')}</ul></section>
+<p><a href="/mentors">${esc(t('nav_teachers'))}</a> · <a href="/courses">${esc(t('nav_courses'))}</a></p>`;
+    const person = { '@context': 'https://schema.org', '@type': 'Person', name, url: ORIGIN + path, jobTitle: x('শিক্ষক', 'Teacher'), description: bio || undefined, affiliation: L(m.inst) ? { '@type': 'Organization', name: L(m.inst) } : undefined, knowsAbout: subs.length ? subs : undefined, image: ownImg(m.photo) || undefined };
+    return { path, title: name + ' – ' + x('শিক্ষক', 'Teacher') + ' – ' + SITE, desc: shorten(bio || (name + (inst ? ', ' + inst : '') + '. ' + x('ছাত্র.com-এ লাইভ অনলাইন ক্লাস।', 'Live online classes on ছাত্র.com.')), 155),
+      html: wrap(`${bc([[t('nav_teachers'), '/mentors'], [name, null]])}<h1>${esc(name)}</h1>${inst ? `<p>${esc(inst)}</p>` : ''}`, body),
+      ld: [crumbs([[t('nav_home'), '/'], [t('nav_teachers'), '/mentors'], [name, path]]), person] };
+  }
+  return null;
+}
+/* -> { path, html } | null (not found). The caller redirects when the address is not the canonical one. */
+async function renderData(kind, param, lang) {
+  const p = await buildData(kind, param, lang || 'en');
+  return p ? Object.assign({ path: p.path, html: frame(p) }) : null;
+}
 
 /* unknown address: the plain page (the website shows its own "not found" view), kept out of Google */
 function notFound() { return shell().replace(/<\/head>/, () => '<meta name="robots" content="noindex">\n</head>'); }
 
-module.exports = { render, build, content, notFound };
+module.exports = { render, renderData, build, content, notFound };

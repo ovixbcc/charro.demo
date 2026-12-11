@@ -52,10 +52,49 @@ const call = (query) => new Promise(resolve => {
   const rv = await call({});
   ok(rv.code === 200, 'the normal /api/public call still answers');
 
+
+  /* ---- catalog pages (courses and mentors), with a small made-up catalog ---- */
+  const tid = '11111111-2222-4333-8444-555555555555';
+  const mk = (i, o) => Object.assign({ id: 'c' + i, teacher: tid, state: 'live', subject: 'math', program: 'ssc', kind: 'regular', medium: 'em', formats: ['group'], base: 3000, months: 3, cpw: 2, weeks: 12, start: '2027-01-10', seats: 7, days: ['sat', 'mon'], time: { bn: '৭টা', en: '7:00 PM' },
+    title: { bn: 'এসএসসি গণিত ' + i, en: 'SSC Math Course ' + i }, short: { bn: 'বিবরণ', en: 'A full SSC maths course with live classes, weekly tests and doubt solving.' }, rating: 4.6, reviews: 3, enrolled: 7, topics: ['Algebra', 'Geometry'], thumb: '' }, o || {});
+  const MC = [mk(1, { secs: [{ id: 'c1', no: 1, days: ['sat', 'mon'], time: { bn: '৭টা', en: '7:00 PM' }, start: '2027-01-10', cap: 7, left: 5, full: false }], fromPrice: 2650 }), mk(2, { id: 'c2-1on1', formats: ['one'], fromPrice: 7500, title: { bn: 'এসএসসি গণিত ১-টু-১', en: 'SSC Math 1-to-1' } })];
+  const MT = [{ id: tid, n: { bn: 'মাহমুদুল হাসান', en: 'Mahmudul Hasan' }, inst: { bn: 'ঢাকা বিশ্ববিদ্যালয়', en: 'University of Dhaka' }, inst2: { bn: '', en: '' }, dept: { bn: 'হিসাববিজ্ঞান', en: 'Accounting' }, yr: { bn: '', en: '' }, subs: ['math'], exp: 4, bio: { bn: 'পরিচিতি', en: 'Mahmudul teaches SSC maths and has helped many students.' }, rating: 4.6, reviews: 3, stu: 14, badges: { id: true, pay: true, doc: true }, color: '#8C52FF', video: '', web: { tagline: 'Maths made easy', edu: [{ t: 'BBA', o: 'Dhaka University', y: '2022', d: '' }], work: [], teach: [], certs: [], co: [], interests: [], hobbies: [], special: [], social: {} }, photo: '' }];
+  const CAT = { courses: MC, sections: [{ id: 'c1_s2', parent: 'c1' }], teachers: MT, bundles: [], programs: [{ id: 'ssc', bn: 'এসএসসি', en: 'SSC' }], ctypes: [], subjects: [{ id: 'math', bn: 'গণিত', en: 'Math' }] };
+  const K = require('../server/catalog'); K.publicView = async () => CAT;
+  const cp = (await call({ page: 'course', slug: 'ssc-math-course-1-c1' }));
+  ok(cp.code === 200 && /<h1>SSC Math Course 1<\/h1>/.test(cp.body), 'a course page opens with its h1');
+  ok(/rel="canonical" href="https:\/\/www\.chaatro\.com\/course\/ssc-math-course-1-c1"/.test(cp.body), 'course canonical');
+  const cld = [...cp.body.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1]));
+  const cj = cld.find(o => o['@type'] === 'Course');
+  ok(cj && cj.offers && cj.offers.price === '2650' && cj.offers.priceCurrency === 'BDT', 'Course structured data has the price');
+  ok(cj && cj.aggregateRating && cj.aggregateRating.reviewCount === '3', 'Course structured data has the rating');
+  ok(cj && cj.hasCourseInstance.instructor.name === 'Mahmudul Hasan', 'Course names its instructor');
+  ok(/href="\/mentor\/mahmudul-hasan-1111/.test(cp.body), 'the course links to its mentor');
+  ok(/Algebra/.test(cp.body) && /Sat/.test(cp.body), 'the course lists its content and days');
+  const wrong = await call({ page: 'course', slug: 'old-name-c1' });
+  ok(wrong.code === 301 && wrong.h.location === '/course/ssc-math-course-1-c1', 'an old name is sent on to the right address');
+  const sec = await call({ page: 'course', slug: 'whatever-c1_s2' });
+  ok(sec.code === 301 && sec.h.location === '/course/ssc-math-course-1-c1', 'a section address goes to its course');
+  const one = await call({ page: 'course', slug: 'ssc-math-1-to-1-c2-1on1' });
+  ok(one.code === 200, 'a course whose id has a dash works');
+  const nf = await call({ page: 'course', slug: 'nothing-zz9' });
+  ok(nf.code === 404 && /noindex/.test(nf.body), 'unknown course is a 404 kept out of Google');
+  const mp = await call({ page: 'mentor', slug: 'mahmudul-hasan-' + tid });
+  ok(mp.code === 200 && /<h1>Mahmudul Hasan<\/h1>/.test(mp.body) && /href="\/course\/ssc-math-course-1-c1"/.test(mp.body), 'a mentor page lists the mentor and their courses');
+  const pj = [...mp.body.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1])).find(o => o['@type'] === 'Person');
+  ok(pj && pj.name === 'Mahmudul Hasan' && !/phone|email|district/i.test(JSON.stringify(pj)), 'Person data, nothing private');
+  const ml = await call({ page: 'mentors' }), cl = await call({ page: 'courses' });
+  ok(ml.code === 200 && /href="\/mentor\//.test(ml.body) && cl.code === 200 && /href="\/course\/ssc-math-course-1-c1"/.test(cl.body), 'the lists link to every page');
+  K.publicView = async () => { throw new Error('db down'); };
+  const down = await call({ page: 'course', slug: 'x-c1' });
+  ok(down.code === 302 && /^\/#course-/.test(down.h.location), 'if the database is down the visitor is sent to the old address');
+  K.publicView = async () => CAT;
+
   /* ---- vercel.json: the rewrites exist and nothing else was weakened ---- */
   const vj = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
   const has = (s, d) => vj.rewrites.some(r => r.source === s && r.destination === d);
   ok(has('/about', '/api/public?page=about') && has('/faq', '/api/public?page=faq') && has('/contact', '/api/public?page=contact') && has('/how-it-works', '/api/public?page=how-it-works') && has('/policies/:slug', '/api/public?page=policy&slug=:slug'), 'vercel.json rewrites the five addresses');
+  ok(has('/courses', '/api/public?page=courses') && has('/mentors', '/api/public?page=mentors') && has('/course/:slug', '/api/public?page=course&slug=:slug') && has('/mentor/:slug', '/api/public?page=mentor&slug=:slug'), 'vercel.json rewrites the catalog addresses');
   ok(vj.headers.some(h => h.source === '/api/(.*)'), 'the /api noindex header is still there');
   ok(vj.headers.some(h => (h.has || []).some(x => /staging/.test(x.value))), 'staging stays noindex');
   ok(vj.functions['api/public.js'] && /index\.html/.test(vj.functions['api/public.js'].includeFiles), 'the function ships the files it reads');
@@ -63,13 +102,14 @@ const call = (query) => new Promise(resolve => {
   /* ---- part 2: the real browser ---- */
   const { chromium } = require(process.env.PW || '/opt/npm-tools/node_modules/playwright');
   const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain', '.xml': 'application/xml' };
-  const REW = { '/about': { page: 'about' }, '/faq': { page: 'faq' }, '/contact': { page: 'contact' }, '/how-it-works': { page: 'how-it-works' } };
+  const REW = { '/courses': { page: 'courses' }, '/mentors': { page: 'mentors' }, '/about': { page: 'about' }, '/faq': { page: 'faq' }, '/contact': { page: 'contact' }, '/how-it-works': { page: 'how-it-works' } };
   const srv = http.createServer(async (q, r) => {
     const u = new URL(q.url, 'http://x'); let p = decodeURIComponent(u.pathname);
-    if (p.startsWith('/api/')) { r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify(p === '/api/catalog' ? { ok: true, courses: [], teachers: [], sections: [] } : p === '/api/public' ? { ok: true, site: [], holidays: [] } : { ok: true })); }
+    if (p.startsWith('/api/')) { r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify(p === '/api/catalog' ? Object.assign({ ok: true }, CAT) : p === '/api/public' ? { ok: true, site: [], holidays: [] } : { ok: true })); }
     const m = p.match(/^\/policies\/([a-z0-9-]+)$/);
-    const qq = REW[p] || (m ? { page: 'policy', slug: m[1] } : null);
-    if (qq) { const x = await call(qq); r.writeHead(x.code, { 'content-type': 'text/html; charset=utf-8' }); return r.end(x.body); }
+    const mc = p.match(/^\/(course|mentor)\/([A-Za-z0-9_-]+)$/);
+    const qq = REW[p] || (m ? { page: 'policy', slug: m[1] } : mc ? { page: mc[1], slug: mc[2] } : null);
+    if (qq) { const x = await call(qq); r.writeHead(x.code, Object.assign({ 'content-type': 'text/html; charset=utf-8' }, x.h.location ? { location: x.h.location } : {})); return r.end(x.body); }
     if (p === '/') p = '/index.html';
     const f = path.join(ROOT, p);
     if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end('nf'); }
@@ -102,10 +142,10 @@ const call = (query) => new Promise(resolve => {
   await pgx.click('#ft a[href="/policies/terms"]'); await wait(700);
   ok(pgx.url() === base + '/policies/terms' && /Terms/.test(await h1()), 'a policy page opens at /policies/terms');
   /* to a #-page from a clean page, tidy address */
-  await pgx.click('#hd a[href="#courses"]'); await wait(700);
-  ok(pgx.url() === base + '/#courses', 'moving to courses gives /#courses: ' + pgx.url());
+  await pgx.click('#ft a[href="#become-teacher"]'); await wait(700);
+  ok(pgx.url() === base + '/#become-teacher', 'moving to a #-page gives /#page: ' + pgx.url());
   ok(await pgx.evaluate(() => window.__same === 'yes'), 'still no reload');
-  ok(!/Terms/.test(await h1()), 'the courses page replaced the policy page');
+  ok(!/Terms/.test(await h1()), 'the other page replaced the policy page');
   /* back button */
   await pgx.goBack(); await wait(700);
   ok(pgx.url() === base + '/policies/terms' && /Terms/.test(await h1()), 'back returns to the policy page: ' + pgx.url());
@@ -123,6 +163,32 @@ const call = (query) => new Promise(resolve => {
   /* an old hash on top of a clean path: the hash wins, address is tidied */
   await pgx.goto(base + '/about#courses'); await wait(900);
   ok(!/About us/.test(await h1()), '/about#courses shows courses, not About');
+  await pgx.goto(base + '/'); await wait(900);
+  await pgx.click('#hd a[href="/courses"]'); await wait(800);
+  ok(pgx.url() === base + '/courses', 'the Courses menu goes to /courses: ' + pgx.url());
+
+  /* catalog pages in the browser */
+  await pgx.goto(base + '/course/ssc-math-course-1-c1'); await wait(1500);
+  ok(/SSC Math Course 1/.test(await h1()), 'a course opens from its address');
+  ok(await pgx.evaluate(() => !!document.querySelector('.cd-hero, .cd')), 'the full course page (with enrol box) takes over');
+  ok(await pgx.evaluate(() => /SSC Math Course 1/.test(document.title)), 'the title is the course');
+  await pgx.goto(base + '/course/old-name-c1'); await wait(1500);
+  ok(/SSC Math Course 1/.test(await h1()), 'an old name still opens the right course');
+  await pgx.goto(base + '/mentors'); await wait(1200);
+  ok(await pgx.evaluate(() => !!document.querySelector('#app a[href="/mentor/mahmudul-hasan-' + '11111111-2222-4333-8444-555555555555' + '"]')), 'the mentors page links to a clean mentor address');
+  await pgx.evaluate(() => { window.__same2 = 1; });
+  await pgx.click('#app a[href^="/mentor/"]'); await wait(900);
+  ok(/Mahmudul Hasan/.test(await h1()) && pgx.url().includes('/mentor/mahmudul-hasan-'), 'clicking a mentor opens the mentor page: ' + pgx.url());
+  await pgx.click('#app a[href^="/course/"]'); await wait(900);
+  ok(pgx.url().includes('/course/ssc-math') && await pgx.evaluate(() => window.__same2 === 1), 'clicking a course opens it without a reload: ' + pgx.url());
+  await pgx.goBack(); await wait(700);
+  ok(pgx.url().includes('/mentor/'), 'back returns to the mentor');
+  await pgx.goto(base + '/#course-c1'); await wait(1200);
+  ok(/SSC Math Course 1/.test(await h1()), 'the old #course-c1 link still works');
+  await pgx.goto(base + '/#teacher-' + '11111111-2222-4333-8444-555555555555'); await wait(1200);
+  ok(/Mahmudul Hasan/.test(await h1()), 'the old #teacher-… link still works');
+  await pgx.goto(base + '/courses'); await wait(1200);
+  ok(await pgx.evaluate(() => !!document.querySelector('#results, .cc')), 'the course list works at /courses');
   /* home, login and the language switch */
   await pgx.goto(base + '/'); await wait(1000);
   ok(await pgx.evaluate(() => /Best Teachers Across Bangladesh/.test(document.title)), 'the home page keeps its own title');

@@ -28,7 +28,7 @@
       p = p || {};
       var item = function () { var it = { item_id: String((p.content_ids || [])[0] || ''), quantity: 1 }; if (p.content_name) it.item_name = String(p.content_name); if (p.value != null && name !== 'Purchase') it.price = Number(p.value); return it; };
       var shop = function (ev, extra) { dl.push({ ecommerce: null }); dl.push({ event: ev, ecommerce: Object.assign({ currency: p.currency || CUR, value: Number(p.value) || 0, items: [item()] }, extra || {}) }); };
-      if (name === 'PageView') setTimeout(function () { dl.push({ event: 'page_view', page_path: location.hash || '#home', page_location: location.href, page_title: document.title }); }, 150);
+      if (name === 'PageView') setTimeout(function () { dl.push({ event: 'page_view', page_path: location.hash || (location.pathname !== '/' ? location.pathname : '#home'), page_location: location.href, page_title: document.title }); }, 150);
       else if (name === 'ViewContent') shop('view_item');
       else if (name === 'InitiateCheckout') shop('begin_checkout');
       else if (name === 'Purchase') shop('purchase', { transaction_id: String(eid || '').replace(/^purchase-/, '') });
@@ -77,7 +77,10 @@
     },
   };
 
-  window.addEventListener('hashchange', function () { nav++; pageView(); });
+  /* a new page = a #-change, or a clean-address page opened by a click or the back button ('chpage', sent by js/app.js); the same address is never counted twice */
+  var lastHref = location.href;
+  function newPage() { if (location.href === lastHref) return; lastHref = location.href; nav++; pageView(); }
+  window.addEventListener('hashchange', newPage); window.addEventListener('chpage', newPage);
   pageView();
 
   function loadGtm(i) {
