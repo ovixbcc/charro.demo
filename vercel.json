@@ -1,6 +1,11 @@
 {
   "cleanUrls": true,
-  "crons": [{ "path": "/api/admin/mailcron", "schedule": "0 3 * * *" }],
+  "crons": [
+    {
+      "path": "/api/admin/mailcron",
+      "schedule": "0 3 * * *"
+    }
+  ],
   "functions": {
     "api/eps/init.js": {
       "includeFiles": "js/data.js"
@@ -62,6 +67,31 @@
           "value": "noindex, nofollow"
         }
       ]
+    },
+    {
+      "source": "/robots-(live|staging).txt",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/robots.txt",
+      "has": [
+        {
+          "type": "host",
+          "value": "(.*\\.vercel\\.app|staging\\..*)"
+        }
+      ],
+      "destination": "/robots-staging.txt"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "/robots-live.txt"
     }
   ]
 }

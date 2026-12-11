@@ -1,0 +1,6 @@
+# chaatro.com (ছাত্র.com) - live site
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://chaatro.com/sitemap.xml

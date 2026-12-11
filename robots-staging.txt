@@ -1,0 +1,3 @@
+# STAGING / preview copy - never index
+User-agent: *
+Disallow: /
