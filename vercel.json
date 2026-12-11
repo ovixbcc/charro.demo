@@ -162,6 +162,58 @@
     {
       "source": "/courses/:slug",
       "destination": "/api/public?page=category&slug=:slug"
+    },
+    {
+      "source": "/bn",
+      "destination": "/api/public?page=home&lang=bn"
+    },
+    {
+      "source": "/bn/about",
+      "destination": "/api/public?page=about&lang=bn"
+    },
+    {
+      "source": "/bn/faq",
+      "destination": "/api/public?page=faq&lang=bn"
+    },
+    {
+      "source": "/bn/contact",
+      "destination": "/api/public?page=contact&lang=bn"
+    },
+    {
+      "source": "/bn/how-it-works",
+      "destination": "/api/public?page=how-it-works&lang=bn"
+    },
+    {
+      "source": "/bn/policies/:slug",
+      "destination": "/api/public?page=policy&slug=:slug&lang=bn"
+    },
+    {
+      "source": "/bn/courses",
+      "destination": "/api/public?page=courses&lang=bn"
+    },
+    {
+      "source": "/bn/mentors",
+      "destination": "/api/public?page=mentors&lang=bn"
+    },
+    {
+      "source": "/bn/course/:slug",
+      "destination": "/api/public?page=course&slug=:slug&lang=bn"
+    },
+    {
+      "source": "/bn/mentor/:slug",
+      "destination": "/api/public?page=mentor&slug=:slug&lang=bn"
+    },
+    {
+      "source": "/bn/blog",
+      "destination": "/api/public?page=blog&lang=bn"
+    },
+    {
+      "source": "/bn/blog/:slug",
+      "destination": "/api/public?page=post&slug=:slug&lang=bn"
+    },
+    {
+      "source": "/bn/courses/:slug",
+      "destination": "/api/public?page=category&slug=:slug&lang=bn"
     }
   ]
 }

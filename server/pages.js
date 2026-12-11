@@ -73,6 +73,9 @@ function build(name, slug, lang) {
     desc = String(L(p.intro)).slice(0, 155);
     body = `<section><p>${esc(L(p.intro))}</p><ol>${(p.points || []).map(pt => `<li>${esc(L(pt))}</li>`).join('')}</ol></section>`;
     crumb.push([x('নীতিমালা', 'Policies'), null]);
+  } else if (name === 'home') {
+    /* the Bangla home page (/bn): the same page as /, with Bangla title, description and address; the site fills in the rest in the browser */
+    return { path: '/', title: x('ছাত্র.com (Chaatro) – সারা দেশের সেরা শিক্ষক, অনলাইনে', 'ছাত্র.com (Chaatro) – Best Teachers Across Bangladesh, Online'), desc: x('সারা বাংলাদেশের সেরা শিক্ষকদের সাথে লাইভ অনলাইন ক্লাস। ক্যাডেট কলেজ, BUET, মেডিকেলসহ সব ভর্তি প্রস্তুতি, আর SSC ও HSC।', 'Live online classes with the best teachers from across Bangladesh. Top preparation for Cadet College, BUET, medical and other admissions, plus SSC and HSC.'), html: '', ld: [] };
   } else return null;
 
   crumb.push([h1, ORIGIN.replace(/\/$/, '') + path_]);
@@ -86,25 +89,33 @@ function build(name, slug, lang) {
 }
 
 /* the full page: index.html with this page's head tags and text */
-function frame(p) {
-  const url = ORIGIN + p.path;
-  let h = shell();
+function frame(p, lang) {
+  const bn = lang === 'bn', pre = bn ? '/bn' : '';
+  const en = ORIGIN + (p.path === '/' ? '/' : p.path), bnU = ORIGIN + (p.path === '/' ? '/bn' : '/bn' + p.path), url = bn ? bnU : en;
+  let html = p.html, ld = p.ld;
+  if (bn) {   /* every link and address on a Bangla page stays on the Bangla pages */
+    html = html.replace(/href="\/(?!bn(?:\/|")|img\/|js\/|css\/)([^"]*)"/g, (m, r) => `href="/bn/${r}"`).replace(/href="\/bn\/"/g, 'href="/bn"');
+    ld = JSON.parse(JSON.stringify(ld).replace(/https:\/\/www\.chaatro\.com\/(?!bn\/|bn"|img\/)([^"\\]*)/g, (m, r) => ORIGIN + (r ? '/bn/' + r : '/bn')));
+  }
+  let h = shell().replace(/\n\s*<link rel="alternate" hreflang="[^"]*" href="[^"]*">/g, '');   /* the home page's own language links are replaced by this page's */
   const set = (re, to) => { h = h.replace(re, () => to); };
   set(/<title>[\s\S]*?<\/title>/, `<title>${esc(p.title)}</title>`);
   set(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(p.desc)}">`);
-  set(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${url}">`);
+  set(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${url}">\n  <link rel="alternate" hreflang="en" href="${en}">\n  <link rel="alternate" hreflang="bn" href="${bnU}">\n  <link rel="alternate" hreflang="x-default" href="${en}">`);
   set(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${esc(p.title)}">`);
   set(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${esc(p.desc)}">`);
   set(/<meta property="og:url" content="[^"]*">/, `<meta property="og:url" content="${url}">`);
+  set(/<meta property="og:locale" content="[^"]*">/, `<meta property="og:locale" content="${bn ? 'bn_BD' : 'en_US'}">\n  <meta property="og:locale:alternate" content="${bn ? 'en_US' : 'bn_BD'}">`);
   set(/<meta name="twitter:title" content="[^"]*">/, `<meta name="twitter:title" content="${esc(p.title)}">`);
   set(/<meta name="twitter:description" content="[^"]*">/, `<meta name="twitter:description" content="${esc(p.desc)}">`);
-  set(/<\/head>/, p.ld.map(o => `<script type="application/ld+json">${jsonLd(o)}</script>\n`).join('') + '</head>');
-  set(/<main id="app"><\/main>/, `<main id="app">${p.html}</main>`);
+  if (bn) set(/<html lang="en">/, '<html lang="bn">');
+  set(/<\/head>/, ld.map(o => `<script type="application/ld+json">${jsonLd(o)}</script>\n`).join('') + '</head>');
+  set(/<main id="app"><\/main>/, `<main id="app">${html}</main>`);
   return h;
 }
 function render(name, slug, lang) {
   const p = build(name, slug, lang || 'en');
-  return p ? frame(p) : null;
+  return p ? frame(p, lang || 'en') : null;
 }
 
 /* ---- pages made from the live catalog: /courses, /course/<name>-<id>, /mentors, /mentor/<name>-<id> ---- */
@@ -237,7 +248,7 @@ ${rows(w.edu, x('শিক্ষা', 'Education'))}${rows(w.work, x('কর্�
 /* -> { path, html } | null (not found). The caller redirects when the address is not the canonical one. */
 async function renderData(kind, param, lang) {
   const p = await buildData(kind, param, lang || 'en');
-  return p ? Object.assign({ path: p.path, html: frame(p) }) : null;
+  return p ? { path: p.path, html: frame(p, lang || 'en') } : null;
 }
 
 /* unknown address: the plain page (the website shows its own "not found" view), kept out of Google */

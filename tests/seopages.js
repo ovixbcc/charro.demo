@@ -104,6 +104,27 @@ const call = (query) => new Promise(resolve => {
   ok(cat.code === 200 && /<h1>SSC courses<\/h1>/.test(cat.body) && /href="\/course\/ssc-math-course-1-c1"/.test(cat.body) && /rel="canonical" href="https:\/\/www\.chaatro\.com\/courses\/ssc"/.test(cat.body), 'a program page lists its courses');
   ok((await call({ page: 'category', slug: 'nothing' })).code === 404, 'unknown program is a 404');
   ok(/href="\/courses\/ssc"/.test(cl.body), 'the course list links to each program');
+
+  /* ---- Bangla pages (/bn/...) and language links ---- */
+  const ba = await call({ page: 'about', lang: 'bn' });
+  ok(/rel="canonical" href="https:\/\/www\.chaatro\.com\/bn\/about"/.test(ba.body) && /<html lang="bn">/.test(ba.body) && /<h1>আমাদের কথা<\/h1>/.test(ba.body), 'the Bangla About page: canonical /bn/about, lang bn, Bangla h1');
+  const hl = [...ba.body.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)].map(m => m[1] + '=' + m[2]);
+  ok(hl.length === 3 && hl.includes('en=https://www.chaatro.com/about') && hl.includes('bn=https://www.chaatro.com/bn/about') && hl.includes('x-default=https://www.chaatro.com/about'), 'hreflang en / bn / x-default on the Bangla page: ' + hl.join(' '));
+  const ea = await call({ page: 'about' });
+  const hle = [...ea.body.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)].map(m => m[1] + '=' + m[2]);
+  ok(hle.length === 3 && hle.includes('bn=https://www.chaatro.com/bn/about') && /<html lang="en">/.test(ea.body), 'hreflang on the English page too');
+  const mainBn = (ba.body.match(/<main id="app">[\s\S]*<\/main>/) || [''])[0];
+  ok(!/href="\/(?!bn)/.test(mainBn) && /href="\/bn\/faq"/.test(mainBn), 'every link on a Bangla page stays Bangla');
+  ok(!/"https:\/\/www\.chaatro\.com\/(about|faq)"/.test(ba.body.replace(/<link[^>]*>/g, '')), 'structured data on a Bangla page points to Bangla addresses');
+  const bh = await call({ page: 'home', lang: 'bn' });
+  ok(bh.code === 200 && /rel="canonical" href="https:\/\/www\.chaatro\.com\/bn">/.test(bh.body) && /<title>[^<]*সেরা শিক্ষক/.test(bh.body) && /<html lang="bn">/.test(bh.body), 'the Bangla home page (/bn)');
+  const bcp = await call({ page: 'course', slug: 'ssc-math-course-1-c1', lang: 'bn' });
+  ok(bcp.code === 200 && /<h1>এসএসসি গণিত 1<\/h1>/.test(bcp.body) && /canonical" href="https:\/\/www\.chaatro\.com\/bn\/course\/ssc-math-course-1-c1"/.test(bcp.body), 'a Bangla course page uses the Bangla title and the same name-id');
+  const bold = await call({ page: 'course', slug: 'old-c1', lang: 'bn' });
+  ok(bold.code === 301 && bold.h.location === '/bn/course/ssc-math-course-1-c1', 'an old name on a Bangla page goes to the Bangla address');
+  const hcp = await call({ page: 'course', slug: 'ssc-math-course-1-c1' });
+  ok(/hreflang="bn" href="https:\/\/www\.chaatro\.com\/bn\/course\/ssc-math-course-1-c1"/.test(hcp.body), 'the English course page points to its Bangla twin');
+  ok(/hreflang="bn" href="https:\/\/www\.chaatro\.com\/bn"/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')), 'the home page (index.html) points to /bn');
   K.publicView = async () => { throw new Error('db down'); };
   const down = await call({ page: 'course', slug: 'x-c1' });
   ok(down.code === 302 && /^\/#course-/.test(down.h.location), 'if the database is down the visitor is sent to the old address');
@@ -113,6 +134,7 @@ const call = (query) => new Promise(resolve => {
   const vj = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
   const has = (s, d) => vj.rewrites.some(r => r.source === s && r.destination === d);
   ok(has('/about', '/api/public?page=about') && has('/faq', '/api/public?page=faq') && has('/contact', '/api/public?page=contact') && has('/how-it-works', '/api/public?page=how-it-works') && has('/policies/:slug', '/api/public?page=policy&slug=:slug'), 'vercel.json rewrites the five addresses');
+  ok(has('/bn', '/api/public?page=home&lang=bn') && has('/bn/about', '/api/public?page=about&lang=bn') && has('/bn/course/:slug', '/api/public?page=course&slug=:slug&lang=bn') && has('/bn/policies/:slug', '/api/public?page=policy&slug=:slug&lang=bn') && has('/bn/blog/:slug', '/api/public?page=post&slug=:slug&lang=bn') && has('/bn/courses/:slug', '/api/public?page=category&slug=:slug&lang=bn'), 'vercel.json rewrites the Bangla addresses');
   ok(has('/blog', '/api/public?page=blog') && has('/blog/:slug', '/api/public?page=post&slug=:slug') && has('/courses/:slug', '/api/public?page=category&slug=:slug'), 'vercel.json rewrites blog and program addresses');
   ok(has('/courses', '/api/public?page=courses') && has('/mentors', '/api/public?page=mentors') && has('/course/:slug', '/api/public?page=course&slug=:slug') && has('/mentor/:slug', '/api/public?page=mentor&slug=:slug'), 'vercel.json rewrites the catalog addresses');
   ok(vj.headers.some(h => h.source === '/api/(.*)'), 'the /api noindex header is still there');
@@ -126,9 +148,12 @@ const call = (query) => new Promise(resolve => {
   const srv = http.createServer(async (q, r) => {
     const u = new URL(q.url, 'http://x'); let p = decodeURIComponent(u.pathname);
     if (p.startsWith('/api/')) { r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify(p === '/api/catalog' ? Object.assign({ ok: true }, CAT) : p === '/api/public' ? (u.searchParams.has('blogs') ? { ok: true, blogs: BL } : { ok: true, site: [], holidays: [] }) : { ok: true })); }
+    let bnq = ''; if (/^\/bn(\/|$)/.test(p)) { bnq = 'bn'; p = p.replace(/^\/bn/, '') || '/bn'; }
+    if (bnq && p === '/bn') { const x = await call({ page: 'home', lang: 'bn' }); r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return r.end(x.body); }
     const m = p.match(/^\/policies\/([a-z0-9-]+)$/);
     const mc0 = p.match(/^\/(course|mentor|blog|courses)\/([A-Za-z0-9_-]+)$/), mc = mc0 && { 1: 0 } && { 1: ({ course: 'course', mentor: 'mentor', blog: 'post', courses: 'category' })[mc0[1]], 2: mc0[2] };
     const qq = REW[p] || (m ? { page: 'policy', slug: m[1] } : mc ? { page: mc[1], slug: mc[2] } : null);
+    if (qq && bnq) qq.lang = 'bn';
     if (qq) { const x = await call(qq); r.writeHead(x.code, Object.assign({ 'content-type': 'text/html; charset=utf-8' }, x.h.location ? { location: x.h.location } : {})); return r.end(x.body); }
     if (p === '/') p = '/index.html';
     const f = path.join(ROOT, p);
@@ -220,6 +245,25 @@ const call = (query) => new Promise(resolve => {
   ok(/Five habits/.test(await h1()), 'an old post name opens the right post');
   await pgx.goto(base + '/courses/ssc'); await wait(1500);
   ok(await pgx.evaluate(() => { const f = document.querySelector('#f-program'); return !f || f.value === 'ssc'; }), 'a program address opens the list filtered to it');
+
+  /* the Bangla pages in the browser */
+  await pgx.goto(base + '/bn/about'); await wait(1300);
+  ok(/আমাদের কথা/.test(await h1()) && await pgx.evaluate(() => document.documentElement.lang === 'bn'), '/bn/about opens in Bangla');
+  ok(await pgx.evaluate(() => !!document.querySelector('#ft a[href="/bn/faq"]') && !document.querySelector('#ft a[href="/faq"]')), 'in Bangla the footer links go to /bn/ addresses');
+  await pgx.evaluate(() => { window.__same4 = 1; });
+  await pgx.click('#ft a[href="/bn/faq"]'); await wait(800);
+  ok(pgx.url() === base + '/bn/faq' && await pgx.evaluate(() => window.__same4 === 1), 'a Bangla link keeps the page and the language: ' + pgx.url());
+  await pgx.click('[data-act="lang"]'); await wait(700);
+  ok(pgx.url() === base + '/faq' && /FAQ/.test(await h1()), 'switching to English moves /bn/faq to /faq: ' + pgx.url());
+  await pgx.click('[data-act="lang"]'); await wait(700);
+  ok(pgx.url() === base + '/bn/faq', 'switching back goes to /bn/faq');
+  await pgx.goto(base + '/about'); await wait(1200);
+  ok(/About us/.test(await h1()), '/about is English even when Bangla was chosen before');
+  await pgx.goto(base + '/bn/course/ssc-math-course-1-c1'); await wait(1500);
+  ok(/এসএসসি গণিত/.test(await h1()), 'a Bangla course page opens in Bangla');
+  await pgx.goto(base + '/bn'); await wait(1300);
+  ok(await pgx.evaluate(() => /সেরা শিক্ষক/.test(document.title) && document.documentElement.lang === 'bn'), '/bn is the Bangla home page');
+  await pgx.evaluate(() => localStorage.setItem('chaatro-lang', 'en')); await pgx.goto(base + '/'); await wait(900);
   /* home, login and the language switch */
   await pgx.goto(base + '/'); await wait(1000);
   ok(await pgx.evaluate(() => /Best Teachers Across Bangladesh/.test(document.title)), 'the home page keeps its own title');
@@ -228,7 +272,7 @@ const call = (query) => new Promise(resolve => {
   await pgx.goto(base + '/contact'); await wait(1000);
   ok(await pgx.evaluate(() => !!document.querySelector('form[data-form="contact"]')), 'the contact form works on /contact');
   await pgx.click('[data-act="lang"]'); await wait(500);
-  ok(pgx.url() === base + '/contact' && /যোগাযোগ/.test(await h1()), 'the language switch keeps the page: ' + pgx.url());
+  ok(pgx.url() === base + '/bn/contact' && /যোগাযোগ/.test(await h1()), 'the language switch keeps the page and moves to /bn/contact: ' + pgx.url());
   ok(!errs.length, 'no page errors: ' + [...new Set(errs)].slice(0, 3).join(' | '));
   await br.close(); srv.close();
   console.log(pass + ' passed, ' + fail + ' failed');

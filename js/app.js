@@ -7,6 +7,9 @@
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   let lang = 'en';
   try { const v = localStorage.getItem('chaatro-lang'); if (v === 'en' || v === 'bn') lang = v; } catch (e) { /* ignore */ }
+  /* the address decides the language of a clean-address page: /bn/... is Bangla, the other clean addresses are English (and the choice is remembered) */
+  const BNP = /^\/bn(\/|$)/, EN_PAGES = /^\/(about|faq|contact|how-it-works|courses|course\/|mentors|mentor\/|blog|policies\/)/;
+  try { const pth = location.pathname, want = BNP.test(pth) ? 'bn' : EN_PAGES.test(pth) ? 'en' : ''; if (want) { lang = want; localStorage.setItem('chaatro-lang', want); } } catch (e) { /* ignore */ }
 
   const t = k => { const o = SITE.data.texts[lang]; if (o && o[k]) return o[k]; return I[lang] && I[lang][k] != null ? I[lang][k] : (I.bn[k] != null ? I.bn[k] : k); };
   const BR = () => SITE.data.brand, sname = () => BR().name || 'ছাত্র.com';
@@ -1839,7 +1842,8 @@
   /* clean addresses for the pages search engines index: /about /faq /contact /how-it-works /policies/<name>. A #-address, when there is one, still wins, so every old link keeps working. */
   const PATHPAGES = { '/about': 'about', '/faq': 'faq', '/contact': 'contact', '/how-it-works': 'how-it-works', '/courses': 'courses', '/mentors': 'teachers', '/blog': 'blog' };
   const pathRoute = p => {
-    p = String(p || '').replace(/\/+$/, '') || '/'; if (PATHPAGES[p]) return { name: PATHPAGES[p] };
+    p = String(p || '').replace(/\/+$/, '') || '/'; p = p.replace(BNP, '/').replace(/\/+$/, '') || '/';
+    if (PATHPAGES[p]) return { name: PATHPAGES[p] };
     let m = p.match(/^\/policies\/([a-z0-9-]+)$/); if (m) return { name: 'policy', id: m[1] };
     /* /course/<name>-<id> and /mentor/<name>-<id>: the id is what counts (the name may be old or shortened) */
     m = p.match(/^\/course\/([A-Za-z0-9_-]+)$/); if (m) { const f = chFind(COURSES.concat(typeof SECS !== 'undefined' ? SECS : []), m[1]); return { name: 'course', id: f ? f.id : m[1] }; }
@@ -2012,7 +2016,13 @@
     }
     const a = e.target.closest('[data-act]'); if (!a) return;
     const act = a.dataset.act;
-    if (act === 'lang') { lang = lang === 'bn' ? 'en' : 'bn'; try { localStorage.setItem('chaatro-lang', lang); } catch (x) { /* ignore */ } closeModal(); render(true); }
+    if (act === 'lang') {
+      lang = lang === 'bn' ? 'en' : 'bn'; try { localStorage.setItem('chaatro-lang', lang); } catch (x) { /* ignore */ }
+      /* on a clean-address page the address changes with the language (/about <-> /bn/about) */
+      { const pth = location.pathname, base = pth.replace(BNP, '/').replace(/\/+$/, '') || '/';
+        if (BNP.test(pth) || pathRoute(pth)) { const np = lang === 'bn' ? (base === '/' ? '/bn' : '/bn' + base) : base; if (np !== pth) { try { history.replaceState(null, '', np + location.search + location.hash); lastPath = np; } catch (x) { /* ignore */ } } } }
+      closeModal(); render(true); bnLinks(document);
+    }
     else if (act === 'scr') { const tr = a.parentElement.querySelector('.scr-t'); tr.scrollBy({ left: +a.dataset.dir * Math.max(240, tr.clientWidth * .85), behavior: 'smooth' }); }
     else if (act === 'logout') { Promise.resolve(window.CHAUTH && CHAUTH.signOut()).then(() => { if (route().name === 'portal') location.hash = '#home'; else render(true); }); }
     else if (act === 'menu') { menuOpen = !menuOpen; $('#hd').innerHTML = header(route()); }
@@ -2154,6 +2164,15 @@
     sp.classList.add('boot-hide');
     setTimeout(() => { if (sp && sp.parentNode && sp.classList.contains('boot-hide')) sp.parentNode.removeChild(sp); }, 450);
   }
+  /* in Bangla every link to a clean-address page goes to its /bn/ twin (so a copied or middle-clicked link opens the Bangla page) */
+  const CLEANP = /^\/(about|faq|contact|how-it-works|courses|course\/|mentors|mentor\/|blog|policies\/)/;
+  function bnLinks(root) {
+    if (lang !== 'bn' || !root || !root.querySelectorAll) return;
+    const fix = a => { const h = a.getAttribute('href'); if (h && h[0] === '/' && !BNP.test(h) && CLEANP.test(h)) a.setAttribute('href', '/bn' + h); };
+    if (root.matches && root.matches('a[href]')) fix(root);
+    root.querySelectorAll('a[href^="/"]').forEach(fix);
+  }
+  try { const mo = new MutationObserver(ms => { if (lang !== 'bn') return; ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) bnLinks(n); })); }); ['hd', 'app', 'ft'].forEach(id => { const el = document.getElementById(id); if (el) mo.observe(el, { childList: true, subtree: true }); }); } catch (e) { /* links stay English */ }
   /* one place for "the address changed": a #-change, or a clean-address page opened/left with the back button or a click */
   let lastPath = location.pathname, doneHref = '';
   const onNav = () => {
