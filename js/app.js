@@ -1895,6 +1895,10 @@
     if (r.name === 'bundles') ttl = t('bd_t');
     if (r.name === 'bundle') { const x = byId(BUNDLES, r.id); if (x) ttl = L(x.title); }
     document.title = (ttl ? ttl + ' | ' : '') + sname();
+    /* Google reads the home page's title and description after the scripts have run, so they are set here too (English first, Bangla when the visitor picks Bangla) */
+    const md = document.querySelector('meta[name="description"]');
+    if (r.name === 'home') document.title = sname() + ' (Chaatro) – ' + (lang === 'bn' ? 'সারা দেশের সেরা শিক্ষক, অনলাইনে' : 'Best Teachers Across Bangladesh, Online');
+    if (md) md.content = lang === 'bn' ? 'সারা বাংলাদেশের সেরা শিক্ষকদের সাথে লাইভ অনলাইন ক্লাস। ক্যাডেট কলেজ, BUET, মেডিকেলসহ সব ভর্তি প্রস্তুতি, আর SSC ও HSC।' : 'Live online classes with the best teachers from across Bangladesh. Top preparation for Cadet College, BUET, medical and other admissions, plus SSC and HSC.';
     if (r.name === 'home' || r.name === 'courses') results();
     if (r.name === 'teachers') teachersGrid();
     if (r.name === 'home') { startSlides(); startHw(); }
