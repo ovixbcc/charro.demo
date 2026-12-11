@@ -76,6 +76,15 @@
           "value": "text/plain; charset=utf-8"
         }
       ]
+    },
+    {
+      "source": "/sitemap-live.xml",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/xml; charset=utf-8"
+        }
+      ]
     }
   ],
   "rewrites": [
@@ -92,6 +101,16 @@
     {
       "source": "/robots.txt",
       "destination": "/robots-live.txt"
+    },
+    {
+      "source": "/sitemap.xml",
+      "has": [
+        {
+          "type": "host",
+          "value": "(?!staging\\.|.*\\.vercel\\.app$).*"
+        }
+      ],
+      "destination": "/sitemap-live.xml"
     }
   ]
 }
