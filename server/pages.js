@@ -57,6 +57,15 @@ function build(name, slug, lang) {
     desc = x('ছাত্র.com নিয়ে শিক্ষার্থী, অভিভাবক ও মেন্টরদের সাধারণ প্রশ্নের উত্তর: ক্লাস, পেমেন্ট, রিফান্ড ও আরও অনেক কিছু।', 'Answers to common questions from students, parents and teachers about ছাত্র.com: classes, payment, refunds and more.');
     body = `<section>${C.FAQS.map(f => `<h2>${esc(L(f.q))}</h2><p>${esc(L(f.a))}</p>`).join('')}</section><section><h2>${esc(t('faq_more'))}</h2><p>${esc(t('faq_more_d'))} <a href="/contact">${esc(t('nav_contact'))}</a></p></section>`;
     extra.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: C.FAQS.map(f => ({ '@type': 'Question', name: L(f.q), acceptedAnswer: { '@type': 'Answer', text: L(f.a) } })) });
+  } else if (name === 'cadet-college-admission') {
+    path_ = '/cadet-college-admission'; h1 = t('cd_h1'); lead = t('cd_lead');
+    title = t('cd_title'); desc = t('cd_desc');
+    body = `<section><h2>${esc(t('cd_t1'))}</h2><p>${esc(t('cd_p1'))}</p></section>
+<section><h2>${esc(t('cd_t2'))}</h2><ul>${[1, 2, 3, 4].map(i => `<li>${esc(t('cd_s' + i))}</li>`).join('')}</ul><p>${esc(t('cd_p2'))}</p></section>
+<section><h2>${esc(t('cd_t3'))}</h2><ul>${[1, 2, 3, 4].map(i => `<li>${esc(t('cd_c' + i))}</li>`).join('')}</ul></section>
+<section><h2>${esc(x('সাধারণ প্রশ্নোত্তর', 'Frequently asked questions'))}</h2>${[1, 2, 3, 4].map(i => `<h3>${esc(t('cd_q' + i))}</h3><p>${esc(t('cd_a' + i))}</p>`).join('')}</section>
+<section><h2>${esc(t('cd_cta_t'))}</h2><p>${esc(t('cd_cta_d'))}</p><p><a href="/courses">${esc(t('cd_btn1'))}</a> · <a href="/contact">${esc(t('cd_btn2'))}</a></p></section>`;
+    extra.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: [1, 2, 3, 4].map(i => ({ '@type': 'Question', name: t('cd_q' + i), acceptedAnswer: { '@type': 'Answer', text: t('cd_a' + i) } })) });
   } else if (name === 'contact') {
     path_ = '/contact'; h1 = t('nav_contact'); lead = t('ct_d');
     title = x('যোগাযোগ – ছাত্র.com', 'Contact – ছাত্র.com (Chaatro)');
@@ -79,7 +88,7 @@ function build(name, slug, lang) {
   } else return null;
 
   crumb.push([h1, ORIGIN.replace(/\/$/, '') + path_]);
-  const links = [['/about', t('nav_about')], ['/how-it-works', t('nav_how')], ['/faq', t('nav_faq')], ['/contact', t('nav_contact')]]
+  const links = [['/cadet-college-admission', t('nav_cadet')], ['/about', t('nav_about')], ['/how-it-works', t('nav_how')], ['/faq', t('nav_faq')], ['/contact', t('nav_contact')]]
     .concat(C.ORDER.map(s => ['/policies/' + s, L(C.POLICIES[s].title)]));
   const nav = `<nav aria-label="${esc(x('আরও পেজ', 'More pages'))}"><ul>${links.map(l => `<li><a href="${l[0]}">${esc(l[1])}</a></li>`).join('')}</ul></nav>`;
   const crumbsHtml = `<nav aria-label="breadcrumb"><a href="/">${esc(t('nav_home'))}</a> / <span>${esc(h1)}</span></nav>`;
@@ -263,7 +272,7 @@ async function sitemap() {
   let courses = [], teachers = [], programs = [], posts = [], full = true;
   try { const v = await catalog().publicView(); courses = v.courses || []; teachers = v.teachers || []; programs = v.programs || []; } catch (e) { full = false; }
   try { posts = (await require('./content').blogs()).filter(b => b && b.id && b.title); } catch (e) { /* no posts listed */ }
-  const fixed = ['/', '/courses', '/mentors', '/blog', '/about', '/how-it-works', '/faq', '/contact'].concat((C.ORDER || []).map(k => '/policies/' + k));
+  const fixed = ['/', '/courses', '/mentors', '/blog', '/cadet-college-admission', '/about', '/how-it-works', '/faq', '/contact'].concat((C.ORDER || []).map(k => '/policies/' + k));
   const items = fixed.map(u => ({ u }));
   const progs = new Set(courses.map(c => c.program));
   programs.filter(pg => pg && progs.has(pg.id) && !pg.hidden).forEach(pg => items.push({ u: '/courses/' + pg.id }));

@@ -19,7 +19,7 @@ const call = (query) => new Promise(resolve => {
 (async () => {
   /* ---- part 1: the server pages ---- */
   const P = require('../server/pages'), C = P.content();
-  const pages = [['about', '', '/about'], ['faq', '', '/faq'], ['contact', '', '/contact'], ['how-it-works', '', '/how-it-works']].concat(C.ORDER.map(s => ['policy', s, '/policies/' + s]));
+  const pages = [['about', '', '/about'], ['faq', '', '/faq'], ['contact', '', '/contact'], ['how-it-works', '', '/how-it-works'], ['cadet-college-admission', '', '/cadet-college-admission']].concat(C.ORDER.map(s => ['policy', s, '/policies/' + s]));
   for (const [name, slug, p] of pages) {
     const r = await call({ page: name, slug });
     ok(r.code === 200, p + ' is 200, got ' + r.code);
