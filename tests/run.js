@@ -105,6 +105,8 @@ w.fetch = async (u, o) => {
 /* LANG=en|bn picks the language the site starts in, the same way a visitor's own choice would */
 if (process.env.LANG === 'en' || process.env.LANG === 'bn') { try { w.localStorage.setItem('chaatro-lang', process.env.LANG); } catch (e) {} }
 const srcs = [...html.matchAll(/<script[^>]*src="(js\/[^"]+)"/g)].map(m => m[1].split('?')[0]);
+/* the portal scripts are fetched on demand by js/portal-loader.js (only for a signed-in person or a portal page): a visitor never has them, everyone else gets them in the loader's order */
+if (mode !== 'visitor') { const L = JSON.parse(/var LIST = (\[[^\]]*\])/.exec(fs.readFileSync(path.join(ROOT, 'js/portal-loader.js'), 'utf8'))[1]); L.forEach(f => srcs.push(f)); }
 for (const s of srcs) {
   let code = fs.readFileSync(path.join(ROOT, s), 'utf8');
   if (s.endsWith('supabase-auth.js')) code = code.replace(/\}\)\(\);\s*$/, '; window.__A = A; })();');

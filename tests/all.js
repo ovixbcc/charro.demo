@@ -15,6 +15,7 @@ const SUITES = [
   ['rec.js', 'class schedule: a class added by hand is kept only while it matches the course'],
   ['ord.js', 'payments left hanging are settled with the gateway'],
   ['seats.js', 'seats: never more students than the class size (group 7, 1-to-1 = 1), a paying student holds a seat, last-seat race, bundles, one source for the class size'],
+  ['browser-portalload.js', 'the 1.1 MB of portal scripts load only for a signed-in person or a portal page, in order; a visitor on the public pages never downloads them'],
   ['mentorintent.js', 'a person who signed in to become a mentor but has not applied lands on the application page at every login'],
   ['buy.js', 'who may buy a course (an admin, a mentor, and the course owner may not)'],
   ['apply.js', 'who may apply to teach (an admin may not)'],

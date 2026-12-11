@@ -155,17 +155,7 @@
   PX.sec.s.blog = view('s'); PX.sec.t.blog = view('t'); PX.sec.a.blog = view('a');
   window.addEventListener('hashchange', () => { S.mode = 'list'; });
 
-  /* ---------- the public site: show the posts the admin has published (loaded once, apart from the page itself) ---------- */
-  const fromServer = p => { const words = (p.blocks || []).map(b => b.p || '').join(' ').split(/\s+/).filter(Boolean).length, c = CATS.find(x => x[0] === p.cat) || CATS[7];
-    return { id: 'bp' + p.id, date: p.date || PX.realDate(), color: '#8C52FF', min: Math.max(1, Math.ceil(words / 180)), tag: { bn: c[1], en: c[2] }, title: bi(p.title), ex: bi(p.topic), body: (p.blocks || []).map(b => bi(b.p)).filter(x => x.bn), blocks: p.blocks || [], cover: p.cover, author: p.author, authorRole: p.by, tid: p.tid || '' }; };
-  (async () => {
-    try {
-      const r = await fetch('/api/public?blogs=1', { cache: 'default' }); if (!r.ok) return;
-      const j = await r.json(); if (!j || !j.ok || !Array.isArray(j.blogs)) return;
-      let added = 0; j.blogs.forEach(p => { const x = fromServer(p); if (!BLOG.some(b => b.id === x.id)) { BLOG.push(x); added++; } });
-      if (added) { BLOG.sort((a, b) => String(b.date).localeCompare(String(a.date))); if (/^#?(home|blog|post-.*|teacher-.*)?$/.test(location.hash) && window.CH && CH.rerender) CH.rerender(); }
-    } catch (e) { /* the site works without the blog */ }
-  })();
+  /* the public site's list of published posts is loaded by js/public-blog.js (it must work without these portal scripts) */
 
   /* ---------- মেনু ---------- */
   const ins = (key, after, item) => { const p = PX.nav[key]; PX.nav[key] = () => { const l = p(), i = l.findIndex(x => x.k === after); l.splice(i < 0 ? l.length : i + 1, 0, item()); return l; }; };

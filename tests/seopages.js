@@ -130,6 +130,26 @@ const call = (query) => new Promise(resolve => {
   ok(down.code === 302 && /^\/#course-/.test(down.h.location), 'if the database is down the visitor is sent to the old address');
   K.publicView = async () => CAT;
 
+  /* ---- /sitemap.xml: built from the database, English + Bangla, only pages that answer 200 ---- */
+  const sm = await call({ page: 'sitemap' });
+  const locs = [...String(sm.body).matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+  ok(sm.code === 200 && /application\/xml/.test(sm.h['content-type']) && /^<\?xml/.test(sm.body) && /<urlset[^>]+sitemap\/0\.9/.test(sm.body), 'the sitemap is valid XML with the sitemap namespace');
+  ok(locs.includes('https://www.chaatro.com/') && locs.includes('https://www.chaatro.com/bn') && locs.includes('https://www.chaatro.com/about') && locs.includes('https://www.chaatro.com/bn/about'), 'it lists the home page and the fixed pages in English and Bangla');
+  ok(locs.includes('https://www.chaatro.com/course/ssc-math-course-1-c1') && locs.includes('https://www.chaatro.com/bn/course/ssc-math-course-1-c1'), 'it lists every course (both languages) from the database');
+  ok(locs.some(u => /\/mentor\//.test(u)) && locs.includes('https://www.chaatro.com/courses/ssc') && !locs.some(u => /\/courses\/hsc/.test(u)), 'it lists mentors and a course category only if it has a course');
+  ok(locs.some(u => /\/blog\/.+-brabc12$/.test(u)) && /<lastmod>2026-11-20<\/lastmod>/.test(sm.body), 'it lists published blog posts with their date');
+  ok(locs.length === new Set(locs).size, 'no address is listed twice');
+  ok(!locs.some(u => /#|\/api\/|login|checkout|portal|eps/.test(u)), 'no portal, login, payment or API address is listed');
+  ok(/hreflang="bn" href="https:\/\/www\.chaatro\.com\/bn\/about"/.test(sm.body) && /hreflang="x-default"/.test(sm.body), 'each address carries its hreflang twins');
+  ok(/s-maxage=3600/.test(sm.h['cache-control']), 'it is cached for an hour');
+  K.publicView = async () => { throw new Error('db down'); };
+  const sm2 = await call({ page: 'sitemap' });
+  ok(sm2.code === 200 && /\/about</.test(sm2.body) && !/\/course\//.test(sm2.body) && /s-maxage=60/.test(sm2.h['cache-control']), 'with the database down the fixed pages are still answered (short cache)');
+  K.publicView = async () => CAT;
+  const vjs = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
+  const smr = vjs.rewrites.filter(r => r.source === '/sitemap.xml');
+  ok(smr.length === 1 && smr[0].destination === '/api/public?page=sitemap' && /staging/.test(JSON.stringify(smr[0].has)), 'only the live address serves /sitemap.xml (staging has none)');
+
   /* ---- vercel.json: the rewrites exist and nothing else was weakened ---- */
   const vj = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
   const has = (s, d) => vj.rewrites.some(r => r.source === s && r.destination === d);

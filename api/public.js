@@ -26,6 +26,15 @@ module.exports = async (req, res) => {
       res.setHeader('Cache-Control', 'no-store'); res.writeHead(302, { Location: '/#' + (kind === 'mentors' ? 'teachers' : kind === 'courses' || kind === 'category' ? 'courses' : kind === 'blog' ? 'blog' : kind === 'post' ? 'post-' : kind === 'mentor' ? 'teacher-' : 'course-') }); return res.end();
     }
   }
+  /* the sitemap search engines read (live host only: the staging address has no sitemap, and its robots file says "Disallow: /") */
+  if (pg === 'sitemap') {
+    let r = null;
+    try { r = await require('../server/pages').sitemap(); } catch (e) { r = null; }
+    if (!r) { res.setHeader('Cache-Control', 'no-store'); return res.status(503).end(); }
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', r.full ? 'public, s-maxage=3600, stale-while-revalidate=86400' : 'public, s-maxage=60');
+    return res.status(200).send(r.xml);
+  }
   if (pg) {
     const name = String(pg).replace(/[^a-z-]/g, ''), slug = String((req.query && req.query.slug) || '').replace(/[^a-z0-9-]/g, '');
     try {

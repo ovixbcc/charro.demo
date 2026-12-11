@@ -1926,6 +1926,13 @@
     if (r.name === 'portal') {
       document.body.classList.add('in-portal');
       $('#hd').innerHTML = ''; $('#ft').innerHTML = '';
+      if (window.CHPORTAL && !CHPORTAL.ready()) {   /* the portal code is fetched on demand (js/portal-loader.js); it redraws this page itself when it has arrived */
+        const bnL = lang === 'bn';
+        $('#app').innerHTML = `<section class="sec"><div class="wrap" style="padding:80px 0;text-align:center" id="pt-wait">${bnL ? 'লোড হচ্ছে…' : 'Loading…'}</div></section>`;
+        CHPORTAL.load().catch(() => { const e = $('#pt-wait'); if (e) e.innerHTML = (bnL ? 'পেজটি খোলা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।' : 'Could not open this page. Check your connection and try again.') + ' <a href="" onclick="location.reload();return false">' + (bnL ? 'আবার চেষ্টা' : 'Try again') + '</a>'; });
+        document.documentElement.lang = bnL ? 'bn' : 'en';
+        return;
+      }
       $('#app').innerHTML = window.PX ? PX.view(r.role, r.sec, r.arg) : '';
       document.documentElement.lang = lang === 'bn' ? 'bn' : 'en';
       document.title = (window.PX && PX.title ? PX.title() + ' | ' : '') + sname();

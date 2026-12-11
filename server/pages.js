@@ -254,4 +254,31 @@ async function renderData(kind, param, lang) {
 /* unknown address: the plain page (the website shows its own "not found" view), kept out of Google */
 function notFound() { return shell().replace(/<\/head>/, () => '<meta name="robots" content="noindex">\n</head>'); }
 
-module.exports = { render, renderData, build, content, notFound };
+/* /sitemap.xml: every page a search engine may list, English and Bangla, each pair tied together with hreflang.
+   The courses, mentors and blog posts come from the database, so a new course, mentor or post shows up here by itself.
+   Only pages that really answer 200 are listed (the same lists the pages are built from): a course category with no course is left out.
+   If the database cannot be read, the fixed pages are still answered, so the file is always valid. */
+async function sitemap() {
+  const C = content();
+  let courses = [], teachers = [], programs = [], posts = [], full = true;
+  try { const v = await catalog().publicView(); courses = v.courses || []; teachers = v.teachers || []; programs = v.programs || []; } catch (e) { full = false; }
+  try { posts = (await require('./content').blogs()).filter(b => b && b.id && b.title); } catch (e) { /* no posts listed */ }
+  const fixed = ['/', '/courses', '/mentors', '/blog', '/about', '/how-it-works', '/faq', '/contact'].concat((C.ORDER || []).map(k => '/policies/' + k));
+  const items = fixed.map(u => ({ u }));
+  const progs = new Set(courses.map(c => c.program));
+  programs.filter(pg => pg && progs.has(pg.id) && !pg.hidden).forEach(pg => items.push({ u: '/courses/' + pg.id }));
+  courses.forEach(c => items.push({ u: C.coursePath(c) }));
+  teachers.forEach(m => items.push({ u: C.mentorPath(m) }));
+  posts.forEach(b => items.push({ u: '/blog/' + [C.slug({ en: b.title, bn: b.title }), b.id].filter(Boolean).join('-'), d: /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : '' }));
+  const seen = new Set(), bn = u => (u === '/' ? '/bn' : '/bn' + u);
+  const out = [];
+  items.forEach(it => {
+    if (!it.u || seen.has(it.u)) return; seen.add(it.u);
+    const en = ORIGIN + (it.u === '/' ? '/' : it.u), b = ORIGIN + bn(it.u);
+    const alt = '<xhtml:link rel="alternate" hreflang="en" href="' + esc(en) + '"/><xhtml:link rel="alternate" hreflang="bn" href="' + esc(b) + '"/><xhtml:link rel="alternate" hreflang="x-default" href="' + esc(en) + '"/>';
+    [en, b].forEach(loc => out.push('<url><loc>' + esc(loc) + '</loc>' + (it.d ? '<lastmod>' + it.d + '</lastmod>' : '') + alt + '</url>'));
+  });
+  return { xml: '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' + out.join('\n') + '\n</urlset>\n', full, count: out.length };
+}
+
+module.exports = { render, renderData, build, content, notFound, sitemap };
