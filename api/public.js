@@ -65,6 +65,21 @@ module.exports = async (req, res) => {
       return res.status(200).end(Buffer.from(m[2], 'base64'));
     } catch (e) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
   }
+  /* a picture the admin uploaded for a program, subject or course (kept as base64 text on the record): served as a real image so the catalog stays small */
+  const thq = req.query && req.query.thumb;
+  if (thq) {
+    const m = /^(programs|subjects|courses)\.([A-Za-z0-9_-]{1,80})$/.exec(String(thq));
+    if (!SB.on() || !m) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
+    try {
+      const r = await SB.rest('admin_records?collection=eq.' + m[1] + '&deleted_at=is.null&data->>id=eq.' + encodeURIComponent(m[2]) + '&select=data&limit=1');
+      const d = Array.isArray(r) && r[0] && r[0].data, mm = d && !d.removed && /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)$/.exec(String(d.thumb || ''));
+      if (!mm) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
+      const same = String(req.query.v || '') === require('../server/catalog').picHash(d.thumb);   /* the address carries a fingerprint: while it matches, the picture may be kept for a year */
+      res.setHeader('Content-Type', mm[1]); res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', same ? 'public, max-age=31536000, s-maxage=31536000, immutable' : 'public, max-age=300');
+      return res.status(200).end(Buffer.from(mm[2], 'base64'));
+    } catch (e) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
+  }
   /* teacher onboarding photo: redirect to a short-lived signed URL (the storage bucket is private) */
   const tphoto = req.query && req.query.tphoto;
   if (tphoto) {
