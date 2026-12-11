@@ -1852,6 +1852,26 @@
     m = p.match(/^\/mentor\/([A-Za-z0-9_-]+)$/); if (m) { const f = chFind(TEACHERS, m[1]); return { name: 'teacher', id: f ? f.id : m[1] }; }
     return null;
   };
+  /* old #-addresses and the clean ones are the same pages: hashPath("#course-7") -> "/course/<name>-7" (null when it has no clean address or the item is not loaded yet) */
+  const bnPre = () => lang === 'bn' ? '/bn' : '';
+  function hashPath(h) {
+    h = String(h || '').replace(/^#/, ''); let m;
+    if (/^(about|faq|contact|how-it-works|blog)$/.test(h)) return '/' + h;
+    if (h === 'courses') return '/courses'; if (h === 'teachers') return '/mentors';
+    if ((m = h.match(/^policy-([a-z0-9-]+)$/))) return POL(m[1]) ? '/policies/' + m[1] : null;
+    if ((m = h.match(/^course-(.+)$/))) { let c = byId(COURSES, m[1]); if (c && c.parent) c = byId(COURSES, c.parent) || c; return c ? chCoursePath(c) : null; }
+    if ((m = h.match(/^teacher-(.+)$/))) { const x = byId(TEACHERS, m[1]); return x && !x.off ? chMentorPath(x) : null; }
+    if ((m = h.match(/^post-(.+)$/))) { const b = byId(BLOG, m[1]); return b ? blogPath(b) : null; }
+    return null;
+  }
+  /* the #-form of the page being shown (used to come back to it after a sign-in): "#course-7" for /course/<name>-7 */
+  function routeHash() {
+    if (location.hash && location.hash !== '#') return location.hash;
+    const r = pathRoute(location.pathname); if (!r) return '';
+    if (r.name === 'teachers') return '#teachers';
+    if (r.name === 'courses') return '#courses';
+    return '#' + r.name + (r.id ? '-' + r.id : '');
+  }
   function route() {
     if (!location.hash || location.hash === '#') { const pr = pathRoute(location.pathname); if (pr) return pr; }
     const h = (location.hash || '#home').slice(1) || 'home';
@@ -1892,7 +1912,7 @@
     stopSlides(); stopHw();
     userMenu = false;   /* the profile menu never survives a page change */
     const r = route();
-    if (r.name !== 'login' && r.name !== 'signup' && r.name !== 'authcb') { try { sessionStorage.setItem('chaatro_prev', location.hash || (location.pathname !== '/' ? location.pathname : '')); } catch (e) {} }   /* "Log in" from the top menu returns here */
+    if (r.name !== 'login' && r.name !== 'signup' && r.name !== 'authcb') { try { sessionStorage.setItem('chaatro_prev', routeHash()); } catch (e) {} }   /* "Log in" from the top menu returns here */
     if ((r.name === 'login' || r.name === 'signup') && authUser() && roleReady()) { location.replace(homeHash()); return; }
     /* portals need a real Supabase login; teacher/admin/institution roles do not exist server-side yet (PX.view blocks them) */
     if (r.name === 'portal') { if (!authUser()) { if (window.CHAUTH && !CHAUTH.settled) { $('#app').innerHTML = `<section class="sec"><div class="wrap" style="padding:80px 0;text-align:center">${lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'}</div></section>`; return; } location.replace('#login'); return; } if (!roleReady()) { $('#app').innerHTML = `<section class="sec"><div class="wrap" style="padding:80px 0;text-align:center">${lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'}</div></section>`; return; } if (!r.role) { location.replace(homeHash()); return; } }
@@ -1938,6 +1958,8 @@
     if (snap) restore(snap);
     prefillAuth();
     mpSync();
+    /* an old #-address is shown at its clean address (so shared old links and bookmarks end up on the real page) */
+    if (location.hash && location.hash !== '#') { const cp = hashPath(location.hash); if (cp) { try { history.replaceState(null, '', bnPre() + cp + location.search); lastPath = location.pathname; doneHref = location.href; } catch (e) { /* ignore */ } } }
     if (!keep) window.scrollTo(0, 0);
     maybeProfilePrompt();   /* the mandatory name + mobile-number gate, on every page */
     goToApplyForm();        /* just signed in to apply as a teacher: land on the form, not the top of the page */
@@ -2151,7 +2173,7 @@
     if (ev === 'drop' && e.dataTransfer) addFiles(z.dataset.dz, e.dataTransfer.files);
   }));
 
-  window.CH = { rich, plain, SLIDES: SLIDES_ALL, ytId, player, lang: () => lang, num, money, esc, L, fdate, byId, ic, avatar, rate, PCOLOR, planOptions, planLabel, firstOf, cyc, couponFor, rerender: () => render(true), t };
+  window.CH = { routeHash, rich, plain, SLIDES: SLIDES_ALL, ytId, player, lang: () => lang, num, money, esc, L, fdate, byId, ic, avatar, rate, PCOLOR, planOptions, planLabel, firstOf, cyc, couponFor, rerender: () => render(true), t };
   /* the ছাত্র logo loading animation, shown while a new website page is drawn (same look as the first-load splash).
      It covers the moment the new page is being rendered, then fades out once the page has painted. Website pages only. */
   function bootSplashShow() {
@@ -2203,7 +2225,8 @@
     if (!toPage && !toHash) return;
     if (u.pathname === location.pathname && u.hash === location.hash) { e.preventDefault(); return; }
     e.preventDefault();
-    try { history.pushState(null, '', u.pathname + u.search + u.hash); } catch (x) { location.href = u.href; return; }
+    const cp = toHash ? hashPath(u.hash) : null;
+    try { history.pushState(null, '', cp ? bnPre() + cp + u.search : u.pathname + u.search + u.hash); } catch (x) { location.href = u.href; return; }
     lastPath = location.pathname; onNav(); window.dispatchEvent(new Event('chpage'));
   });
   /* sign-in sends several 'chauth' signals one after another (user, role, session): handle them together, so the page is drawn once, not flickering */

@@ -59,7 +59,7 @@ const call = (query) => new Promise(resolve => {
     title: { bn: 'এসএসসি গণিত ' + i, en: 'SSC Math Course ' + i }, short: { bn: 'বিবরণ', en: 'A full SSC maths course with live classes, weekly tests and doubt solving.' }, rating: 4.6, reviews: 3, enrolled: 7, topics: ['Algebra', 'Geometry'], thumb: '' }, o || {});
   const MC = [mk(1, { secs: [{ id: 'c1', no: 1, days: ['sat', 'mon'], time: { bn: '৭টা', en: '7:00 PM' }, start: '2027-01-10', cap: 7, left: 5, full: false }], fromPrice: 2650 }), mk(2, { id: 'c2-1on1', formats: ['one'], fromPrice: 7500, title: { bn: 'এসএসসি গণিত ১-টু-১', en: 'SSC Math 1-to-1' } })];
   const MT = [{ id: tid, n: { bn: 'মাহমুদুল হাসান', en: 'Mahmudul Hasan' }, inst: { bn: 'ঢাকা বিশ্ববিদ্যালয়', en: 'University of Dhaka' }, inst2: { bn: '', en: '' }, dept: { bn: 'হিসাববিজ্ঞান', en: 'Accounting' }, yr: { bn: '', en: '' }, subs: ['math'], exp: 4, bio: { bn: 'পরিচিতি', en: 'Mahmudul teaches SSC maths and has helped many students.' }, rating: 4.6, reviews: 3, stu: 14, badges: { id: true, pay: true, doc: true }, color: '#8C52FF', video: '', web: { tagline: 'Maths made easy', edu: [{ t: 'BBA', o: 'Dhaka University', y: '2022', d: '' }], work: [], teach: [], certs: [], co: [], interests: [], hobbies: [], special: [], social: {} }, photo: '' }];
-  const CAT = { courses: MC, sections: [{ id: 'c1_s2', parent: 'c1' }], teachers: MT, bundles: [], programs: [{ id: 'ssc', bn: 'এসএসসি', en: 'SSC' }], ctypes: [], subjects: [{ id: 'math', bn: 'গণিত', en: 'Math' }] };
+  const CAT = { courses: MC, sections: [mk(1, { id: 'c1_s2', parent: 'c1', secNo: 2 })], teachers: MT, bundles: [], programs: [{ id: 'ssc', bn: 'এসএসসি', en: 'SSC' }], ctypes: [], subjects: [{ id: 'math', bn: 'গণিত', en: 'Math' }] };
   const K = require('../server/catalog'); K.publicView = async () => CAT;
   const cp = (await call({ page: 'course', slug: 'ssc-math-course-1-c1' }));
   ok(cp.code === 200 && /<h1>SSC Math Course 1<\/h1>/.test(cp.body), 'a course page opens with its h1');
@@ -265,6 +265,43 @@ const call = (query) => new Promise(resolve => {
   await pgx.goto(base + '/bn'); await wait(1300);
   ok(await pgx.evaluate(() => /সেরা শিক্ষক/.test(document.title) && document.documentElement.lang === 'bn'), '/bn is the Bangla home page');
   await pgx.evaluate(() => localStorage.setItem('chaatro-lang', 'en')); await pgx.goto(base + '/'); await wait(900);
+
+  /* old #-addresses end up on the clean address; sign-in and payment pages keep working */
+  const T0 = '11111111-2222-4333-8444-555555555555';
+  for (const [from, to] of [['#about', '/about'], ['#faq', '/faq'], ['#contact', '/contact'], ['#how-it-works', '/how-it-works'], ['#policy-terms', '/policies/terms'], ['#courses', '/courses'], ['#teachers', '/mentors'], ['#blog', '/blog'],
+    ['#course-c1', '/course/ssc-math-course-1-c1'], ['#course-c1_s2', '/course/ssc-math-course-1-c1'], ['#teacher-' + T0, '/mentor/mahmudul-hasan-' + T0], ['#post-bpbrabc12', '/blog/five-habits-of-students-who-score-well-brabc12']]) {
+    await pgx.goto(base + '/' + from); await wait(1400);
+    ok(new URL(pgx.url()).pathname === to && !new URL(pgx.url()).hash, 'old ' + from + ' is shown at ' + to + ': ' + pgx.url().replace(base, ''));
+  }
+  for (const h of ['#login', '#signup', '#checkout-c1', '#become-teacher', '#eps-return-T1', '#institution-onboard']) {
+    await pgx.goto(base + '/' + h); await wait(900);
+    ok(new URL(pgx.url()).hash === h, h + ' stays a #-address (no clean twin)');
+  }
+  await pgx.evaluate(() => localStorage.setItem('chaatro-lang', 'bn')); await pgx.goto('about:blank'); await pgx.goto(base + '/#about'); await wait(1400);
+  ok(new URL(pgx.url()).pathname === '/bn/about', 'in Bangla an old #about goes to /bn/about: ' + pgx.url());
+  await pgx.evaluate(() => localStorage.setItem('chaatro-lang', 'en'));
+  /* back button after an old link */
+  await pgx.goto(base + '/about'); await wait(900); await pgx.goto(base + '/#faq'); await wait(1200);
+  ok(new URL(pgx.url()).pathname === '/faq', 'old #faq -> /faq');
+  await pgx.goBack(); await wait(800);
+  ok(new URL(pgx.url()).pathname === '/about' && /About us/.test(await h1()), 'back from it returns to the page before');
+  /* signing in from a clean page returns to that page */
+  await pgx.goto(base + '/course/ssc-math-course-1-c1'); await wait(1500);
+  ok(await pgx.evaluate(() => CH.routeHash()) === '#course-c1', 'a course page knows its #-form for the return after sign-in');
+  ok(await pgx.evaluate(() => sessionStorage.getItem('chaatro_prev')) === '#course-c1', 'the "back to this page" memory is the #-form');
+  await pgx.evaluate(() => { localStorage.removeItem('chaatro_return'); let b = document.querySelector('[data-google]'); if (!b) { b = document.createElement('button'); b.setAttribute('data-google', ''); document.body.appendChild(b); } b.click(); });
+  await wait(500);
+  ok(await pgx.evaluate(() => localStorage.getItem('chaatro_return')) === '#course-c1', 'sign-in from /course/... remembers #course-c1: ' + await pgx.evaluate(() => localStorage.getItem('chaatro_return')));
+  await pgx.goto(base + '/about'); await wait(900);
+  await pgx.evaluate(() => { localStorage.removeItem('chaatro_return'); });
+  /* the return itself: a #-form lands on the clean page */
+  await pgx.goto(base + '/#course-c1'); await wait(1400);
+  ok(new URL(pgx.url()).pathname === '/course/ssc-math-course-1-c1', 'coming back with #course-c1 lands on the course page');
+  /* a visitor going to checkout from a clean course page */
+  const en = await pgx.evaluate(() => { const b = document.querySelector('[data-act="enroll"]'); if (b) { b.click(); return true; } return false; });
+  await wait(900);
+  if (en) ok(new URL(pgx.url()).hash.startsWith('#checkout-') && new URL(pgx.url()).pathname === '/', 'Enroll opens the checkout as a #-page: ' + pgx.url());
+  else ok(true, 'no enrol button in this mock (skipped)');
   /* home, login and the language switch */
   await pgx.goto(base + '/'); await wait(1000);
   ok(await pgx.evaluate(() => /Best Teachers Across Bangladesh/.test(document.title)), 'the home page keeps its own title');

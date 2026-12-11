@@ -219,7 +219,7 @@
     /* remember where to come back to: a course/checkout the user was buying, or the teacher-application
        form. From the plain login/signup page there is nothing to return to, so send them to their portal. */
     try {
-      let h = location.hash || '';
+      let h = location.hash || (window.CH && CH.routeHash ? CH.routeHash() : '');   /* a clean address (/course/…) counts as its #-form */
       if (/^#(login|signup)/.test(h)) { try { h = sessionStorage.getItem('chaatro_prev') || ''; } catch (e2) { h = ''; } }   /* "Log in" from the top menu: go back to the page the person was reading */
       if (/^#(course|checkout|bpay|bundle|become|teacher|courses|teachers|blog|post)/.test(h)) localStorage.setItem(RET, h); else localStorage.removeItem(RET);
       /* signing in from the "Become a mentor" page means they came to apply: once back, take them to the form

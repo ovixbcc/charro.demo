@@ -49,7 +49,7 @@ const FAKE = (phone) => `
     return { auth: { getSession: async () => { await new Promise(r => setTimeout(r, 350)); return { data: { session }, error: null }; },
       onAuthStateChange: cb => { setTimeout(() => cb('SIGNED_IN', session), 200); setTimeout(() => cb('SIGNED_IN', session), 600); return { data: { subscription: {} } }; },
       signOut: async () => ({}) }, from: () => ({}) }; } };
-  new MutationObserver(() => { const a = document.getElementById('app'); window.__log.push(location.hash + ' | ' + ((a && (a.querySelector('h1,h2') || {}).textContent) || '').trim().slice(0, 40)); }).observe(document, { childList: true, subtree: true });`;
+  new MutationObserver(() => { const a = document.getElementById('app'); window.__log.push((location.hash || (window.CH && CH.routeHash ? CH.routeHash() : '')) + ' | ' + ((a && (a.querySelector('h1,h2') || {}).textContent) || '').trim().slice(0, 40)); }).observe(document, { childList: true, subtree: true });`;
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port;
   const br = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
@@ -87,7 +87,7 @@ const FAKE = (phone) => `
       await pg.fill('#pf_name', 'Test User'); await pg.fill('#pf_phone', '1799999999'); await pg.click('.m-prof button[type=submit]');
     }
     await pg.waitForTimeout(3500);
-    const end = await pg.evaluate(() => location.hash), log = await pg.evaluate(() => window.__log);
+    const end = await pg.evaluate(() => location.hash || (window.CH && CH.routeHash ? CH.routeHash() : '')), log = await pg.evaluate(() => window.__log);
     if (end !== c.want) fail(c.name, 'ended on', JSON.stringify(end), 'wanted', c.want);
     const homeSeen = log.filter(x => /^( |#home)? ?\|/.test(x) || /^#home\b/.test(x) || /^ \|/.test(x) && /Learn|Home|হোম|Find|ছাত্র/i.test(x));
     const wrong = log.filter(x => /^#s-home /.test(x) && c.want !== '#s-home');
