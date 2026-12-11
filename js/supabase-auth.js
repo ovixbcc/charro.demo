@@ -4,8 +4,9 @@
   'use strict';
   const HINT = 'chaatro_auth_hint';            // display-only (name/email) so the header does not flash "Log in" on reload
   const RET = 'chaatro_return';                // where to send the user back after a Google sign-in (e.g. the course they were buying)
+  const MI = 'chaatro_mentor_intent';        // set when that sign-in started on the teacher-application page; cleared once the server has noted it
   const GOFORM = 'chaatro_goform';             // set when that sign-in started on the teacher-application page
-  const A = window.CHAUTH = { user: null, provisional: false, error: '', ready: null, callback: false, settled: false, role: null, level: null, roleLoaded: false, roleError: false, needProfile: false, teacherPending: false, teacherStatus: null, bought: false };
+  const A = window.CHAUTH = { user: null, provisional: false, error: '', ready: null, callback: false, settled: false, role: null, level: null, roleLoaded: false, roleError: false, needProfile: false, teacherPending: false, teacherStatus: null, mentorIntent: false, bought: false };
   const RL = { student: 's', teacher: 't', admin: 'a', institution: 'i' };
   /* portal letter: a teacher-applicant who is not yet approved is sent to the teacher portal (pending mode), not the student one */
   /* A teacher, and anyone whose teacher application is on file, belongs in the teacher portal. They get a student
@@ -23,7 +24,10 @@
     return base;
   };
   A.switchView = () => { if (!A.canSwitch()) return A.letter(); const to = A.letter() === 't' ? 's' : 't'; try { localStorage.setItem(SW + A.user.id, to); } catch (e) {} emit(); return to; };
-  A.home = () => '#' + (A.letter() || 's') + '-home';
+  /* Where this person lands after logging in. Someone who signed in from the "Become a mentor" page and has not sent the application yet
+     goes back to that page (with the form in view) instead of the student portal; a student who has bought a course keeps the student side. */
+  A.wantsApply = () => !!(A.user && A.roleLoaded && A.role === 'student' && A.mentorIntent && !A.teacherStatus && !A.bought);
+  A.home = (land) => { if (A.wantsApply()) { if (land) { try { localStorage.setItem(GOFORM, '1'); } catch (e) {} } return '#become-teacher'; } return '#' + (A.letter() || 's') + '-home'; };
   const bn = () => { try { return window.CH && CH.lang() === 'bn'; } catch (e) { return false; } };
   const tx = (b, e) => (bn() ? b : e);
   const emit = () => { try { window.dispatchEvent(new CustomEvent('chauth')); } catch (e) {} };
@@ -87,10 +91,18 @@
         const tk = await A.token();
         const r = tk ? await fetch('/api/me', { headers: { Authorization: 'Bearer ' + tk }, cache: 'no-store' }) : null;
         const j = r && r.ok ? await r.json() : null;
-        if (j && j.ok) { role = j.role; level = j.level || null; name = j.name || ''; phone = j.phone || ''; joined = j.joined || ''; photo = j.photo || ''; locked = !!j.photoLocked; A._g = { n: j.guardianName || '', p: j.guardianPhone || '' }; A.teacherPending = !!j.teacherPending; A.teacherStatus = j.teacherStatus || null; A.bought = !!j.bought; } else err = true;
+        if (j && j.ok) { role = j.role; level = j.level || null; name = j.name || ''; phone = j.phone || ''; joined = j.joined || ''; photo = j.photo || ''; locked = !!j.photoLocked; A._g = { n: j.guardianName || '', p: j.guardianPhone || '' }; A.teacherPending = !!j.teacherPending; A.teacherStatus = j.teacherStatus || null; A.bought = !!j.bought; A.mentorIntent = !!j.mentorIntent; } else err = true;
       } catch (e) { err = true; }
       if (!A.user || A.user.id !== u.id) return;
       A.role = role; A.level = level; A.roleError = err; A.roleLoaded = true;
+      /* signed in from the Become-a-mentor page and no application sent yet: tell the server, once, so the next login comes back here */
+      try {
+        if (!err && role === 'student' && !A.teacherStatus && localStorage.getItem(MI) === '1') {
+          const tk2 = await A.token(), r2 = tk2 ? await fetch('/api/me', { method: 'POST', headers: { Authorization: 'Bearer ' + tk2, 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'mentor_intent' }) }) : null;
+          const j2 = r2 && r2.ok ? await r2.json().catch(() => null) : null;
+          if (j2 && j2.ok) { localStorage.removeItem(MI); if (j2.mentorIntent) A.mentorIntent = true; }
+        } else if (!err && (role !== 'student' || A.teacherStatus)) localStorage.removeItem(MI);
+      } catch (e) { /* tried again at the next sign-in */ }
       if (A.user) { if (name) A.user.name = name; A.user.phone = phone; A.user.joined = joined; A.user.photo = photo; A.user.photoLocked = locked; A.user.guardianName = (A._g && A._g.n) || ''; A.user.guardianPhone = (A._g && A._g.p) || ''; }
       /* students and teachers must have a name + phone on file; prompt once the role is known and the lookup succeeded */
       A.needProfile = !err && (role === 'student' || role === 'teacher') && !phone;
@@ -224,7 +236,7 @@
       if (/^#(course|checkout|bpay|bundle|become|teacher|courses|teachers|blog|post)/.test(h)) localStorage.setItem(RET, h); else localStorage.removeItem(RET);
       /* signing in from the "Become a mentor" page means they came to apply: once back, take them to the form
          itself rather than the top of the page. Read and cleared once, by js/app.js. */
-      if (/^#become/.test(h)) localStorage.setItem(GOFORM, '1'); else localStorage.removeItem(GOFORM);
+      if (/^#become/.test(h)) { localStorage.setItem(GOFORM, '1'); localStorage.setItem(MI, '1'); } else localStorage.removeItem(GOFORM);
     } catch (e2) {}
     try {
       const sb = await load();

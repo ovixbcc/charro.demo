@@ -53,11 +53,17 @@ module.exports = async (req, res) => {
     const had = await SB.rest('orders?user_id=eq.' + encodeURIComponent(user.id) + '&status=eq.SUCCESS&cid=eq.' + encodeURIComponent(pr.course.id) + (live0 ? '&sandbox=eq.false' : '') + '&select=txn&limit=1');
     if (Array.isArray(had) && had.length) { res.status(409).json({ ok: false, code: 'ALREADY_ENROLLED', error: 'You are already enrolled in this course.' }); return; }
   }
-  /* a group class has a fixed number of seats: when they are all taken, no more payments are started (if this cannot be checked, the student is let through) */
-  if (String(b.kind || '') === 'course' && pr.course && pr.course.id) {
+  /* a class has a fixed number of seats (a group class: its size, e.g. 7; a 1-to-1 class: 1). A student whose payment is in progress holds a seat for a short time,
+     so a seat cannot be sold twice. A bundle needs a free seat in each of its courses. (If this cannot be checked, the student is let through.) */
+  const seatMsg = (r) => r.code === 'SEATS_HELD'
+    ? { code: 'SEATS_HELD', error: 'The last seat is held for another student who is paying right now. Please try again in a few minutes.' }
+    : { code: 'SEATS_FULL', error: 'All seats in this section are taken.' };
+  let K0 = null;
+  if (['course', 'bundle'].includes(String(b.kind || '')) && (pr.course || pr.bundle)) {
     try {
-      const kk = await K.load(), tk = await K.seatsTaken(kk.bundles);
-      if (tk) { const left = SEC.capacity(pr.course) - (tk.has(pr.course.id) ? tk.get(pr.course.id).size : 0); if (left <= 0) { res.status(409).json({ ok: false, code: 'SEATS_FULL', error: 'All seats in this section are taken.' }); return; } }
+      K0 = await K.load();
+      const no = await K.seatCheck(K0, pr, user.id);
+      if (no) { res.status(409).json(Object.assign({ ok: false }, seatMsg(no))); return; }
     } catch (e) { /* ignore */ }
   }
   /* paying an instalment of a course that is already fully paid would take money for nothing */
@@ -122,6 +128,8 @@ module.exports = async (req, res) => {
       fmt: pr.course ? clean(b.fmt) : null, plan: pr.course ? clean(b.plan) : null, product: String(b.product || 'Chaatro course').slice(0, 100),
       amount: 0, currency: 'BDT', gateway: 'free', sandbox: !!c.sandbox, status: 'SUCCESS' });
     if (saved !== true) { res.status(503).json({ ok: false, code: 'SAVE_FAILED', error: 'Could not record the enrollment. Please try again.' }); return; }
+    /* two students taking the last seat at the same moment: the one who came first keeps it, the other is cancelled here */
+    if (K0) { try { const no = await K.seatCheck(K0, pr, user.id); if (no) { await SB.updateOrder(ftxn, { status: 'CANCEL' }); res.status(409).json(Object.assign({ ok: false }, seatMsg(no))); return; } } catch (e) { /* ignore */ } }
     /* the referrer's bonus and the coupon's use count are recorded the same way a paid order records them */
     if ((bonus > 0 && refInfo) || pr.coupon) {
       try {
@@ -149,6 +157,8 @@ module.exports = async (req, res) => {
       res.status(502).json({ ok: false, code: 'GATEWAY', txn, error: 'The payment could not be started just now. Please try again in a few minutes, or contact hello@chaatro.com with this id: ' + txn }); return;
     }
     await SB.insertOrder({ order_id: String(b.orderId || '').slice(0, 40) || txn, txn, customer_name: name, customer_phone: phone, user_id: user ? user.id : null, kind: String(b.kind || '').slice(0, 12) || null, cid: pr.course ? pr.course.id : (pr.bundle ? pr.bundle.id : null), fmt: pr.course ? clean(b.fmt) : null, plan: pr.course ? clean(b.plan) : null, customer_email: String((user && user.email) || b.email || '').trim() || null, product: (String(b.product || '').slice(0, 90) + (pr.unverified ? ' [price not verified]' : '')).slice(0, 100), amount, sandbox: c.sandbox, status: 'PENDING' });
+    /* the same race for a paid order: the seat check ran before the gateway call, so look again now that this order is saved. The later student is cancelled and never gets the payment page. */
+    if (K0) { try { const no = await K.seatCheck(K0, pr, user.id); if (no) { await SB.updateOrder(txn, { status: 'CANCEL' }); res.status(409).json(Object.assign({ ok: false }, seatMsg(no))); return; } } catch (e) { /* ignore */ } }
     /* remember what to settle when the payment succeeds (referrer bonus + wallet spend). Never block the redirect on this. */
     if ((bonus > 0 && refInfo) || walletApplied > 0 || pr.coupon) { try { await REF.recordPending(txn, { coupon: pr.coupon || '', buyer: user.id, ref: refInfo ? refInfo.ref : '', ownerUid: refInfo ? refInfo.ownerUid : '', ownerRole: refInfo ? refInfo.ownerRole : '', bonus: refInfo ? bonus : 0, wallet: walletApplied, order: String(b.orderId || '').slice(0, 40) || txn }); } catch (e) { /* ignore */ } }
     res.status(200).json({ ok: true, txn, redirectUrl: url });
