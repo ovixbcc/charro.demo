@@ -48,7 +48,10 @@
     if (location.href === before) window.dispatchEvent(new Event('hashchange'));
   };
   /* never leave anyone stuck on "Please wait" */
-  if (A.pending) setTimeout(() => { if (A.pending) finish('#home'); }, 12000);
+  /* Safety net only for a sign-in that is stuck. It must NOT fire while the person is typing their mobile number on this page
+     (A.askingPhone): that sent slow typists to the home page instead of the page they started from, e.g. the mentor form. */
+  const rescue = () => { if (!A.pending) return; if (A.askingPhone) { setTimeout(rescue, 5000); return; } finish('#home'); };
+  if (A.pending) setTimeout(rescue, 12000);
 
   /* "View as": a super admin looking at one teacher's or student's account, read-only (see api/_viewas.js).
      The pass lives in this tab only (sessionStorage) and lasts 30 minutes. While it is on, this page behaves as that person:
@@ -105,7 +108,9 @@
       } catch (e) { /* tried again at the next sign-in */ }
       if (A.user) { if (name) A.user.name = name; A.user.phone = phone; A.user.joined = joined; A.user.photo = photo; A.user.photoLocked = locked; A.user.guardianName = (A._g && A._g.n) || ''; A.user.guardianPhone = (A._g && A._g.p) || ''; }
       /* students and teachers must have a name + phone on file; prompt once the role is known and the lookup succeeded */
-      A.needProfile = !err && (role === 'student' || role === 'teacher') && !phone;
+      /* The mobile number is no longer asked at sign-in. It is collected where it is needed and then kept on the account:
+         in the mentor application form (api/forms.js saves it on the profile) and at the first purchase (api/eps/init.js). */
+      A.needProfile = false;
       emit();
     })());
   };
@@ -170,7 +175,9 @@
            of a purchase asks for the number itself, so those pages do not wait) */
         if (A.needProfile && !/^#(checkout|bpay)/.test(dest)) {
           window.dispatchEvent(new CustomEvent('chauth'));
+          A.askingPhone = true;
           await new Promise(res => { const chk = () => { if (!A.needProfile || !A.user) { window.removeEventListener('chauth', chk); res(); } }; window.addEventListener('chauth', chk); chk(); });
+          A.askingPhone = false;
         }
         finish(dest);
       }

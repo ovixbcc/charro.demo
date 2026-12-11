@@ -157,6 +157,18 @@ module.exports = async (req, res) => {
   /* same for the contact form's e-mail column: never lose a message because the column is not there yet */
   if (ok !== true && type === 'contact') { const r2 = Object.assign({}, row); delete r2.email; ok = await SB.insertRow(table, r2); }
   if (ok !== true) return bad(res, 503, 'SAVE_FAILED');
+  /* The mentor application is where a mentor-to-be gives their mobile number for the first time: keep it on the account
+     (never replacing a number already there) so no other form asks again. Never blocks the application. */
+  if (type === 'teacher' && uid && row.phone) {
+    try {
+      const id = enc(uid), cur = await SB.rest('profiles?id=eq.' + id + '&select=phone,full_name&limit=1');
+      if (Array.isArray(cur) && cur[0] && !String(cur[0].phone || '').trim()) {
+        const ph = row.phone.replace(/[\s-]/g, ''), patch = { phone: ph.replace(/^\+?88/, '') };   /* PHONE above allows Bangladesh numbers only: keep the canonical 01XXXXXXXXX form the checkout uses */
+        if (!String(cur[0].full_name || '').trim() && row.full_name) patch.full_name = row.full_name;
+        await SB.patchRows('profiles?id=eq.' + id, patch);
+      }
+    } catch (e) { /* ignore */ }
+  }
   for (const f of files) {
     const url = await SB.signUpload(BUCKET, f.path);
     uploads.push({ key: f.key, url: url || '', mime: f.mime });
