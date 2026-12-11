@@ -134,6 +134,7 @@ const call = (query) => new Promise(resolve => {
   const vj = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
   const has = (s, d) => vj.rewrites.some(r => r.source === s && r.destination === d);
   ok(has('/about', '/api/public?page=about') && has('/faq', '/api/public?page=faq') && has('/contact', '/api/public?page=contact') && has('/how-it-works', '/api/public?page=how-it-works') && has('/policies/:slug', '/api/public?page=policy&slug=:slug'), 'vercel.json rewrites the five addresses');
+  ok(vj.trailingSlash === false, 'an address with a trailing slash goes to the one without');
   ok(has('/bn', '/api/public?page=home&lang=bn') && has('/bn/about', '/api/public?page=about&lang=bn') && has('/bn/course/:slug', '/api/public?page=course&slug=:slug&lang=bn') && has('/bn/policies/:slug', '/api/public?page=policy&slug=:slug&lang=bn') && has('/bn/blog/:slug', '/api/public?page=post&slug=:slug&lang=bn') && has('/bn/courses/:slug', '/api/public?page=category&slug=:slug&lang=bn'), 'vercel.json rewrites the Bangla addresses');
   ok(has('/blog', '/api/public?page=blog') && has('/blog/:slug', '/api/public?page=post&slug=:slug') && has('/courses/:slug', '/api/public?page=category&slug=:slug'), 'vercel.json rewrites blog and program addresses');
   ok(has('/courses', '/api/public?page=courses') && has('/mentors', '/api/public?page=mentors') && has('/course/:slug', '/api/public?page=course&slug=:slug') && has('/mentor/:slug', '/api/public?page=mentor&slug=:slug'), 'vercel.json rewrites the catalog addresses');
