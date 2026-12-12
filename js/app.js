@@ -198,7 +198,7 @@
 
   const fmtTag = c => c.formats[0] === 'one' ? `<span class="tag tag-one">${t('fmt_tag_one')}</span>` : `<span class="tag tag-grp">${esc(ctName(c.formats[0]))}</span>`;
   /* order summary picture: the course's own thumbnail, otherwise the same artwork the course card uses */
-  const ckImg = c => (c.thumb ? `<img class="cc-thumb" src="${c.thumb}" alt="">` : courseArt(c.program));
+  const ckImg = c => (c.thumb ? `<img class="cc-thumb" src="${c.thumb}" alt="" loading="lazy" decoding="async">` : courseArt(c.program));
   function courseCard(c) {
     const tc = teacherOf(c), pr = pricingFor(c), prog = progOf(c), sub = byId(SUBJECTS, c.subject);
     /* a course is taught one way — 1-to-1 or in a batch — so the card shows that one price.
@@ -207,7 +207,7 @@
     const seats = g ? Math.max(0, c.seats) : null;
     return `<article class="cc" style="--cc:${progColor(c.program)}">
       <a class="cc-top" href="${chCoursePath(c)}" aria-label="${esc(L(c.title))}">
-        ${c.thumb ? `<img class="cc-thumb" src="${c.thumb}" alt="">` : courseArt(c.program)}<span class="cc-shade"></span>
+        ${c.thumb ? `<img class="cc-thumb" src="${c.thumb}" alt="" loading="lazy" decoding="async">` : courseArt(c.program)}<span class="cc-shade"></span>
         <span class="cc-code">${esc(prog.code)}</span>
         <span class="cc-prog">${esc(c.program === 'other' && c.programOther ? c.programOther : L(prog.s))}</span>
         ${c.featured ? `<span class="cc-feat">${t('featured')}</span>` : ''}
@@ -718,7 +718,7 @@
 
     ${none ? '' : sec('sec-soft', sechead(t('prog_t'), t('prog_d')), scroller(progOrder().map(p => {
       const n = liveCourses().filter(c => c.program === p.id).length;
-      return `<button class="scr-i pcard" data-pick="program" data-val="${p.id}" data-go="1">${p.thumb ? `<img class="pc-thumb" src="${p.thumb}" alt="">` : progArt(p.id)}<span class="pc-shade"></span><span class="pc-code">${esc(p.code)}</span><span class="pc-t">${esc(L(p))}</span><span class="pc-d">${esc(L(p.d))}</span><span class="pc-n">${num(n)} ${t('courses_n')}${ic('arrow')}</span></button>`;
+      return `<button class="scr-i pcard" data-pick="program" data-val="${p.id}" data-go="1">${p.thumb ? `<img class="pc-thumb" src="${p.thumb}" alt="" loading="lazy" decoding="async">` : progArt(p.id)}<span class="pc-shade"></span><span class="pc-code">${esc(p.code)}</span><span class="pc-t">${esc(L(p))}</span><span class="pc-d">${esc(L(p.d))}</span><span class="pc-n">${num(n)} ${t('courses_n')}${ic('arrow')}</span></button>`;
     }).join(''), 'programs'))}
 
     ${none ? '' : hwStrip()}

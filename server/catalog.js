@@ -227,6 +227,15 @@ const courseStats = async (bundles) => {
 };
 const withStats = (courses, st) => !st ? courses : courses.map(c => { const e = st.enrolled.get(c.id), r = st.rating.get(c.id); return Object.assign({}, c, { enrolled: e ? e.size : 0, reviews: r ? r.n : 0, rating: r ? Math.round(r.sum / r.n * 10) / 10 : 0 }); });
 
+/* Pictures the admin uploaded are stored inside the record as base64 text, which made /api/catalog about 5 MB.
+   The public catalog now carries a short address for each one instead (/api/public?thumb=<collection>.<id>&v=<hash>); the browser
+   fetches the picture only when it is shown, and caches it. The record itself is not changed. */
+const picHash = v => { let h = 5381; for (let i = 0; i < v.length; i++) h = ((h << 5) + h + v.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+const slimPics = (list, coll) => (Array.isArray(list) ? list : []).map(x => {
+  if (x && typeof x.thumb === 'string' && /^data:image\//.test(x.thumb) && /^[A-Za-z0-9_-]{1,80}$/.test(String(x.id || ''))) return Object.assign({}, x, { thumb: '/api/public?thumb=' + coll + '.' + x.id + '&v=' + picHash(x.thumb) });
+  return x;
+});
+
 /* what the website may show to anyone */
 const publicView = async () => {
   const k = await load();
@@ -251,7 +260,7 @@ const publicView = async () => {
   });
   const t = await publicTeachers(out.map(c => c.teacher), out);
   /* coupon codes are NOT sent to the browser: the checkout asks the server to check one typed code (couponCheck) */
-  return { courses: out.filter(c => t[c.teacher]), sections: kids.filter(c => t[c.teacher]), teachers: Object.values(t), bundles: k.bundles, programs: k.programs, ctypes: k.ctypes, subjects: k.subjects };
+  return { courses: slimPics(out.filter(c => t[c.teacher]), 'courses'), sections: slimPics(kids.filter(c => t[c.teacher]), 'courses'), teachers: Object.values(t), bundles: k.bundles, programs: slimPics(k.programs, 'programs'), ctypes: k.ctypes, subjects: slimPics(k.subjects, 'subjects') };
 };
 
 /* courses a student has PAID for, even when the course is switched off later, so "My courses" keeps working. { courses, teachers } */
@@ -278,4 +287,4 @@ const ownView = async (userId, sandboxOk, liveCourses) => {
   return { courses: mine, teachers: Object.values(t), notices };
 };
 
-module.exports = { courseStats, withStats, load, seatsTaken, seatQueue, seatCheck, HOLD_MIN, couponCheck, publicView, ownView, todayDhaka, fail };
+module.exports = { picHash, courseStats, withStats, load, seatsTaken, seatQueue, seatCheck, HOLD_MIN, couponCheck, publicView, ownView, todayDhaka, fail };
