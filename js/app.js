@@ -191,8 +191,8 @@
   const progName = c => (c.program === 'other' && c.programOther) ? c.programOther : L(progOf(c));
   const subName = c => (c.subject === 'other' && c.subjectOther) ? c.subjectOther : L(byId(SUBJECTS, c.subject) || { bn: '', en: '' });
   const schedule = c => {
-    const sl = c.slots || {};
-    if (c.days.some(d => sl[d])) return c.days.map(d => { const m = /^(\d{1,2}):(\d{2})$/.exec(sl[d] || ''); const h = m ? +m[1] : 0; return L(DAYS[d]) + (m ? ' ' + ((h % 12) || 12) + ':' + m[2] + ' ' + (h < 12 ? 'AM' : 'PM') : ''); }).join(' · ');
+    const sl = c.slots || {}, s2 = c.slots2 || {}, f12 = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); const h = m ? +m[1] : 0; return m ? ((h % 12) || 12) + ':' + m[2] + ' ' + (h < 12 ? 'AM' : 'PM') : ''; };
+    if (c.days.some(d => sl[d])) return c.days.map(d => L(DAYS[d]) + (sl[d] ? ' ' + f12(sl[d]) : '') + (s2[d] ? ' & ' + f12(s2[d]) : '')).join(' · ');
     return c.days.map(d => L(DAYS[d])).join(' · ') + ' · ' + L(c.time);
   };
 

@@ -128,17 +128,24 @@
   PX.daySlots = c => {
     const old = PX.t12to24(c.time), sl = c.slots || {};
     const rows = Object.keys(DAYS).map(d => { const on = (c.days || []).includes(d), v = sl[d] || (on ? old : '');
-      return `<div class="dslot${on ? ' on' : ''}"><label class="ck"><input type="checkbox" name="days" value="${d}" ${on ? 'checked' : ''}><span>${esc(L(DAYS[d]))}</span></label><select name="slot_${d}" aria-label="${esc(L(DAYS[d]))} ${T('সময়', 'time')}"><option value="">${T('— সময় —', '— time —')}</option>${PX.timeSlots().map(x => `<option value="${x[0]}"${x[0] === v ? ' selected' : ''}>${esc(x[1])}</option>`).join('')}</select></div>`; }).join('');
+      const v2 = (c.slots2 || {})[d] || '';
+      return `<div class="dslot${on ? ' on' : ''}"><label class="ck"><input type="checkbox" name="days" value="${d}" ${on ? 'checked' : ''}><span>${esc(L(DAYS[d]))}</span></label><select name="slot_${d}" aria-label="${esc(L(DAYS[d]))} ${T('সময়', 'time')}"><option value="">${T('— সময় —', '— time —')}</option>${PX.timeSlots().map(x => `<option value="${x[0]}"${x[0] === v ? ' selected' : ''}>${esc(x[1])}</option>`).join('')}</select>
+        <select name="slot2_${d}" class="dslot2" aria-label="${esc(L(DAYS[d]))} ${T('দ্বিতীয় ক্লাসের সময়', 'second class time')}"><option value="">${T('+ ওই দিনে ২য় ক্লাস (ঐচ্ছিক)', '+ 2nd class that day (optional)')}</option>${PX.timeSlots().map(x => `<option value="${x[0]}"${x[0] === v2 ? ' selected' : ''}>${esc(x[1])}</option>`).join('')}</select></div>`; }).join('');
     const du = Number(c.dur) || 60;
-    return `<fieldset class="fld full dslots"><legend>${T('ক্লাসের দিন ও সময়', 'Class days & time')} <b class="rq">*</b></legend><p class="soft">${T('যে দিনে ক্লাস নেবেন তাতে টিক দিন, তারপর ওই দিনের সময় বাছুন। প্রতি দিনের সময় আলাদা হতে পারে।', 'Tick each class day, then pick that day\'s time. Every day can have its own time.')}</p>${rows}</fieldset>
+    return `<fieldset class="fld full dslots"><legend>${T('ক্লাসের দিন ও সময়', 'Class days & time')} <b class="rq">*</b></legend><p class="soft">${T('যে দিনে ক্লাস নেবেন তাতে টিক দিন, তারপর ওই দিনের সময় বাছুন। প্রতি দিনের সময় আলাদা হতে পারে।', 'Tick each class day, then pick that day\'s time. Every day can have its own time.')} ${T('একই দিনে দুটি ক্লাস চাইলে ২য় ক্লাসের সময়ও দিন: প্রথম ক্লাস শেষ হওয়ার অন্তত ৩০ মিনিট পরে হতে হবে।', 'For two classes on the same day, also pick the 2nd class time: it must start at least 30 minutes after the first class ends.')}</p>${rows}</fieldset>
       ${UI.fi({ name: 'dur', label: T('প্রতি ক্লাস কত সময়ের', 'Class length'), half: 1, val: String(du), opts: [30, 45, 60, 75, 90, 120, 150, 180].map(m => [String(m), m + ' ' + T('মিনিট', 'min')]) })}`;
   };
   /* read the ticked days + their times from the submitted form data. { slots, days, time, err } */
   PX.slotsOf = d => {
-    const days = [].concat(d.days || []), slots = {};
-    for (const k of days) { const v = d['slot_' + k]; if (!v) return { err: T('প্রতিটি টিক দেওয়া দিনের জন্য সময় বাছুন', 'Pick a time for every ticked day') }; slots[k] = v; }
+    const days = [].concat(d.days || []), slots = {}, slots2 = {}, dur = Math.min(300, Math.max(15, Math.round(+d.dur || 60)));
+    const mn = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '')); return m ? +m[1] * 60 + +m[2] : null; };
+    for (const k of days) {
+      const v = d['slot_' + k]; if (!v) return { err: T('প্রতিটি টিক দেওয়া দিনের জন্য সময় বাছুন', 'Pick a time for every ticked day') }; slots[k] = v;
+      const v2 = d['slot2_' + k];
+      if (v2) { if (mn(v2) < mn(v) + dur + 30 || mn(v2) + dur > 1440) return { err: T('২য় ক্লাস প্রথম ক্লাস শেষ হওয়ার অন্তত ৩০ মিনিট পরে শুরু হতে হবে (এবং একই দিনে শেষ হতে হবে)', 'The 2nd class must start at least 30 minutes after the 1st class ends (and finish the same day)') }; slots2[k] = v2; }
+    }
     const first = days.length ? slots[days[0]] : '';
-    return { slots, days, time: PX.t24to12(first) || first, dur: Math.min(300, Math.max(15, Math.round(+d.dur || 60))) };
+    return { slots, slots2: Object.keys(slots2).length ? slots2 : undefined, days, time: PX.t24to12(first) || first, dur };
   };
   PX.courseForm = (c, admin) => {
     c = c || { program: 'ssc', subject: 'math', kind: 'regular', medium: 'bangla', weeks: 12, cpw: 2, days: [], time: '', formats: ['group'], plans: {}, tid: TID, title: '', desc: '', video: '' };
@@ -226,7 +233,7 @@
     const g = (nc.plans[f] || nc.plans.group || nc.plans.one || Object.values(nc.plans)[0])[0];
     const ct = ctype(f), sx = [' · ' + ct.bn, ' · ' + ct.en];
     /* the fields an edit may change; id / pid / rating / reviews / enrolled stay as they are */
-    const fields = { program: nc.program, subject: nc.subject, programOther: nc.programOther || '', subjectOther: nc.subjectOther || '', kind: nc.kind, medium: nc.medium || 'bangla', teacher: nc.tid, base: g.actual, months, cpw: nc.cpw, weeks: nc.weeks, seats: ctSeats(f), formats: [f], video: nc.video || '', thumb: nc.thumb || '', days: nc.days, slots: nc.slots || {}, dur: nc.dur || 60, time: { bn: nc.time, en: nc.time }, title: { bn: nc.title + sx[0], en: nc.title + sx[1] }, short: { bn: nc.desc || nc.title, en: nc.desc || nc.title }, plans: { [f]: nc.plans[f] }, topics: Array.isArray(nc.topics) ? nc.topics : [] };
+    const fields = { program: nc.program, subject: nc.subject, programOther: nc.programOther || '', subjectOther: nc.subjectOther || '', kind: nc.kind, medium: nc.medium || 'bangla', teacher: nc.tid, base: g.actual, months, cpw: nc.cpw, weeks: nc.weeks, seats: ctSeats(f), formats: [f], video: nc.video || '', thumb: nc.thumb || '', days: nc.days, slots: nc.slots || {}, slots2: nc.slots2 || {}, dur: nc.dur || 60, time: { bn: nc.time, en: nc.time }, title: { bn: nc.title + sx[0], en: nc.title + sx[1] }, short: { bn: nc.desc || nc.title, en: nc.desc || nc.title }, plans: { [f]: nc.plans[f] }, topics: Array.isArray(nc.topics) ? nc.topics : [] };
     if ((nc.start || '').trim()) fields.start = nc.start.trim();
     /* editing an already-live course: update it in place instead of creating a duplicate */
     const ex = nc.liveId ? (COURSES.find(c => c.id === nc.liveId) || (DB.offList || []).find(c => c.id === nc.liveId)) : null;
@@ -240,7 +247,7 @@
     const f = (c.formats && c.formats[0]) || 'group', ct = ctype(f);
     let title = (c.title && (c.title.bn || c.title.en)) || '';
     [' · ' + ct.bn, ' · ' + ct.en].forEach(s => { if (title.endsWith(s)) title = title.slice(0, -s.length); });
-    return { tid: c.teacher, title, program: c.program, subject: c.subject, programOther: c.programOther || '', subjectOther: c.subjectOther || '', kind: c.kind, medium: c.medium || 'bangla', weeks: c.weeks, cpw: c.cpw, days: c.days || [], slots: c.slots || {}, dur: c.dur || 60, time: (c.time && (c.time.bn || c.time.en)) || '', formats: [f], plans: c.plans || {}, desc: (c.short && (c.short.bn || c.short.en)) || '', video: c.video || '', thumb: c.thumb || '', topics: c.topics || [], start: c.start || '', liveId: c.id };
+    return { tid: c.teacher, title, program: c.program, subject: c.subject, programOther: c.programOther || '', subjectOther: c.subjectOther || '', kind: c.kind, medium: c.medium || 'bangla', weeks: c.weeks, cpw: c.cpw, days: c.days || [], slots: c.slots || {}, slots2: c.slots2 || {}, dur: c.dur || 60, time: (c.time && (c.time.bn || c.time.en)) || '', formats: [f], plans: c.plans || {}, desc: (c.short && (c.short.bn || c.short.en)) || '', video: c.video || '', thumb: c.thumb || '', topics: c.topics || [], start: c.start || '', liveId: c.id };
   };
   PX.FORMS.newcourse = (f, d) => {
     d.formats = [].concat(d.formats || []).slice(0, 1);
@@ -252,7 +259,7 @@
     if (d.program === 'other' && !(d.program_other || '').trim()) { PX.toast(T('অন্যান্য প্রোগ্রামের নাম লিখুন', 'Type the name of the other program')); return; }
     if (d.subject === 'other' && !(d.subject_other || '').trim()) { PX.toast(T('অন্যান্য বিষয়ের নাম লিখুন', 'Type the name of the other subject')); return; }
     const admin = !!f.dataset.admin, tid = admin ? d.tid : TID;
-    const rec = { id: f.dataset.id || 'n' + PX.newId(), tid, title: d.title, program: d.program, subject: d.subject, programOther: d.program === 'other' ? (d.program_other || '').trim().slice(0, 80) : '', subjectOther: d.subject === 'other' ? (d.subject_other || '').trim().slice(0, 80) : '', kind: d.kind, medium: d.medium || 'bangla', weeks: +d.weeks, cpw: +d.cpw, days: SL.days, slots: SL.slots, dur: SL.dur, time: SL.time, formats: d.formats, desc: d.desc, video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.ccTopics(d.topics_raw), start: (d.start || '').trim(), date: PX.realDate(), status: d.status, reason: '' };
+    const rec = { id: f.dataset.id || 'n' + PX.newId(), tid, title: d.title, program: d.program, subject: d.subject, programOther: d.program === 'other' ? (d.program_other || '').trim().slice(0, 80) : '', subjectOther: d.subject === 'other' ? (d.subject_other || '').trim().slice(0, 80) : '', kind: d.kind, medium: d.medium || 'bangla', weeks: +d.weeks, cpw: +d.cpw, days: SL.days, slots: SL.slots, slots2: SL.slots2, dur: SL.dur, time: SL.time, formats: d.formats, desc: d.desc, video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.ccTopics(d.topics_raw), start: (d.start || '').trim(), date: PX.realDate(), status: d.status, reason: '' };
     const ex = DB.newCourses.findIndex(x => x.id === rec.id); if (ex >= 0) { rec.liveId = DB.newCourses[ex].liveId; DB.newCourses[ex] = rec; } else DB.newCourses.push(rec);
     if (admin && d.status === 'live') PX.publishCourse(rec);
     PX.toast(admin ? (d.status === 'live' ? T('কোর্স লাইভ হয়েছে', 'Course is live') : T('খসড়া সংরক্ষিত', 'Saved')) : (d.status === 'review' ? T('অ্যাডমিন রিভিউয়ে জমা হয়েছে', 'Submitted for review') : T('খসড়া সংরক্ষিত', 'Draft saved')));

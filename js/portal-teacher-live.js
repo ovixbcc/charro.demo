@@ -943,7 +943,7 @@
     const id = (f.dataset.id || '').trim();
     const version = id && editVer.id === id ? editVer.version : undefined;
     const op = d.status === 'review' ? 'submit' : 'save';
-    const data = { title: d.title, program: d.program, subject: d.subject, programOther: d.program === 'other' ? (d.program_other || '').trim().slice(0, 80) : '', subjectOther: d.subject === 'other' ? (d.subject_other || '').trim().slice(0, 80) : '', kind: d.kind, medium: d.medium || 'bangla', weeks: +d.weeks, cpw: +d.cpw, days: SL.days, slots: SL.slots, dur: SL.dur, time: SL.time, formats: d.formats, desc: d.desc || '', video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.ccTopics(d.topics_raw), start: (d.start || '').trim() };
+    const data = { title: d.title, program: d.program, subject: d.subject, programOther: d.program === 'other' ? (d.program_other || '').trim().slice(0, 80) : '', subjectOther: d.subject === 'other' ? (d.subject_other || '').trim().slice(0, 80) : '', kind: d.kind, medium: d.medium || 'bangla', weeks: +d.weeks, cpw: +d.cpw, days: SL.days, slots: SL.slots, slots2: SL.slots2, dur: SL.dur, time: SL.time, formats: d.formats, desc: d.desc || '', video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.ccTopics(d.topics_raw), start: (d.start || '').trim() };
     if (id) data.id = id;
 
     const btn = f.querySelector('button[type=submit],button:not([type])');
@@ -988,6 +988,7 @@
     return `<div class="fld"><label>${T('ক্লাসের দিন', 'Class days')}</label><div class="ck-g">${['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'].map(d => `<label class="ck"><input type="checkbox" data-secday value="${d}" ${ds.includes(d) ? 'checked' : ''}><span>${esc(L(DAYS[d]))}</span></label>`).join('')}</div></div>
       <div class="row"><div class="fld"><label for="sec-time">${T('ক্লাসের সময়', 'Class time')}</label><input id="sec-time" type="time" value="${esc(t24)}"></div>
       <div class="fld"><label for="sec-start">${T('শুরুর তারিখ', 'Start date')}</label><input id="sec-start" type="date" value="${esc((c && c.start) || '')}"></div></div>
+      <div class="row"><div class="fld"><label for="sec-time2">${T('একই দিনে ২য় ক্লাস (ঐচ্ছিক)', '2nd class on the same day (optional)')}</label><input id="sec-time2" type="time" value="${esc(((c && c.slots2) && Object.values(c.slots2)[0]) || '')}"><small class="soft">${T('প্রথম ক্লাস শেষ হওয়ার অন্তত ৩০ মিনিট পরে।', 'At least 30 minutes after the first class ends.')}</small></div></div>
       <p class="soft sm">${T('সব ক্লাস দিনে একই সময়। আসন সংখ্যা কোর্সের ধরন থেকে আসে: ১-টু-১ হলে ১ জন, গ্রুপ হলে কোর্সের ব্যাচ সংখ্যা।', 'Every class day uses this time. Seats follow the course type: 1 student in a 1-to-1 course, the batch size in a group course.')}</p>
       <small class="err" id="sec-err" role="alert"></small>
       <button class="btn btn-p btn-block" type="button" data-tl="secsave" data-parent="${esc(parentId || '')}" data-id="${esc((c && c.id) || '')}">${T('সেভ করুন', 'Save')}</button>`;
@@ -1003,12 +1004,13 @@
     if (!days.length) return say(T('ক্লাসের অন্তত একটা দিন বেছে নিন', 'Pick at least one class day'));
     if (!time) return say(T('ক্লাসের সময় দিন', 'Enter the class time'));
     if (!start) return say(T('শুরুর তারিখ দিন', 'Enter the start date'));
+    const time2 = (document.getElementById('sec-time2') || {}).value || '', slots2 = {}; if (time2) days.forEach(d => { slots2[d] = time2; });
     S.saving = true;
-    const edit = !!b.dataset.id, r = await api('/api/teacher', edit ? { op: 'editsection', id: b.dataset.id, data: { days, time, start } } : { op: 'addsection', parent: b.dataset.parent, data: { days, time, start } });
+    const edit = !!b.dataset.id, r = await api('/api/teacher', edit ? { op: 'editsection', id: b.dataset.id, data: { days, time, start, slots2 } } : { op: 'addsection', parent: b.dataset.parent, data: { days, time, start, slots2 } });
     S.saving = false;
     if (r.status === 200 && r.j && r.j.ok) { PX.closeModal(); A.notify(edit ? T('সেকশন সেভ হয়েছে।', 'Section saved.') : T('নতুন সেকশন লাইভ হয়েছে।', 'The new section is live.'), false); S.data = null; PX.refresh(); return; }
     const c = r.j && r.j.code;
-    say(c === 'BAD_START' ? T('শুরুর তারিখ আজ বা তার পরে হতে হবে', 'The start date must be today or later') : c === 'TOO_MANY' ? T('এই কোর্সে আর সেকশন যোগ করা যাবে না', 'No more sections can be added to this course') : c === 'COURSE_OFF' ? T('কোর্সটি এখন বন্ধ আছে', 'This course is switched off') : r.status === 403 ? T('এই কাজের অনুমতি নেই।', 'You are not allowed to do this.') : T('সেভ হয়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'));
+    say(c === 'BAD_SECOND' ? T('২য় ক্লাস প্রথম ক্লাস শেষ হওয়ার অন্তত ৩০ মিনিট পরে শুরু হতে হবে এবং একই দিনে শেষ হতে হবে', 'The 2nd class must start at least 30 minutes after the 1st class ends and finish the same day') : c === 'BAD_START' ? T('শুরুর তারিখ আজ বা তার পরে হতে হবে', 'The start date must be today or later') : c === 'TOO_MANY' ? T('এই কোর্সে আর সেকশন যোগ করা যাবে না', 'No more sections can be added to this course') : c === 'COURSE_OFF' ? T('কোর্সটি এখন বন্ধ আছে', 'This course is switched off') : r.status === 403 ? T('এই কাজের অনুমতি নেই।', 'You are not allowed to do this.') : T('সেভ হয়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'));
   };
 
   /* ---------- withdraw / delete, each behind a short confirm ---------- */

@@ -245,7 +245,7 @@ const publicView = async () => {
   const left = c => { const cap = SEC.capacity(c); return Math.max(0, cap - (tk && tk.has(c.id) ? tk.get(c.id).size : 0)); };
   const kids = k.courses.filter(SEC.isSection), mains = k.courses.filter(c => !SEC.isSection(c));
   const byP = {}; kids.forEach(c => { (byP[c.parent] = byP[c.parent] || []).push(c); });
-  const secOf = (c, no) => ({ id: c.id, no, days: c.days || [], time: c.time, slots: c.slots || null, start: c.start || '', cap: SEC.capacity(c), left: tk ? left(c) : SEC.capacity(c), full: tk ? left(c) <= 0 : false });
+  const secOf = (c, no) => ({ id: c.id, no, days: c.days || [], time: c.time, slots: c.slots || null, slots2: c.slots2 || null, start: c.start || '', cap: SEC.capacity(c), left: tk ? left(c) : SEC.capacity(c), full: tk ? left(c) <= 0 : false });
   /* the lowest full price a student pays (for search-engine pages and cards); the checkout always prices again on the server */
   try { k.B.CTYPES.length = 0; k.ctypes.forEach(x => k.B.CTYPES.push(x)); } catch (e) { /* built-in types stay */ }
   const fromPrice = c => { try { const pr = k.B.pricingFor(c); const v = (c.formats || []).map(f => pr[f] && pr[f].fullD).filter(x => x > 0); return v.length ? Math.min.apply(null, v) : 0; } catch (e) { return 0; } };
