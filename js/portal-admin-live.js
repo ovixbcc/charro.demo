@@ -383,6 +383,7 @@
     const DN = { sat: ['শনি', 'Sat'], sun: ['রবি', 'Sun'], mon: ['সোম', 'Mon'], tue: ['মঙ্গল', 'Tue'], wed: ['বুধ', 'Wed'], thu: ['বৃহ', 'Thu'], fri: ['শুক্র', 'Fri'] };
     PX.modal(edit ? T('সেকশন সম্পাদনা', 'Edit section') : T('নতুন সেকশন যোগ', 'Add a section'), `<div class="fld"><label>${T('ক্লাসের দিন', 'Class days')}</label><div class="ck-g">${Object.keys(DN).map(d => `<label class="ck"><input type="checkbox" data-secday value="${d}" ${ds.includes(d) ? 'checked' : ''}><span>${T(DN[d][0], DN[d][1])}</span></label>`).join('')}</div></div>
       <div class="row"><div class="fld"><label for="sec-time">${T('ক্লাসের সময়', 'Class time')}</label><input id="sec-time" type="time" value="${esc(t24)}"></div><div class="fld"><label for="sec-start">${T('শুরুর তারিখ', 'Start date')}</label><input id="sec-start" type="date" value="${esc((c && c.start) || '')}"></div></div>
+      <div class="row"><div class="fld"><label for="sec-time2">${T('একই দিনে ২য় ক্লাস (ঐচ্ছিক)', '2nd class on the same day (optional)')}</label><input id="sec-time2" type="time" value="${esc(((c && c.slots2) && Object.values(c.slots2)[0]) || '')}"></div></div>
       <p class="soft sm">${T('সেকশন সাথে সাথে লাইভ হয়। দাম ও বিবরণ কোর্সের মতোই থাকে।', 'The section goes live at once. Its price and words are the same as the course.')}</p><small class="err" id="sec-err" role="alert"></small>
       <button class="btn btn-p btn-block" type="button" data-ad="secsave" data-id="${esc(id)}" data-edit="${edit ? 1 : ''}">${T('সেভ করুন', 'Save')}</button>`);
   };
@@ -391,9 +392,10 @@
     const er = document.getElementById('sec-err'), say = x => { if (er) er.textContent = x; };
     if (!days.length) return say(T('ক্লাসের অন্তত একটা দিন বেছে নিন', 'Pick at least one class day'));
     if (!time || !start) return say(T('সময় ও শুরুর তারিখ দিন', 'Enter the time and the start date'));
-    const edit = !!b.dataset.edit, r = await api('/api/admin/sections', edit ? { op: 'edit', id: b.dataset.id, data: { days, time, start } } : { op: 'add', parent: b.dataset.id, data: { days, time, start } });
+    const time2 = (document.getElementById('sec-time2') || {}).value || '', slots2 = {}; if (time2) days.forEach(d => { slots2[d] = time2; });
+    const edit = !!b.dataset.edit, r = await api('/api/admin/sections', edit ? { op: 'edit', id: b.dataset.id, data: { days, time, start, slots2 } } : { op: 'add', parent: b.dataset.id, data: { days, time, start, slots2 } });
     if (r.status === 200 && r.j && r.j.ok) { PX.closeModal(); A.notify(T('সেকশন সেভ হয়েছে। পেজ রিফ্রেশ করলে তালিকায় দেখা যাবে।', 'Section saved. Reload the page to see it in the list.'), false); return; }
-    const c = r.j && r.j.code; say(c === 'BAD_START' ? T('শুরুর তারিখ আজ বা তার পরে হতে হবে', 'The start date must be today or later') : c === 'TOO_MANY' ? T('এই কোর্সে আর সেকশন যোগ করা যাবে না', 'No more sections can be added') : c === 'COURSE_OFF' ? T('কোর্সটি বন্ধ আছে', 'The course is switched off') : r.status === 403 ? T('অনুমতি নেই', 'Not allowed') : T('সেভ হয়নি। আবার চেষ্টা করুন।', 'Could not save. Try again.'));
+    const c = r.j && r.j.code; say(c === 'BAD_SECOND' ? T('২য় ক্লাস প্রথম ক্লাস শেষ হওয়ার অন্তত ৩০ মিনিট পরে শুরু হতে হবে', 'The 2nd class must start at least 30 minutes after the 1st class ends') : c === 'BAD_START' ? T('শুরুর তারিখ আজ বা তার পরে হতে হবে', 'The start date must be today or later') : c === 'TOO_MANY' ? T('এই কোর্সে আর সেকশন যোগ করা যাবে না', 'No more sections can be added') : c === 'COURSE_OFF' ? T('কোর্সটি বন্ধ আছে', 'The course is switched off') : r.status === 403 ? T('অনুমতি নেই', 'Not allowed') : T('সেভ হয়নি। আবার চেষ্টা করুন।', 'Could not save. Try again.'));
   };
   document.addEventListener('click', async e => {
     if (e.target.closest('.pt-a .pt-side nav a')) PX.S.side = false;   /* phones: close the menu after choosing a page */

@@ -69,37 +69,46 @@ const reconcileOne = async (cid, c, hol) => {
     /* each weekday can have its own time (c.slots); a day without one uses the course's single time */
     const WD = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
     const tOf = d => { const k = WD[new Date(d + 'T00:00:00Z').getUTCDay()]; return (c.slots && hhmm(c.slots[k])) || time; };
+    /* a weekday can carry a SECOND class (c.slots2), later the same day: the times of that date, earliest first */
+    const timesOf = d => { const k = WD[new Date(d + 'T00:00:00Z').getUTCDay()], t1 = tOf(d), t2 = c.slots2 && hhmm(c.slots2[k]); return t2 && t1 && t2 > t1 ? [t1, t2] : [t1]; };
     const dur = Number(c.dur) >= 15 ? Math.round(Number(c.dur)) : 60;
     const want = courseDates(c, start).filter(d => !hol.has(d));
     if (!want.length) return;
-    const regular = rows.filter(r => !isMakeup(r));
-    const wantSet = new Set(want), have = new Set(regular.map(r => r.date));
+    const regular = rows.filter(r => !isMakeup(r)).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : String(x.start_time || '').localeCompare(String(y.start_time || ''))));
+    const wantSet = new Set(want), haveN = {};
+    regular.forEach(r => { haveN[r.date] = (haveN[r.date] || 0) + 1; });
     /* Zoom-auto course: its classes carry their own meeting instead of one shared link */
     const zoomMode = regular.some(r => r.join_source === 'zoom' && r.status !== 'cancelled');
     /* the course's class link = the link on its next class that has one (else the most recent one) */
     const withLink = regular.filter(r => r.join_url && r.status !== 'cancelled' && r.join_source !== 'zoom');
     const link = ((withLink.find(r => r.date >= today) || withLink[withLink.length - 1]) || {}).join_url || null;
-    const add = want.filter(d => d >= today && !have.has(d)).slice(0, 800)
-      .map(d => ({ course_id: cid, teacher_id: c.teacher || null, title: null, date: d, start_time: tOf(d), duration_min: dur, join_source: zoomMode ? 'zoom' : 'manual', join_url: zoomMode ? null : link, status: 'scheduled' }));
+    const add = [];
+    want.filter(d => d >= today).forEach(d => { const T = timesOf(d); for (let i = haveN[d] || 0; i < T.length; i++) add.push({ course_id: cid, teacher_id: c.teacher || null, title: null, date: d, start_time: T[i], duration_min: dur, join_source: zoomMode ? 'zoom' : 'manual', join_url: zoomMode ? null : link, status: 'scheduled' }); });
+    add.splice(800);
     if (add.length) await SB.write('POST', 'class_sessions', add);
     /* Future classes the course no longer calls for go away. That now includes a class somebody added by hand:
        the schedule is meant to follow the course, so a leftover sitting on a day the course does not use, or at a
        different time (a "Tuesday 9:00 AM" on a Sat/Sun/Mon 10:30 course), is removed instead of confusing everyone.
        Today's classes and every past one are never touched: they are history and may carry attendance and reviews.
        A course with no class days or time of its own never reaches here (the `want.length` check above returns), so
-       nothing is deleted while there is no schedule to compare against. */
-    const seen = new Set(), drop = [];
-    rows.forEach(r => {
-      if (isMakeup(r)) return;   /* a make-up class is never removed by the course schedule */
-      if (r.status !== 'scheduled' || r.date <= today) { seen.add(r.date); return; }
-      const strayByHand = !!r.created_by && (!wantSet.has(r.date) || (tOf(r.date) && r.start_time !== tOf(r.date)));
-      if (!wantSet.has(r.date) || seen.has(r.date) || strayByHand) drop.push(r.id); else seen.add(r.date);
+       nothing is deleted while there is no schedule to compare against. A day may hold two classes (slots2); a third is a duplicate. */
+    const seenN = {}, drop = [];
+    regular.forEach(r => {
+      if (r.status !== 'scheduled' || r.date <= today) { seenN[r.date] = (seenN[r.date] || 0) + 1; return; }
+      const T = wantSet.has(r.date) ? timesOf(r.date) : [];
+      const strayByHand = !!r.created_by && (!T.length || (T[0] && !T.includes(r.start_time)));
+      if (!wantSet.has(r.date) || (seenN[r.date] || 0) >= T.length || strayByHand) drop.push(r.id); else seenN[r.date] = (seenN[r.date] || 0) + 1;
     });
     for (let i = 0; i < drop.length; i += 100) await SB.write('DELETE', 'class_sessions?id=in.(' + drop.slice(i, i + 100).join(',') + ')');
     if (zoomMode) await fillZoom(cid, c, today);
-    /* the class time and length follow the course, day by day */
-    const upd = rows.filter(r => !r.created_by && !isMakeup(r) && r.status === 'scheduled' && r.date > today && !drop.includes(r.id) && ((tOf(r.date) && r.start_time !== tOf(r.date)) || (r.duration_min && r.duration_min !== dur)));
-    for (const r of upd) await SB.patchRows('class_sessions?id=eq.' + r.id, { start_time: tOf(r.date) || r.start_time, duration_min: dur });
+    /* the class time and length follow the course, day by day (the first class of a date gets the first time, the second the second) */
+    const idxN = {}, upd = [];
+    regular.forEach(r => {
+      if (drop.includes(r.id)) return;
+      const i = idxN[r.date] = (idxN[r.date] || 0) + 1, t = wantSet.has(r.date) ? timesOf(r.date)[i - 1] : null;
+      if (!r.created_by && r.status === 'scheduled' && r.date > today && ((t && r.start_time !== t) || (r.duration_min && r.duration_min !== dur))) upd.push([r, t]);
+    });
+    for (const [r, t] of upd) await SB.patchRows('class_sessions?id=eq.' + r.id, { start_time: t || r.start_time, duration_min: dur });
   } catch (e) { console.error('class reconcile failed', cid, String(e.message || e)); }
 };
 /* give every upcoming Zoom-mode class that has no meeting yet its own Zoom meeting (a few per call; the rest follow on the next load) */
