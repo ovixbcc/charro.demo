@@ -31,7 +31,11 @@
     en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   };
   const fdate = iso => { const [y, m, d] = iso.split('-').map(Number); return num(d) + ' ' + MON[lang][m - 1] + (lang === 'bn' ? ' ' : ', ') + num(y); };
-  const byId = (arr, id) => arr.find(x => x.id === id) || (arr === COURSES && typeof SECS !== 'undefined' ? SECS.find(x => x.id === id) : undefined);
+  /* An admin looking at a course that is still waiting for approval: the admin panel puts the course, shaped like a live one, in
+     window.CHPREVIEW and opens #course-pv-<request id>. It lives in this page's memory only (never in COURSES, so it is not listed,
+     not saved and not sold), and only the course page reads it. See A.cpv in js/portal-admin.js. */
+  const pvCourse = id => { const p = window.CHPREVIEW; return p && p.preview === true && p.id === id && /^pv-/.test(String(id)) ? p : undefined; };
+  const byId = (arr, id) => arr.find(x => x.id === id) || (arr === COURSES ? ((typeof SECS !== 'undefined' ? SECS.find(x => x.id === id) : undefined) || pvCourse(id)) : undefined);
   /* a course whose program has since been retired still draws: it simply carries no program label */
   const NOPROG = { id: '', code: '', bn: '', en: '', s: { bn: '', en: '' }, d: { bn: '', en: '' } };
   const progOf = c => byId(PROGRAMS, c && c.program) || NOPROG;
@@ -49,7 +53,7 @@
   const progRankMap = () => { const m = {}; progOrder().forEach((p, i) => { m[p.id] = i; }); return m; };
   /* a live course should always come with its teacher; if one is ever missing, the card still draws */
   const NOTEACH = { id: '', n: { bn: '—', en: '—' }, inst: { bn: '', en: '' }, inst2: { bn: '', en: '' }, dept: { bn: '', en: '' }, yr: { bn: '', en: '' }, feat: {}, subs: [], exp: 0, bio: { bn: '', en: '' }, rating: 0, reviews: 0, students: 0, badges: [], certs: [], co: [], web: {}, photo: '' };
-  const teacherOf = c => byId(TEACHERS, c && c.teacher) || NOTEACH;
+  const teacherOf = c => byId(TEACHERS, c && c.teacher) || (c && c.preview === true && c.tc) || NOTEACH;   /* an admin preview carries its mentor's name with it */
   const pubTeachers = () => TEACHERS.filter(x => !x.off);   /* a teacher kept only for a student's paid course is never listed */
   /* every program gets one of the theme's own shades, in the order the list is kept */
   const PSHADES = ['#8C52FF', '#0E0B16', '#4A2BA8', '#241545', '#6B34E0', '#17102B', '#7A3FF0'];
@@ -863,6 +867,7 @@
   function viewCourse(id) {
     if (CDT.id !== id) CDT = { id, tab: 'sched' };
     const cdTab = CDT.tab;
+    if (/^pv-/.test(String(id)) && !pvCourse(id)) { location.replace('#a-courses'); return ''; }   /* a preview does not survive a reload: back to the admin list */
     const c = byId(COURSES, id); if (!c || c.off || !progOn(c.program)) return view404();
     const tc = teacherOf(c), prog = progOf(c), sub = byId(SUBJECTS, c.subject);
     if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false, ref: '', refInput: storedRef(), refCfg: null, refErr: false, wallet: 0 };
@@ -876,7 +881,11 @@
     const sameT = liveCourses().filter(x => x.id !== c.id && (x.program === c.program || x.teacher === c.teacher)).slice(0, 3);
     const outcomes = c.kind === 'crash' ? ['out_c1', 'out_c2', 'out_c3', 'out_c4'] : ['out_r1', 'out_r2', 'out_r3', 'out_r4'];
     const myNotices = (window.CHCAT && CHCAT.notices ? CHCAT.notices() : []).filter(no => no && no.cid === c.id);
-    return `
+    /* the admin's bar on a preview: what this is, and the decision buttons (handled in js/portal-admin.js) */
+    const pvBar = c.preview ? `<div class="pv-bar" style="position:sticky;top:0;z-index:60;background:#15101f;color:#fff;padding:.6rem 1rem"><div class="wrap" style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;justify-content:space-between">
+      <span><b>${lang === 'bn' ? 'অ্যাডমিন প্রিভিউ' : 'Admin preview'}</b> · ${lang === 'bn' ? 'কোর্সটি এখনো লাইভ নয়। অনুমোদন দিলে ওয়েবসাইটে ঠিক এভাবেই দেখাবে।' : 'This course is not live yet. This is how it will look on the website once approved.'}</span>
+      <span style="display:flex;gap:.5rem;flex-wrap:wrap"><button class="btn btn-w btn-sm" type="button" data-pa="pvback">← ${lang === 'bn' ? 'অ্যাডমিন প্যানেল' : 'Back to admin'}</button><button class="btn btn-p btn-sm" type="button" data-pa="pvok" data-id="${esc(c.reqId || '')}">${lang === 'bn' ? 'অনুমোদন ও লাইভ' : 'Approve & go live'}</button><button class="btn btn-o btn-sm danger" style="background:#fff" type="button" data-pa="pvno" data-id="${esc(c.reqId || '')}">${lang === 'bn' ? 'বাতিল' : 'Reject'}</button></span></div></div>` : '';
+    return `${pvBar}
     <div class="phead phead-c" style="--cc:${progColor(c.program)}"><div class="wrap">
       <nav class="crumbs"><a href="#home">${t('nav_home')}</a><span>/</span><a href="#courses">${t('nav_courses')}</a><span>/</span><span>${esc(L(prog.s))}</span></nav>
       <div class="tags tags-w">${fmtTag(c)}${kindTag(c)}${mediumTag(c)}<span class="tag">${esc(progName(c))}</span><span class="tag">${esc(subName(c))}</span><span class="tag">ID ${c.pid}</span></div>
@@ -2100,6 +2109,7 @@
     else if (act === 'wallet') { CO.wallet = a.checked ? 1e9 : 0; render(true); }
     else if (act === 'ytplay') { const id = a.dataset.yt; if (id) { a.outerHTML = `<div class="vp vp-on"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`; } }
     else if (act === 'receipt') { if (LASTRC && window.XL) XL.receipt(LASTRC); }
+    else if (act === 'enroll' && /^pv-/.test(String(CO && CO.id))) { alert(lang === 'bn' ? 'এটি শুধু প্রিভিউ। কোর্সটি এখনো লাইভ হয়নি, তাই কেনা যাবে না।' : 'This is only a preview. The course is not live yet, so it cannot be bought.'); }
     else if (act === 'enroll') { const sid = secPick(byId(COURSES, CO.id) || {}) || CO.id, r = buyBlock(byId(COURSES, sid)); if (r) { alert(r); return; } location.hash = '#checkout-' + sid; }
     else if (act === 'pick-sec') { CO.sec = a.dataset.id; const sc = window.scrollY; render(true); window.scrollTo(0, sc); }
     else if (act === 'scroll-co') { const c = $('#checkout'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }

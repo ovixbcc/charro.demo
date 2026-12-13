@@ -37,6 +37,8 @@ const SUITES = [
   ['formsphone.js', 'the mentor application saves the mobile number on the account (once)'],
   ['reminders.js', 'instalment reminders: 7-2 days, the day before, when the course closes; each once, a skipped day is caught up'],
   ['bundle.js', 'a bundle order covers every course in the bundle: files, messages and the paid-course list'],
+  ['browser-coursepreview.js', 'admin "View course": a waiting course opens as the website course page, with Approve / Reject; nothing is listed, sold or saved until decided'],
+  ['browser-authreturn.js', 'coming back from Google lands on the page the sign-in started from, even when the account lookup is very slow'],
   ['twoclass.js', 'two classes on the same day: the optional second time, the 30-minute gap rule, and the class schedule that follows it'],
   ['thumbs.js', 'uploaded program and subject pictures leave /api/catalog and are served one by one as cached images'],
   ['popularity.js', 'home order: cadet college first, then by number of courses (programs, subjects, mentors) and by enrollment'],

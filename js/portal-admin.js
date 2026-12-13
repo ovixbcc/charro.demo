@@ -87,7 +87,7 @@
   def.courses = ['courses', () => {
     const rv = DB.newCourses.filter(c => c.status === 'review'), dr = DB.newCourses.filter(c => c.status === 'draft');
     const drafts = dr.length ? UI.card(T('খসড়া কোর্স', 'Draft courses'), UI.tbl([T('কোর্স', 'Course'), T('মেন্টর', 'Mentor'), T('মূল্য', 'Price'), ''], dr.map(c => [esc(c.title), esc(L((TEACH(c.tid) || { n: { bn: '—', en: '—' } }).n)), priceTxt(c), `<button class="btn btn-o btn-sm" data-pa="cview" data-id="${c.id}">${T('রিভিউ', 'Review')}</button>`]))) : '';
-    return UI.card(T('অনুমোদনের অপেক্ষায়', 'Awaiting approval'), UI.tbl([T('কোর্স', 'Course'), T('মেন্টর', 'Mentor'), T('মূল্য (গ্রুপ)', 'Price (group)'), T('জমা', 'Submitted'), ''], rv.map(c => [esc(c.title), esc(TEACH(c.tid).n.bn), priceTxt(c), fd(c.date), `<button class="btn btn-o btn-sm" data-pa="cview" data-id="${c.id}">${T('রিভিউ', 'Review')}</button>`])), `<a class="btn btn-p btn-sm" href="#a-newcourse">${ic('plus')} ${T('যে কোনো মেন্টরের জন্য কোর্স তৈরি', 'Create course for any mentor')}</a>`) + drafts +
+    return UI.card(T('অনুমোদনের অপেক্ষায়', 'Awaiting approval'), UI.tbl([T('কোর্স', 'Course'), T('মেন্টর', 'Mentor'), T('মূল্য (গ্রুপ)', 'Price (group)'), T('জমা', 'Submitted'), ''], rv.map(c => [esc(c.title), esc(TEACH(c.tid).n.bn), priceTxt(c), fd(c.date), `<button class="btn btn-p btn-sm" data-pa="cpv" data-id="${c.id}">${T('কোর্স দেখুন', 'View course')}</button>`])), `<a class="btn btn-p btn-sm" href="#a-newcourse">${ic('plus')} ${T('যে কোনো মেন্টরের জন্য কোর্স তৈরি', 'Create course for any mentor')}</a>`) + drafts +
       UI.card(T('সব লাইভ কোর্স', 'All live courses'), PX.exportTop('a', 'courses') + UI.tbl([T('কোর্স', 'Course'), T('মেন্টর', 'Mentor'), T('স্টুডেন্ট', 'Students'), T('অবস্থা', 'Status'), ''], COURSES.map(c => [bn(c.title) + (c.parent ? ' · ' + T('সেকশন', 'Section') + ' ' + n(c.secNo) : ''), esc(TEACH(c.teacher).n.bn), n(PX.roster(c.id).length), UI.stChip('live'), (c.parent ? `<button class="btn btn-o btn-sm" data-ad="secedit" data-id="${c.id}">${T('সেকশন সম্পাদনা', 'Edit section')}</button> ` : `<button class="btn btn-p btn-sm" data-ad="secadd" data-id="${c.id}">${ic('plus')} ${T('সেকশন যোগ', 'Add section')}</button> `) + `<button class="btn btn-o btn-sm" data-pa="exhist" data-kind="cstu" data-id="${c.id}" data-fmt="xlsx" title="${T('স্টুডেন্ট ও পেমেন্ট — Excel', 'Students & payments — Excel')}">${ic('download')} Excel</button> <button class="btn btn-o btn-sm" data-pa="exhist" data-kind="cstu" data-id="${c.id}" data-fmt="pdf">${ic('download')} PDF</button> <a class="btn btn-o btn-sm" href="#a-coursedit-${c.id}">${ic('edit')} ${T('এডিট', 'Edit')}</a> <button class="btn btn-o btn-sm" data-pa="coff" data-id="${c.id}">${T('সাইট থেকে বন্ধ', 'Take off site')}</button>`])) +
         (DB.offList && DB.offList.length ? `<h4 class="sub">${T('বন্ধ কোর্স', 'Switched off')}</h4>` + UI.tbl([T('কোর্স', 'Course'), ''], DB.offList.map(c => [bn(c.title), `<button class="btn btn-o btn-sm" data-pa="con" data-id="${c.id}">${T('আবার চালু', 'Switch on')}</button>`])) : ''));
   }];
@@ -106,6 +106,33 @@
     PX.modal(esc(c.title), `<p class="soft">${esc(TEACH(c.tid).n.bn)} · ${n(c.weeks)} ${T('সপ্তাহ', 'weeks')} · ${n(c.cpw)} ${T('ক্লাস/সপ্তাহ', 'classes/wk')} · ${c.days.map(d => esc(L(DAYS[d]))).join(', ')} · ${esc(c.time)}</p><p>${esc(c.desc || '')}</p><div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('ধরন', 'Type')}</th><th>${T('মেয়াদ', 'Tenure')}</th><th>${T('আসল', 'Actual')}</th><th>${T('ছাড়ের', 'Disc.')}</th><th>${T('প্রথম পেমেন্ট', 'First')}</th></tr></thead><tbody>${row('group', T('গ্রুপ', 'Group'))}${row('one', '১-টু-১')}</tbody></table></div>
       <form data-pf="cdec" data-id="${c.id}">${UI.fi({ name: 'reason', label: T('বাতিলের কারণ (বাতিল করলে)', 'Reason (if rejecting)') })}<input type="hidden" name="dec" value="approve"><div class="btns"><button class="btn btn-p" data-pa="cdecset" data-v="approve">${T('অনুমোদন ও লাইভ', 'Approve & go live')}</button><button class="btn btn-o danger" data-pa="cdecset" data-v="reject">${T('বাতিল', 'Reject')}</button></div></form>`, true);
   };
+  /* "View course": the admin sees the waiting course exactly as its page will look on the website, with Approve and Reject on a bar
+     at the top. The course is held in window.CHPREVIEW for this page only. The decision itself is made back on the Courses page,
+     through the same code as before (F.cdec), so it is saved the same way. */
+  A.cpv = a => { const c = DB.newCourses.find(x => x.id === a.dataset.id); if (!c) return;
+    /* leaving the admin pages empties the panel's lists (the public site shows the live catalog), so the preview takes with it
+       everything it needs: the course, the mentor's name, and the request's title for the confirmation boxes */
+    try { const tc = TEACH(c.tid); window.CHPREVIEW = Object.assign(PX.previewCourse(c), { reqTitle: c.title, tc: tc ? JSON.parse(JSON.stringify(tc)) : null }); } catch (e) { PX.toast(T('প্রিভিউ দেখানো যাচ্ছে না', 'The preview could not be shown')); return; }
+    location.hash = '#course-pv-' + c.id; window.scrollTo(0, 0); };
+  /* back on the Courses page the list is read from the server again: wait for this request to be there, then decide it */
+  const pvDecide = (id, dec, reason, title) => { window.CHPREVIEW = null; location.hash = '#a-courses'; let n = 0;
+    const go = () => { const c = DB.newCourses.find(x => x.id === id);
+      if (c && c.status === 'review' && /^#a-courses/.test(location.hash)) {
+        /* a real form inside a titled box: the panel's usual "are you sure" step (js/portal-confirm.js) reads the title from it,
+           asks once more and writes the decision to the decision log, exactly as from the list */
+        const box = document.createElement('div'); box.className = 'm-box'; box.innerHTML = '<h3></h3><form></form>'; box.querySelector('h3').textContent = title || c.title || '';
+        const f = box.querySelector('form'); f.dataset.id = id; F.cdec(f, { dec, reason: reason || '' });
+        const ta = document.querySelector('#pconfirm textarea'); if (ta && reason) ta.value = reason;   /* the reason was already typed on the preview: do not ask for it twice */
+        return; }
+      if (c || ++n > 40 || !/^#a-courses/.test(location.hash)) { if (!c) PX.toast(T('সিদ্ধান্ত সেভ হয়নি। তালিকা থেকে আবার চেষ্টা করুন।', 'The decision was not saved. Please try again from the list.')); return; }
+      setTimeout(go, 300); };
+    setTimeout(go, 400); };
+  A.pvback = () => { window.CHPREVIEW = null; location.hash = '#a-courses'; };
+  const pvNow = a => { const p = window.CHPREVIEW; return p && p.preview === true && p.reqId === a.dataset.id ? p : null; };
+  A.pvok = a => { const p = pvNow(a); if (!p) return A.pvback(); pvDecide(p.reqId, 'approve', '', p.reqTitle); };
+  A.pvno = a => { const p = pvNow(a); if (!p) return A.pvback();
+    PX.modal(T('কোর্স বাতিল', 'Reject course'), `<p><b>${esc(p.reqTitle || '')}</b></p><form data-pf="pvrej" data-id="${esc(p.reqId)}">${UI.fi({ name: 'reason', label: T('বাতিলের কারণ (মেন্টর দেখবেন)', 'Reason (the mentor sees this)') })}<div class="btns"><button class="btn btn-o" type="button" data-pa="close">${T('ফিরে যান', 'Go back')}</button><button class="btn btn-o danger" type="submit">${T('বাতিল করুন', 'Reject')}</button></div></form>`); };
+  F.pvrej = (f, d) => { const p = window.CHPREVIEW; PX.closeModal(); pvDecide(f.dataset.id, 'reject', d.reason, p && p.reqTitle); };
   A.cdecset = a => { const f = a.closest('form'); f.elements.dec.value = a.dataset.v; f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })); };
   F.cdec = (f, d) => { const c = DB.newCourses.find(x => x.id === f.dataset.id); if (d.dec === 'approve') { PX.publishCourse(c); PX.toast(T('কোর্স অনুমোদিত — সাইটে লাইভ', 'Approved — live on the site')); } else { c.status = 'rejected'; c.reason = d.reason || ''; PX.toast(T('কোর্স বাতিল', 'Rejected')); } PX.closeModal(); PX.refresh(); };
   DB.offList = [];

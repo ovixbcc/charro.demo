@@ -228,13 +228,20 @@
     const subs = (i >= 0 ? s.slice(i + 1) : '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 30).map(x => x.slice(0, 200));
     return { t: t.slice(0, 200), subs };
   }).filter(Boolean).slice(0, 60);
-  PX.publishCourse = nc => {
+  /* a course request -> the fields of the live course it becomes. Used to publish it, and to show the admin a preview of it. */
+  PX.courseFields = nc => {
     const months = Math.max(1, Math.ceil(nc.weeks / 4)), f = nc.formats[0];
     const g = (nc.plans[f] || nc.plans.group || nc.plans.one || Object.values(nc.plans)[0])[0];
     const ct = ctype(f), sx = [' · ' + ct.bn, ' · ' + ct.en];
     /* the fields an edit may change; id / pid / rating / reviews / enrolled stay as they are */
     const fields = { program: nc.program, subject: nc.subject, programOther: nc.programOther || '', subjectOther: nc.subjectOther || '', kind: nc.kind, medium: nc.medium || 'bangla', teacher: nc.tid, base: g.actual, months, cpw: nc.cpw, weeks: nc.weeks, seats: ctSeats(f), formats: [f], video: nc.video || '', thumb: nc.thumb || '', days: nc.days, slots: nc.slots || {}, slots2: nc.slots2 || {}, dur: nc.dur || 60, time: { bn: nc.time, en: nc.time }, title: { bn: nc.title + sx[0], en: nc.title + sx[1] }, short: { bn: nc.desc || nc.title, en: nc.desc || nc.title }, plans: { [f]: nc.plans[f] }, topics: Array.isArray(nc.topics) ? nc.topics : [] };
     if ((nc.start || '').trim()) fields.start = nc.start.trim();
+    return fields;
+  };
+  /* the same course as the website would show it, for the admin to look at before approving. Never added to COURSES. */
+  PX.previewCourse = nc => Object.assign({ id: 'pv-' + nc.id, reqId: nc.id, preview: true, pid: 0, start: '2026-12-05', rating: 0, reviews: 0, enrolled: 0, featured: false }, JSON.parse(JSON.stringify(PX.courseFields(nc))));
+  PX.publishCourse = nc => {
+    const f = nc.formats[0], fields = PX.courseFields(nc);
     /* editing an already-live course: update it in place instead of creating a duplicate */
     const ex = nc.liveId ? (COURSES.find(c => c.id === nc.liveId) || (DB.offList || []).find(c => c.id === nc.liveId)) : null;
     if (ex) { Object.assign(ex, fields); nc.status = 'live'; return ex; }
