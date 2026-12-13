@@ -38,7 +38,7 @@
   A.sitetxtreset = a => { delete SD().texts.bn[a.dataset.k]; delete SD().texts.en[a.dataset.k]; done(T('ডিফল্টে ফিরেছে', 'Reset to default')); };
 
   /* ---- ব্র্যান্ড ও লোগো ---- */
-  const SOC_F = [['facebook', 'Facebook', 'https://facebook.com/yourpage'], ['whatsapp', 'WhatsApp', 'https://wa.me/8801XXXXXXXXX'], ['tiktok', 'TikTok', 'https://tiktok.com/@yourname'], ['linkedin', 'LinkedIn', 'https://linkedin.com/company/yourpage'], ['x', 'X', 'https://x.com/yourname']];
+  const SOC_F = [['facebook', 'Facebook', 'https://facebook.com/yourpage'], ['whatsapp', 'WhatsApp', 'https://wa.me/8801XXXXXXXXX'], ['tiktok', 'TikTok', 'https://tiktok.com/@yourname'], ['linkedin', 'LinkedIn', 'https://linkedin.com/company/yourpage'], ['instagram', 'Instagram', 'https://instagram.com/yourname']];
   const brand = () => { const b = SD().brand; return UI.card(T('ব্র্যান্ড, লোগো ও রং', 'Brand, logo & colour'), `<form data-pf="sitebrand" class="fgrid">
     ${UI.fi({ name: 'name', label: T('সাইটের নাম (ব্রাউজার ট্যাব ও লোগোর alt)', 'Site name (browser tab & logo alt)'), val: b.name, ph: 'ছাত্র.com' })}
     ${imgField('logo', b.logo, T('হেডার লোগো', 'Header logo'), 'logo')}
