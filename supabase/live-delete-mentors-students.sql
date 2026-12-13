@@ -70,12 +70,12 @@ delete from public.teacher_integrations;
 delete from public.admin_records
  where collection in (
    'courses', 'course_requests', 'course_notices', 'bundles', 'featured',
-   'teacher_flags', 'teacher_web', 'teacher_payouts', 'teacher_groups',
+   'teacher_flags', 'teacher_web', 'teacher_content', 'teacher_payouts', 'teacher_groups',
    'student_notes', 'sub_flags',
    'payouts', 'payout_requests', 'manual_payments',
    'support_tickets', 'tickets', 'reschedules', 'institutions',
    'referral_codes', 'referral_earnings', 'referral_pending',
-   'js_errors'
+   'js_errors', 'mail_log'
  );
 
 -- ৫) সবশেষে লগইন। এটা মুছলে প্রোফাইলও সঙ্গে সঙ্গে চলে যায়,
