@@ -12,6 +12,7 @@ const H = {
   data: require('../../server/admin/data'),
   sections: require('../../server/admin/sections'),
   viewas: require('../../server/admin/viewas'),
+  account: require('../../server/admin/account'),   /* an admin corrects an account's phone number or picture */
   mailcron: require('../../server/admin/mailcron'),   /* the daily instalment reminders (Vercel cron) */
 };
 module.exports = (req, res) => {

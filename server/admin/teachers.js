@@ -67,9 +67,9 @@ module.exports = async (req, res) => {
   /* a teacher id (20007) is matched as a number, a whole account uuid on its own */
   const byId = FIND.isShort(term) ? '&short_id=eq.' + FIND.shortOf(term) : FIND.idEq('id', term);
   const find = byId || (term ? FIND.ilike(['full_name', 'email'], term) : '');
-  const TSEL = 'profiles?role=eq.teacher&select=id,short_id,full_name,email,created_at&order=created_at.desc';
-  const TSEL0 = 'profiles?role=eq.teacher&select=id,full_name,email,created_at&order=created_at.desc';
-  const tRow = x => ({ id: x.id, sid: x.short_id || null, name: x.full_name || x.email || '', email: x.email || '', joined: x.created_at });
+  const TSEL = 'profiles?role=eq.teacher&select=id,short_id,full_name,email,phone,created_at&order=created_at.desc';
+  const TSEL0 = 'profiles?role=eq.teacher&select=id,full_name,email,phone,created_at&order=created_at.desc';
+  const tRow = x => ({ id: x.id, sid: x.short_id || null, name: x.full_name || x.email || '', email: x.email || '', phone: String(x.phone || '').trim(), joined: x.created_at });
   /* short_id may not be applied yet: ask for it, fall back without it, so the panel never breaks */
   const tPage = async (lo, hi) => (await SB.restPage(TSEL + find + span, lo, hi)) || (await SB.restPage(TSEL0 + (FIND.isShort(term) ? '' : find) + span, lo, hi));
   if (names && qy.ids) {
@@ -86,7 +86,13 @@ module.exports = async (req, res) => {
     const size = qy.size ? FIND.size(qy.size) : 500, page = FIND.page(qy.page), from = (page - 1) * size;
     const t = await tPage(from, from + size - 1);
     if (!t) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
-    return res.status(200).json({ ok: true, page, size, q: term, from: FIND.day(qy.from), to: FIND.day(qy.to), teachers: { total: t.total, rows: t.rows.map(tRow) } });
+    const rows = t.rows.map(tRow);
+    /* A mentor gave a phone number on the application. An older account may not have it on the profile yet: show that number
+       rather than an empty cell (best effort: the list still opens if this lookup fails). */
+    const bare = rows.filter(r => !r.phone).map(r => r.id).filter(x => UUID.test(x)).slice(0, 200);
+    if (bare.length) { try { const ap = await SB.rest('teacher_applications?user_id=in.(' + bare.join(',') + ')&review_status=eq.approved&select=user_id,phone,created_at&order=created_at.desc');
+      if (Array.isArray(ap)) { const ph = {}; ap.forEach(a => { if (a.user_id && a.phone && !ph[a.user_id]) ph[a.user_id] = String(a.phone).trim(); }); rows.forEach(r => { if (!r.phone && ph[r.id]) r.phone = ph[r.id]; }); } } catch (e) { /* the phone is a help, not a condition */ } }
+    return res.status(200).json({ ok: true, page, size, q: term, from: FIND.day(qy.from), to: FIND.day(qy.to), teachers: { total: t.total, rows } });
   }
 
   const size = FIND.size(qy.size), page = FIND.page(qy.page), from = (page - 1) * size;

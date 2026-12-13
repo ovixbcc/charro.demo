@@ -91,17 +91,18 @@
     const u = d.students.find(x => x.id === id); if (!u) return;
     const fx = (PX.DB.stuNotes || {})[u.id] || {}, paid = u.orders.filter(o => o.status === 'SUCCESS');
     const editable = !!(PX.adminSync && PX.adminSync.may('student_notes'));
-    const kvs = `<dl class="prof-kv">${u.sid ? kv(T('স্টুডেন্ট আইডি', 'Student ID'), '#' + num(u.sid)) : ''}${kv(T('নাম', 'Name'), esc(u.name || '—'))}${kv(T('ফোন', 'Phone'), esc(fx.phone || u.phone || '—'))}${kv(T('ইমেইল', 'Email'), esc(u.email || '—'))}${kv(T('যোগ দিয়েছেন', 'Joined'), dd(u.joined))}${kv(T('স্ট্যাটাস', 'Status'), fx.blocked ? chip(T('ব্লকড', 'Blocked'), 'bad') : chip(T('সক্রিয়', 'Active'), 'ok'))}</dl>`;
+    const kvs = `<dl class="prof-kv">${u.sid ? kv(T('স্টুডেন্ট আইডি', 'Student ID'), '#' + num(u.sid)) : ''}${kv(T('নাম', 'Name'), esc(u.name || '—'))}${kv(T('ফোন', 'Phone'), esc(u.phone || fx.phone || '—'))}${kv(T('ইমেইল', 'Email'), esc(u.email || '—'))}${kv(T('যোগ দিয়েছেন', 'Joined'), dd(u.joined))}${kv(T('স্ট্যাটাস', 'Status'), fx.blocked ? chip(T('ব্লকড', 'Blocked'), 'bad') : chip(T('সক্রিয়', 'Active'), 'ok'))}</dl>`;
     const enroll = paid.length ? `<ul class="prof-enr">${paid.map(o => `<li><b>${esc(o.product || o.cid || '—')}</b> <small>${[o.fmt, o.plan, dt(o.at)].filter(Boolean).map(esc).join(' · ')}</small></li>`).join('')}</ul>` : `<p class="mute">${T('কোনো এনরোলমেন্ট নেই।', 'No enrollments.')}</p>`;
     const remarks = (fx.remarks || []).length ? `<ul class="prof-rem">${fx.remarks.map(r => `<li><small>${esc(r.at)}</small> ${esc(r.text)}</li>`).join('')}</ul>` : `<p class="mute">${T('কোনো রিমার্ক নেই।', 'No remarks yet.')}</p>`;
     const form = editable
-      ? `<form data-pf="rsn" data-id="${esc(u.id)}" data-name="${esc(u.name || u.email || '')}" class="fgrid"><div class="fld half"><label for="rsn-ph">${T('ফোন (অ্যাডমিন)', 'Phone (admin)')}</label><input id="rsn-ph" name="phone" type="text" value="${esc(fx.phone || u.phone || '')}"></div><div class="fld half"><label class="ck"><input type="checkbox" name="blocked" value="1" ${fx.blocked ? 'checked' : ''}> ${T('এই স্টুডেন্ট ব্লক করুন', 'Block this student')}</label></div><div class="fld"><label for="rsn-note">${T('অ্যাডমিন নোট', 'Admin note')}</label><textarea id="rsn-note" name="note" rows="3">${esc(fx.note || '')}</textarea></div><div class="fld"><label for="rsn-rm">${T('আপডেট রিমার্ক (ঐচ্ছিক)', 'Update remark (optional)')}</label><input id="rsn-rm" name="remark" type="text" placeholder="${T('কী বদলালেন সংক্ষেপে', 'What changed, briefly')}"></div><div class="fld"><small class="err" role="alert"></small><button class="btn btn-p btn-sm">${T('সংরক্ষণ', 'Save')}</button></div></form>`
+      ? `<form data-pf="rsn" data-id="${esc(u.id)}" data-name="${esc(u.name || u.email || '')}" class="fgrid"><div class="fld"><label class="ck"><input type="checkbox" name="blocked" value="1" ${fx.blocked ? 'checked' : ''}> ${T('এই স্টুডেন্ট ব্লক করুন', 'Block this student')}</label></div><div class="fld"><label for="rsn-note">${T('অ্যাডমিন নোট', 'Admin note')}</label><textarea id="rsn-note" name="note" rows="3">${esc(fx.note || '')}</textarea></div><div class="fld"><label for="rsn-rm">${T('আপডেট রিমার্ক (ঐচ্ছিক)', 'Update remark (optional)')}</label><input id="rsn-rm" name="remark" type="text" placeholder="${T('কী বদলালেন সংক্ষেপে', 'What changed, briefly')}"></div><div class="fld"><small class="err" role="alert"></small><button class="btn btn-p btn-sm">${T('সংরক্ষণ', 'Save')}</button></div></form>`
       : `<p class="mute">${T('আপনার লেভেলে এডিট করার অনুমতি নেই।', 'Your level cannot edit this.')}</p>${fx.note ? `<p>${esc(fx.note)}</p>` : ''}`;
     PX.modal(u.name || u.email || T('স্টুডেন্ট', 'Student'),
-      (viewBtn(u.id, 'student') ? `<p class="adm-viewas">${viewBtn(u.id, 'student')}</p>` : '') + kvs + `<h4 class="sub">${T('পারচেজ ও পেমেন্ট হিস্ট্রি', 'Purchase & payment history')}</h4>${ordersTbl(u.orders)}` +
+      (viewBtn(u.id, 'student') ? `<p class="adm-viewas">${viewBtn(u.id, 'student')}</p>` : '') + kvs + PX.acctBox(u.id) + `<h4 class="sub">${T('পারচেজ ও পেমেন্ট হিস্ট্রি', 'Purchase & payment history')}</h4>${ordersTbl(u.orders)}` +
       `<h4 class="sub">${T('এনরোলমেন্ট হিস্ট্রি', 'Enrollment history')}</h4>${enroll}` +
       `<h4 class="sub">${T('অ্যাডমিন নোট ও আপডেট', 'Admin notes & update')}</h4>${form}` +
       `<h4 class="sub">${T('রিমার্ক লগ', 'Remark log')}</h4>${remarks}`);
+    PX.acctLoad(u.id);
   };
 
   const subj = id => { try { const x = SUBJECTS.find(y => y.id === id); return x ? (bn() ? x.bn : x.en) : id; } catch (e) { return id; } };
@@ -114,6 +115,46 @@
   /* the short version for table rows (Mentors CRM, Students CRM): the same button, no explanation line */
   PX.viewAsBtn = (uid, who) => (A.level === 'super' && uid ? `<button class="btn btn-p btn-sm" type="button" data-ad="viewas" data-uid="${esc(uid)}" title="${T('শুধু দেখা, ৩০ মিনিট', 'Read-only, 30 minutes')}">👁 ${who === 'teacher' ? T('মেন্টর হিসেবে দেখুন', 'View as mentor') : T('স্টুডেন্ট হিসেবে দেখুন', 'View as student')}</button>` : '');
   const kv = (k, v) => `<div><dt>${k}</dt><dd>${v == null || v === '' ? '—' : v}</dd></div>`;
+
+  /* ---------- an account's phone number and picture, corrected by an admin ----------
+     The owner of an account cannot change a phone number once it is on file, and a verified mentor cannot change the picture:
+     a Super or Academic admin can, here, from the "Open" / "View" box of the Mentors and Students pages (server/admin/account.js). */
+  const UUIDX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const acctMay = () => A.role === 'admin' && ['super', 'academic'].includes(A.level);
+  PX.acctBox = id => !UUIDX.test(String(id)) || !acctMay() ? '' : `<div class="acct-box" data-acct="${esc(id)}" style="border:1px solid #e7defc;background:#faf7ff;border-radius:12px;padding:.9rem;margin:.6rem 0">
+      <h4 class="sub" style="margin-top:0">${T('ফোন ও ছবি (শুধু অ্যাডমিন বদলাতে পারেন)', 'Phone & photo (only an admin can change these)')}</h4>
+      <div style="display:flex;gap:1rem;align-items:flex-start;flex-wrap:wrap">
+        <div><div class="ph-prev" data-acct-ph><span>…</span></div>
+          <label class="btn btn-o btn-sm" style="margin-top:.5rem;cursor:pointer">${T('ছবি বদলান', 'Change photo')}<input type="file" accept="image/png,image/jpeg,image/webp" data-pc="acctphoto" data-id="${esc(id)}" hidden></label></div>
+        <div style="flex:1;min-width:220px"><label for="acct-ph-${esc(id)}">${T('ফোন নম্বর', 'Phone number')}</label>
+          <div style="display:flex;gap:.5rem;flex-wrap:wrap"><input id="acct-ph-${esc(id)}" type="text" inputmode="tel" data-acct-phone placeholder="${T('লোড হচ্ছে…', 'Loading…')}" style="flex:1;min-width:150px" disabled>
+          <button class="btn btn-p btn-sm" type="button" data-pa="acctphone" data-id="${esc(id)}" disabled>${T('ফোন সেভ করুন', 'Save phone')}</button></div>
+          <small class="mute" data-acct-src></small><small class="err" role="alert" data-acct-msg style="display:block"></small></div>
+      </div></div>`;
+  const acctEl = id => document.querySelector('.acct-box[data-acct="' + String(id).replace(/[^0-9a-f-]/gi, '') + '"]');
+  const acctMsg = (box, text, good) => { const m = box && box.querySelector('[data-acct-msg]'); if (m) { m.textContent = text || ''; m.style.color = good ? '#157347' : ''; } };
+  const acctPic = (box, url) => { const p = box && box.querySelector('[data-acct-ph]'); if (!p) return; p.innerHTML = ''; if (url && /^(https:\/\/|data:image\/)/.test(url)) { const im = document.createElement('img'); im.alt = ''; im.src = url; p.appendChild(im); } else { const s = document.createElement('span'); s.textContent = '?'; p.appendChild(s); } };
+  const acctErr = c => c === 'BAD_PHONE' ? T('সঠিক ফোন নম্বর দিন (যেমন 01XXXXXXXXX, বা দেশের কোডসহ +...)', 'Enter a valid phone number (e.g. 01XXXXXXXXX, or +country code)') : c === 'BAD_IMAGE' ? T('ছবিটি নেওয়া যায়নি; অন্য ছবি দিন', 'That picture could not be used; try another') : c === 'NOT_EDITABLE' ? T('এই অ্যাকাউন্ট এখান থেকে বদলানো যায় না', 'This account cannot be changed here') : c === 'FORBIDDEN' || c === 'LEVEL' ? T('আপনার লেভেলে এই অনুমতি নেই', 'Your level cannot do this') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.');
+  PX.acctLoad = async id => { const box = acctEl(id); if (!box) return;
+    const r = await api('/api/admin/account?id=' + encodeURIComponent(id)); const b2 = acctEl(id); if (!b2) return;
+    const inp = b2.querySelector('[data-acct-phone]'), btn = b2.querySelector('[data-pa="acctphone"]');
+    if (!r.j || !r.j.ok) { inp.placeholder = ''; acctMsg(b2, T('তথ্য আনা যায়নি', 'Could not load the details')); return; }
+    inp.disabled = false; btn.disabled = false; inp.placeholder = '01XXXXXXXXX'; inp.value = r.j.phone || ''; acctPic(b2, r.j.photo);
+    const src = b2.querySelector('[data-acct-src]'); if (src) src.textContent = r.j.phoneFrom === 'application' ? T('এই নম্বরটি মেন্টর আবেদন থেকে নেওয়া; সেভ করলে অ্যাকাউন্টে বসবে।', 'This number comes from the mentor application; saving puts it on the account.') : !r.j.phone ? T('এই অ্যাকাউন্টে কোনো ফোন নম্বর নেই।', 'No phone number on this account yet.') : '';
+  };
+  /* keep the lists on screen in step with what was just saved, without a reload */
+  const acctSync = (id, phone) => { const t = (typeof TEACHERS !== 'undefined' ? TEACHERS : []).find(x => x.id === id); if (t) t.phone = phone; const d = S.students && S.students.data; const u = d && d.students.find(x => x.id === id); if (u) u.phone = phone; };
+  PX.ACT.acctphone = async a => { const id = a.dataset.id, box = acctEl(id); if (!box) return; const inp = box.querySelector('[data-acct-phone]');
+    a.disabled = true; acctMsg(box, ''); const r = await api('/api/admin/account', { id, phone: inp.value }); a.disabled = false;
+    if (!r.j || !r.j.ok) { acctMsg(box, acctErr(r.j && r.j.code)); return; }
+    inp.value = r.j.phone; acctSync(id, r.j.phone); document.querySelectorAll('#pmodal .prof-kv > div').forEach(d => { const k = d.querySelector('dt'), v = d.querySelector('dd'); if (k && v && /^(Phone|ফোন)$/.test(k.textContent.trim())) v.textContent = r.j.phone; });   /* the line above the box shows the new number too */ const src = box.querySelector('[data-acct-src]'); if (src) src.textContent = ''; acctMsg(box, T('ফোন নম্বর সেভ হয়েছে', 'Phone number saved'), true); };
+  PX.CHG.acctphoto = el => { const id = el.dataset.id, box = acctEl(id), f = el.files && el.files[0]; if (!box || !f) return;
+    if (!/^image\/(png|jpe?g|webp)$/.test(f.type) || f.size > 5 * 1048576) { el.value = ''; acctMsg(box, T('৫ এমবির মধ্যে JPG/PNG/WebP ছবি দিন', 'Choose a JPG/PNG/WebP under 5 MB')); return; }
+    acctMsg(box, T('আপলোড হচ্ছে…', 'Uploading…'), true);
+    PX.shrink(f, { side: 480, limit: 220000 }).then(async url => { const r = await api('/api/admin/account', { id, avatar: url }); el.value = ''; const b2 = acctEl(id); if (!b2) return;
+      if (!r.j || !r.j.ok) { acctMsg(b2, acctErr(r.j && r.j.code)); return; }
+      acctPic(b2, url); acctMsg(b2, T('ছবি সেভ হয়েছে। সাইটে দেখাতে কয়েক মিনিট লাগতে পারে।', 'Photo saved. It can take a few minutes to show on the site.'), true);
+    }, () => { el.value = ''; acctMsg(box, T('ছবিটি পড়া যায়নি; অন্য ছবি দিন', 'Could not read this image; choose another')); }); };
   const kb = n => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 
   const roleName = r => ({ student: T('শিক্ষার্থী', 'Student'), teacher: T('মেন্টর', 'Mentor'), admin: T('অ্যাডমিন', 'Admin'), institution: T('প্রতিষ্ঠান', 'Institution') }[r] || r);

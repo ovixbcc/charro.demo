@@ -44,6 +44,16 @@ const signUpload = async (bucket, path) => {
     return base + '/storage/v1' + (j.url.startsWith('/') ? j.url : '/' + j.url);
   } catch (e) { console.error('Supabase sign error', String(e.message || e)); return null; }
 };
+/* Put a file into a private bucket, replacing the one already at that path (service key). true on success. */
+const putObject = async (bucket, path, buf, type) => {
+  if (!on()) return null;
+  try {
+    const base = ev('SUPABASE_URL').replace(/\/$/, '');
+    const r = await TF.timedFetch(base + '/storage/v1/object/' + bucket + '/' + path, { method: 'POST', headers: { apikey: skey(), Authorization: 'Bearer ' + skey(), 'Content-Type': type || 'application/octet-stream', 'x-upsert': 'true', 'Cache-Control': 'max-age=60' }, body: buf }, 10000);
+    if (!r.ok) { console.error('Supabase put', r.status, (await r.text()).slice(0, 200)); return false; }
+    return true;
+  } catch (e) { console.error('Supabase put error', String(e.message || e)); return false; }
+};
 /* GET helper (service key): returns parsed JSON, or null when not configured / on error. */
 const rest = async path => {
   if (!on()) return null;
@@ -87,4 +97,4 @@ const write = async (method, path, body) => {
     return { ok: true, status: r.status, rows: Array.isArray(rows) ? rows : [] };
   } catch (e) { console.error('Supabase write error', String(e.message || e)); return { ok: false, status: 0, rows: [] }; }
 };
-module.exports = { write, patchRows, rest, restPage, signDownload, on, insertOrder, updateOrder, verifyUser, insertRow, signUpload, ev };
+module.exports = { putObject, write, patchRows, rest, restPage, signDownload, on, insertOrder, updateOrder, verifyUser, insertRow, signUpload, ev };

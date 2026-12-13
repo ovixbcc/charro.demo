@@ -243,7 +243,7 @@
     if (!(r.status === 200 && r.j && r.j.ok)) throw r.status;
     return r.j.teachers.rows;
   };
-  const teacher = (id, name, pid, more) => ({ id, pid, email: (more && more.email) || '', joined: (more && more.joined) || '', n: { bn: name, en: name }, inst: { bn: '', en: '' }, dept: { bn: '', en: '' }, yr: { bn: '', en: '' }, subs: [], rating: 0, stu: 0, badges: {}, color: '#8C52FF', phone: '' });
+  const teacher = (id, name, pid, more) => ({ id, pid, email: (more && more.email) || '', joined: (more && more.joined) || '', n: { bn: name, en: name }, inst: { bn: '', en: '' }, dept: { bn: '', en: '' }, yr: { bn: '', en: '' }, subs: [], rating: 0, stu: 0, badges: {}, color: '#8C52FF', phone: (more && more.phone) || '' });
 
   /* real teachers first, then a placeholder for any course whose teacher is not in that list */
   const teacherList = () => {
