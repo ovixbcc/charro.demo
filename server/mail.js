@@ -132,6 +132,19 @@ const teacherRejected = async ({ appId, email, name }) => {
 };
 
 /* ---------- 5. a course went live (teacher) ---------- */
+/* A new mentor application has arrived: tell the people who review them. Goes to ADMIN_NOTIFY (one or more addresses, comma
+   separated) or, when that is not set, to the owner's admin address. One mail per application (the reference is the key). */
+const ADMIN_DEFAULT = 'ovixbcc@gmail.com';
+const adminList = () => { const l = ev('ADMIN_NOTIFY').split(',').map(x => x.trim()).filter(x => EMAIL.test(x)); return l.length ? l.slice(0, 5) : [ADMIN_DEFAULT]; };
+const newApplication = async ({ ref, name, email, phone, institution, subjects }) => {
+  const row = (k, v) => v ? `<tr><td style="padding:4px 12px 4px 0;color:#6b6488">${esc(k)}</td><td style="padding:4px 0"><b>${esc(v)}</b></td></tr>` : '';
+  const html = frame('New mentor application', p('A new mentor application was submitted on Chaatro.com and is waiting for review.') +
+    `<table style="border-collapse:collapse;margin:0 0 12px">${row('Reference', ref)}${row('Name', name)}${row('E-mail', email)}${row('Phone', phone)}${row('Institution', institution)}${row('Subjects', (subjects || []).slice(0, 8).join(', '))}</table>` +
+    btn(SITE + '/#a-applications', 'Open mentor applications') + p('You are receiving this because you review mentor applications.'));
+  let sent = 0;
+  for (const to of adminList()) if (await send({ to, subject: 'New mentor application: ' + String(name || '').slice(0, 80), html, key: 'newapp-' + ref + '-' + to })) sent++;
+  return sent;
+};
 const courseLive = async ({ cid, teacherId, version, pre }) => {
   try {
     if (!on()) return false;
@@ -156,4 +169,4 @@ const samples = async to => {
   return out;
 };
 
-module.exports = { samples, on, send, receipt, dueSoon, teacherApproved, teacherRejected, courseLive, frame, plain };
+module.exports = { samples, on, send, receipt, dueSoon, teacherApproved, teacherRejected, courseLive, newApplication, adminList, frame, plain };

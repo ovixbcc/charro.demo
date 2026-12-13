@@ -1,0 +1,31 @@
+/* A new mentor application tells the reviewers by e-mail: who gets it, what it says, and that a mail problem never fails the application. */
+const path = require('path'), ROOT = path.join(__dirname, '..');
+let bad = 0; const ok = (n, c, x) => { if (c) console.log('PASS', n); else { bad++; console.log('FAIL', n, x === undefined ? '' : JSON.stringify(x)); } };
+const sent = []; let mailOk = true;
+const fp = require.resolve(path.join(ROOT, 'api/_fetch.js'));
+require.cache[fp] = { id: fp, filename: fp, loaded: true, exports: { timedFetch: async (url, o) => { const b = JSON.parse(o.body); sent.push({ to: b.to[0], subject: b.subject, html: b.html, key: o.headers['Idempotency-Key'] }); if (!mailOk) throw new Error('down'); return { ok: true, text: async () => '' }; } } };
+const ap = require.resolve(path.join(ROOT, 'api/_auth.js'));
+require.cache[ap] = { id: ap, filename: ap, loaded: true, exports: { identify: async () => ({ ok: true, user: { id: 'u' }, role: 'student' }), requireRole: async () => null, ROLES: [], LEVELS: [] } };
+const sp = require.resolve(path.join(ROOT, 'api/_sb.js'));
+let inserted = 0;
+require.cache[sp] = { id: sp, filename: sp, loaded: true, exports: { on: () => true, verifyUser: async () => ({ id: '11111111-1111-1111-1111-111111111111', email: 'new.mentor@example.com' }), rest: async () => [], restPage: async () => ({ rows: [], total: 0 }), insertRow: async () => { inserted++; return true; }, patchRows: async () => true, signUpload: async () => 'https://up' } };
+process.env.RESEND_API_KEY = 're_test'; delete process.env.ADMIN_NOTIFY;
+const MAIL = require(path.join(ROOT, 'server/mail.js')), forms = require(path.join(ROOT, 'api/forms.js'));
+const post = async () => { let code = 200, body; const res = { setHeader() {}, status(c) { code = c; return this; }, json(b) { body = b; } };
+  await forms({ method: 'POST', headers: { authorization: 'Bearer x', 'x-forwarded-for': '9.9.9.' + Math.floor(Math.random() * 250) }, query: {}, body: { type: 'teacher', data: { fullName: 'Rahim <b>Uddin</b>', phone: '01711111111', institution: 'BUET', subjects: ['math'], programs: ['ssc'], bio: 'word '.repeat(25) }, files: [{ key: 'cv', name: 'cv.pdf', size: 10 }, { key: 'idDoc', name: 'id.pdf', size: 10 }, { key: 'photo', name: 'p.jpg', size: 10 }] } }, res); return { code, body }; };
+(async () => {
+  ok('with nothing configured the mail goes to the owner admin address', JSON.stringify(MAIL.adminList()) === '["ovixbcc@gmail.com"]', MAIL.adminList());
+  let r = await post();
+  ok('the application is saved and one notification is sent', r.body && r.body.ok === true && inserted === 1 && sent.length === 1 && sent[0].to === 'ovixbcc@gmail.com', [r, sent.length]);
+  ok('the mail names the applicant, the reference and links to the admin page', sent[0] && /New mentor application: Rahim/.test(sent[0].subject) && sent[0].html.includes(r.body.ref) && sent[0].html.includes('new.mentor@example.com') && sent[0].html.includes('/#a-applications'), sent[0] && sent[0].subject);
+  ok('text typed by the applicant is escaped in the mail', sent[0] && !sent[0].html.includes('<b>Uddin</b>') && sent[0].html.includes('&lt;b&gt;Uddin'));
+  ok('one mail per application and address (idempotency key)', sent[0] && sent[0].key === 'newapp-' + r.body.ref + '-ovixbcc@gmail.com', sent[0] && sent[0].key);
+  process.env.ADMIN_NOTIFY = 'a@chaatro.com, not-an-email, b@chaatro.com'; sent.length = 0;
+  r = await post();
+  ok('ADMIN_NOTIFY replaces the default and bad addresses are skipped', sent.map(x => x.to).join() === 'a@chaatro.com,b@chaatro.com', sent.map(x => x.to));
+  mailOk = false; sent.length = 0; r = await post();
+  ok('a mail failure never fails the application', r.body && r.body.ok === true, r);
+  delete process.env.RESEND_API_KEY; sent.length = 0; r = await post();
+  ok('with no mail key set nothing is sent and the application still succeeds', r.body && r.body.ok === true && sent.length === 0, [r.code, sent.length]);
+  console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
+})();

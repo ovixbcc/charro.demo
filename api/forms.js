@@ -161,6 +161,8 @@ module.exports = async (req, res) => {
   /* same for the contact form's e-mail column: never lose a message because the column is not there yet */
   if (ok !== true && type === 'contact') { const r2 = Object.assign({}, row); delete r2.email; ok = await SB.insertRow(table, r2); }
   if (ok !== true) return bad(res, 503, 'SAVE_FAILED');
+  /* Tell the reviewers by e-mail that a mentor application is waiting. The application is already saved: a mail problem never fails it. */
+  if (type === 'teacher') { try { await require('../server/mail').newApplication({ ref, name: row.full_name, email: row.email, phone: row.phone, institution: row.institution, subjects: row.subjects }); } catch (e) { console.error('new application mail', String(e.message || e)); } }
   /* The mentor application is where a mentor-to-be gives their mobile number for the first time: keep it on the account
      (never replacing a number already there) so no other form asks again. Never blocks the application. */
   if (type === 'teacher' && uid && row.phone) {
