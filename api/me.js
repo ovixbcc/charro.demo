@@ -29,10 +29,8 @@ const todayBD = () => new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 
 /* the course ids the user has actually paid for (live site never counts a sandbox order) */
 const titleOf = t => (t && typeof t === 'object') ? (t.en || t.bn || '') : String(t || '');
 async function enrolledCids(userId) {
-  const live = String(process.env.VERCEL_ENV || '').trim() === 'production';
-  const rows = await SB.rest('orders?user_id=eq.' + enc(userId) + '&status=eq.SUCCESS' + (live ? '&sandbox=eq.false' : '') + '&select=cid');
-  if (!Array.isArray(rows)) return [];
-  return [...new Set(rows.map(r => r && r.cid).filter(Boolean))];
+  const r = await require('../server/enrolled').paidCids(userId);   /* a bundle counts as every course inside it */
+  return Array.isArray(r) ? r : [];
 }
 
 module.exports = async (req, res) => {

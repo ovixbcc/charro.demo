@@ -20,9 +20,9 @@ const roleIn = async (who, cid) => {
   const c = await SB.rest('admin_records?collection=eq.courses&id=eq.' + enc(cid) + '&deleted_at=is.null&select=data&limit=1');
   if (c === null) throw fail(503, 'DB_ERROR');
   if (c[0] && c[0].data && c[0].data.teacher === who.user.id) return 't';
-  const o = await SB.rest('orders?user_id=eq.' + enc(who.user.id) + '&status=eq.SUCCESS&cid=eq.' + enc(cid) + (isProd() ? '&sandbox=eq.false' : '') + '&select=txn&limit=1');
-  if (o === null) throw fail(503, 'DB_ERROR');
-  return o.length ? 's' : null;
+  const paid = await require('./enrolled').paidCids(who.user.id);   /* a bundle order covers every course in the bundle */
+  if (paid === null) throw fail(503, 'DB_ERROR');
+  return paid.includes(cid) ? 's' : null;
 };
 /* A student whose instalment is overdue loses this course until they pay: no class link, no files, no
    messages. The teacher of the course is never affected, and the student's other courses are untouched.

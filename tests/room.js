@@ -7,7 +7,7 @@ const db = { files: [], msgs: [], att: [] }; const log = [];
 const SB = {
   rest: async p => { log.push(p);
     if (p.startsWith('admin_records?collection=eq.courses')) return /id=eq\.c1/.test(p) ? [{ data: { teacher: TCH } }] : /id=eq\.c2/.test(p) ? [{ data: { teacher: 'someone-else' } }] : [];
-    if (p.startsWith('orders?')) return (p.includes(STU) && /cid=eq\.c1/.test(p)) ? [{ txn: 't' }] : [];
+    if (p.startsWith('orders?')) return p.includes(STU) ? [{ cid: 'c1', kind: 'course' }] : [];   /* the student paid for c1 only */
     if (p.startsWith('course_files?')) return db.files.slice();
     if (p.startsWith('course_messages?course_id=eq.')) return db.msgs.slice().reverse();
     if (p.startsWith('course_messages?course_id=in.')) return db.msgs.map(m => ({ course_id: m.course_id, user_id: m.user_id, created_at: m.created_at })).reverse();
