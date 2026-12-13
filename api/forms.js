@@ -111,7 +111,8 @@ module.exports = async (req, res) => {
        admin's own account into a mentor and take away the admin panel. An already approved mentor is stopped by
        the ALREADY_APPLIED check below. The role comes from the database, never from the browser. */
     const wf = await identify(req);
-    if (wf.ok && wf.role === 'admin') return bad(res, 403, 'ADMIN_CANNOT_APPLY');
+    if (!wf.ok) return bad(res, 503, 'ROLE_LOOKUP_FAILED');   /* never accept an application when the role could not be read */
+    if (wf.role === 'admin') return bad(res, 403, 'ADMIN_CANNOT_APPLY');
     ref = code('CHT-T-');
     const exp = d.experience_years === '' || d.experience_years == null ? null : Number(d.experience_years);
     row = { ref, full_name: str(d.fullName, 120), phone: str(d.phone, 20), email: str(u.email || '', 160), district: str(d.district, 60), institution: str(d.institution, 160), institution2: str(d.institution2, 160), dept: str(d.dept, 120), status: str(d.status, 20), year: str(d.year, 40),
@@ -145,6 +146,9 @@ module.exports = async (req, res) => {
     if (!rules[key] || !rules[key].test(name) || !(size > 0 && size <= MAXB) || !MIME[ext]) return bad(res, 400, 'BAD_FILE');
     files.push({ key, name, size, path: folder + key + '-' + files.length + '.' + ext, mime: MIME[ext] });
   }
+  /* The CV, the ID document and the photo are required on the form; the server insists too, so an application cannot be
+     sent around the page without the documents the admin needs to verify a mentor. */
+  if (type === 'teacher' && !['cv', 'idDoc', 'photo'].every(k => files.some(f => f.key === k))) return bad(res, 400, 'FILES_REQUIRED');
   if (type !== 'contact') row.files = files.map(f => ({ key: f.key, path: f.path, name: f.name, size: f.size }));
 
   let ok = await SB.insertRow(table, row);

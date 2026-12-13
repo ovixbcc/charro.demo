@@ -184,29 +184,33 @@ module.exports = async (req, res) => {
     }
     /* A payment the student made but never came back from (tab closed, network died) is still PENDING: ask the
        gateway again now, so the course they paid for shows up by itself the next time they open the site. */
-    try { await ORD.reconcilePending(w.user.id, 5); } catch (e) { /* the portal opens either way */ }
-    /* a signed-in user who has applied to teach but is not yet an approved teacher: show them the teacher portal in a pending state */
-    /* Has this account ever paid for a course? A teacher (or an applicant) only keeps a student side when the
-       answer is yes, so nobody loses a course they bought before they started teaching. */
-    let bought = false;
-    try { const bo = await SB.rest('orders?user_id=eq.' + enc(w.user.id) + '&status=eq.SUCCESS&cid=not.is.null&select=cid&limit=1'); bought = Array.isArray(bo) && bo.length > 0; } catch (e) { /* no student side is assumed */ }
-    let teacherPending = false, teacherStatus = null, mentorIntent = false;
-    if (w.role === 'student') {   /* only a student account waits in the teacher portal; an admin or institution keeps its own panel */
-      const ta = await SB.rest('teacher_applications?user_id=eq.' + enc(w.user.id) + '&select=review_status,created_at&order=created_at.desc&limit=1');
-      if (Array.isArray(ta) && ta[0]) { teacherStatus = ta[0].review_status || 'pending'; teacherPending = teacherStatus !== 'approved'; }
+    /* These lookups do not depend on each other, so they run side by side: one after another they made every sign-in wait
+       several seconds (each is a round trip to the database), long enough to break the return from Google. */
+    const uq = enc(w.user.id), isStu = w.role === 'student', needPhone = !w.phone && w.role !== 'admin';
+    const [bo, ta, mi] = await Promise.all([
+      /* A payment the student made but never came back from (tab closed, network died) is still PENDING: ask the gateway
+         again now, so the course they paid for shows up by itself. Then: has this account ever paid for a course? A teacher
+         (or an applicant) only keeps a student side when the answer is yes. */
+      (async () => { try { await ORD.reconcilePending(w.user.id, 5); } catch (e) { /* the portal opens either way */ }
+        try { return await SB.rest('orders?user_id=eq.' + uq + '&status=eq.SUCCESS&cid=not.is.null&select=cid&limit=1'); } catch (e) { return null; } })(),
+      /* the newest mentor application of this account: its status (a student account only) and the phone number given on it */
+      (isStu || needPhone) ? SB.rest('teacher_applications?user_id=eq.' + uq + '&select=review_status,phone,created_at&order=created_at.desc&limit=1') : Promise.resolve(null),
       /* someone who signed in from the "Become a mentor" page but has not sent the application yet: every later login takes them back to that page
          (the profiles.mentor_intent column; if it does not exist yet this reads as "no", nothing breaks) */
-      if (!teacherStatus) { try { const mi = await SB.rest('profiles?id=eq.' + enc(w.user.id) + '&select=mentor_intent&limit=1'); mentorIntent = Array.isArray(mi) && !!(mi[0] && mi[0].mentor_intent === true); } catch (e) { /* no */ } }
+      isStu ? SB.rest('profiles?id=eq.' + uq + '&select=mentor_intent&limit=1') : Promise.resolve(null),
+    ]);
+    const bought = Array.isArray(bo) && bo.length > 0;
+    const app = Array.isArray(ta) && ta[0] ? ta[0] : null;
+    let teacherPending = false, teacherStatus = null, mentorIntent = false;
+    if (isStu) {   /* only a student account waits in the teacher portal; an admin or institution keeps its own panel */
+      if (app) { teacherStatus = app.review_status || 'pending'; teacherPending = teacherStatus !== 'approved'; }
+      else mentorIntent = Array.isArray(mi) && !!(mi[0] && mi[0].mentor_intent === true);
     }
     /* A teacher gave a name and phone number on the application form. If the account has no phone of its own yet,
        use that one (and keep it on the account) instead of asking for it again with the "your name and phone" popup. */
     let myPhone = w.phone || '';
-    if (!myPhone && w.role !== 'admin') {
-      try {
-        const ap = await SB.rest('teacher_applications?user_id=eq.' + enc(w.user.id) + '&select=phone&order=created_at.desc&limit=1');
-        const ph = Array.isArray(ap) && ap[0] && String(ap[0].phone || '').trim();
-        if (ph) { myPhone = ph; await SB.patchRows('profiles?id=eq.' + enc(w.user.id), { phone: ph }); }
-      } catch (e) { /* the popup simply asks, as before */ }
+    if (needPhone && app) {
+      try { const ph = String(app.phone || '').trim(); if (ph) { myPhone = ph; await SB.patchRows('profiles?id=eq.' + uq, { phone: ph }); } } catch (e) { /* the popup simply asks, as before */ }
     }
     let myPhoto = w.photo || '', photoLocked = false;
     if (w.role === 'teacher') { try { if (await verifiedPhoto(w.user.id)) { myPhoto = '/api/public?tphoto=' + w.user.id; photoLocked = true; } } catch (e) { /* keep the saved picture */ } }

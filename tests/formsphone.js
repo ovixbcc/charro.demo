@@ -18,7 +18,7 @@ require.cache[sbPath] = { id: sbPath, filename: sbPath, loaded: true, exports: {
 const forms = require(path.join(ROOT, 'api/forms.js'));
 const mk = phone => ({ fullName: 'Test Mentor', phone, district: 'Dhaka', institution: 'BUET', dept: 'CSE', status: 'student', year: '3rd', subjects: ['math'], programs: ['ssc'], formats: ['group'], versions: ['bangla'], experience_years: 2, video: '', bio: 'A biography that is comfortably longer than the minimum, with enough words to pass the twenty word rule that every application must now meet.' });
 const call = async phone => { let code = 0, body = null; const res = { setHeader() {}, status(c) { code = c; return this; }, json(b) { body = b; return this; } };
-  await forms({ method: 'POST', headers: { authorization: 'Bearer x', 'content-type': 'application/json' }, query: {}, body: { type: 'teacher', data: mk(phone), files: [] } }, res); return { code, body }; };
+  await forms({ method: 'POST', headers: { authorization: 'Bearer x', 'content-type': 'application/json' }, query: {}, body: { type: 'teacher', data: mk(phone), files: [{ key: 'cv', name: 'cv.pdf', size: 1000 }, { key: 'idDoc', name: 'id.pdf', size: 1000 }, { key: 'photo', name: 'me.jpg', size: 1000 }] } }, res); return { code, body }; };
 (async () => {
   let g = await call('+8801711111111');
   ok('application accepted', g.code === 200 && g.body.ok, g);

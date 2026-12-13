@@ -13,7 +13,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
    The typed e-mail is never used for that. Admin and institution accounts keep their role.
    Rejecting an application that was approved before takes the teacher role back, unless another approved application remains.
    The role is changed first: if saving the status then fails, pressing the button again completes it. */
-const decide = async (req, res) => {
+const decide = async (req, res, who) => {
   const fail = (st, code) => res.status(st).json({ ok: false, code });
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
   const id = String((b && b.id) || ''), decision = b && b.decision;
@@ -40,6 +40,10 @@ const decide = async (req, res) => {
     } else account = 'unchanged';
   }
   if ((await SB.patchRows('teacher_applications?id=eq.' + id, { review_status: decision })) !== true) return fail(503, 'DB_ERROR');
+  /* Who approved or rejected whom is kept in the decision log (admin_history), like every other admin action:
+     making someone a mentor is the most sensitive thing this panel does. A logging problem never undoes the decision. */
+  try { await SB.insertRow('admin_history', { collection: 'teacher_decisions', record_id: id, action: 'update', by_user: (who && who.user && who.user.id) || null,
+    data: { decision, was: app.review_status || '', account, applicant: uid || null, name: app.full_name || '' } }); } catch (e) { console.error('decision log', String(e.message || e)); }
   /* tell the applicant, once, after the decision is safely saved; a mail problem never undoes it */
   if (app.review_status !== decision) {
     try {
@@ -58,7 +62,7 @@ module.exports = async (req, res) => {
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ ok: false, code: 'METHOD' });
   const names = req.method === 'GET' && !!req.query && req.query.view === 'names';   /* the payout page needs teacher names only */
   const who = await requireRole(req, res, ['admin'], names ? ['super', 'accounts', 'academic'] : ['super', 'academic']); if (!who) return;
-  if (req.method === 'POST') return decide(req, res);
+  if (req.method === 'POST') return decide(req, res, who);
   const qy = req.query || {}, term = FIND.term(qy.q), span = FIND.range(qy, 'created_at');
   /* a teacher id (20007) is matched as a number, a whole account uuid on its own */
   const byId = FIND.isShort(term) ? '&short_id=eq.' + FIND.shortOf(term) : FIND.idEq('id', term);

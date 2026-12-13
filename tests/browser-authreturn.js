@@ -60,6 +60,10 @@ const FAKE = (phone) => `
     { name: 'course, no phone yet: no phone pop-up, straight to the course', ret: '#course-c1', phone: '', want: '#course-c1' },
     { name: 'dashboard, no phone yet: no phone pop-up, straight to the dashboard', ret: '', phone: '', want: '#s-home' },
     { name: 'mentor page, no phone yet: straight to the application form', ret: '#become-teacher', phone: '', want: '#become-teacher' },
+    /* the account lookup can take many seconds on the live site (first request after a quiet spell): the old 12-second
+       rescue then dropped everyone on the home page, which is how a mentor-to-be ended up on the student side */
+    { name: 'mentor page, account lookup takes 15 s: the form opens at once', ret: '#become-teacher', phone: '', want: '#become-teacher', meDelay: 15000, early: '#become-teacher', wait: 13500 },
+    { name: 'course, account lookup takes 15 s: back to the course, not the home page', ret: '#course-c1', phone: '', want: '#course-c1', meDelay: 15000, wait: 16500 },
   ];
   for (const c of CASES) {
     const ctx = await br.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
@@ -70,6 +74,7 @@ const FAKE = (phone) => `
         const full = u.pathname + u.search; let a;
         if (full === '/api/config') a = { ok: true, url: 'http://127.0.0.1:1', anonKey: 'k', env: 'staging' };
         else if (u.pathname === '/api/me' && rq.method() === 'POST') { const b = JSON.parse(rq.postData() || '{}'); if (b.op === 'profile') { saved = true; a = { ok: true, name: b.name, phone: b.phone, phoneSaved: true }; } else a = { ok: true }; }
+        else if (u.pathname === '/api/me' && !u.search && c.meDelay && (await new Promise(r => setTimeout(r, c.meDelay)), false)) a = null;
         else if (u.pathname === '/api/me' && !u.search) a = { ok: true, id: UID, email: 'stu@example.com', role: 'student', level: null, name: 'Test User', phone: saved ? '+8801799999999' : c.phone, joined: '2026-12-01' };
         else a = answer(full);
         return rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(a) });
@@ -88,7 +93,8 @@ const FAKE = (phone) => `
       if (c.slow) await pg.waitForTimeout(14000);   /* the old 12-second rescue timer sent slow typists to the home page */
       await pg.fill('#pf_name', 'Test User'); await pg.fill('#pf_phone', '1799999999'); await pg.click('.m-prof button[type=submit]');
     }
-    await pg.waitForTimeout(3500);
+    if (c.early) { await pg.waitForTimeout(2500); const h0 = await pg.evaluate(() => location.hash); if (h0 !== c.early) fail(c.name, 'not opened at once: after 2.5 s the page is', JSON.stringify(h0)); if (!(await pg.$('form[data-form="teacher"]'))) fail(c.name, 'the application form is not on the page'); }
+    await pg.waitForTimeout(c.wait || 3500);
     if (await pg.$('.m-prof')) fail(c.name, 'a phone pop-up was shown: the number is no longer asked at sign-in');
     const end = await pg.evaluate(() => location.hash || (window.CH && CH.routeHash ? CH.routeHash() : '')), log = await pg.evaluate(() => window.__log);
     if (end !== c.want) fail(c.name, 'ended on', JSON.stringify(end), 'wanted', c.want);

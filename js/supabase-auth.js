@@ -50,7 +50,10 @@
   /* never leave anyone stuck on "Please wait" */
   /* Safety net only for a sign-in that is stuck. It must NOT fire while the person is typing their mobile number on this page
      (A.askingPhone): that sent slow typists to the home page instead of the page they started from, e.g. the mentor form. */
-  const rescue = () => { if (!A.pending) return; if (A.askingPhone) { setTimeout(rescue, 5000); return; } finish('#home'); };
+  /* A slow sign-in (the first request after a quiet spell can take many seconds) must still end on the page the person started
+     from: the mentor application above all. Sending them to the home page left a mentor-to-be looking at the student side. */
+  const takeRet = () => { let rt = ''; try { rt = localStorage.getItem(RET) || ''; localStorage.removeItem(RET); } catch (e) {} return rt; };
+  const rescue = () => { if (!A.pending) return; if (A.askingPhone) { setTimeout(rescue, 5000); return; } finish(takeRet() || (A.user && A.roleLoaded ? A.home() : '#home')); };
   if (A.pending) setTimeout(rescue, 12000);
 
   /* "View as": a super admin looking at one teacher's or student's account, read-only (see api/_viewas.js).
@@ -98,20 +101,21 @@
       } catch (e) { err = true; }
       if (!A.user || A.user.id !== u.id) return;
       A.role = role; A.level = level; A.roleError = err; A.roleLoaded = true;
-      /* signed in from the Become-a-mentor page and no application sent yet: tell the server, once, so the next login comes back here */
-      try {
-        if (!err && role === 'student' && !A.teacherStatus && localStorage.getItem(MI) === '1') {
-          const tk2 = await A.token(), r2 = tk2 ? await fetch('/api/me', { method: 'POST', headers: { Authorization: 'Bearer ' + tk2, 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'mentor_intent' }) }) : null;
-          const j2 = r2 && r2.ok ? await r2.json().catch(() => null) : null;
-          if (j2 && j2.ok) { localStorage.removeItem(MI); if (j2.mentorIntent) A.mentorIntent = true; }
-        } else if (!err && (role !== 'student' || A.teacherStatus)) localStorage.removeItem(MI);
-      } catch (e) { /* tried again at the next sign-in */ }
       if (A.user) { if (name) A.user.name = name; A.user.phone = phone; A.user.joined = joined; A.user.photo = photo; A.user.photoLocked = locked; A.user.guardianName = (A._g && A._g.n) || ''; A.user.guardianPhone = (A._g && A._g.p) || ''; }
       /* students and teachers must have a name + phone on file; prompt once the role is known and the lookup succeeded */
       /* The mobile number is no longer asked at sign-in. It is collected where it is needed and then kept on the account:
          in the mentor application form (api/forms.js saves it on the profile) and at the first purchase (api/eps/init.js). */
       A.needProfile = false;
       emit();
+      /* signed in from the Become-a-mentor page and no application sent yet: tell the server, once, so the next login comes back here.
+         Done in the background, after the page already knows the role: this extra request must never make the sign-in wait. */
+      (async () => { try {
+        if (!err && role === 'student' && !A.teacherStatus && localStorage.getItem(MI) === '1') {
+          const tk2 = await A.token(), r2 = tk2 ? await fetch('/api/me', { method: 'POST', headers: { Authorization: 'Bearer ' + tk2, 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'mentor_intent' }) }) : null;
+          const j2 = r2 && r2.ok ? await r2.json().catch(() => null) : null;
+          if (j2 && j2.ok) { localStorage.removeItem(MI); if (j2.mentorIntent) A.mentorIntent = true; }
+        } else if (!err && (role !== 'student' || A.teacherStatus)) localStorage.removeItem(MI);
+      } catch (e) { /* tried again at the next sign-in */ } })();
     })());
   };
 
@@ -164,6 +168,9 @@
     let s = null, err = '';
     try { const r = await sb.auth.getSession(); s = r.data && r.data.session; err = r.error ? r.error.message : ''; } catch (e) { err = String(e.message || e); }
     A.settled = true; setUser(s ? s.user : null);
+    /* Signed in from the "Become a mentor" page: open that page at once. It needs only the login, not the role (the page redraws itself
+       when the role arrives), so a slow role lookup can no longer strand the applicant on the home page or the student side. */
+    if (A.callback && s && s.user) { let rt0 = ''; try { rt0 = localStorage.getItem(RET) || ''; } catch (e) {} if (/^#become/.test(rt0)) finish(takeRet()); }
     if (s && s.user) await A.loadRole();
     if (A.callback) {
       if (s && s.user) {
