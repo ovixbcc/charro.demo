@@ -35,6 +35,7 @@ const SUITES = [
   ['findui.js', 'the bar above each admin table, in a real DOM: search, dates, rows a page, page numbers'],
   ['applyphone.js', 'a mentor who gave a phone number on the application is not asked for it again'],
   ['formsphone.js', 'the mentor application saves the mobile number on the account (once)'],
+  ['reminders.js', 'instalment reminders: 7-2 days, the day before, when the course closes; each once, a skipped day is caught up'],
   ['bundle.js', 'a bundle order covers every course in the bundle: files, messages and the paid-course list'],
   ['twoclass.js', 'two classes on the same day: the optional second time, the 30-minute gap rule, and the class schedule that follows it'],
   ['thumbs.js', 'uploaded program and subject pictures leave /api/catalog and are served one by one as cached images'],

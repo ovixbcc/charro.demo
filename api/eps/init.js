@@ -76,7 +76,8 @@ module.exports = async (req, res) => {
   }
   /* a student cannot enroll in two courses whose classes fall at the same time (shared weekday + overlapping time).
      Fail-open: any lookup problem never blocks a purchase. */
-  if (pr.course && pr.course.id) {
+  /* Not for an instalment ('sub'): that course is already the student's, and a clash found now must never stop them paying for it. */
+  if (pr.course && pr.course.id && String(b.kind || '') !== 'sub') {
     try {
       const live = String(process.env.VERCEL_ENV || '') === 'production';
       const ords = await SB.rest('orders?user_id=eq.' + encodeURIComponent(user.id) + '&status=eq.SUCCESS' + (live ? '&sandbox=eq.false' : '') + '&select=cid');

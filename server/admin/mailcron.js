@@ -1,12 +1,14 @@
 /* GET /api/admin/mailcron  (Vercel cron, every day at 09:00 Dhaka)
-   E-mails every student whose next instalment falls due in exactly 7 days. Runs once a day, so each instalment gets
-   one reminder; the mail's own Idempotency-Key stops a repeated run from sending it twice.
+   E-mails the students whose instalment is coming up or missed: one mail 7 to 2 days before, one the day before, and one when
+   the course closes. Runs once a day; a row in admin_records (collection mail_log) remembers what was sent, so a skipped day
+   is caught up and nothing is sent twice.
    Not an admin page: Vercel calls it with "Authorization: Bearer <CRON_SECRET>". Without CRON_SECRET set, or with
    a wrong one, it answers 401 and does nothing. */
 const K = require('../catalog');
 const SUBS = require('../subs');
 const MAIL = require('../mail');
 const crypto = require('crypto');
+const SB = require('../../api/_sb');
 
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 
@@ -25,12 +27,23 @@ module.exports = async (req, res) => {
     const cat = await K.load();
     const cids = (cat.courses || []).map(c => c && c.id).filter(Boolean);
     const rows = await SUBS.stateForCourses(cids);
-    const target = SUBS.addDays(K.todayDhaka(), 7);
+    const today = K.todayDhaka();
+    const gap = d => Math.round((new Date(d + 'T00:00:00Z') - new Date(today + 'T00:00:00Z')) / 86400000);   /* days from today to d */
     let sent = 0, tried = 0;
     for (const x of rows) {
-      if (x.done || !x.nextDue || x.nextDue !== target || x.locked || x.blocked) continue;
+      if (x.done || !x.nextDue || x.blocked) continue;
+      const g = gap(x.nextDue);
+      /* 7 to 2 days before, the day before, and once the course has closed for a missed instalment (for up to 14 days) */
+      const stage = g >= 2 && g <= 7 ? 'early' : g === 1 ? 'tomorrow' : (g <= 0 && x.overdue && g >= -14) ? 'late' : null;
+      if (!stage) continue;
+      /* each message goes once per instalment even when the cron skipped a day or runs twice: the claim row is the memory.
+         A duplicate claim (409) means it was already sent; a failed send gives the claim back so the next run tries again. */
+      const id = 'due' + crypto.createHash('sha1').update([stage, x.student_id, x.cid, x.nextDue].join('|')).digest('hex');
+      const claim = await SB.write('POST', 'admin_records', { collection: 'mail_log', id, data: { kind: 'instalment', stage, uid: x.student_id, cid: x.cid, due: x.nextDue, at: new Date().toISOString() } });
+      if (!claim.ok) { if (claim.status !== 409) console.error('mailcron claim failed', claim.status); continue; }
       tried++;
-      if (await MAIL.dueSoon({ userId: x.student_id, cid: x.cid, title: x.title, amount: x.amount, date: x.nextDue })) sent++;
+      if (await MAIL.dueSoon({ userId: x.student_id, cid: x.cid, title: x.title, amount: x.amount, date: x.nextDue, stage })) sent++;
+      else await SB.write('DELETE', 'admin_records?collection=eq.mail_log&id=eq.' + encodeURIComponent(id));
     }
     res.status(200).json({ ok: true, due: tried, sent });
   } catch (e) { console.error('mailcron', String(e.message || e)); res.status(500).json({ ok: false, code: 'ERROR' }); }

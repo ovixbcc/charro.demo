@@ -14,7 +14,7 @@ const TF = require('../api/_fetch');
 const enc = encodeURIComponent;
 
 const ev = n => String(process.env[n] || '').trim().replace(/^["']|["']$/g, '').trim();
-const SITE = 'https://chaatro.com';
+const SITE = 'https://www.chaatro.com';
 const SUPPORT = 'hello@chaatro.com';
 const on = () => !!ev('RESEND_API_KEY');
 const from = () => ev('MAIL_FROM') || 'Chaatro <no-reply@chaatro.com>';
@@ -82,16 +82,21 @@ const receipt = async (txn, pre) => {
   } catch (e) { console.error('receipt mail', String(e.message || e)); return false; }
 };
 
-/* ---------- 2. instalment reminder (student), 7 days before ---------- */
-const dueSoon = async ({ userId, cid, title, amount, date, pre }) => {
+/* ---------- 2. instalment reminders (student): 7 days to 2 days before, the day before, and when the course closes ---------- */
+const DUE_STAGES = {
+  early:    { subject: (d, t) => 'Instalment due on ' + d + ': ' + t, head: 'Instalment due', line: (amt, t, d) => `your next instalment of ${amt} for <b>${t}</b> is due on <b>${d}</b>.`, tail: 'Pay on time to keep your classes open.' },
+  tomorrow: { subject: (d, t) => 'Instalment due tomorrow: ' + t, head: 'Instalment due tomorrow', line: (amt, t, d) => `your instalment of ${amt} for <b>${t}</b> is due tomorrow, <b>${d}</b>.`, tail: 'Pay today or tomorrow to keep your classes open.' },
+  late:     { subject: (d, t) => 'Your classes are closed until you pay: ' + t, head: 'Instalment overdue', line: (amt, t, d) => `your instalment of ${amt} for <b>${t}</b> was due on <b>${d}</b>, so the classes, files and messages of this course are closed for now.`, tail: 'Pay the instalment and they open again at once. Your other courses are not affected.' },
+};
+const dueSoon = async ({ userId, cid, title, amount, date, pre, stage }) => {
   try {
     if (!on()) return false;
+    const st = DUE_STAGES[stage] || DUE_STAGES.early, key0 = DUE_STAGES[stage] ? stage + '-' : '';
     const u = pre ? pre.u : await profileOf(userId); if (!u || !u.email) return false;
     const t = title && typeof title === 'object' ? { bn: title.bn || title.en || '', en: title.en || title.bn || '' } : { bn: String(title || ''), en: String(title || '') };
     const n = esc(first(u.name) || 'there'), amt = taka(amount), d = esc(date);
-    const body = p(`Hi ${n}, your next instalment of ${amt} for <b>${esc(t.en)}</b> is due on <b>${d}</b>.`)
-      + p('Pay on time to keep your classes open.') + btn(SITE + '/#portal', 'Pay now');
-    return await send({ to: u.email, subject: 'Instalment due on ' + date + ': ' + (t.en || t.bn), html: frame('Instalment due', body), key: pre ? null : 'due-' + userId + '-' + cid + '-' + date });
+    const body = p(`Hi ${n}, ` + st.line(amt, esc(t.en), d)) + p(st.tail) + btn(SITE + '/#s-paysub-' + enc(String(cid || '')), 'Pay now');
+    return await send({ to: u.email, subject: st.subject(date, t.en || t.bn), html: frame(st.head, body), key: pre ? null : 'due-' + key0 + userId + '-' + cid + '-' + date });
   } catch (e) { console.error('due mail', String(e.message || e)); return false; }
 };
 
