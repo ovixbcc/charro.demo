@@ -42,6 +42,8 @@ const SUITES = [
   ['newapp.js', 'a new mentor application sends the reviewers an e-mail; a mail problem never fails the application'],
   ['account.js', 'an admin corrects an account phone number and picture: who may, on whom, what is accepted, and the log'],
   ['browser-acctbox.js', 'Mentors CRM View: the phone the mentor gave is shown; a Super/Academic admin can change the phone and the photo'],
+  ['terms.js', 'payment terms: every kind, the by-student term, the start date, the order of the rules, and the mentor ledger that uses them'],
+  ['browser-terms.js', 'an admin creates a by-student payment term for a mentor group; what is saved is complete and valid'],
   ['twoclass.js', 'two classes on the same day: the optional second time, the 30-minute gap rule, and the class schedule that follows it'],
   ['thumbs.js', 'uploaded program and subject pictures leave /api/catalog and are served one by one as cached images'],
   ['popularity.js', 'home order: cadet college first, then by number of courses (programs, subjects, mentors) and by enrollment'],

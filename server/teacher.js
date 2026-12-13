@@ -8,6 +8,7 @@
    'live' or 'rejected', or write liveId. Editing a live course is allowed and re-enters review (its liveId is
    preserved from the database so the admin's approval republishes onto the same live course). */
 const SB = require('../api/_sb');
+const TERMS = require('./terms');
 const NET = require('./_net');
 const K = require('./catalog');
 const { check, ID } = require('../api/admin/_collections');
@@ -402,9 +403,10 @@ const myStats = async (tid, courses) => {
   if (!Array.isArray(courses)) courses = await myCourses(tid);
   const ids = courses.map(c => c.id).filter(x => ID.test(x || ''));
   const out = { courses: courses.length, liveCourses: courses.filter(c => c.data && c.data.state !== 'off').length, students: 0, enrollments: 0, sales: 0, salesMonth: 0, orders: 0, sharePct: null, earned: null, paid: 0, due: null, requested: 0, perCourse: [] };
-  const [payouts, preqs, st, tf] = await Promise.all([myPayouts(tid), myPayoutReqs(tid),
+  const [payouts, preqs, st, tf, tg] = await Promise.all([myPayouts(tid), myPayoutReqs(tid),
     SB.rest('admin_records?collection=eq.settings&id=eq.general&deleted_at=is.null&select=data&limit=1'),
-    SB.rest('admin_records?collection=eq.teacher_flags&id=eq.' + encodeURIComponent(tid) + '&deleted_at=is.null&select=data&limit=1')]);
+    SB.rest('admin_records?collection=eq.teacher_flags&id=eq.' + encodeURIComponent(tid) + '&deleted_at=is.null&select=data&limit=1'),
+    SB.rest('admin_records?collection=eq.teacher_groups&deleted_at=is.null&select=data&limit=500')]);
   /* A referral cash-out is paid through the same payout record, but it spends the teacher's referral balance, not the
      course earnings: it must never count as "paid" against course earnings. */
   const refReq = new Set(preqs.filter(x => x && typeof x.note === 'string' && x.note.indexOf('[REF]') === 0).map(x => x.id));
@@ -421,6 +423,11 @@ const myStats = async (tid, courses) => {
   const own = Array.isArray(tf) && tf[0] && tf[0].data ? tf[0].data.share : null;
   if (own != null && isFinite(+own) && +own >= 0 && +own <= 100) { out.sharePct = +own; out.shareFrom = 'teacher'; }
   if (out.sharePct == null) out.sharePct = DEFAULT_SHARE;
+  /* A payment term set for the mentor's group (Mentors CRM > Groups & payment terms) decides the split payment by payment,
+     unless a rate was set for this mentor alone. server/terms.js holds the rules; every payment is collected in `pays`. */
+  const ownPct = out.shareFrom === 'teacher' ? out.sharePct : null;
+  const baseDoc = Array.isArray(st) && st[0] && st[0].data && isFinite(+st[0].data.share) ? +st[0].data.share : DEFAULT_SHARE;
+  const group = ownPct == null ? TERMS.groupOf(tg, tid) : null, pays = [];
   if (ids.length) {
     const rows = await NET.rest('orders?status=eq.SUCCESS' + (live ? '&sandbox=eq.false' : '') + '&cid=in.(' + ids.map(encodeURIComponent).join(',') + ')&select=cid,amount,user_id,created_at,kind,plan,fmt,order_id&limit=5000');
     if (rows === null) throw fail(503, 'DB_ERROR');
@@ -428,6 +435,7 @@ const myStats = async (tid, courses) => {
     rows.forEach(o => {
       const a = Number(o.amount) || 0, d = new Date(Date.parse(o.created_at) + 6 * 3600000).toISOString().slice(0, 7);
       out.sales += a; out.orders++; if (d === month) out.salesMonth += a;
+      pays.push({ cid: o.cid, amount: a, user: o.user_id || '', at: o.created_at });
       if (o.user_id) stu.add(o.user_id);
       const pc = per[o.cid] || (per[o.cid] = { cid: o.cid, sales: 0, students: new Set() }); pc.sales += a; if (o.user_id) pc.students.add(o.user_id);
     });
@@ -458,18 +466,31 @@ const myStats = async (tid, courses) => {
     const mp = await SB.rest('admin_records?collection=eq.manual_payments&deleted_at=is.null&select=data&limit=5000');
     if (mp === null) throw fail(503, 'DB_ERROR');
     mp.forEach(x => { const d = x && x.data; if (d && d.status === 'confirmed' && ids.includes(d.cid)) { const a = Number(d.amount) || 0; out.manual += a; out.sales += a;
+      pays.push({ cid: d.cid, amount: a, user: d.uid || d.sid ? 'm:' + (d.uid || d.sid) : '', at: String(d.date || '') });
       if (String(d.date || '').slice(0, 7) === K.todayDhaka().slice(0, 7)) out.salesMonth += a;
       const pc = out.perCourse.find(y => y.cid === d.cid); if (pc) pc.sales += a; } });
   }
   out.sales = Math.round(out.sales); out.salesMonth = Math.round(out.salesMonth);
   out.company = null;
   if (out.sharePct != null) {
-    out.earned = Math.round(out.sales * (100 - out.sharePct) / 100);
-    out.company = out.sales - out.earned;                /* the platform's share, so the split adds up exactly */
+    if (TERMS.usable(group)) {
+      /* a group term: split each payment by its rule, then add up (rounded once, so the two sides always add up to the sales) */
+      const parts = TERMS.split({ payments: pays, courses, group, own: null, base: baseDoc });
+      const fee = parts.reduce((a, p) => a + p.fee, 0), perFee = {};
+      parts.forEach(p => { perFee[p.cid] = (perFee[p.cid] || 0) + p.fee; });
+      out.company = Math.min(out.sales, Math.round(fee)); out.earned = out.sales - out.company;
+      out.perCourse = out.perCourse.map(x => { const c = Math.min(x.sales, Math.round(perFee[x.cid] || 0)); return Object.assign({}, x, { earned: x.sales - c, company: c }); });
+      /* shown to the mentor: the term in words, and the share it has come to so far */
+      out.shareFrom = 'group'; out.term = { kind: group.kind, from: group.from || '', text: TERMS.describe(group) };
+      out.sharePct = out.sales ? Math.round(out.company / out.sales * 1000) / 10 : out.sharePct;
+    } else {
+      out.earned = Math.round(out.sales * (100 - out.sharePct) / 100);
+      out.company = out.sales - out.earned;                /* the platform's share, so the split adds up exactly */
+      /* the same split on each course, from that course's own sales */
+      out.perCourse = out.perCourse.map(x => { const e = Math.round(x.sales * (100 - out.sharePct) / 100); return Object.assign({}, x, { earned: e, company: x.sales - e }); });
+    }
     out.due = Math.max(0, out.earned - out.paid);
     out.over = Math.max(0, out.paid - out.earned);   /* paid more than earned: shown as "over-paid", never hidden */
-    /* the same split on each course, from that course's own sales */
-    out.perCourse = out.perCourse.map(x => { const e = Math.round(x.sales * (100 - out.sharePct) / 100); return Object.assign({}, x, { earned: e, company: x.sales - e }); });
   }
 
   /* Students paying monthly whose classes stop unless they pay. Worked out by the same rule as the student's

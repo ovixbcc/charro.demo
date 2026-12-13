@@ -475,10 +475,12 @@
     /* 1) the rate that applies to this teacher, and where it comes from */
     const rateCard = st.sharePct == null ? '' : UI.card(T('আপনার কমিশন হার', 'Your commission rate'),
       `<div class="kpis">
-        ${UI.kpi(T('আপনি পান', 'You keep'), n(100 - st.sharePct) + '%', st.shareFrom === 'teacher' ? T('আপনার জন্য নির্ধারিত', 'set for you') : T('সবার জন্য প্রযোজ্য হার', 'the standard rate'), 'ok')}
+        ${UI.kpi(T('আপনি পান', 'You keep'), n(100 - st.sharePct) + '%', st.shareFrom === 'group' ? T('এখন পর্যন্ত গড়ে', 'on average so far') : st.shareFrom === 'teacher' ? T('আপনার জন্য নির্ধারিত', 'set for you') : T('সবার জন্য প্রযোজ্য হার', 'the standard rate'), 'ok')}
         ${UI.kpi(T('প্ল্যাটফর্ম পায়', 'The platform keeps'), n(st.sharePct) + '%', '', '')}
       </div>
-      <p class="soft">${st.shareFrom === 'teacher'
+      <p class="soft">${st.shareFrom === 'group' && st.term && st.term.text
+        ? esc(st.term.text) + (st.term.from ? ' ' + T('চালু: ', 'In effect from ') + esc(st.term.from) + '.' : '')
+        : st.shareFrom === 'teacher'
         ? T('এই হারটি অ্যাডমিন আপনার জন্য আলাদা করে ঠিক করে দিয়েছেন।', 'An admin has set this rate for you specifically.')
         : T('এটি সবার জন্য প্রযোজ্য হার। আপনার জন্য আলাদা হার ঠিক করা হলে এখানেই দেখতে পাবেন।', 'This is the standard rate. If a rate is set just for you, it appears here.')}</p>`);
 
