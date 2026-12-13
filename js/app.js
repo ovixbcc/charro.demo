@@ -236,9 +236,8 @@
     const cs = liveCourses().filter(c => c.teacher === tc.id);
     return `<article class="tcard">
       <a href="${chMentorPath(tc)}" class="tc-head">${avatar(tc, 64)}
-        <span><h3>${esc(L(tc.n))}</h3><small>${esc(instOf(tc))}</small></span></a>
-      <p class="tc-dept">${esc(L(tc.dept))} · ${esc(L(tc.yr))}</p>
-      <div class="tags">${tc.subs.map(s => `<span class="tag">${esc(L(byId(SUBJECTS, s)))}</span>`).join('')}</div>
+        <span><h3>${esc(L(tc.n))}</h3>${instList(tc).map(x => `<small class="tc-inst">${esc(x)}</small>`).join('')}</span></a>
+      ${[L(tc.dept), L(tc.yr)].filter(Boolean).length ? `<p class="tc-dept">${esc([L(tc.dept), L(tc.yr)].filter(Boolean).join(' · '))}</p>` : ''}
       <ul class="meta">
         <li>${rateN(tc.rating, tc.reviews)}</li>
         <li>${ic('users')}${num(tc.stu)} ${t('students')}</li>
@@ -1132,7 +1131,9 @@
   }
 
   /* where a teacher studies or works: both organisations on one line */
-  const instOf = tc => [L(tc.feat) || L(tc.inst), L(tc.inst2)].filter(Boolean).join(' · ');
+  /* a mentor's institutions, one per line on the mentor card */
+  const instList = tc => [L(tc.feat) || L(tc.inst), L(tc.inst2)].filter(Boolean);
+  const instOf = tc => instList(tc).join(' · ');
 
   /* ---------- forms ---------- */
   function fld(o) {

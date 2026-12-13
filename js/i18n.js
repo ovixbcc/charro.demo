@@ -94,7 +94,7 @@ add('seats_left', 'আসন বাকি', 'Seats left');
 add('details', 'বিস্তারিত দেখুন', 'View details');
 add('students', 'শিক্ষার্থী', 'students');
 add('courses_n', 'টি কোর্স', 'courses');
-add('view_profile', 'প্রোফাইল দেখুন', 'View profile');
+add('view_profile', 'পুরো প্রোফাইল দেখুন', 'See full profile');
 add('pending', 'অপেক্ষমাণ', 'pending');
 add('v_id', 'আইডি যাচাই', 'ID verified');
 add('v_pay', 'পেমেন্ট যাচাই', 'Payment verified');
