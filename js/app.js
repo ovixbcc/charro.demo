@@ -372,19 +372,25 @@
   /* "My Courses" in the top menu is for a signed-in student or mentor only, and opens that person's own course page
      (a student: the courses they enrolled in; a mentor: the courses they teach). A visitor, an admin and an
      institution account have no such page, so they do not see it. It appears once the role is known. */
+  /* Someone who signed in to become a mentor and has not sent the application yet (CHAUTH.wantsApply) must be able to get back to
+     the form from anywhere: the menu shows "Mentor application" in place of "My Courses", the purple button stays, and a thin bar
+     sits on top of every other page. All of it disappears by itself once the application is sent. */
+  const applying = () => !!(window.CHAUTH && CHAUTH.wantsApply && CHAUTH.wantsApply());
+  const applyBar = r => (applying() && r && r.name !== 'become-teacher' ? `<div class="site-bar apply-bar" style="background:#15101f"><a href="#become-teacher">${lang === 'bn' ? 'আপনার মেন্টর আবেদন এখনো জমা হয়নি। আবেদন ফর্মে যান →' : 'Your mentor application is not submitted yet. Go to the application form →'}</a></div>` : '');
   const myCoursesLink = () => {
+    if (applying()) return `<a href="#become-teacher">${lang === 'bn' ? 'মেন্টর আবেদন' : 'Mentor application'}</a>`;
     const l = authUser() && CHAUTH.letter ? CHAUTH.letter() : null;
     return l === 's' || l === 't' ? `<a href="#${l}-courses">${t('nav_mycourses')}</a>` : '';
   };
   function header(r) {
     const act = n => (r.name === n || (n === 'courses' && r.name === 'course') || (n === 'teachers' && r.name === 'teacher') || (n === 'blog' && r.name === 'post')) ? ' aria-current="page"' : '';
-    return `${siteBar()}<div class="wrap hd-in">
+    return `${siteBar()}${applyBar(r)}<div class="wrap hd-in">
       ${logoH()}
       <nav class="nav ${menuOpen ? 'open' : ''}" id="nav" aria-label="main">
         ${navOn('home') ? `<a href="#home"${act('home')}>${t('nav_home')}</a>` : ''}${navOn('courses') ? `<a href="/courses"${act('courses')}>${t('nav_courses')}</a>` : ''}${navOn('teachers') ? `<a href="/mentors"${act('teachers')}>${t('nav_teachers')}</a>` : ''}${navOn('blog') ? `<a href="/blog"${act('blog')}>${t('nav_blog')}</a>` : ''}${myCoursesLink()}
         <div class="nav-end">
           ${authNav(act)}
-          ${navOn('become') && !authUser() ? `<a class="btn btn-p btn-sm becomet" href="#become-teacher"${act('become-teacher')}>${ic('award')}${t('nav_become')}</a>` : ''}
+          ${(navOn('become') && !authUser()) || applying() ? `<a class="btn btn-p btn-sm becomet" href="#become-teacher"${act('become-teacher')}>${ic('award')}${applying() ? (lang === 'bn' ? 'আবেদন সম্পূর্ণ করুন' : 'Complete application') : t('nav_become')}</a>` : ''}
         </div>
       </nav>
       <div class="hd-tools">
@@ -527,7 +533,7 @@
     { k: 's3', cls: 'sl-3', pic: 'img/slide-s3.webp' },
   ];
   /* the "become a mentor" slide is for visitors who are not signed in; a signed-in account never sees it */
-  const SL = () => SLIDES_ALL.filter(x => !(x.go === '#become-teacher' && authUser()));
+  const SL = () => SLIDES_ALL.filter(x => !(x.go === '#become-teacher' && authUser() && !applying()));
   const SLIDES = { get length() { return SL().filter(x => !(SITE.data.slides[x.k] || {}).off).length || SL().length; }, filter: f => SL().filter(f), map: f => SL().map(f), find: f => SL().find(f) };
   let slide = 0, timer = null;
 

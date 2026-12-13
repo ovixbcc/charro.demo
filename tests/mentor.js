@@ -9,6 +9,7 @@ ok('no English "Teacher" word in the site text', !/\bTeachers?\b/.test(i18n) && 
 ok('the join button says Become a Mentor', /add\('nav_become', 'বিকাম এ মেন্টর', 'Become a Mentor'\)/.test(i18n));
 ok('the bottom banner is drawn only when nobody is signed in', /\$\{authUser\(\) \? '' : sec\('', '', `<div class="mban">/.test(app));
 ok('the signed-in call-to-action has no mentor button', !/authUser\(\) \? `<a class="btn btn-w" href="#courses">[^`]*become-teacher/.test(app));
+ok('someone who signed in to become a mentor and has not applied yet keeps a way back to the form on every page', /const applying = \(\) => !!\(window\.CHAUTH && CHAUTH\.wantsApply && CHAUTH\.wantsApply\(\)\)/.test(app) && /\$\{siteBar\(\)\}\$\{applyBar\(r\)\}/.test(app) && /\|\| applying\(\) \? `<a class="btn btn-p btn-sm becomet" href="#become-teacher"/.test(app) && /if \(applying\(\)\) return `<a href="#become-teacher">/.test(app));
 ok('the top nav button and the hero slide hide for a signed-in account', /navOn\('become'\) && !authUser\(\)/.test(app) && /x\.go === '#become-teacher' && authUser\(\)/.test(app));
 ok('mail says mentor', !rd('server/mail.js').split('\n').filter(l => !/^\s*\/\*/.test(l)).join('\n').replace(/teacherApproved|teacherRejected|teacherId/g, '').match(/teacher/i));
 const tl = rd('js/portal-teacher-live.js');
