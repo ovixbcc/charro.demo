@@ -47,7 +47,17 @@ const uploadLink = async (who, cid, raw, kind) => {
   return { url, file: { name, size, path } };
 };
 const fileOf = (cid, f) => { if (!f) return null; const name = clean(f.name, 120), size = Number(f.size) || 0, path = String(f.path || ''); if (!name || !pathOk(cid, path) || size > MAXB) throw fail(400, 'BAD_FILE'); return { name, size, path }; };
-const downloadLink = async (who, cid, path) => { await need(who, cid); if (!pathOk(cid, path)) throw fail(400, 'BAD_PATH'); const url = await SB.signDownload(BUCKET, path, 120); if (!url) throw fail(503, 'SIGN_FAILED'); return { url }; };
+/* A file shared with several sections (addFile with all) is stored once, in the folder of the section it was uploaded for; each other
+   section has its own course_files row pointing at it. So a path is accepted for a course when it is in that course's own folder,
+   or when this course has a course_files row for exactly that path. */
+const ANYPATH = /^course\/[A-Za-z0-9_-]{1,80}\/[a-z0-9]{8,40}\.[a-z0-9]{2,5}$/;
+const pathFor = async (cid, p) => {
+  if (pathOk(cid, p)) return true;
+  if (typeof p !== 'string' || !ANYPATH.test(p)) return false;
+  const r = await SB.rest('course_files?course_id=eq.' + enc(cid) + '&path=eq.' + enc(p) + '&select=id&limit=1');
+  return Array.isArray(r) && r.length > 0;
+};
+const downloadLink = async (who, cid, path) => { await need(who, cid); if (!(await pathFor(cid, path))) throw fail(400, 'BAD_PATH'); const url = await SB.signDownload(BUCKET, path, 120); if (!url) throw fail(503, 'SIGN_FAILED'); return { url }; };
 
 const listFiles = async (who, cid) => {
   await need(who, cid);
@@ -56,13 +66,31 @@ const listFiles = async (who, cid) => {
 };
 /* The teacher may give the file its own heading ("Chapter 3 worksheet") instead of whatever the file happened to be
    called on their computer. That heading is what both sides see; the real file type still comes from the stored path. */
-const addFile = async (who, cid, raw, title) => {
+/* The other sections of the same course (the first section and its added ones) that this teacher owns, not counting cid itself. */
+const siblingsOf = async (who, cid) => {
+  const c = await SB.rest('admin_records?collection=eq.courses&id=eq.' + enc(cid) + '&deleted_at=is.null&select=data&limit=1');
+  if (!Array.isArray(c)) throw fail(503, 'DB_ERROR');
+  const d = c[0] && c[0].data; if (!d) return [];
+  const root = d.parent || cid;
+  const all = await SB.rest('admin_records?collection=eq.courses&deleted_at=is.null&or=(id.eq.' + enc(root) + ',data->>parent.eq.' + enc(root) + ')&select=id,data&limit=100');
+  if (!Array.isArray(all)) throw fail(503, 'DB_ERROR');
+  return all.filter(r => r.id !== cid && r.data && r.data.teacher === who.user.id && CID.test(r.id)).map(r => r.id);
+};
+/* all = true: the same file is also given to every other section of this course, in one go (stored once, listed in each) */
+const addFile = async (who, cid, raw, title, all) => {
   await need(who, cid, 't');
   const f = fileOf(cid, raw); if (!f) throw fail(400, 'BAD_FILE');
   const head = clean(title, 120);
   const w = await SB.write('POST', 'course_files', { course_id: cid, name: head || f.name, size: f.size, path: f.path, uploaded_by: who.user.id });
   if (!w.ok) throw fail(503, 'DB_ERROR');
-  return { id: w.rows[0] && w.rows[0].id };
+  let shared = 0;
+  if (all === true) {
+    for (const sid of await siblingsOf(who, cid)) {
+      const x = await SB.write('POST', 'course_files', { course_id: sid, name: head || f.name, size: f.size, path: f.path, uploaded_by: who.user.id });
+      if (x.ok) shared++;
+    }
+  }
+  return { id: w.rows[0] && w.rows[0].id, shared };
 };
 const removeFile = async (who, cid, id) => {
   await need(who, cid, 't'); if (!UUID.test(String(id || ''))) throw fail(400, 'BAD_ID');
@@ -134,7 +162,7 @@ const handle = async (who, b, side, myCids) => {
   if (act === 'list') { const role = await need(who, cid); const [files, messages] = await Promise.all([listFiles(who, cid), listMessages(who, cid)]); return { role, files, messages }; }
   if (act === 'upload') return uploadLink(who, cid, b && b.file, b && b.kind === 'chat' ? 'chat' : 'file');
   if (act === 'download') return downloadLink(who, cid, b && b.path);
-  if (act === 'addfile') return addFile(who, cid, b && b.file, b && b.title);
+  if (act === 'addfile') return addFile(who, cid, b && b.file, b && b.title, !!(b && b.all === true));
   if (act === 'delfile') return removeFile(who, cid, b && b.id);
   if (act === 'send') return sendMessage(who, cid, b);
   throw fail(400, 'BAD_BODY');

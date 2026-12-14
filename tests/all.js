@@ -43,6 +43,7 @@ const SUITES = [
   ['account.js', 'an admin corrects an account phone number and picture: who may, on whom, what is accepted, and the log'],
   ['browser-acctbox.js', 'Mentors CRM View: the phone the mentor gave is shown; a Super/Academic admin can change the phone and the photo'],
   ['noavatar.js', 'a signed-in request does not read the profile picture unless it is the profile call; polling pauses in hidden tabs'],
+  ['sharefile.js', 'one course file given to every section of the course in one go; who can open it; nothing leaks to other mentors or courses'],
   ['adminmail.js', 'an admin writes to one student or mentor: who may, what is checked, files, log; and the Not applied yet list that leaves the Students CRM'],
   ['browser-adminmail.js', 'Mentors CRM Not applied yet tab, the Email box (subject, message, files) and the Students CRM Email button'],
   ['terms.js', 'payment terms: every kind, the by-student term, the start date, the order of the rules, and the mentor ledger that uses them'],

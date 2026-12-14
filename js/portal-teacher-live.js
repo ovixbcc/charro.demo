@@ -575,7 +575,7 @@
     const tk = 'tc' + cid, tab = (PX.S.tab && PX.S.tab[tk]) || 'files';
     const tabs = UI.tabs(tk, [['files', T('ফাইল', 'Files')], ['classes', T('ক্লাস', 'Classes')], ['notices', T('নোটিশ', 'Notices')], ['chat', T('মেসেজ', 'Messages')]], tab);
     let body;
-    if (tab === 'files') body = PX.room ? PX.room.filesCard(cid, true) : UI.card(T('কোর্সের ফাইল', 'Course files'), UI.empty(T('এখনো কোনো ডেটা নেই।', 'There is no data yet.')));
+    if (tab === 'files') body = PX.room ? (useSibs(), PX.room.filesCard(cid, true)) : UI.card(T('কোর্সের ফাইল', 'Course files'), UI.empty(T('এখনো কোনো ডেটা নেই।', 'There is no data yet.')));
     else if (tab === 'chat') body = PX.room ? PX.room.chatCard(cid) : UI.card(T('মেসেজ', 'Messages'), UI.empty(T('এখনো কোনো ডেটা নেই।', 'There is no data yet.')));
     else if (tab === 'notices') {
       const list = (d.notices || []).filter(x => x.cid === cid);
@@ -602,13 +602,16 @@
 
   /* Course files: the teacher uploads files for one of their courses; its enrolled students see them in the course's Files tab */
   const liveCs = d => (d.courses || []).filter(c => c && c.id);
+  /* how many OTHER sections the course has (its first section and the added ones count alike): the file form offers to give a file to them too */
+  const sibsOf = cid => { const r = need(); if (!r || !r.d) return 0; const cs = liveCs(r.d), c = cs.find(x => x.id === cid); if (!c) return 0; const root = c.parent || c.id; return cs.filter(x => x.id !== cid && (x.id === root || x.parent === root)).length; };
+  const useSibs = () => { if (PX.room) PX.room.sibs = sibsOf; };
   const filesView = () => {
     const r = need(); if (r.html) return r.html; const cs = liveCs(r.d), title = T('কোর্সের ফাইল', 'Course files');
     if (!cs.length) return UI.card(title, `<p class="mute">${T('ফাইল দিতে আগে আপনার অন্তত একটি লাইভ কোর্স থাকতে হবে।', 'You need at least one live course before you can share files.')}</p>`);
     if (isPending() || !PX.room) return UI.card(title, UI.empty(T('এখনো কোনো ডেটা নেই।', 'There is no data yet.')));
     const cur = cs.some(c => c.id === PX.S.tab.tfc) ? PX.S.tab.tfc : cs[0].id;
     return `<p class="soft">${T('কোর্স বেছে নিয়ে ফাইল আপলোড করুন। শুধু ওই কোর্সে এনরোল করা স্টুডেন্টরা ফাইলগুলো দেখতে ও ডাউনলোড করতে পারবে।', 'Pick a course and upload a file. Only students enrolled in that course can see and download it.')}</p>`
-      + UI.tabs('tfc', cs.map(c => [c.id, L(c.title)]), cur) + PX.room.filesCard(cur, true);
+      + UI.tabs('tfc', cs.map(c => [c.id, L(c.title)]), cur) + (useSibs(), PX.room.filesCard(cur, true));
   };
   /* Messages: every course of this teacher with its message count; open one to read and write (files up to 5 MB) */
   const messagesView = () => {
