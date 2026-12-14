@@ -7,7 +7,7 @@ const LEVELS = ['super', 'accounts', 'academic', 'dev'];
 const bearer = req => { const m = /^Bearer\s+(\S+)/.exec(String((req.headers && req.headers.authorization) || '')); return m ? m[1] : ''; };
 
 /* -> { user, role, level, ok:true } | { ok:false, status, code }.  A user without a profile row (or an unknown value) is a plain student: least privilege. */
-async function identify(req) {
+async function identify(req, opts) {
   const tk = bearer(req); if (!tk) return { ok: false, status: 401, code: 'AUTH_REQUIRED' };
   const user = await SB.verifyUser(tk); if (!user) return { ok: false, status: 401, code: 'AUTH_INVALID' };
   /* a "view as" pass: still a super admin behind it, and nothing but reading is allowed */
@@ -20,8 +20,11 @@ async function identify(req) {
   const base = 'profiles?id=eq.' + encodeURIComponent(user.id) + '&select=role,admin_level,full_name,phone,created_at';
   /* the avatar column arrives with a later migration: ask for it, and fall back if that SQL is not applied yet,
      so every signed-in request keeps working in between */
-  let rows = await SB.rest(base + ',avatar,guardian_name,guardian_phone');
-  if (rows === null) rows = await SB.rest(base + ',avatar');
+  /* The picture is a whole image stored in the row (up to ~300 KB). Reading it on EVERY signed-in request used up the
+     database's data allowance, so it is read only when the caller asks for it (opts.photo: the profile call that shows it). */
+  const pic = opts && opts.photo ? ',avatar' : '';
+  let rows = await SB.rest(base + pic + ',guardian_name,guardian_phone');
+  if (rows === null) rows = await SB.rest(base + pic);
   if (rows === null) rows = await SB.rest(base);
   /* the role must never depend on an optional column: if phone / created_at are missing in this database, still read the role itself */
   if (rows === null) rows = await SB.rest('profiles?id=eq.' + encodeURIComponent(user.id) + '&select=role,admin_level,full_name');

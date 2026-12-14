@@ -149,7 +149,7 @@
     }
   });
   /* while a conversation is open, look for new messages every 20 seconds */
-  setInterval(() => { const box = document.querySelector('[data-rmlist]'); if (!box || !A.user) return; const cid = box.dataset.rmlist; if (room(cid).d && !room(cid).l) load(cid, true); }, 20000);
+  setInterval(() => { if (document.hidden) return; const box = document.querySelector('[data-rmlist]'); if (!box || !A.user) return; const cid = box.dataset.rmlist; if (room(cid).d && !room(cid).l) load(cid, true); }, 20000);
 
   PX.room = { use: (l, fn) => { calls[l] = fn; }, filesCard, chatCard, inbox, upload, fileLink, call, reset: () => { Object.keys(R).forEach(k => delete R[k]); C.d = null; } };
 })();

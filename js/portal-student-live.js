@@ -77,7 +77,7 @@
     : s.opensAt ? T('লিংক খুলবে ', 'Link opens at ') + (PX.t24to12(s.opensAt) || s.opensAt) + T(' (ক্লাসের ১৫ মিনিট আগে)', ' (15 minutes before class)')
     : T('লিংক ক্লাস শুরুর ১৫ মিনিট আগে খুলবে', 'Link opens 15 minutes before the class')}</small>`;
   /* while a class is due today, look again every minute so the Join button appears by itself */
-  setInterval(() => { if (!isLive() || !SC.loaded || SC.loading || !/^#s-(home|schedule|course)/.test(location.hash)) return; const td = new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10); if ((SC.rows || []).some(x => x.date === td && x.status === 'scheduled')) loadSched(); }, 60000);
+  setInterval(() => { if (document.hidden || !isLive() || !SC.loaded || SC.loading || !/^#s-(home|schedule|course)/.test(location.hash)) return; const td = new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10); if ((SC.rows || []).some(x => x.date === td && x.status === 'scheduled')) loadSched(); }, 60000);
   const loadSched = async () => {
     if (SC.loading) return; SC.loading = true; SC.err = '';
     const r = await api('/api/me?sessions=1');

@@ -36,7 +36,8 @@ async function enrolledCids(userId) {
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ ok: false, code: 'METHOD' });
-  const w = await identify(req);
+  /* only the plain profile call (GET /api/me with no query) shows the picture, so only it reads the picture */
+  const w = await identify(req, { photo: req.method === 'GET' && !(req.query && Object.keys(req.query).length) });
   if (!w.ok) return res.status(w.status).json({ ok: false, code: w.code });
   const fail = (st, code) => res.status(st).json({ ok: false, code });
 
