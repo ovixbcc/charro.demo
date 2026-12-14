@@ -81,7 +81,7 @@
     const SN = PX.DB.stuNotes || {};
     const rows = d.students.map(u => {
       const fx = SN[u.id] || {}, paid = u.orders.filter(o => o.status === 'SUCCESS').length;
-      return `<tr><td><b>${esc(u.name || '—')}</b>${fx.blocked ? ' ' + chip(T('ব্লকড', 'Blocked'), 'bad') : ''}${u.sid ? `<small class="adm-sm">${T('আইডি', 'ID')} #${num(u.sid)}</small>` : ''}</td><td>${esc(fx.phone || u.phone || '—')}</td><td>${esc(u.email || '—')}</td><td>${dd(u.joined)}</td><td>${num(u.orders.length)}${paid ? ' · ' + num(paid) + ' ' + T('সফল', 'paid') : ''}</td><td><button class="btn btn-o btn-sm" type="button" data-ad="stuview" data-id="${esc(u.id)}">${T('ভিউ', 'View')}</button> ${PX.viewAsBtn(u.id, 'student')}</td></tr>`;
+      return `<tr><td><b>${esc(u.name || '—')}</b>${fx.blocked ? ' ' + chip(T('ব্লকড', 'Blocked'), 'bad') : ''}${u.sid ? `<small class="adm-sm">${T('আইডি', 'ID')} #${num(u.sid)}</small>` : ''}</td><td>${esc(fx.phone || u.phone || '—')}</td><td>${esc(u.email || '—')}</td><td>${dd(u.joined)}</td><td>${num(u.orders.length)}${paid ? ' · ' + num(paid) + ' ' + T('সফল', 'paid') : ''}</td><td><button class="btn btn-o btn-sm" type="button" data-ad="stuview" data-id="${esc(u.id)}">${T('ভিউ', 'View')}</button> ${PX.mailBtn(u.id, u.name, u.email)} ${PX.viewAsBtn(u.id, 'student')}</td></tr>`;
     }).join('');
     return bars + `<div class="card"><div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('নাম', 'Name')}</th><th>${T('ফোন', 'Phone')}</th><th>${T('ইমেইল', 'Email')}</th><th>${T('যোগ দিয়েছেন', 'Joined')}</th><th>${T('অর্ডার', 'Orders')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${pager('students', d)}</div>`;
   };
@@ -156,6 +156,70 @@
       acctPic(b2, url); acctMsg(b2, T('ছবি সেভ হয়েছে। সাইটে দেখাতে কয়েক মিনিট লাগতে পারে।', 'Photo saved. It can take a few minutes to show on the site.'), true);
     }, () => { el.value = ''; acctMsg(box, T('ছবিটি পড়া যায়নি; অন্য ছবি দিন', 'Could not read this image; choose another')); }); };
   const kb = n => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+
+  /* ---------- write to one student or mentor ----------
+     An "Email" button on every row of the Mentors CRM, the Not applied yet tab and the Students CRM. Super and Academic admins only.
+     The browser sends the account id, never an address: the server reads the address from the account (server/admin/email.js). */
+  const MB = { id: '', files: [], key: '', busy: false };
+  const MB_MAX_FILES = 3, MB_MAX_BYTES = 3000000, MB_EXT = /\.(pdf|png|jpe?g|webp|docx?|xlsx?)$/i;
+  const mbKey = () => { const a = new Uint8Array(12); (window.crypto || {}).getRandomValues ? crypto.getRandomValues(a) : a.forEach((_, i) => { a[i] = Math.floor(Math.random() * 256); }); return Array.from(a, x => x.toString(16).padStart(2, '0')).join(''); };
+  PX.mailBtn = (id, name, email) => (acctMay() && UUIDX.test(String(id)) && email ? `<button class="btn btn-o btn-sm" type="button" data-pa="mailopen" data-id="${esc(id)}" data-name="${esc(name || '')}" data-email="${esc(email)}" title="${T('এই ব্যক্তিকে ইমেইল পাঠান', 'Send this person an e-mail')}">✉ ${T('ইমেইল', 'Email')}</button>` : '');
+  const mbEl = () => document.querySelector('.mail-box');
+  const mbMsg = (text, good) => { const m = mbEl() && mbEl().querySelector('[data-mb-msg]'); if (m) { m.textContent = text || ''; m.style.color = good ? '#157347' : ''; } };
+  const mbList = () => { const el = mbEl() && mbEl().querySelector('[data-mb-files]'); if (!el) return; const tot = MB.files.reduce((a, f) => a + f.size, 0);
+    el.innerHTML = MB.files.map((f, i) => `<div style="display:flex;gap:.5rem;align-items:center"><span>📎 ${esc(f.name)} <small class="mute">${kb(f.size)}</small></span><button class="btn btn-o btn-sm" type="button" data-pa="mailrm" data-i="${i}" aria-label="${T('ফাইল সরান', 'Remove file')}">×</button></div>`).join('') + (MB.files.length ? `<small class="mute">${T('মোট', 'Total')} ${kb(tot)} / 3 MB</small>` : '');
+    const add = mbEl().querySelector('[data-mb-add]'); if (add) add.style.display = MB.files.length >= MB_MAX_FILES ? 'none' : ''; };
+  const mbErr = c => ({ BAD_SUBJECT: T('বিষয় ২ থেকে ১৫০ অক্ষরের মধ্যে লিখুন', 'Write a subject of 2 to 150 characters'), BAD_MESSAGE: T('বার্তা ২ থেকে ৫০০০ অক্ষরের মধ্যে লিখুন', 'Write a message of 2 to 5000 characters'),
+    TOO_MANY_FILES: T('সর্বোচ্চ ৩টি ফাইল', 'At most 3 files'), FILES_TOO_BIG: T('ফাইল মিলিয়ে ৩ এমবির বেশি হয়েছে', 'The files together are over 3 MB'), BAD_FILE_TYPE: T('শুধু PDF, ছবি, Word বা Excel ফাইল চলবে', 'Only PDF, picture, Word or Excel files are allowed'), BAD_FILE: T('একটি ফাইল পড়া যায়নি', 'A file could not be read'),
+    MAIL_OFF: T('ইমেইল পাঠানোর সেবা এই সাইটে চালু নেই', 'Sending e-mail is not switched on for this site'), NO_EMAIL: T('এই অ্যাকাউন্টে সঠিক ইমেইল নেই', 'This account has no valid e-mail address'), NOT_EDITABLE: T('এই অ্যাকাউন্টে এখান থেকে মেইল পাঠানো যায় না', 'You cannot e-mail this account from here'),
+    FORBIDDEN: T('আপনার লেভেলে এই অনুমতি নেই', 'Your level cannot do this'), SEND_FAILED: T('মেইল পাঠানো যায়নি। আবার চেষ্টা করুন।', 'The e-mail could not be sent. Please try again.') }[c] || T('পাঠানো যায়নি। আবার চেষ্টা করুন।', 'Could not send. Please try again.'));
+  PX.ACT.mailopen = a => {
+    if (!acctMay()) return;
+    MB.id = a.dataset.id; MB.files = []; MB.key = mbKey(); MB.busy = false;
+    PX.modal(T('ইমেইল পাঠান', 'Send an e-mail'), `<div class="mail-box fgrid">
+      <p style="margin:0"><b>${esc(a.dataset.name || '—')}</b><br><small class="mute">${esc(a.dataset.email)}</small></p>
+      <div class="fld"><label for="mb-sub">${T('বিষয় (Subject)', 'Subject')}</label><input id="mb-sub" type="text" maxlength="150" data-mb-sub autocomplete="off"></div>
+      <div class="fld"><label for="mb-msg">${T('বার্তা', 'Message')}</label><textarea id="mb-msg" rows="9" maxlength="5000" data-mb-msg-in placeholder="${T('সাদা লেখা। লাইন ভেঙে লিখতে পারবেন, লিংক বসালে ক্লিক করা যাবে।', 'Plain text. Line breaks are kept and web links become clickable.')}"></textarea></div>
+      <div class="fld"><div data-mb-files style="display:grid;gap:.35rem"></div>
+        <label class="btn btn-o btn-sm" data-mb-add style="cursor:pointer;width:max-content">📎 ${T('ফাইল যুক্ত করুন', 'Attach a file')}<input type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx" data-pc="mailfile" hidden></label>
+        <small class="mute">${T('সর্বোচ্চ ৩টি ফাইল, মোট ৩ এমবি। PDF, ছবি, Word বা Excel। বড় ফাইল হলে Google Drive লিংক বার্তায় দিন।', 'Up to 3 files, 3 MB together. PDF, picture, Word or Excel. For anything bigger, put a Google Drive link in the message.')}</small></div>
+      <div class="fld"><small class="err" role="alert" data-mb-msg style="display:block"></small>
+        <button class="btn btn-p" type="button" data-pa="mailsend">${T('পাঠান', 'Send')}</button>
+        <small class="mute" style="display:block;margin-top:.4rem">${T('উত্তর আপনার নিজের ইমেইলে আসবে। পাঠানো মেইল সিদ্ধান্তের লগে থাকবে।', 'Replies come to your own e-mail. Each sent e-mail is kept in the decision log.')}</small></div></div>`);
+  };
+  PX.CHG.mailfile = el => {
+    const picked = Array.from(el.files || []); el.value = ''; if (!mbEl() || !picked.length) return;
+    let bytes = MB.files.reduce((a, f) => a + f.size, 0);
+    const reads = [];
+    for (const f of picked) {
+      if (MB.files.length + reads.length >= MB_MAX_FILES) { mbMsg(mbErr('TOO_MANY_FILES')); break; }
+      if (!MB_EXT.test(f.name)) { mbMsg(mbErr('BAD_FILE_TYPE')); continue; }
+      if (bytes + f.size > MB_MAX_BYTES) { mbMsg(mbErr('FILES_TOO_BIG')); continue; }
+      bytes += f.size; mbMsg('');
+      reads.push(new Promise(ok => { const r = new FileReader(); r.onload = () => ok({ name: f.name, size: f.size, data: String(r.result).split(',')[1] || '' }); r.onerror = () => ok(null); r.readAsDataURL(f); }));
+    }
+    Promise.all(reads).then(list => { list.forEach(x => { if (x && x.data) MB.files.push(x); else if (!x) mbMsg(mbErr('BAD_FILE')); }); mbList(); });
+  };
+  PX.ACT.mailrm = a => { MB.files.splice(+a.dataset.i, 1); mbMsg(''); mbList(); };
+  PX.ACT.mailsend = async a => {
+    const box = mbEl(); if (!box || MB.busy) return;
+    const subject = box.querySelector('[data-mb-sub]').value.trim(), message = box.querySelector('[data-mb-msg-in]').value.trim();
+    if (subject.length < 2) return mbMsg(mbErr('BAD_SUBJECT')); if (message.length < 2) return mbMsg(mbErr('BAD_MESSAGE'));
+    MB.busy = true; a.disabled = true; mbMsg(T('পাঠানো হচ্ছে…', 'Sending…'), true);
+    const r = await api('/api/admin/mail', { id: MB.id, subject, message, key: MB.key, files: MB.files.map(f => ({ name: f.name, data: f.data })) });
+    MB.busy = false;
+    if (!r.j || !r.j.ok) { a.disabled = false; MB.key = mbKey(); mbMsg(r.status === 0 ? T('ইন্টারনেট দেখে আবার চেষ্টা করুন', 'Check your connection and try again') : mbErr(r.j && r.j.code)); return; }
+    MB.files = []; PX.closeModal(); PX.toast(T('ইমেইল পাঠানো হয়েছে', 'E-mail sent'));
+  };
+
+  /* ---------- "Not applied yet": signed in from Become a Mentor, no application sent (Mentors CRM tab) ---------- */
+  PX.NA = { rows: null, loading: false, err: '' };
+  PX.naLoad = async force => {
+    const s = PX.NA; if (s.loading || (s.rows && !force)) return; s.loading = true; s.err = '';
+    const r = await api('/api/admin/teachers?view=notapplied'); s.loading = false;
+    if (r.status === 200 && r.j && r.j.ok) s.rows = r.j.notApplied.rows; else { s.rows = null; s.err = errOf(r.status); }
+    if (/^#a-/.test(location.hash) && PX.refresh) PX.refresh();
+  };
 
   const roleName = r => ({ student: T('শিক্ষার্থী', 'Student'), teacher: T('মেন্টর', 'Mentor'), admin: T('অ্যাডমিন', 'Admin'), institution: T('প্রতিষ্ঠান', 'Institution') }[r] || r);
   /* what approving would do for the account that sent this application */

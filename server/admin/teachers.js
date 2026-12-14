@@ -56,6 +56,7 @@ const decide = async (req, res, who) => {
 };
 
 const FIND = require('./_find');
+const INTENT = require('./_intent');
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -64,6 +65,15 @@ module.exports = async (req, res) => {
   const who = await requireRole(req, res, ['admin'], names ? ['super', 'accounts', 'academic'] : ['super', 'academic']); if (!who) return;
   if (req.method === 'POST') return decide(req, res, who);
   const qy = req.query || {}, term = FIND.term(qy.q), span = FIND.range(qy, 'created_at');
+  if (qy.view === 'notapplied') {
+    /* signed in from Become a Mentor, no application sent yet (see _intent.js); searched here on name, e-mail or phone */
+    const all = await INTENT();
+    if (all === null) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
+    const low = term.toLowerCase(), fromD = FIND.day(qy.from), toD = FIND.day(qy.to);
+    const day = x => { const d = new Date(new Date(x).getTime() + 6 * 3600000); return isNaN(d) ? '' : d.toISOString().slice(0, 10); };
+    const rows = all.filter(r => (!low || [r.name, r.email, r.phone, r.sid].join(' ').toLowerCase().includes(low)) && (!fromD || day(r.joined) >= fromD) && (!toD || day(r.joined) <= toD));
+    return res.status(200).json({ ok: true, notApplied: { total: rows.length, rows } });
+  }
   /* a teacher id (20007) is matched as a number, a whole account uuid on its own */
   const byId = FIND.isShort(term) ? '&short_id=eq.' + FIND.shortOf(term) : FIND.idEq('id', term);
   const find = byId || (term ? FIND.ilike(['full_name', 'email'], term) : '');

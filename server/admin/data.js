@@ -32,14 +32,14 @@ const inbox = async (res, kind) => {
 /* a short readable name of a record, from the few fields asked from the database */
 const word = v => { if (v && v.charAt(0) === '{') { try { const o = JSON.parse(v); return String(o.bn || o.en || ''); } catch (e) { return ''; } } return v || ''; };
 const history = async (res, level) => {
-  const names = Object.keys(C).filter(c => C[c].read.includes(level));
-  const rows = await SB.rest('admin_history?collection=in.(' + names.join(',') + ')&select=id,collection,record_id,action,reason,by_user,at,t:data->>title,n:data->>name,c:data->>code,b:data->>bn,gone:data->>removed&order=id.desc&limit=' + LAST);
+  const names = Object.keys(C).filter(c => C[c].read.includes(level)).concat('admin_emails');   /* admin_emails: a mail an admin wrote to one person (server/admin/email.js) */
+  const rows = await SB.rest('admin_history?collection=in.(' + names.join(',') + ')&select=id,collection,record_id,action,reason,by_user,at,t:data->>title,n:data->>name,c:data->>code,b:data->>bn,gone:data->>removed,s:data->>subject&order=id.desc&limit=' + LAST);
   if (rows === null) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
   const ids = [...new Set(rows.map(r => r.by_user).filter(x => /^[0-9a-f-]{36}$/i.test(x || '')))];
   const people = ids.length ? await SB.rest('profiles?id=in.(' + ids.join(',') + ')&select=id,full_name,email') : [];
   if (people === null) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
   const who = {}; people.forEach(p => { who[p.id] = p.full_name || p.email || ''; });
-  res.status(200).json({ ok: true, next: null, rows: rows.map(r => ({ id: String(r.id), data: { id: String(r.id), c: r.collection, record: r.record_id, title: String(word(r.t) || word(r.n) || r.b || r.c || '').slice(0, 200), action: r.gone === 'true' ? 'delete' : r.action, reason: r.reason || '', by: who[r.by_user] || '', at: r.at } })) });
+  res.status(200).json({ ok: true, next: null, rows: rows.map(r => ({ id: String(r.id), data: { id: String(r.id), c: r.collection, record: r.record_id, title: String(r.collection === 'admin_emails' ? (r.n || '') + ' — ' + (r.s || '') : (word(r.t) || word(r.n) || r.b || r.c || '')).slice(0, 200), action: r.gone === 'true' ? 'delete' : r.action, reason: r.reason || '', by: who[r.by_user] || '', at: r.at } })) });
 };
 
 

@@ -25,12 +25,12 @@ const first = n => String(n || '').trim().split(/\s+/)[0] || '';
 
 /* ---------- the shared frame: small logo on top, white body, plain footer ---------- */
 const BRAND = '#6d4bd8';
-const frame = (title, body) => `<!doctype html><html><body style="margin:0;background:#f4f2fb;font-family:Arial,Helvetica,sans-serif;color:#1f1a33">
+const frame = (title, body, foot) => `<!doctype html><html><body style="margin:0;background:#f4f2fb;font-family:Arial,Helvetica,sans-serif;color:#1f1a33">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f2fb;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e6e1f5">
 <tr><td style="padding:18px 24px;border-bottom:3px solid ${BRAND}"><a href="${SITE}" style="text-decoration:none"><img src="${SITE}/img/logo.png" alt="Chaatro" height="30" style="height:30px;width:auto;vertical-align:middle;border:0"></a></td></tr>
 <tr><td style="padding:24px;font-size:15px;line-height:1.6"><h2 style="margin:0 0 14px;font-size:19px;color:#1f1a33">${esc(title)}</h2>${body}</td></tr>
-<tr><td style="padding:14px 24px;background:#faf9fe;font-size:12px;color:#6b6585;border-top:1px solid #eee9f8">This is an automated message from Chaatro. Questions? Write to <a href="mailto:${SUPPORT}" style="color:${BRAND}">${SUPPORT}</a></td></tr>
+<tr><td style="padding:14px 24px;background:#faf9fe;font-size:12px;color:#6b6585;border-top:1px solid #eee9f8">${foot || `This is an automated message from Chaatro. Questions? Write to <a href="mailto:${SUPPORT}" style="color:${BRAND}">${SUPPORT}</a>`}</td></tr>
 </table></td></tr></table></body></html>`;
 
 const p = s => `<p style="margin:0 0 12px">${s}</p>`;
@@ -43,12 +43,12 @@ const taka = n => '৳' + Number(n || 0).toLocaleString('en-US');
 const plain = html => String(html).replace(/<\/(p|li|h2|tr)>/g, '\n').replace(/<br\s*\/?>/g, '\n').replace(/<hr[^>]*>/g, '\n----\n').replace(/<a [^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g, '$2 ($1)').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\n{3,}/g, '\n\n').trim();
 
 /* ---------- the provider call ---------- */
-const send = async ({ to, subject, html, key }) => {
+const send = async ({ to, subject, html, key, replyTo, attachments }) => {
   try {
     if (!on() || !EMAIL.test(String(to || ''))) return false;
     const headers = { Authorization: 'Bearer ' + ev('RESEND_API_KEY'), 'Content-Type': 'application/json' };
     if (key) headers['Idempotency-Key'] = String(key).slice(0, 250);
-    const r = await TF.timedFetch('https://api.resend.com/emails', { method: 'POST', headers, body: JSON.stringify({ from: from(), to: [to], reply_to: SUPPORT, subject, html, text: plain(html) }) }, 8000);
+    const r = await TF.timedFetch('https://api.resend.com/emails', { method: 'POST', headers, body: JSON.stringify(Object.assign({ from: from(), to: [to], reply_to: EMAIL.test(String(replyTo || '')) ? replyTo : SUPPORT, subject, html, text: plain(html) }, attachments && attachments.length ? { attachments } : {})) }, attachments && attachments.length ? 20000 : 8000);
     if (!r.ok) { console.error('mail failed', r.status, (await r.text()).slice(0, 200)); return false; }
     return true;
   } catch (e) { console.error('mail error', String(e.message || e)); return false; }
@@ -157,6 +157,16 @@ const courseLive = async ({ cid, teacherId, version, pre }) => {
   } catch (e) { console.error('live mail', String(e.message || e)); return false; }
 };
 
+
+/* ---------- 6. a message an admin writes by hand (Mentors CRM, Students CRM) ----------
+   The admin types plain text; it is escaped, line breaks are kept and web links become clickable. Replies go to the admin who sent it. */
+const linkify = t => esc(t).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, u => `<a href="${u}" style="color:${BRAND}">${u}</a>`);
+const bodyOf = text => String(text || '').replace(/\r\n?/g, '\n').trim().split(/\n{2,}/).map(par => p(linkify(par).replace(/\n/g, '<br>'))).join('');
+const custom = async ({ to, subject, text, replyTo, attachments, key }) => {
+  const foot = `Sent by the Chaatro team. You can reply to this e-mail. Chaatro, <a href="${SITE}" style="color:${BRAND}">chaatro.com</a>`;
+  return send({ to, subject, html: frame(subject, bodyOf(text), foot), key, replyTo, attachments });
+};
+
 /* one sample of each message with made-up details, to a single address, so the owner can see exactly what people get */
 const samples = async to => {
   const u = { name: 'Sobuj', email: to }, c = { bn: 'Sample course: Physics', en: 'Sample course: Physics' };
@@ -169,4 +179,4 @@ const samples = async to => {
   return out;
 };
 
-module.exports = { samples, on, send, receipt, dueSoon, teacherApproved, teacherRejected, courseLive, newApplication, adminList, frame, plain };
+module.exports = { samples, on, send, custom, bodyOf, receipt, dueSoon, teacherApproved, teacherRejected, courseLive, newApplication, adminList, frame, plain };
