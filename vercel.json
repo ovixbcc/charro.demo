@@ -1,5 +1,6 @@
 {
   "cleanUrls": true,
+  "regions": ["hnd1"],
   "crons": [
     {
       "path": "/api/admin/mailcron",
