@@ -7,24 +7,39 @@
    window.MP.once(key, name, params)        same, but only once per page navigation (a re-render must not repeat it)
    window.MP.purchase(txn, amount, cid)     Purchase, once per order, remembered in this browser across refreshes
    window.MP.registered(user)               CompleteRegistration for a brand-new account, once per account
+   window.MP.lead(kind, ref)                a form was saved: kind 'mentor' | 'institution' (Meta Lead + GA4 generate_lead) or 'contact' (Meta Contact + GA4 generate_lead); once per ref
+
+   Debug: open the site with ?track_debug=1 (before or after the #) and every event is printed in the browser console with its
+   name, parameters and event ID, even where no Pixel or GTM ID is set (staging). It stays on for this tab; ?track_debug=0 turns it off.
 
    PageView is sent on the first page and on every hash change (this is a one-page site, so a "page" is a hash route).
    Admin, teacher and institution portal pages are never reported. No name, e-mail or phone is ever sent. */
 (function () {
   var id = null, gtm = null, pxOn = false, state = 'wait', queue = [], nav = 1, seen = {};
   var CUR = 'BDT';
+  /* debug switch: ?track_debug=1 anywhere in the address (before or inside the # part); remembered for this tab only */
+  var DEBUG = false;
+  try {
+    var dm = /[?&]track_debug=([01])/.exec((location.search || '') + '&' + (location.hash || ''));
+    if (dm) { if (dm[1] === '1') sessionStorage.setItem('chaatro_track_debug', '1'); else sessionStorage.removeItem('chaatro_track_debug'); }
+    DEBUG = sessionStorage.getItem('chaatro_track_debug') === '1';
+  } catch (e) { /* ignore */ }
+  var say = function () { try { if (DEBUG && window.console) console.log.apply(console, ['[MP]'].concat([].slice.call(arguments))); } catch (e) { /* ignore */ } };
   var skip = function () { return /^#(a|t|i)-/.test(location.hash || ''); };
   var store = function (k) { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } };
   var keep = function (k, v) { try { var l = store(k); if (l.indexOf(v) < 0) { l.push(v); localStorage.setItem(k, JSON.stringify(l.slice(-200))); } } catch (e) { /* ignore */ } };
   var has = function (k, v) { return store(k).indexOf(v) >= 0; };
 
   function send(name, params, eid) {
-    try { if (eid) window.fbq('track', name, params || {}, { eventID: eid }); else window.fbq('track', name, params || {}); } catch (e) { /* never break the site */ }
+    try {
+      var clean = {}; Object.keys(params || {}).forEach(function (k) { if (k.charAt(0) !== '_') clean[k] = params[k]; });   /* keys starting with _ are for GA4 only */
+      params = clean; if (eid) window.fbq('track', name, params || {}, { eventID: eid }); else window.fbq('track', name, params || {}); } catch (e) { /* never break the site */ }
   }
   /* the same event for Google Analytics 4, through the dataLayer that Tag Manager reads */
-  function ga(name, p, eid) {
+  function ga(name, p, eid, dry) {
     try {
-      var dl = window.dataLayer = window.dataLayer || [];
+      /* dry = only print what would be sent (debug mode where Tag Manager is not loaded) */
+      var dl = dry ? { push: function (o) { if (o && o.ecommerce !== null) say('GA4 dataLayer ->', JSON.stringify(o)); } } : (window.dataLayer = window.dataLayer || []);
       p = p || {};
       var item = function () { var it = { item_id: String((p.content_ids || [])[0] || ''), quantity: 1 }; if (p.content_name) it.item_name = String(p.content_name); if (p.value != null && name !== 'Purchase') it.price = Number(p.value); return it; };
       var shop = function (ev, extra) { dl.push({ ecommerce: null }); dl.push({ event: ev, ecommerce: Object.assign({ currency: p.currency || CUR, value: Number(p.value) || 0, items: [item()] }, extra || {}) }); };
@@ -33,10 +48,12 @@
       else if (name === 'InitiateCheckout') shop('begin_checkout');
       else if (name === 'Purchase') shop('purchase', { transaction_id: String(eid || '').replace(/^purchase-/, '') });
       else if (name === 'CompleteRegistration') dl.push({ event: 'sign_up', method: 'google' });
+      else if ((name === 'Lead' || name === 'Contact') && p._lead) dl.push({ event: 'generate_lead', lead_type: String(p._lead), event_id: String(eid || '') });
     } catch (e) { /* never break the site */ }
   }
   function emit(name, params, eid) { if (pxOn) send(name, params, eid); if (gtm) ga(name, params, eid); }
   function track(name, params, eid) {
+    if (DEBUG) { var shown = {}; Object.keys(params || {}).forEach(function (k) { if (k.charAt(0) !== '_') shown[k] = params[k]; }); say('Meta Pixel ->', name, JSON.stringify(shown), 'event ID:', eid || '(none)', '| pixel loaded:', pxOn, '| GTM loaded:', !!gtm); ga(name, params, eid, true); }
     if (state === 'off') return;
     if (state === 'wait') { queue.push([name, params, eid]); return; }
     emit(name, params, eid);
@@ -63,6 +80,19 @@
       var p = { value: amount, currency: CUR, content_type: 'product', num_items: 1 };
       if (cid) p.content_ids = [String(cid)];
       track('Purchase', p, 'purchase-' + txn);
+    },
+    lead: function (kind, ref) {
+      try {
+        var k = String(kind || ''), r = String(ref || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+        if (k !== 'mentor' && k !== 'institution' && k !== 'contact') return;
+        /* mentor and institution forms have a reference from the server; a contact message has none, so it gets a random one */
+        if (!r) { if (k !== 'contact') return; r = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+        var eid = (k === 'contact' ? 'contact-' : 'lead-') + r;
+        if (has('chaatro_px_leads', eid)) return;   /* once per saved form, even if the page is shown again */
+        keep('chaatro_px_leads', eid);
+        if (k === 'contact') track('Contact', { content_name: 'Contact form', _lead: 'contact' }, eid);
+        else track('Lead', { content_name: k === 'mentor' ? 'Mentor application' : 'Institution application', _lead: k }, eid);
+      } catch (e) { /* ignore */ }
     },
     registered: function (u) {
       try {

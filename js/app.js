@@ -1417,6 +1417,8 @@
         if (!u || !u.url) { upFail++; continue; }
         try { const fd = new FormData(); fd.append('cacheControl', '3600'); fd.append('', files[i].file); const pr = await fetch(u.url, { method: 'PUT', body: fd }); if (!pr.ok) upFail++; } catch (e) { upFail++; }
       }
+      /* the form is saved: count it as a lead (never for the bots' pretend answer, and a tracking problem never touches the form) */
+      try { if (window.MP && j.ref !== 'CHT-X-00000') MP.lead(type === 'teacher' ? 'mentor' : type, j.ref); } catch (e) { /* ignore */ }
       return { ok: true, ref: j.ref, upFail };
     } catch (e) { return { ok: false, msg: fail }; }
     finally { if (!keep) subBusy.hide(); }

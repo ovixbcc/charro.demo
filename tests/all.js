@@ -46,6 +46,7 @@ const SUITES = [
   ['sharefile.js', 'one course file given to every section of the course in one go; who can open it; nothing leaks to other mentors or courses'],
   ['seeddemo.js', 'the large staging demo SQL only adds, is marked staging-only, and its pictures exist'],
   ['flagship.js', 'Flagship Mentor tag: only a custom company share of exactly 10% marks a mentor; the number is never published'],
+  ['leads.js', 'marketing step 1: a saved form is one Meta event and one GA4 generate_lead, never on failure; ?track_debug=1 prints every event'],
   ['adminmail.js', 'an admin writes to one student or mentor: who may, what is checked, files, log; and the Not applied yet list that leaves the Students CRM'],
   ['browser-adminmail.js', 'Mentors CRM Not applied yet tab, the Email box (subject, message, files) and the Students CRM Email button'],
   ['terms.js', 'payment terms: every kind, the by-student term, the start date, the order of the rules, and the mentor ledger that uses them'],
