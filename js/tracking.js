@@ -7,6 +7,7 @@
    window.MP.once(key, name, params)        same, but only once per page navigation (a re-render must not repeat it)
    window.MP.purchase(txn, amount, cid)     Purchase, once per order, remembered in this browser across refreshes
    window.MP.registered(user)               CompleteRegistration for a brand-new account, once per account
+   window.MP.internal(true)                 mark THIS browser as staff: nothing is loaded or sent from it any more (see below)
    window.MP.lead(kind, ref)                a form was saved: kind 'mentor' | 'institution' (Meta Lead + GA4 generate_lead) or 'contact' (Meta Contact + GA4 generate_lead); once per ref
 
    Debug: open the site with ?track_debug=1 (before or after the #) and every event is printed in the browser console with its
@@ -23,6 +24,26 @@
     var dm = /[?&]track_debug=([01])/.exec((location.search || '') + '&' + (location.hash || ''));
     if (dm) { if (dm[1] === '1') sessionStorage.setItem('chaatro_track_debug', '1'); else sessionStorage.removeItem('chaatro_track_debug'); }
     DEBUG = sessionStorage.getItem('chaatro_track_debug') === '1';
+  } catch (e) { /* ignore */ }
+  /* Staff browsers are never measured. A cookie "chaatro_internal=1" (kept for ~2 years, and on chaatro.com + its sub-domains such as staging) is set the first time an
+     admin account signs in on this browser (js/supabase-auth.js calls MP.internal(true)) and it is NOT removed when they sign out, so the browser stays out of the numbers.
+     With the cookie, neither Meta Pixel nor Google Tag Manager / GA4 is even loaded. By hand: ?track_internal=1 marks any browser (a staff laptop that never signs in as admin),
+     ?track_internal=0 removes the mark. The cookie holds no personal data. ?track_debug=1 still prints what WOULD have been sent, so staff can test. */
+  var IK = 'chaatro_internal';
+  var INTERNAL = false;
+  var cookieOn = function () { return /(?:^|;\s*)chaatro_internal=1(?:;|$)/.test(document.cookie || ''); };
+  var markInternal = function (on) {
+    try {
+      var host = location.hostname, dom = /(^|\.)chaatro\.com$/.test(host) ? '; Domain=.chaatro.com' : '';
+      document.cookie = IK + '=' + (on ? '1' : '') + '; Path=/; Max-Age=' + (on ? 63072000 : 0) + dom + '; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+      if (!on) document.cookie = IK + '=; Path=/; Max-Age=0';   /* also a copy made without the domain */
+      if (on) localStorage.setItem(IK, '1'); else localStorage.removeItem(IK);   /* a second copy, for a browser that drops cookies */
+    } catch (e) { /* ignore */ }
+  };
+  try {
+    var im = /[?&]track_internal=([01])/.exec((location.search || '') + '&' + (location.hash || ''));
+    if (im) markInternal(im[1] === '1');
+    INTERNAL = cookieOn() || localStorage.getItem(IK) === '1';
   } catch (e) { /* ignore */ }
   var say = function () { try { if (DEBUG && window.console) console.log.apply(console, ['[MP]'].concat([].slice.call(arguments))); } catch (e) { /* ignore */ } };
   var skip = function () { return /^#(a|t|i)-/.test(location.hash || ''); };
@@ -68,7 +89,16 @@
   }
   function pageView() { if (!skip()) track('PageView'); }
 
+  if (INTERNAL) state = 'off';   /* staff browser: nothing starts (the debug printout below still works) */
   window.MP = {
+    internal: function (on) {
+      try {
+        if (on !== true) return;
+        markInternal(true);
+        if (!INTERNAL) { INTERNAL = true; state = 'off'; queue = []; pxOn = false; gtm = null; say('this browser is now marked as staff: nothing is sent from it'); }
+      } catch (e) { /* ignore */ }
+    },
+    get internal_() { return INTERNAL; },
     get on() { return pxOn; },
     get gtm() { return !!gtm; },
     track: track,
@@ -116,6 +146,7 @@
   function loadGtm(i) {
     (function (w, d, s, l) { w[l] = w[l] || []; w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' }); var f = d.getElementsByTagName(s)[0], j = d.createElement(s); j.async = true; j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i; f.parentNode.insertBefore(j, f); })(window, document, 'script', 'dataLayer');
   }
+  if (INTERNAL) { say('staff browser (cookie chaatro_internal): Meta Pixel and GA4 are not loaded'); return; }
   fetch('/api/config', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (c) {
     var v = c && c.metaPixelId ? String(c.metaPixelId) : '', g = c && c.gtmId ? String(c.gtmId) : '';
     if (/^\d{6,20}$/.test(v)) { id = v; install(); pxOn = true; }
