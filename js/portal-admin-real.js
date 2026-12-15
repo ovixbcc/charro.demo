@@ -299,6 +299,12 @@
 
   /* ================= teachers ================= */
   const groupOf = id => DB.tgroups.find(g => g.members.includes(id));
+  /* the payment-term group of a mentor, as a drop-down above the company share box (only for admins who may change groups) */
+  const groupSel = id => {
+    if (!may('teacher_groups')) return '';
+    const cur = groupOf(id), gs = DB.tgroups.slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    return `<div class="fld full"><label for="rtf-gr">${T('গ্রুপ (পেমেন্ট টার্মের গ্রুপ)', 'Group (payment-term group)')}</label><select id="rtf-gr" name="group"><option value="">${T('— কোনো গ্রুপ নয় (ডিফল্ট) —', '— No group (default) —')}</option>${gs.map(g => `<option value="${esc(g.id)}"${cur && cur.id === g.id ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>`;
+  };
   /* the three tabs of the Mentors CRM; "Not applied yet" shows its count once the list has been read */
   const tgTabs = tab => UI.tabs('tg', [['list', T('সব মেন্টর', 'All mentors')], ['na', T('এখনো আবেদন করেননি', 'Not applied yet') + (PX.NA && PX.NA.rows ? ' (' + n(PX.NA.rows.length) + ')' : '')], ['groups', T('গ্রুপ ও পেমেন্ট টার্ম', 'Groups & payment terms')]].concat(PX.mgPage ? [['mg', T('গ্রুপে ইমেইল', 'Email a group')]] : []), tab);
   PX.tgTabs = tgTabs;
@@ -336,13 +342,25 @@
   });
   A.rtfform = writer('teacher_flags', a => {
     const t = teach(a.dataset.id); if (!t) return; const x = DB.tflags[t.id] || {};
-    PX.modal(esc(L(t.n)), `<form data-pf="rtf" data-id="${esc(t.id)}" class="fgrid">${UI.fi({ name: 'share', label: T('এই মেন্টরের কোম্পানি শেয়ার % (খালি = গ্রুপ বা ডিফল্ট)', 'Company share % for this mentor (empty = group or default)'), val: typeof x.share === 'number' ? x.share : '' })}
+    PX.modal(esc(L(t.n)), `<form data-pf="rtf" data-id="${esc(t.id)}" class="fgrid">${groupSel(t.id)}${UI.fi({ name: 'share', label: T('এই মেন্টরের কোম্পানি শেয়ার % (খালি = গ্রুপ বা ডিফল্ট)', 'Company share % for this mentor (empty = group or default)'), val: typeof x.share === 'number' ? x.share : '' })}
       ${UI.fi({ name: 'note', label: T('নোট (শুধু অ্যাডমিন দেখবে)', 'Note (admins only)'), rows: 3, val: x.note || '' })}
       <label class="ck"><input type="checkbox" name="banned" value="1" ${x.banned ? 'checked' : ''}><span>${T('ব্যান চিহ্ন দিন (এখনো কার্যকর নয়)', 'Mark as banned (no effect yet)')}</span></label>${submit(T('সংরক্ষণ', 'Save'))}</form>`);
   });
   F.rtf = writer('teacher_flags', (f, d) => {
     const t = teach(f.dataset.id), raw = val(d, 'share'), share = raw === '' ? null : Number(raw); if (!t) return;
     if (share !== null && !(share >= 0 && share <= 100)) return bad(f, T('শেয়ার ০ থেকে ১০০ এর মধ্যে দিন', 'Share must be from 0 to 100'));
+    /* a changed group: the mentor leaves their old group and joins the chosen one (a mentor is in one group at most) */
+    const gsel = f.querySelector('[name="group"]') ? val(d, 'group') : null;
+    if (gsel !== null) {
+      const now = groupOf(t.id), to = gsel ? DB.tgroups.find(g => g.id === gsel) : null;
+      if (gsel && !to) return bad(f, T('এই গ্রুপটি আর নেই। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।', 'This group no longer exists. Refresh the page and try again.'));
+      if ((now ? now.id : '') !== gsel) {
+        if (!may('teacher_groups')) return bad(f, T('গ্রুপ বদলানোর অনুমতি নেই', 'You cannot change groups'));
+        if (to && to.members.length >= 500) return bad(f, T('এই গ্রুপে আর মেন্টর যোগ করা যাবে না (সর্বোচ্চ ৫০০)', 'This group is full (500 mentors)'));
+        DB.tgroups.forEach(g => { if (g.members.includes(t.id)) g.members = g.members.filter(id => id !== t.id); });
+        if (to) to.members = to.members.concat(t.id);
+      }
+    }
     const prev = DB.tflags[t.id] || {};
     const rec = { id: t.id, name: cut(L(t.n), 200), share, banned: !!(d.banned || []).length, note: cut(d.note, 1000) };
     if (typeof prev.earned === 'number') rec.earned = prev.earned;   /* keep the admin-set earned amount (set on the Payouts page) */
@@ -361,7 +379,7 @@
     const courses = cs.length ? `<ul class="prof-enr">${cs.map(c => `<li><b>${esc(L(c.title))}</b> <small>${c.state === 'live' ? T('লাইভ', 'Live') : T('বন্ধ', 'Off')}</small></li>`).join('')}</ul>` : `<p class="mute">${T('কোনো কোর্স নেই।', 'No courses.')}</p>`;
     const remarks = (x.remarks || []).length ? `<ul class="prof-rem">${x.remarks.map(r => `<li><small>${esc(r.at)}</small> ${esc(r.text)}</li>`).join('')}</ul>` : `<p class="mute">${T('কোনো রিমার্ক নেই।', 'No remarks yet.')}</p>`;
     const form = may('teacher_flags')
-      ? `<form data-pf="rtf" data-id="${esc(t.id)}" class="fgrid"><div class="fld"><label for="rtf-sh">${T('কোম্পানি শেয়ার % (খালি = ডিফল্ট)', 'Company share % (empty = default)')}</label><input id="rtf-sh" name="share" type="number" value="${typeof x.share === 'number' ? x.share : ''}"></div><div class="fld"><label class="ck"><input type="checkbox" name="banned" value="1" ${x.banned ? 'checked' : ''}> ${T('ব্যান চিহ্ন দিন', 'Mark as banned')}</label></div><div class="fld"><label for="rtf-note">${T('অ্যাডমিন নোট', 'Admin note')}</label><textarea id="rtf-note" name="note" rows="3">${esc(x.note || '')}</textarea></div><div class="fld"><label for="rtf-rm">${T('আপডেট রিমার্ক (ঐচ্ছিক)', 'Update remark (optional)')}</label><input id="rtf-rm" name="remark" type="text"></div><div class="fld"><small class="err" role="alert"></small><button class="btn btn-p btn-sm">${T('সংরক্ষণ', 'Save')}</button></div></form>`
+      ? `<form data-pf="rtf" data-id="${esc(t.id)}" class="fgrid">${groupSel(t.id)}<div class="fld"><label for="rtf-sh">${T('কোম্পানি শেয়ার % (খালি = ডিফল্ট)', 'Company share % (empty = default)')}</label><input id="rtf-sh" name="share" type="number" value="${typeof x.share === 'number' ? x.share : ''}"></div><div class="fld"><label class="ck"><input type="checkbox" name="banned" value="1" ${x.banned ? 'checked' : ''}> ${T('ব্যান চিহ্ন দিন', 'Mark as banned')}</label></div><div class="fld"><label for="rtf-note">${T('অ্যাডমিন নোট', 'Admin note')}</label><textarea id="rtf-note" name="note" rows="3">${esc(x.note || '')}</textarea></div><div class="fld"><label for="rtf-rm">${T('আপডেট রিমার্ক (ঐচ্ছিক)', 'Update remark (optional)')}</label><input id="rtf-rm" name="remark" type="text"></div><div class="fld"><small class="err" role="alert"></small><button class="btn btn-p btn-sm">${T('সংরক্ষণ', 'Save')}</button></div></form>`
       : `<p class="mute">${T('আপনার লেভেলে এডিট করার অনুমতি নেই।', 'Your level cannot edit this.')}</p>`;
     PX.modal(L(t.n),
       (PX.viewAsBtn && PX.viewAsBtn(t.id, 'teacher') ? `<p class="adm-viewas">${PX.viewAsBtn(t.id, 'teacher')}</p>` : '') + kvs + (PX.acctBox ? PX.acctBox(t.id) : '') + `<h4 class="sub">${T('কোর্স', 'Courses')} (${n(cs.length)})</h4>${courses}` +
