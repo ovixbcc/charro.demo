@@ -1,5 +1,5 @@
 /* Real-browser mobile fit check: opens every page at phone widths and reports any element that sticks out past the screen. */
-const { chromium } = require(process.env.PW || '/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = process.env.ROOT || require('path').join(__dirname, '..');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.json': 'application/json' };
@@ -52,7 +52,7 @@ const FAKE = (phone) => `
   new MutationObserver(() => { const a = document.getElementById('app'); window.__log.push((location.hash || (window.CH && CH.routeHash ? CH.routeHash() : '')) + ' | ' + ((a && (a.querySelector('h1,h2') || {}).textContent) || '').trim().slice(0, 40)); }).observe(document, { childList: true, subtree: true });`;
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port;
-  const br = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const br = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] });
   let bad = 0; const fail = (...a) => { bad++; console.log('FAIL', ...a); };
   const CASES = [
     { name: 'course, has phone', ret: '#course-c1', phone: '+8801711111111', want: '#course-c1' },

@@ -1,5 +1,5 @@
 /* Mentors CRM -> View a mentor: a Group drop-down (the custom payment-term groups) above the company share box; picking one moves the mentor between groups. */
-const { chromium } = require(process.env.PW || '/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = process.env.ROOT || require('path').join(__dirname, '..');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.json': 'application/json' };
@@ -33,7 +33,7 @@ const MID = '00000000-0000-4000-8000-0000000000a1', N1 = '00000000-0000-4000-800
 const POSTS = [], SAVED = [];
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port;
-  const br = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const br = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] });
   let bad = 0; const ok = (name, cond, extra) => { if (cond) console.log('PASS', name); else { bad++; console.log('FAIL', name, extra === undefined ? '' : JSON.stringify(extra)); } };
   const run = async (level, hash) => {
     ROLE = 'admin';

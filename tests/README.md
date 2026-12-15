@@ -7,7 +7,8 @@ they exist so a change can be proven not to have broken anything before it goes 
 
 ```
 cd tests
-npm install     # once, the first time (downloads jsdom)
+npm install     # once, the first time (downloads jsdom and playwright)
+npx playwright install chromium   # once: the browser the browser checks use
 npm test
 ```
 
