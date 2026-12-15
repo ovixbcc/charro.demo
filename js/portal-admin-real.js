@@ -300,7 +300,7 @@
   /* ================= teachers ================= */
   const groupOf = id => DB.tgroups.find(g => g.members.includes(id));
   /* the three tabs of the Mentors CRM; "Not applied yet" shows its count once the list has been read */
-  const tgTabs = tab => UI.tabs('tg', [['list', T('সব মেন্টর', 'All mentors')], ['na', T('এখনো আবেদন করেননি', 'Not applied yet') + (PX.NA && PX.NA.rows ? ' (' + n(PX.NA.rows.length) + ')' : '')], ['groups', T('গ্রুপ ও পেমেন্ট টার্ম', 'Groups & payment terms')]], tab);
+  const tgTabs = tab => UI.tabs('tg', [['list', T('সব মেন্টর', 'All mentors')], ['na', T('এখনো আবেদন করেননি', 'Not applied yet') + (PX.NA && PX.NA.rows ? ' (' + n(PX.NA.rows.length) + ')' : '')], ['groups', T('গ্রুপ ও পেমেন্ট টার্ম', 'Groups & payment terms')]].concat(PX.mgPage ? [['mg', T('গ্রুপে ইমেইল', 'Email a group')]] : []), tab);
   PX.tgTabs = tgTabs;
   /* signed in from Become a Mentor but sent no application and bought nothing: not students yet, not mentors yet */
   const naPage = () => {
@@ -310,16 +310,17 @@
     const intro = `<p class="soft">${T('এঁরা "মেন্টর হোন" পেজ থেকে লগইন করেছেন, কিন্তু আবেদন পাঠাননি এবং কোনো কোর্স কেনেননি। আবেদন পাঠালেই এঁরা এই তালিকা থেকে সরে "মেন্টর আবেদন" পেজে চলে যাবেন।', 'These people signed in from the Become a Mentor page but have not sent an application and have not bought a course. Once they send the application they leave this list and appear under Mentor applications.')}</p>`;
     if (S.err) return head + UI.card(T('এখনো আবেদন করেননি', 'Not applied yet'), `<p>${S.err === 'forbidden' ? T('আপনার লেভেলে এটা দেখার অনুমতি নেই।', 'Your level cannot see this.') : T('তালিকা আনা যায়নি।', 'Could not load the list.')}</p><p><button class="btn btn-o btn-sm" type="button" data-pa="naretry">${T('আবার চেষ্টা করুন', 'Try again')}</button></p>`);
     if (!S.rows) return head + UI.card(T('এখনো আবেদন করেননি', 'Not applied yet'), `<p class="soft">${T('লোড হচ্ছে…', 'Loading…')}</p>`);
-    const r = findRows('na', S.rows, t => [t.sid, t.name, t.email, t.phone].filter(Boolean).join(' '), t => day(t.joined));
-    const rows = r.rows.map(t => [t.sid ? PX.idc(t.sid) : '—', `<b class="nm">${esc(t.name || '—')}</b>`, esc(t.email || '—'), esc(t.phone || '—'), t.joined ? date(day(t.joined)) : '—', PX.mailBtn ? PX.mailBtn(t.id, t.name, t.email) : '']);
+    const r = findRows('na', S.rows, t => [t.sid, t.name, t.email, t.phone, t.source].filter(Boolean).join(' '), t => day(t.joined));
+    const rows = r.rows.map(t => [t.sid ? PX.idc(t.sid) : '—', `<b class="nm">${esc(t.name || '—')}</b>`, esc(t.email || '—'), esc(t.phone || '—'), t.joined ? date(day(t.joined)) : '—', esc(t.source || 'Direct'), PX.mailBtn ? PX.mailBtn(t.id, t.name, t.email) : '']);
     return head + UI.card(T('এখনো আবেদন করেননি', 'Not applied yet'), intro + findBar('na', T('আইডি, নাম, ইমেইল বা ফোন', 'Id, name, e-mail or phone'), r.total) +
-      table([T('আইডি', 'ID'), T('নাম', 'Name'), T('ইমেইল', 'Email'), T('ফোন', 'Phone'), T('যোগ দিয়েছেন', 'Joined'), ''], rows, r.q || r.f.from || r.f.to ? T('এই খোঁজে কেউ মেলেনি', 'No one matches that search') : T('এই মুহূর্তে কেউ নেই: যাঁরা মেন্টর হতে লগইন করেছেন সবাই আবেদন পাঠিয়েছেন।', 'No one right now: everyone who signed in to become a mentor has sent an application.')) + findPager('na', r));
+      table([T('আইডি', 'ID'), T('নাম', 'Name'), T('ইমেইল', 'Email'), T('ফোন', 'Phone'), T('যোগ দিয়েছেন', 'Joined'), T('সোর্স', 'Source'), ''], rows, r.q || r.f.from || r.f.to ? T('এই খোঁজে কেউ মেলেনি', 'No one matches that search') : T('এই মুহূর্তে কেউ নেই: যাঁরা মেন্টর হতে লগইন করেছেন সবাই আবেদন পাঠিয়েছেন।', 'No one right now: everyone who signed in to become a mentor has sent an application.')) + findPager('na', r));
   };
   A.naretry = () => { if (PX.NA) { PX.NA.err = ''; PX.NA.rows = null; } if (PX.naLoad) PX.naLoad(true); };
   page('teachers', orig => {
     const tab = PX.S.tab.tg || 'list';
     if (tab === 'groups') return orig();
     if (tab === 'na') return naPage();
+    if (tab === 'mg' && PX.mgPage) return tgTabs('mg') + PX.mgPage();
     /* searched on the teacher id, name or e-mail, within the dates they joined */
     const r = findRows('tch', realTeachers(), t => [t.pid, L(t.n), t.n && t.n.en, t.email].filter(Boolean).join(' '), t => day(t.joined));
     const rows = r.rows.map(t => {

@@ -101,6 +101,16 @@
       } catch (e) { err = true; }
       if (!A.user || A.user.id !== u.id) return;
       A.role = role; A.level = level; A.roleError = err; A.roleLoaded = true;
+      /* first sign-in: tell the server where this person came from, once per account on this browser (the server only ever saves it the first time). Background; never delays sign-in. */
+      (async () => { try {
+        if (role === 'admin' || err || !window.MP || !MP.attribution) return;
+        const at = MP.attribution(); if (!at.first && !at.last) return;
+        const SENT = 'chaatro_attr_sent'; if (localStorage.getItem(SENT) === u.id) return;
+        const tk3 = await A.token(), r3 = tk3 ? await fetch('/api/me', { method: 'POST', headers: { Authorization: 'Bearer ' + tk3, 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'attribution', attribution: at }) }) : null;
+        if (r3 && r3.ok) localStorage.setItem(SENT, u.id);
+      } catch (e) { /* ignore */ } })();
+      /* an admin / super admin / staff account: this browser stops being measured by Meta Pixel and GA4 for good (cookie), even after sign-out */
+      try { if (role === 'admin' && !err && window.MP && MP.internal) MP.internal(true); } catch (e) { /* ignore */ }
       if (A.user) { if (name) A.user.name = name; A.user.phone = phone; A.user.joined = joined; A.user.photo = photo; A.user.photoLocked = locked; A.user.guardianName = (A._g && A._g.n) || ''; A.user.guardianPhone = (A._g && A._g.p) || ''; }
       /* students and teachers must have a name + phone on file; prompt once the role is known and the lookup succeeded */
       /* The mobile number is no longer asked at sign-in. It is collected where it is needed and then kept on the account:

@@ -151,7 +151,10 @@ module.exports = async (req, res) => {
   if (type === 'teacher' && !['cv', 'idDoc', 'photo'].every(k => files.some(f => f.key === k))) return bad(res, 400, 'FILES_REQUIRED');
   if (type !== 'contact') row.files = files.map(f => ({ key: f.key, path: f.path, name: f.name, size: f.size }));
 
+  row.attribution = require('../server/attribution').clean(b.attribution);   /* where the visitor came from; cleaned, never trusted */
   let ok = await SB.insertRow(table, row);
+  /* the attribution column may not be there yet: save the form without it */
+  if (ok !== true && row.attribution) { delete row.attribution; ok = await SB.insertRow(table, row); }
   /* versions / subjects_other need the newer columns; if that SQL has not been applied yet, save the application
      without them rather than losing it. */
   if (ok !== true && type === 'teacher') {

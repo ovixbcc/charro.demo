@@ -15,7 +15,9 @@ const call = async (method, path, body, prefer) => {
 const EXTRA = ['kind', 'cid', 'fmt', 'plan'];
 /* kind/cid/fmt/plan need the 4 new columns; if the SQL has not been applied yet, save the order without them so payments never break */
 const insertOrder = async row => {
-  const ok = await call('POST', 'orders', row);
+  let ok = await call('POST', 'orders', row);
+  /* the attribution column may not exist yet: save the order without it rather than lose it (or the newer order columns below) */
+  if (ok === false && 'attribution' in row) { row = Object.assign({}, row); delete row.attribution; ok = await call('POST', 'orders', row); }
   if (ok === false && EXTRA.some(k => k in row)) { const r2 = Object.assign({}, row); EXTRA.forEach(k => delete r2[k]); return call('POST', 'orders', r2); }
   return ok;
 };

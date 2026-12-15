@@ -220,7 +220,7 @@
       <div class="cc-body">
         <div class="tags">${fmtTag(c)}${kindTag(c)}${mediumTag(c)}<span class="tag">${esc(subName(c))}</span></div>
         <h3 class="cc-title"><a href="${chCoursePath(c)}">${esc(L(c.title))}</a></h3>
-        <a class="cc-teacher" href="${chMentorPath(tc)}">${avatar(tc, 30)}<span><b>${esc(L(tc.n))}</b><small>${esc(instOf(tc))}</small></span></a>
+        <a class="cc-teacher" href="${chMentorPath(tc)}">${avatar(tc, 30)}<span><b>${esc(L(tc.n))}${flagMark(tc)}</b><small>${esc(instOf(tc))}</small></span></a>
         <ul class="meta">
           <li>${ic('calendar')}${num(c.cpw)} ${t('cls_week')}</li>
           <li>${ic('clock')}${num(c.weeks)} ${t('weeks')}</li>
@@ -240,7 +240,7 @@
     const cs = liveCourses().filter(c => c.teacher === tc.id);
     return `<article class="tcard">
       <a href="${chMentorPath(tc)}" class="tc-head">${avatar(tc, 64)}
-        <span><h3>${esc(L(tc.n))}</h3>${instList(tc).map(x => `<small class="tc-inst">${esc(x)}</small>`).join('')}</span></a>
+        <span><h3>${esc(L(tc.n))}${flagMark(tc)}</h3>${instList(tc).map(x => `<small class="tc-inst">${esc(x)}</small>`).join('')}</span></a>
       ${[L(tc.dept), L(tc.yr)].filter(Boolean).length ? `<p class="tc-dept">${esc([L(tc.dept), L(tc.yr)].filter(Boolean).join(' · '))}</p>` : ''}
       <ul class="meta">
         <li>${rateN(tc.rating, tc.reviews)}</li>
@@ -252,6 +252,8 @@
     </article>`;
   }
 
+  /* a small red tag with white letters beside a Flagship Mentor's name (the admin gave this mentor a 10% company share); English in both languages */
+  const flagMark = tc => tc && tc.flagship ? ' <em class="flag-m" title="Flagship Mentor">Flagship Mentor</em>' : '';
   function verBadges(tc, compact) {
     const b = tc.badges;
     const it = (ok, k, icn) => `<span class="vg ${ok ? 'ok' : 'wait'}" title="${t(k)}${ok ? '' : ' · ' + t('pending')}"><span class="vg-c">${ic(ok ? icn : 'clock')}${ok ? `<i>${ic('check')}</i>` : ''}</span><small>${t(k)}</small></span>`;
@@ -893,7 +895,7 @@
       <ul class="meta meta-w"><li>${ic('calendar')}${t('starts')}: ${fdate(c.start)}</li><li>${ic('clock')}${num(c.weeks)} ${t('weeks')} · ${num(c.cpw)} ${t('cls_week')}</li><li>${ic('users')}${num(c.enrolled)} ${t('enrolled')}</li><li>${rateN(c.rating, c.reviews)}</li></ul>
       <div class="cd-hero">
         <div class="cd-hero-v">${(c.video && ytId(c.video)) || c.thumb ? player(c.video, c.thumb, L(c.title)) : `<div class="video"><span class="vplay">${ic('play')}</span><div><b>${t('intro_video')}</b><small>${t('video_note')}</small></div></div>`}</div>
-        <div class="cd-hero-t"><a class="thl" href="${chMentorPath(tc)}">${avatar(tc, 64)}<span><b>${esc(L(tc.n))}</b><small>${esc(instOf(tc))}${L(tc.dept) ? ' · ' + esc(L(tc.dept)) : ''}</small><span class="meta"><span>${rateN(tc.rating, tc.reviews)}</span><span>${ic('users')}${num(tc.stu)} ${t('students')}</span><span>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</span></span></span></a>
+        <div class="cd-hero-t"><a class="thl" href="${chMentorPath(tc)}">${avatar(tc, 64)}<span><b>${esc(L(tc.n))}${flagMark(tc)}</b><small>${esc(instOf(tc))}${L(tc.dept) ? ' · ' + esc(L(tc.dept)) : ''}</small><span class="meta"><span>${rateN(tc.rating, tc.reviews)}</span><span>${ic('users')}${num(tc.stu)} ${t('students')}</span><span>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</span></span></span></a>
           <p>${esc(L(tc.bio))}</p><div class="vbadges">${verBadges(tc)}</div>${window.PXB ? PXB.strip(tc) : ''}
           <a class="btn btn-o btn-sm" href="${chMentorPath(tc)}">${t('view_profile')}${ic('arrow')}</a></div>
       </div>
@@ -1075,7 +1077,7 @@
     <div class="phead phead-t"><div class="wrap tp-h">
       <div class="tp-av">${avatar(tc, 176)}</div>
       <div><nav class="crumbs"><a href="#home">${t('nav_home')}</a><span>/</span><a href="#teachers">${t('nav_teachers')}</a></nav>
-        <h1>${esc(L(tc.n))}</h1>
+        <h1>${esc(L(tc.n))}${flagMark(tc)}</h1>
         <p class="tp-inst">${esc([instOf(tc), L(tc.dept), L(tc.yr)].filter(Boolean).join(' · '))}</p>
         ${tc.web && tc.web.tagline ? `<p class="tp-tag">${esc(tc.web.tagline)}</p>` : ''}
         ${tc.feat ? `<span class="featinst">${ic('check')}${t('featured_inst')}: <b>${esc(L(tc.feat))}</b></span>` : ''}
@@ -1390,13 +1392,15 @@
     },
     hide() { if (this.el) this.el.className = ''; }
   };
+  /* where this visitor came from (js/tracking.js); an empty object when unknown. Never throws. */
+  const attrOf = () => { try { return window.MP && MP.attribution ? MP.attribution() : {}; } catch (e) { return {}; } };
   async function sendForm(type, data, files, keep) {
     const bn = lang === 'bn', fail = bn ? 'জমা হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন, না হলে hello@chaatro.com-এ ইমেইল করুন।' : 'Not submitted. Please check your internet and try again, or email hello@chaatro.com.';
     subBusy.show(bn ? 'আপনার আবেদন পাঠানো হচ্ছে…' : 'Submitting your application…');
     try {
       const h = { 'Content-Type': 'application/json' };
       try { const tk = window.CHAUTH && CHAUTH.token ? await CHAUTH.token() : null; if (tk) h.Authorization = 'Bearer ' + tk; } catch (e) {}
-      const r = await fetch('/api/forms', { method: 'POST', headers: h, body: JSON.stringify({ type, data, files: files.map(f => ({ key: f.key, name: f.file.name, size: f.file.size })) }) });
+      const r = await fetch('/api/forms', { method: 'POST', headers: h, body: JSON.stringify({ type, data, attribution: attrOf(), files: files.map(f => ({ key: f.key, name: f.file.name, size: f.file.size })) }) });
       const j = await r.json().catch(() => null);
       if (!r.ok || !j || !j.ok) {
         const code = j && j.error;
@@ -1415,6 +1419,8 @@
         if (!u || !u.url) { upFail++; continue; }
         try { const fd = new FormData(); fd.append('cacheControl', '3600'); fd.append('', files[i].file); const pr = await fetch(u.url, { method: 'PUT', body: fd }); if (!pr.ok) upFail++; } catch (e) { upFail++; }
       }
+      /* the form is saved: count it as a lead (never for the bots' pretend answer, and a tracking problem never touches the form) */
+      try { if (window.MP && j.ref !== 'CHT-X-00000') MP.lead(type === 'teacher' ? 'mentor' : type, j.ref); } catch (e) { /* ignore */ }
       return { ok: true, ref: j.ref, upFail };
     } catch (e) { return { ok: false, msg: fail }; }
     finally { if (!keep) subBusy.hide(); }
@@ -1554,7 +1560,7 @@
     try {
       const h = await epsHeaders();
       if (!h.Authorization) throw new Error(lang === 'bn' ? 'কোর্স কিনতে আগে লগইন করুন।' : 'Please log in to buy this course.');
-      const r = await fetch('/api/eps/init', { method: 'POST', headers: h, body: JSON.stringify({ kind: 'course', cid: c.id, fmt: CO.fmt, plan: k.opt.key, code: couponFor(c, CO.code) ? CO.code : '', ref: CO.ref || '', wallet: wApp, orderId: oid, name: nm, phone: ph, email: em, product: L(c.title) }) });
+      const r = await fetch('/api/eps/init', { method: 'POST', headers: h, body: JSON.stringify({ attribution: attrOf(), kind: 'course', cid: c.id, fmt: CO.fmt, plan: k.opt.key, code: couponFor(c, CO.code) ? CO.code : '', ref: CO.ref || '', wallet: wApp, orderId: oid, name: nm, phone: ph, email: em, product: L(c.title) }) });
       const d = await r.json().catch(() => ({}));
       if (!d.ok) throw new Error(d.code === 'NOT_CONFIGURED' ? (lang === 'bn' ? 'অনলাইন পেমেন্ট এখনও সম্পূর্ণ চালু হয়নি। অনুগ্রহ করে একটু পরে আবার চেষ্টা করুন।' : 'Online payment is not fully set up yet. Please try again later.') : d.code === 'ALREADY_ENROLLED' ? (lang === 'bn' ? 'আপনি এই কোর্সে আগে থেকেই এনরোল করা আছেন — একই কোর্স দুবার কেনা যায় না।' : 'You are already enrolled in this course — it cannot be bought twice.') : d.code === 'SEATS_FULL' ? t('seats_full') : d.code === 'SEATS_HELD' ? (lang === 'bn' ? 'শেষ সিটটি এখন আরেকজন স্টুডেন্টের পেমেন্টের জন্য ধরে রাখা আছে। কয়েক মিনিট পর আবার চেষ্টা করুন।' : 'The last seat is held for another student who is paying right now. Please try again in a few minutes.') : d.code === 'TIME_CONFLICT' ? (lang === 'bn' ? 'এই কোর্সের ক্লাসের সময় আপনার আগের একটি কোর্সের সাথে মিলে যাচ্ছে — একই সময়ে দুটি কোর্সে এনরোল করা যাবে না।' : (d.error || 'This clashes with a course you are already enrolled in at the same time.')) : d.code === 'PROFILE_INCOMPLETE' ? (lang === 'bn' ? 'কোর্স কেনার আগে প্রোফাইলে আপনার মোবাইল নম্বর যোগ করুন।' : 'Please add your mobile number to your profile before buying a course.') : (d.error || 'Payment could not start'));
       try { localStorage.setItem(PEND, JSON.stringify({ txn: d.txn, cid: c.id, fmt: CO.fmt, pref: CO.pref || '', amount: payNow, ref: CO.ref || '', oid, name: nm, phone: ph, email: em, at: Date.now() })); } catch (e) {}
@@ -1597,7 +1603,7 @@
       const h = await epsHeaders(), member = !!h.Authorization;
       /* the page shows a logged-in user but there is no session token: do not silently pay as a guest */
       if (!member && authUser()) throw new Error(lang === 'bn' ? 'আপনার লগইন সেশন শেষ হয়েছে। অনুগ্রহ করে আবার লগইন করুন।' : 'Your login session has expired. Please log in again.');
-      const r = await fetch('/api/eps/init', { method: 'POST', headers: h, body: JSON.stringify({ kind: 'bundle', bid: b.id, code: k.cp ? BCO.code : '', orderId: oid, name: nm, phone: ph, email: em, product: L(b.title) }) });
+      const r = await fetch('/api/eps/init', { method: 'POST', headers: h, body: JSON.stringify({ attribution: attrOf(), kind: 'bundle', bid: b.id, code: k.cp ? BCO.code : '', orderId: oid, name: nm, phone: ph, email: em, product: L(b.title) }) });
       const d = await r.json().catch(() => ({}));
       if (!d.ok) throw new Error(d.code === 'NOT_CONFIGURED' ? (lang === 'bn' ? 'অনলাইন পেমেন্ট এখনও সম্পূর্ণ চালু হয়নি। অনুগ্রহ করে একটু পরে আবার চেষ্টা করুন।' : 'Online payment is not fully set up yet. Please try again later.') : (d.error || 'Payment could not start'));
       try { localStorage.setItem(PEND, JSON.stringify({ kind: 'bundle', txn: d.txn, bid: b.id, member, amount: k.final, oid, name: nm, phone: ph, email: em, at: Date.now() })); } catch (e) {}
@@ -2081,6 +2087,10 @@
     else if (act === 'scr') { const tr = a.parentElement.querySelector('.scr-t'); tr.scrollBy({ left: +a.dataset.dir * Math.max(240, tr.clientWidth * .85), behavior: 'smooth' }); }
     else if (act === 'logout') { Promise.resolve(window.CHAUTH && CHAUTH.signOut()).then(() => { if (route().name === 'portal') location.hash = '#home'; else render(true); }); }
     else if (act === 'menu') { menuOpen = !menuOpen; $('#hd').innerHTML = header(route()); }
+    else if (act === 'becomement') {   /* the small "Become a mentor" link at the bottom of the student portal: note the interest (so the Not applied yet list and the next login know), then open the application form */
+      try { localStorage.setItem('chaatro_goform', '1'); } catch (x) {}
+      (async () => { try { const tk = await CHAUTH.token(); if (tk) fetch('/api/me', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'mentor_intent' }) }).catch(() => {}); } catch (x) { /* the link still works */ } })();
+    }
     else if (act === 'umenu') { userMenu = !userMenu; CHUM.paint(a); }
     else if (act === 'switchacct') { e.preventDefault(); if (window.CHAUTH && CHAUTH.switchView) { CHAUTH.switchView(); const to = CHAUTH.home(); if (location.hash === to) render(false); else location.hash = to; } }
     else if (act === 'reset') { F = Object.assign({}, F0); const keepScroll = window.scrollY; render(true); window.scrollTo(0, keepScroll); }
