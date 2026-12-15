@@ -39,7 +39,7 @@
   const load = async k => {
     const s = S[k]; if (s.loading) return; s.loading = true; s.err = '';
     const paged = '?page=' + s.page + '&size=' + s.size;
-    const find = (s.q ? '&q=' + encodeURIComponent(s.q) : '') + (s.from ? '&from=' + s.from : '') + (s.to ? '&to=' + s.to : '') + (k === 'students' ? (s.course ? '&course=' + encodeURIComponent(s.course) : '') + (s.sec ? '&sec=' + encodeURIComponent(s.sec) : '') : '');
+    const find = (s.q ? '&q=' + encodeURIComponent(s.q) : '') + (s.from ? '&from=' + s.from : '') + (s.to ? '&to=' + s.to : '') + (s.source ? '&source=' + encodeURIComponent(s.source) : '') + (k === 'students' ? (s.course ? '&course=' + encodeURIComponent(s.course) : '') + (s.sec ? '&sec=' + encodeURIComponent(s.sec) : '') : '');
     const url = k === 'students' ? 'students' + paged + find : k === 'payments' ? 'orders' + paged + '&status=' + s.status + (s.cid ? '&cid=' + encodeURIComponent(s.cid) : '') + (s.tid ? '&tid=' + encodeURIComponent(s.tid) : '') + (s.plan ? '&plan=' + encodeURIComponent(s.plan) : '') + find : k === 'summary' ? 'orders?view=summary' : 'teachers' + paged + find + (s.status && s.status !== 'all' ? '&status=' + s.status : '');
     const r = await api('/api/admin/' + url);
     s.loading = false;
@@ -66,6 +66,8 @@
 
   const ordersTbl = os => os.length ? `<div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('কোর্স / পণ্য', 'Course / item')}</th><th>${T('পরিমাণ', 'Amount')}</th><th>${T('অবস্থা', 'Status')}</th><th>${T('ধরন', 'Mode')}</th><th>${T('তারিখ', 'Date')}</th></tr></thead><tbody>${os.map(o => `<tr><td>${esc(o.product || o.cid || '—')}<small>${esc(o.txn || '')}${o.kind ? ' · ' + esc(o.kind) : ''}</small></td><td>${money(o.amount)}</td><td>${stChip(o.status)}</td><td>${modeChip(o.sandbox)}</td><td>${dt(o.at)}</td></tr>`).join('')}</tbody></table></div>` : `<p class="mute">${T('এই স্টুডেন্টের কোনো অর্ডার নেই।', 'This student has no orders.')}</p>`;
 
+  /* where people came from: the choices of the Source filters (matched on the last touch; see server/attribution.js) */
+  const SRC = () => [['direct', 'Direct'], ['facebook ad', 'Facebook ad'], ['google ad', 'Google ad'], ['facebook', 'facebook (utm)'], ['instagram', 'instagram (utm)'], ['google', 'google (utm)'], ['youtube', 'youtube (utm)'], ['tiktok', 'tiktok (utm)'], ['whatsapp', 'whatsapp (utm)'], ['email', 'email (utm)']];
   const studentsView = () => {
     const s = S.students; if (!can('students')) return msg(T('এই অংশে প্রবেশাধিকার নেই', 'No access to this section'), T('আপনার অ্যাডমিন স্তর এটা দেখার অনুমতি দেয় না।', 'Your admin level is not allowed to see this.'));
     if (!s.data && !s.err && !s.loading) setTimeout(() => load('students'), 0);
@@ -74,16 +76,17 @@
     const secs = s.course ? [{ id: s.course, no: 1 }].concat(cs.filter(c => c.parent === s.course).map(c => ({ id: c.id, no: c.secNo || 2 }))).sort((a, b) => a.no - b.no) : [];
     const op = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${l}</option>`;
     const filt = `<div class="tfl"><label>${T('কোর্স', 'Course')}<select data-adf="course">${op('', T('সব কোর্স', 'All courses'), s.course)}${roots.map(c => op(c.id, cname(c), s.course)).join('')}</select></label><label>${T('সেকশন', 'Section')}<select data-adf="sec"${s.course ? '' : ' disabled'}>${op('', T('সব সেকশন', 'All sections'), s.sec)}${secs.map(x => op(x.id, T('সেকশন', 'Section') + ' ' + num(x.no), s.sec)).join('')}</select></label></div>`;
-    const bars = filt + bar('students', T('স্টুডেন্ট আইডি, নাম, ফোন বা ইমেইল', 'Student id, name, phone or e-mail'), d ? d.total : null, T('মোট স্টুডেন্ট', 'Total students'));
+    const srcSel = `<div class="tfl"><label>${T('সোর্স', 'Source')}<select data-adf="source" data-k="students">${op('', T('সব সোর্স', 'All sources'), s.source || '')}${SRC().map(x => op(x[0], esc(x[1]), s.source || '')).join('')}</select></label></div>`;
+    const bars = filt + srcSel + bar('students', T('স্টুডেন্ট আইডি, নাম, ফোন বা ইমেইল', 'Student id, name, phone or e-mail'), d ? d.total : null, T('মোট স্টুডেন্ট', 'Total students'));
     if (s.err) return bars + errView('students', s);
     if (!d) return bars + `<div class="card adm-msg">${T('লোড হচ্ছে…', 'Loading…')}</div>`;
     if (!d.students.length) return bars + msg(s.q || s.from || s.to || s.course ? T('কোনো স্টুডেন্ট মেলেনি', 'No students match') : T('এখনও কোনো স্টুডেন্ট নিবন্ধন করেননি', 'No students have registered yet'), s.q || s.from || s.to || s.course ? T('অন্য আইডি, নাম, ফোন বা অন্য তারিখ দিয়ে চেষ্টা করুন।', 'Try another id, name, phone or a different date.') : '');
     const SN = PX.DB.stuNotes || {};
     const rows = d.students.map(u => {
       const fx = SN[u.id] || {}, paid = u.orders.filter(o => o.status === 'SUCCESS').length;
-      return `<tr><td><b>${esc(u.name || '—')}</b>${fx.blocked ? ' ' + chip(T('ব্লকড', 'Blocked'), 'bad') : ''}${u.sid ? `<small class="adm-sm">${T('আইডি', 'ID')} #${num(u.sid)}</small>` : ''}</td><td>${esc(fx.phone || u.phone || '—')}</td><td>${esc(u.email || '—')}</td><td>${dd(u.joined)}</td><td>${num(u.orders.length)}${paid ? ' · ' + num(paid) + ' ' + T('সফল', 'paid') : ''}</td><td><button class="btn btn-o btn-sm" type="button" data-ad="stuview" data-id="${esc(u.id)}">${T('ভিউ', 'View')}</button> ${PX.mailBtn(u.id, u.name, u.email)} ${PX.viewAsBtn(u.id, 'student')}</td></tr>`;
+      return `<tr><td><b>${esc(u.name || '—')}</b>${fx.blocked ? ' ' + chip(T('ব্লকড', 'Blocked'), 'bad') : ''}${u.sid ? `<small class="adm-sm">${T('আইডি', 'ID')} #${num(u.sid)}</small>` : ''}</td><td>${esc(fx.phone || u.phone || '—')}</td><td>${esc(u.email || '—')}</td><td>${dd(u.joined)}</td><td>${esc(u.source || 'Direct')}</td><td>${num(u.orders.length)}${paid ? ' · ' + num(paid) + ' ' + T('সফল', 'paid') : ''}</td><td><button class="btn btn-o btn-sm" type="button" data-ad="stuview" data-id="${esc(u.id)}">${T('ভিউ', 'View')}</button> ${PX.mailBtn(u.id, u.name, u.email)} ${PX.viewAsBtn(u.id, 'student')}</td></tr>`;
     }).join('');
-    return bars + `<div class="card"><div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('নাম', 'Name')}</th><th>${T('ফোন', 'Phone')}</th><th>${T('ইমেইল', 'Email')}</th><th>${T('যোগ দিয়েছেন', 'Joined')}</th><th>${T('অর্ডার', 'Orders')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${pager('students', d)}</div>`;
+    return bars + `<div class="card"><div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('নাম', 'Name')}</th><th>${T('ফোন', 'Phone')}</th><th>${T('ইমেইল', 'Email')}</th><th>${T('যোগ দিয়েছেন', 'Joined')}</th><th>${T('সোর্স', 'Source')}</th><th>${T('অর্ডার', 'Orders')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${pager('students', d)}</div>`;
   };
   /* student profile: full details + purchase/payment/enrollment history + editable admin notes with an update remark */
   const stuProfile = id => {
@@ -260,7 +263,7 @@
 
   const appCard = a => {
     const open = !!S.teachers.open[a.id];
-    const head = `<div class="adm-app-h"><div><b>${esc(a.name)}</b><small>${esc(a.ref)} · ${esc(a.email)} · ${dt(a.at)}</small></div><div class="adm-app-r">${revChip(a.review)}<button class="btn btn-o btn-sm" type="button" data-ad="toggle" data-k="teachers" data-id="${esc(a.id)}" aria-expanded="${open}">${open ? T('লুকান', 'Hide') : T('বিস্তারিত', 'Details')} ${open ? '▴' : '▾'}</button></div></div>`;
+    const head = `<div class="adm-app-h"><div><b>${esc(a.name)}</b><small>${esc(a.ref)} · ${esc(a.email)} · ${dt(a.at)} · ${T('সোর্স', 'Source')}: ${esc(a.source || 'Direct')}</small></div><div class="adm-app-r">${revChip(a.review)}<button class="btn btn-o btn-sm" type="button" data-ad="toggle" data-k="teachers" data-id="${esc(a.id)}" aria-expanded="${open}">${open ? T('লুকান', 'Hide') : T('বিস্তারিত', 'Details')} ${open ? '▴' : '▾'}</button></div></div>`;
     if (!open) return `<div class="card adm-app">${head}</div>`;
     const files = a.files.length ? a.files.map(f => `<li><span><b>${esc(FL[f.key] || f.key)}</b> · ${esc(f.name)} <small>${kb(f.size)}</small></span><button class="btn btn-o btn-sm" type="button" data-ad="file" data-path="${esc(f.path)}">${T('খুলুন', 'Open')}</button></li>`).join('') : `<li class="mute">${T('কোনো ফাইল নেই', 'No files')}</li>`;
     const vb = a.account && a.account.role === 'teacher' ? `<p class="adm-viewas">${viewBtn(a.account.id, 'teacher')}</p>` : '';
@@ -276,10 +279,11 @@
     const r = need('teachers'); if (r.html) return r.html; const d = r.d;
     const apps = d.applications.rows.length ? d.applications.rows.map(appCard).join('') + pager('teachers', { page: d.page, size: d.size, total: d.applications.total }) : msg(T('এখনও কোনো মেন্টর আবেদন আসেনি', 'No mentor applications yet'), T('"মেন্টর হন" ফর্মে কেউ আবেদন করলে এখানে দেখা যাবে।', 'Applications submitted through the "Become a mentor" form will appear here.'));
     const tabs = `<div class="ptabs" role="tablist">${[['all', T('সব', 'All')], ['new', T('নতুন আবেদন', 'New')], ['pending', T('পেন্ডিং', 'Pending')], ['approved', T('অনুমোদিত', 'Approved')], ['rejected', T('বাতিল', 'Rejected')]].map(x => `<button type="button" role="tab" aria-selected="${S.teachers.status === x[0]}" data-ad="filter" data-k="teachers" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
-    return tabs + bar('teachers', T('নাম, ইমেইল, ফোন, আবেদন আইডি বা প্রতিষ্ঠান', 'Name, email, phone, application id or institution'), d.applications.total, T('মোট আবেদন', 'Total applications')) + apps;
+    const srcF = `<div class="tfl"><label>${T('সোর্স', 'Source')}<select data-adf="source" data-k="teachers">${SRC().reduce((h, x) => h + `<option value="${esc(x[0])}"${x[0] === S.teachers.source ? ' selected' : ''}>${esc(x[1])}</option>`, `<option value="">${T('সব সোর্স', 'All sources')}</option>`)}</select></label></div>`;
+    return tabs + srcF + bar('teachers', T('নাম, ইমেইল, ফোন, আবেদন আইডি বা প্রতিষ্ঠান', 'Name, email, phone, application id or institution'), d.applications.total, T('মোট আবেদন', 'Total applications')) + apps;
   };
 
-  const payTbl = (os, fx) => { fx = fx || { cTitle: {}, tName: {}, cOwner: {}, pM: {} }; return `<div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('তারিখ', 'Date')}</th><th>${T('ক্রেতা', 'Buyer')}</th><th>${T('কোর্স / পণ্য', 'Course / item')}</th><th>${T('মেন্টর', 'Mentor')}</th><th>${T('পেমেন্টের ধরন', 'Payment type')}</th><th>${T('পরিমাণ', 'Amount')}</th><th>${T('অবস্থা', 'Status')}</th><th>${T('ধরন', 'Mode')}</th><th></th></tr></thead><tbody>${os.map(o => `<tr><td>${dt(o.at)}</td><td><b>${esc(o.name || '—')}</b><small class="adm-sm">${esc([o.phone, o.email].filter(Boolean).join(' · '))}</small></td><td>${esc(fx.cTitle[o.cid] || o.product || '—')}<small class="adm-sm">${esc(o.txn || o.orderId || '')}</small></td><td>${esc(fx.tName[fx.cOwner[o.cid]] || '—')}</td><td>${o.plan ? planName(o.plan, fx.pM[o.plan]) : '—'}</td><td>${money(o.amount)}</td><td>${stChip(o.status)}${o.refund ? `<small class="adm-sm">${o.refund.full ? '' : T('আংশিক রিফান্ড: ', 'Partly refunded: ') + money(o.refund.amount) + ' · '}${esc(o.refund.reason || '')}${o.refund.ref ? ' · ' + esc(o.refund.ref) : ''}</small>` : ''}</td><td>${modeChip(o.sandbox)}</td><td>${o.status === 'SUCCESS' && o.txn ? `<button class="btn btn-o btn-sm" type="button" data-ad="refundask" data-txn="${esc(o.txn)}">${T('রিফান্ড', 'Refund')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`; };
+  const payTbl = (os, fx) => { fx = fx || { cTitle: {}, tName: {}, cOwner: {}, pM: {} }; return `<div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('তারিখ', 'Date')}</th><th>${T('ক্রেতা', 'Buyer')}</th><th>${T('সোর্স', 'Source')}</th><th>${T('কোর্স / পণ্য', 'Course / item')}</th><th>${T('মেন্টর', 'Mentor')}</th><th>${T('পেমেন্টের ধরন', 'Payment type')}</th><th>${T('পরিমাণ', 'Amount')}</th><th>${T('অবস্থা', 'Status')}</th><th>${T('ধরন', 'Mode')}</th><th></th></tr></thead><tbody>${os.map(o => `<tr><td>${dt(o.at)}</td><td><b>${esc(o.name || '—')}</b><small class="adm-sm">${esc([o.phone, o.email].filter(Boolean).join(' · '))}</small></td><td>${esc(o.source || 'Direct')}</td><td>${esc(fx.cTitle[o.cid] || o.product || '—')}<small class="adm-sm">${esc(o.txn || o.orderId || '')}</small></td><td>${esc(fx.tName[fx.cOwner[o.cid]] || '—')}</td><td>${o.plan ? planName(o.plan, fx.pM[o.plan]) : '—'}</td><td>${money(o.amount)}</td><td>${stChip(o.status)}${o.refund ? `<small class="adm-sm">${o.refund.full ? '' : T('আংশিক রিফান্ড: ', 'Partly refunded: ') + money(o.refund.amount) + ' · '}${esc(o.refund.reason || '')}${o.refund.ref ? ' · ' + esc(o.refund.ref) : ''}</small>` : ''}</td><td>${modeChip(o.sandbox)}</td><td>${o.status === 'SUCCESS' && o.txn ? `<button class="btn btn-o btn-sm" type="button" data-ad="refundask" data-txn="${esc(o.txn)}">${T('রিফান্ড', 'Refund')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`; };
   /* ---------- class reviews waiting for approval ----------
      A student's review of a class is shown nowhere public until an admin approves it here; once approved it
      appears on the teacher's profile, on the course page and in the home-page carousel. */
@@ -331,17 +335,40 @@
     const filt = `<div class="tfl pay-fl">${sel('status', T('অবস্থা', 'Status'), T('সব অবস্থা', 'All statuses'), statuses, s.status === 'all' ? '' : s.status)}`
       + sel('cid', T('কোর্স', 'Course'), T('সব কোর্স', 'All courses'), fac.courses.slice().sort((a, b) => String(a.title).localeCompare(String(b.title))).map(c => [c.id, esc(c.title)]), s.cid)
       + sel('tid', T('মেন্টর', 'Mentor'), T('সব মেন্টর', 'All mentors'), fac.teachers.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map(t => [t.id, esc(t.name || t.id) + (t.pid ? ' · ID ' + esc(t.pid) : '')]), s.tid)
+      + sel('source', T('সোর্স', 'Source'), T('সব সোর্স', 'All sources'), SRC(), s.source)
       + sel('plan', T('পেমেন্টের ধরন', 'Payment type'), T('সব ধরন', 'All types'), fac.plans.slice().sort((a, b) => a.m - b.m).map(p => [p.key, planName(p.key, p.m)]), s.plan) + '</div>';
     const r = need('payments'); const head = filt + bar('payments', T('স্টুডেন্ট আইডি, ফোন, ইমেইল, অর্ডার বা ট্রানজেকশন আইডি', 'Student id, phone, e-mail, order or transaction id'), r.d ? r.d.total : null, T('মোট অর্ডার', 'Orders'));
     if (r.html) return head + r.html; const d = r.d;
     /* a payment the student made but never came back from stays "Pending": this asks the gateway again and
        settles the ones that really went through, so they get the course they paid for */
     const recheck = `<button class="btn btn-o btn-sm" type="button" data-ad="repend">${T('অপেক্ষমাণ পেমেন্ট আবার যাচাই করুন', 'Re-check pending payments')}</button>`;
-    const filtered = s.q || s.from || s.to || s.cid || s.tid || s.plan || s.status !== 'all';
+    const filtered = s.q || s.from || s.to || s.cid || s.tid || s.plan || s.source || s.status !== 'all';
     const none = filtered ? msg(T('এই ফিল্টারে কোনো অর্ডার মেলেনি', 'No order matches these filters'), T('অন্য ফিল্টার, আইডি, ফোন, ইমেইল বা তারিখ দিয়ে দেখুন।', 'Try other filters, id, phone, e-mail or a different date.')) : msg(T('কোনো অর্ডার নেই', 'No orders'), '');
     return head + `<div class="adm-bar">${recheck}${filtered ? ` <button class="btn btn-o btn-sm" type="button" data-ad="payclr">${T('ফিল্টার মুছুন', 'Clear filters')}</button>` : ''}</div>` + (d.orders.length ? `<div class="card">${payTbl(d.orders, { cTitle, tName, cOwner, pM })}${pager('payments', d)}</div>` : none);
   };
 
+  /* "Sources": where sign-ups, mentor applications and paid orders came from, for a date range (server/admin/sources.js) */
+  const SS = { from: '', to: '', data: null, loading: false, err: '' };
+  const loadSources = async () => {
+    if (SS.loading) return; SS.loading = true; SS.err = '';
+    const r = await api('/api/admin/sources?x=1' + (SS.from ? '&from=' + SS.from : '') + (SS.to ? '&to=' + SS.to : ''));
+    SS.loading = false;
+    if (r.status === 200 && r.j && r.j.ok) SS.data = r.j; else { SS.data = null; SS.err = errOf(r.status); }
+    if (/^#a-/.test(location.hash) && PX.refresh) PX.refresh();
+  };
+  const sourcesCard = () => {
+    if (!SS.data && !SS.err && !SS.loading) setTimeout(loadSources, 0);
+    const d = SS.data, th = a => a.map(x => `<th>${x}</th>`).join('');
+    const cols = [T('সাইন-আপ', 'Sign-ups'), T('মেন্টর আবেদন', 'Mentor applications'), T('অনুমোদিত মেন্টর', 'Approved mentors')].concat(!d || d.money ? [T('পেইড অর্ডার', 'Paid orders'), T('আয় (BDT)', 'Revenue (BDT)')] : []);
+    const rowsOf = list => list.map(x => `<tr><td><b>${esc(x.label)}</b></td><td>${num(x.signups)}</td><td>${num(x.applied)}</td><td>${num(x.approved)}</td>${d.money ? `<td>${num(x.paid)}</td><td>${money(x.revenue)}</td>` : ''}</tr>`).join('');
+    const tbl = (name, list) => `<h4>${name}</h4>` + (list.length ? `<div class="tbl-w"><table class="ptbl"><thead><tr><th>${name}</th>${th(cols)}</tr></thead><tbody>${rowsOf(list)}</tbody></table></div>` : `<p class="mute">${T('এই সময়ে কিছু নেই', 'Nothing in this period')}</p>`);
+    const dates = `<div class="tfl"><label>${T('শুরু', 'From')}<input type="date" data-adsrc="from" value="${esc(SS.from)}"></label><label>${T('শেষ', 'To')}<input type="date" data-adsrc="to" value="${esc(SS.to)}"></label></div>`;
+    const body = SS.err ? `<p>${SS.err === 'forbidden' ? T('আপনার লেভেলে এটা দেখার অনুমতি নেই।', 'Your level cannot see this.') : T('লোড করা যায়নি।', 'Could not load.')}</p>`
+      : !d ? `<p class="mute">${T('লোড হচ্ছে…', 'Loading…')}</p>`
+      : `<p class="mute">${T('প্রতিটি মানুষ বা অর্ডার তার সর্বশেষ সোর্স (last touch) অনুযায়ী গোনা হয়।', 'Each person or order is counted under its last source (last touch).')}${d.partial ? ' ' + T('(খুব বড় সময়, প্রথম অংশ গোনা হয়েছে)', '(very large range: only the first part was counted)') : ''}</p>` + tbl(T('সোর্স', 'Source'), d.sources || []) + tbl(T('ক্যাম্পেইন', 'Campaign'), d.campaigns || []);
+    return PX.ui.card(T('কোথা থেকে আসছে (সোর্স)', 'Sources'), dates + body);
+  };
+  document.addEventListener('change', e => { const t = e.target; if (!t || !t.matches || !t.matches('input[data-adsrc]')) return; SS[t.dataset.adsrc] = t.value; SS.data = null; SS.err = ''; if (PX.refresh) PX.refresh(); });
   const homeView = () => {
     const r = need('summary'); if (r.html) return r.html; const d = r.d, m = d.money, K = PX.ui.kpi, card = PX.ui.card;
     const kpis = [m && K(T('মোট কালেকশন', 'Gross revenue'), money(m.gross), T('সফল লাইভ পেমেন্ট', 'successful live payments') + (m.partial ? ' (১০০০+)' : ''), 'ok'),
@@ -351,7 +378,7 @@
     const workCard = work.length ? card(T('অপেক্ষমাণ কাজ', 'Pending work'), work.map(w => `<div class="adm-work"><b>${w[0]}</b>${chip(num(w[1]), w[1] ? 'warn' : 'ok')}<a class="btn btn-o btn-sm" href="#a-${w[2]}">${T('খুলুন', 'Open')}</a></div>`).join('')) : '';
     const recent = m ? card(T('সাম্প্রতিক পেমেন্ট', 'Recent payments'), m.recent.length ? payTbl(m.recent) : `<p class="mute">${T('কিছু নেই', 'Nothing yet')}</p>`) : '';
     const share = m ? card(T('মেন্টরভিত্তিক আয় (কোম্পানি বনাম মেন্টর)', 'Teacher-wise earnings (company vs mentor)'), `<p class="mute">${T('এখনো চালু হয়নি।', 'Not active yet.')}</p>`) : '';
-    return `<div class="kpis">${kpis}</div>${workCard}${recent}${share}`;
+    return `<div class="kpis">${kpis}</div>${workCard}${sourcesCard()}${recent}${share}`;
   };
   const profileView = lv => PX.ui.card(T('আমার প্রোফাইল', 'My profile'), `<dl class="adm-kv">${kv(T('নাম', 'Name'), esc(A.user.name))}${kv(T('ইমেইল', 'Email'), esc(A.user.email))}${kv(T('অ্যাডমিন স্তর', 'Admin level'), esc(lv))}</dl><p class="mute">${T('নাম ও ইমেইল আপনার Google অ্যাকাউন্ট থেকে আসে।', 'Name and e-mail come from your Google account.')}</p>`);
 
@@ -472,9 +499,10 @@
     const t = e.target; if (!t || !t.matches || !t.matches('select[data-adf]')) return;
     if (t.dataset.k === 'payments') {   /* Subscriptions & payments filters: status, course, teacher, payment type */
       const p = S.payments, f = t.dataset.adf; if (p.loading) return;
-      if (f === 'status') p.status = t.value || 'all'; else if (f === 'cid' || f === 'tid' || f === 'plan') p[f] = t.value;
+      if (f === 'status') p.status = t.value || 'all'; else if (f === 'cid' || f === 'tid' || f === 'plan' || f === 'source') p[f] = t.value;
       p.page = 1; p.data = null; p.err = ''; PX.refresh(); return;
     }
+    if (t.dataset.adf === 'source') { const s2 = S[t.dataset.k || 'students']; if (s2.loading) return; s2.source = t.value; s2.page = 1; s2.data = null; s2.err = ''; PX.refresh(); return; }
     const s = S.students; if (t.dataset.adf === 'course') { s.course = t.value; s.sec = ''; } else s.sec = t.value;
     s.page = 1; s.data = null; s.err = ''; s.open = {}; PX.refresh();
   });

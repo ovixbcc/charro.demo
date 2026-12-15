@@ -257,6 +257,15 @@ module.exports = async (req, res) => {
 
   /* "I came here to become a mentor": saved when someone signs in from the Become-a-mentor page, so that signing in again before the application
      is sent opens that page again (not the student portal). Only a student account can set it, only on itself; it stops mattering once an application exists. */
+  /* Where this person first came from, saved once on the profile at their first sign-in (never replaced later, never for staff). Best effort: a
+     missing column or a bad value simply saves nothing and never breaks the sign-in. */
+  if (op === 'attribution') {
+    const a = require('../server/attribution').clean(b && b.attribution);
+    if (!a || w.role === 'admin' || w.user.viewAs) return res.status(200).json({ ok: true, saved: false });
+    const saved = await SB.patchRows('profiles?id=eq.' + enc(w.user.id) + '&attribution=is.null', { attribution: a });
+    return res.status(200).json({ ok: true, saved: saved === true });
+  }
+
   if (op === 'mentor_intent') {
     if (w.role !== 'student') return res.status(200).json({ ok: true, mentorIntent: false });
     const saved = await SB.patchRows('profiles?id=eq.' + enc(w.user.id), { mentor_intent: true });

@@ -158,7 +158,7 @@ const TAB = v => `const b = [...document.querySelectorAll('.ptabs button')].find
   ok('the sidebar has one money section, not two',
     sp.side.filter(x => x === 'Subscriptions & payments').length === 1 && !sp.side.includes('Payments') && !sp.side.includes('Subscriptions'), sp.side.filter(x => /Payment|Subscription/.test(x)));
   ok('one filterable payments table replaces the old separate tables', !sp.titles.some(x => /Payments by package/.test(x)) && sp.hasSubst && sp.strip.first, sp);
-  ok('there are no more status tabs; the status is a dropdown beside the search', sp.tabs.length === 0 && sp.selects.length === 4, sp.tabs);
+  ok('there are no more status tabs; the status is a dropdown beside the search', sp.tabs.length === 0 && sp.selects.length === 5 && sp.selects.includes('source'), sp.tabs);
   ok('status offers All, Paid, Pending, Failed, Cancelled and Refunded', ['All statuses', 'Paid', 'Pending', 'Failed', 'Cancelled', 'Refunded'].every(x => sp.statusOpts.some(o => o.indexOf(x) === 0)), sp.statusOpts);
   ok('there are also course, mentor and payment-type dropdowns', sp.labels.some(x => /^Course/.test(x)) && sp.labels.some(x => /^Mentor/.test(x)) && sp.labels.some(x => /^Payment type/.test(x)), sp.labels);
   ok('manual payments are a slim strip above the table, not a card below it', sp.strip.first && sp.strip.beforeFilters && /Manual payments/.test(sp.strip.text), sp.strip);
@@ -167,7 +167,7 @@ const TAB = v => `const b = [...document.querySelectorAll('.ptabs button')].find
 
   /* the old link still works and lands on the same merged page */
   const old = page('#a-subs', LOOK_SP);
-  ok('the old Subscriptions link lands on the same merged section', old.hasSubst && old.selects.length === 4, old);
+  ok('the old Subscriptions link lands on the same merged section', old.hasSubst && old.selects.length === 5, old);
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   if (fail) process.exit(1);

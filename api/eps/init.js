@@ -6,6 +6,7 @@ const { identify } = require('../_auth');
 const SUBS = require('../../server/subs');
 const K = require('../../server/catalog');
 const SEC = require('../../server/sections');
+const ATTR = require('../../server/attribution');
 const clean = v => String(v || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20) || null;
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -127,7 +128,7 @@ module.exports = async (req, res) => {
     const saved = await SB.insertOrder({ order_id: String(b.orderId || '').slice(0, 40) || ftxn, txn: ftxn, customer_name: name, customer_phone: phone, customer_email: String((user && user.email) || '').trim() || null,
       user_id: user.id, kind: String(b.kind || '').slice(0, 12) || null, cid: pr.course ? pr.course.id : (pr.bundle ? pr.bundle.id : null),
       fmt: pr.course ? clean(b.fmt) : null, plan: pr.course ? clean(b.plan) : null, product: String(b.product || 'Chaatro course').slice(0, 100),
-      amount: 0, currency: 'BDT', gateway: 'free', sandbox: !!c.sandbox, status: 'SUCCESS' });
+      amount: 0, currency: 'BDT', gateway: 'free', sandbox: !!c.sandbox, status: 'SUCCESS', attribution: ATTR.clean(b.attribution) });
     if (saved !== true) { res.status(503).json({ ok: false, code: 'SAVE_FAILED', error: 'Could not record the enrollment. Please try again.' }); return; }
     /* two students taking the last seat at the same moment: the one who came first keeps it, the other is cancelled here */
     if (K0) { try { const no = await K.seatCheck(K0, pr, user.id); if (no) { await SB.updateOrder(ftxn, { status: 'CANCEL' }); res.status(409).json(Object.assign({ ok: false }, seatMsg(no))); return; } } catch (e) { /* ignore */ } }
@@ -157,7 +158,7 @@ module.exports = async (req, res) => {
       console.error('EPS init failed', txn, JSON.stringify(d).slice(0, 500));
       res.status(502).json({ ok: false, code: 'GATEWAY', txn, error: 'The payment could not be started just now. Please try again in a few minutes, or contact hello@chaatro.com with this id: ' + txn }); return;
     }
-    await SB.insertOrder({ order_id: String(b.orderId || '').slice(0, 40) || txn, txn, customer_name: name, customer_phone: phone, user_id: user ? user.id : null, kind: String(b.kind || '').slice(0, 12) || null, cid: pr.course ? pr.course.id : (pr.bundle ? pr.bundle.id : null), fmt: pr.course ? clean(b.fmt) : null, plan: pr.course ? clean(b.plan) : null, customer_email: String((user && user.email) || b.email || '').trim() || null, product: (String(b.product || '').slice(0, 90) + (pr.unverified ? ' [price not verified]' : '')).slice(0, 100), amount, sandbox: c.sandbox, status: 'PENDING' });
+    await SB.insertOrder({ order_id: String(b.orderId || '').slice(0, 40) || txn, txn, customer_name: name, customer_phone: phone, user_id: user ? user.id : null, kind: String(b.kind || '').slice(0, 12) || null, cid: pr.course ? pr.course.id : (pr.bundle ? pr.bundle.id : null), fmt: pr.course ? clean(b.fmt) : null, plan: pr.course ? clean(b.plan) : null, customer_email: String((user && user.email) || b.email || '').trim() || null, product: (String(b.product || '').slice(0, 90) + (pr.unverified ? ' [price not verified]' : '')).slice(0, 100), amount, sandbox: c.sandbox, status: 'PENDING', attribution: ATTR.clean(b.attribution) });
     /* the same race for a paid order: the seat check ran before the gateway call, so look again now that this order is saved. The later student is cancelled and never gets the payment page. */
     if (K0) { try { const no = await K.seatCheck(K0, pr, user.id); if (no) { await SB.updateOrder(txn, { status: 'CANCEL' }); res.status(409).json(Object.assign({ ok: false }, seatMsg(no))); return; } } catch (e) { /* ignore */ } }
     /* remember what to settle when the payment succeeds (referrer bonus + wallet spend). Never block the redirect on this. */

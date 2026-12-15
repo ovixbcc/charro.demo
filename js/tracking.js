@@ -8,6 +8,7 @@
    window.MP.purchase(txn, amount, cid)     Purchase, once per order, remembered in this browser across refreshes
    window.MP.registered(user)               CompleteRegistration for a brand-new account, once per account
    window.MP.internal(true)                 mark THIS browser as staff: nothing is loaded or sent from it any more (see below)
+   window.MP.attribution()                  { first, last } = where this visitor came from (see ATTRIBUTION below); sent with forms, the first sign-in and every checkout
    window.MP.lead(kind, ref)                a form was saved: kind 'mentor' | 'institution' (Meta Lead + GA4 generate_lead) or 'contact' (Meta Contact + GA4 generate_lead); once per ref
 
    Debug: open the site with ?track_debug=1 (before or after the #) and every event is printed in the browser console with its
@@ -90,7 +91,34 @@
   function pageView() { if (!skip()) track('PageView'); }
 
   if (INTERNAL) state = 'off';   /* staff browser: nothing starts (the debug printout below still works) */
+  /* ---- ATTRIBUTION: where did this visitor come from? ------------------------------------------------------------------------------
+     On every page load (and every # route change) the address is read, before and inside the # part, for utm_source, utm_medium, utm_campaign, utm_content,
+     utm_term, fbclid and gclid; the outside page (document.referrer, if it is another site) and the landing page are noted too.
+     Two records are kept in localStorage for 90 days:
+       first = the first visit ever seen (any visit, even a direct one)
+       last  = the latest visit that carried a utm, fbclid or gclid; a plain visit never replaces it
+     The server cleans what the browser sends (server/attribution.js). Staff browsers keep nothing. Nothing here can break a page. */
+  var AKEY = 'chaatro_attr', A90 = 90 * 86400000, AIDS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid', 'gclid'];
+  var atLoad = function () { try { var o = JSON.parse(localStorage.getItem(AKEY) || 'null') || {}, now = Date.now(); ['first', 'last'].forEach(function (k) { var t = o[k] && Date.parse(o[k].at); if (!(t > now - A90 && t <= now + 86400000)) delete o[k]; }); return o; } catch (e) { return {}; } };
+  var captured = '';
+  var capture = function () {
+    try {
+      if (INTERNAL) return;
+      var q = (location.search || '') + '&' + (location.hash || ''), cur = {}, src = false;
+      AIDS.forEach(function (k) { var m = new RegExp('[?&]' + k + '=([^&#]*)').exec(q); if (m) { var v; try { v = decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch (e) { v = m[1]; } v = v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 200); if (v) { cur[k] = v; src = true; } } });
+      var sig = JSON.stringify(cur) + '|' + (src ? '' : 'plain'); if (src && sig === captured) return; if (!src && captured) return; captured = sig;   /* the same address is read once per page load */
+      try { var rf = document.referrer ? new URL(document.referrer) : null; if (rf && rf.hostname && rf.hostname !== location.hostname) cur.referrer = (rf.hostname + rf.pathname).slice(0, 200); } catch (e) { /* ignore */ }
+      var hr = (location.hash || '').split('?')[0]; cur.landing = ((location.pathname || '/') + (/^#[A-Za-z0-9_-]{1,60}$/.test(hr) ? hr : '')).slice(0, 200);   /* never keep a sign-in token that sits in the # part */
+      cur.at = new Date().toISOString();
+      var o = atLoad();
+      if (!o.first) o.first = cur;
+      if (src) o.last = cur;
+      localStorage.setItem(AKEY, JSON.stringify(o));
+    } catch (e) { /* ignore */ }
+  };
+  capture(); window.addEventListener('hashchange', capture);
   window.MP = {
+    attribution: function () { try { var o = atLoad(), r = {}; if (o.first) r.first = o.first; if (o.last) r.last = o.last; return r; } catch (e) { return {}; } },
     internal: function (on) {
       try {
         if (on !== true) return;

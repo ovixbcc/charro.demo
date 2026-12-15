@@ -57,6 +57,7 @@ const decide = async (req, res, who) => {
 
 const FIND = require('./_find');
 const INTENT = require('./_intent');
+const ATTR = require('../attribution');
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -67,7 +68,8 @@ module.exports = async (req, res) => {
   const qy = req.query || {}, term = FIND.term(qy.q), span = FIND.range(qy, 'created_at');
   if (qy.view === 'notapplied') {
     /* signed in from Become a Mentor, no application sent yet (see _intent.js); searched here on name, e-mail or phone */
-    const all = await INTENT();
+    let all = await INTENT();
+    if (all !== null && qy.source) { const f = String(qy.source).toLowerCase().trim(); all = all.filter(r => ATTR.sourceOf(r.attribution).label.toLowerCase() === f || ATTR.sourceOf(r.attribution).source === f); }
     if (all === null) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
     const low = term.toLowerCase(), fromD = FIND.day(qy.from), toD = FIND.day(qy.to);
     const day = x => { const d = new Date(new Date(x).getTime() + 6 * 3600000); return isNaN(d) ? '' : d.toISOString().slice(0, 10); };
@@ -110,7 +112,7 @@ module.exports = async (req, res) => {
   /* filter tabs: new = still pending and sent in the last 3 days; pending / approved / rejected = that review status */
   const st = String(qy.status || ''), aStat = st === 'new' ? '&review_status=eq.pending&created_at=gte.' + encodeURIComponent(new Date(Date.now() - 3 * 86400000).toISOString())
     : ['pending', 'approved', 'rejected'].includes(st) ? '&review_status=eq.' + st : '';
-  const apps = await SB.restPage('teacher_applications?select=*&order=created_at.desc' + aFind + aStat + span, from, from + size - 1);
+  const apps = await SB.restPage('teacher_applications?select=*&order=created_at.desc' + aFind + aStat + span + ATTR.filter(qy.source), from, from + size - 1);
   const tch = await tPage(0, 999);
   if (!apps || !tch) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
   /* which account (if any) sent each application, so the admin can see who would become a teacher */
@@ -120,7 +122,7 @@ module.exports = async (req, res) => {
   const accOf = a => { const p = acc.find(x => x.id === a.user_id); return p ? { id: p.id, email: p.email || '', role: p.role } : null; };
   res.status(200).json({
     ok: true, page, size, q: term, from: FIND.day(qy.from), to: FIND.day(qy.to),
-    applications: { total: apps.total, rows: apps.rows.map(a => ({ account: accOf(a), id: a.id, ref: a.ref, name: a.full_name, phone: a.phone, email: a.email, district: a.district, institution: [a.institution, a.institution2].filter(Boolean).join(' · '), dept: a.dept, status: a.status, year: a.year, subjects: a.subjects || [], programs: a.programs || [], formats: a.formats || [], versions: a.versions || [], subjectsOther: a.subjects_other || '', experience: a.experience_years, bio: a.bio, referral: a.referral, review: a.review_status, at: a.created_at, files: (a.files || []).map(f => ({ key: f.key, name: f.name, size: f.size, path: f.path })) })) },
+    applications: { total: apps.total, rows: apps.rows.map(a => ({ account: accOf(a), id: a.id, ref: a.ref, name: a.full_name, phone: a.phone, email: a.email, district: a.district, institution: [a.institution, a.institution2].filter(Boolean).join(' · '), dept: a.dept, status: a.status, year: a.year, subjects: a.subjects || [], programs: a.programs || [], formats: a.formats || [], versions: a.versions || [], subjectsOther: a.subjects_other || '', experience: a.experience_years, bio: a.bio, referral: a.referral, review: a.review_status, at: a.created_at, source: ATTR.sourceOf(a.attribution).label, files: (a.files || []).map(f => ({ key: f.key, name: f.name, size: f.size, path: f.path })) })) },
     teachers: { total: tch.total, rows: tch.rows.map(tRow) },
   });
 };

@@ -1392,13 +1392,15 @@
     },
     hide() { if (this.el) this.el.className = ''; }
   };
+  /* where this visitor came from (js/tracking.js); an empty object when unknown. Never throws. */
+  const attrOf = () => { try { return window.MP && MP.attribution ? MP.attribution() : {}; } catch (e) { return {}; } };
   async function sendForm(type, data, files, keep) {
     const bn = lang === 'bn', fail = bn ? 'জমা হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন, না হলে hello@chaatro.com-এ ইমেইল করুন।' : 'Not submitted. Please check your internet and try again, or email hello@chaatro.com.';
     subBusy.show(bn ? 'আপনার আবেদন পাঠানো হচ্ছে…' : 'Submitting your application…');
     try {
       const h = { 'Content-Type': 'application/json' };
       try { const tk = window.CHAUTH && CHAUTH.token ? await CHAUTH.token() : null; if (tk) h.Authorization = 'Bearer ' + tk; } catch (e) {}
-      const r = await fetch('/api/forms', { method: 'POST', headers: h, body: JSON.stringify({ type, data, files: files.map(f => ({ key: f.key, name: f.file.name, size: f.file.size })) }) });
+      const r = await fetch('/api/forms', { method: 'POST', headers: h, body: JSON.stringify({ type, data, attribution: attrOf(), files: files.map(f => ({ key: f.key, name: f.file.name, size: f.file.size })) }) });
       const j = await r.json().catch(() => null);
       if (!r.ok || !j || !j.ok) {
         const code = j && j.error;
@@ -1558,7 +1560,7 @@
     try {
       const h = await epsHeaders();
       if (!h.Authorization) throw new Error(lang === 'bn' ? 'কোর্স কিনতে আগে লগইন করুন।' : 'Please log in to buy this course.');
-      const r = await fetch('/api/eps/init', { method: 'POST', headers: h, body: JSON.stringify({ kind: 'course', cid: c.id, fmt: CO.fmt, plan: k.opt.key, code: couponFor(c, CO.code) ? CO.code : '', ref: CO.ref || '', wallet: wApp, orderId: oid, name: nm, phone: ph, email: em, product: L(c.title) }) });
+      const r = await fetch('/api/eps/init', { method: 'POST', headers: h, body: JSON.stringify({ attribution: attrOf(), kind: 'course', cid: c.id, fmt: CO.fmt, plan: k.opt.key, code: couponFor(c, CO.code) ? CO.code : '', ref: CO.ref || '', wallet: wApp, orderId: oid, name: nm, phone: ph, email: em, product: L(c.title) }) });
       const d = await r.json().catch(() => ({}));
       if (!d.ok) throw new Error(d.code === 'NOT_CONFIGURED' ? (lang === 'bn' ? 'অনলাইন পেমেন্ট এখনও সম্পূর্ণ চালু হয়নি। অনুগ্রহ করে একটু পরে আবার চেষ্টা করুন।' : 'Online payment is not fully set up yet. Please try again later.') : d.code === 'ALREADY_ENROLLED' ? (lang === 'bn' ? 'আপনি এই কোর্সে আগে থেকেই এনরোল করা আছেন — একই কোর্স দুবার কেনা যায় না।' : 'You are already enrolled in this course — it cannot be bought twice.') : d.code === 'SEATS_FULL' ? t('seats_full') : d.code === 'SEATS_HELD' ? (lang === 'bn' ? 'শেষ সিটটি এখন আরেকজন স্টুডেন্টের পেমেন্টের জন্য ধরে রাখা আছে। কয়েক মিনিট পর আবার চেষ্টা করুন।' : 'The last seat is held for another student who is paying right now. Please try again in a few minutes.') : d.code === 'TIME_CONFLICT' ? (lang === 'bn' ? 'এই কোর্সের ক্লাসের সময় আপনার আগের একটি কোর্সের সাথে মিলে যাচ্ছে — একই সময়ে দুটি কোর্সে এনরোল করা যাবে না।' : (d.error || 'This clashes with a course you are already enrolled in at the same time.')) : d.code === 'PROFILE_INCOMPLETE' ? (lang === 'bn' ? 'কোর্স কেনার আগে প্রোফাইলে আপনার মোবাইল নম্বর যোগ করুন।' : 'Please add your mobile number to your profile before buying a course.') : (d.error || 'Payment could not start'));
       try { localStorage.setItem(PEND, JSON.stringify({ txn: d.txn, cid: c.id, fmt: CO.fmt, pref: CO.pref || '', amount: payNow, ref: CO.ref || '', oid, name: nm, phone: ph, email: em, at: Date.now() })); } catch (e) {}
@@ -1601,7 +1603,7 @@
       const h = await epsHeaders(), member = !!h.Authorization;
       /* the page shows a logged-in user but there is no session token: do not silently pay as a guest */
       if (!member && authUser()) throw new Error(lang === 'bn' ? 'আপনার লগইন সেশন শেষ হয়েছে। অনুগ্রহ করে আবার লগইন করুন।' : 'Your login session has expired. Please log in again.');
-      const r = await fetch('/api/eps/init', { method: 'POST', headers: h, body: JSON.stringify({ kind: 'bundle', bid: b.id, code: k.cp ? BCO.code : '', orderId: oid, name: nm, phone: ph, email: em, product: L(b.title) }) });
+      const r = await fetch('/api/eps/init', { method: 'POST', headers: h, body: JSON.stringify({ attribution: attrOf(), kind: 'bundle', bid: b.id, code: k.cp ? BCO.code : '', orderId: oid, name: nm, phone: ph, email: em, product: L(b.title) }) });
       const d = await r.json().catch(() => ({}));
       if (!d.ok) throw new Error(d.code === 'NOT_CONFIGURED' ? (lang === 'bn' ? 'অনলাইন পেমেন্ট এখনও সম্পূর্ণ চালু হয়নি। অনুগ্রহ করে একটু পরে আবার চেষ্টা করুন।' : 'Online payment is not fully set up yet. Please try again later.') : (d.error || 'Payment could not start'));
       try { localStorage.setItem(PEND, JSON.stringify({ kind: 'bundle', txn: d.txn, bid: b.id, member, amount: k.final, oid, name: nm, phone: ph, email: em, at: Date.now() })); } catch (e) {}

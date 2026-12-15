@@ -9,11 +9,12 @@ const SB = require('../../api/_sb');
 const { requireRole } = require('../../api/_auth');
 const ORD = require('../_orders');
 const NET = require('../_net');
+const ATTR = require('../attribution');
 const FIND = require('./_find');
 const num = (v, d, lo, hi) => { const n = parseInt(v, 10); return isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const MONEY = ['super', 'accounts'], PEOPLE = ['super', 'accounts', 'academic'], APPS = ['super', 'academic'];
 const FILTER = { all: '', paid: '&status=eq.SUCCESS', refunded: '&status=eq.REFUNDED', pending: '&status=eq.PENDING', failed: '&status=in.(FAILED,UNKNOWN)', cancel: '&status=eq.CANCEL' };
-const row = o => ({ refund: (o.status === 'REFUNDED' || Number(o.refunded_amount) > 0) ? { amount: Number(o.refunded_amount) || Number(o.amount) || 0, full: o.status === 'REFUNDED', at: o.refunded_at || null, reason: o.refund_reason || '', ref: o.refund_ref || '', note: o.refund_note || '' } : null, orderId: o.order_id, txn: o.txn, uid: o.user_id || '', name: o.customer_name || '', phone: o.customer_phone || '', email: o.customer_email || '', product: o.product || '', kind: o.kind || '', cid: o.cid || '', fmt: o.fmt || '', plan: o.plan || '', amount: Number(o.amount), status: o.status, sandbox: o.sandbox !== false, at: o.created_at });
+const row = o => ({ refund: (o.status === 'REFUNDED' || Number(o.refunded_amount) > 0) ? { amount: Number(o.refunded_amount) || Number(o.amount) || 0, full: o.status === 'REFUNDED', at: o.refunded_at || null, reason: o.refund_reason || '', ref: o.refund_ref || '', note: o.refund_note || '' } : null, orderId: o.order_id, txn: o.txn, uid: o.user_id || '', name: o.customer_name || '', phone: o.customer_phone || '', email: o.customer_email || '', product: o.product || '', kind: o.kind || '', cid: o.cid || '', fmt: o.fmt || '', plan: o.plan || '', source: ATTR.sourceOf(o.attribution).label, amount: Number(o.amount), status: o.status, sandbox: o.sandbox !== false, at: o.created_at });
 
 const summary = async (level, res) => {
   const out = { ok: true, money: null, students: null, teachers: null, applications: null, courses: null };
@@ -114,6 +115,7 @@ module.exports = async (req, res) => {
     }
   }
   if (plan) more += SAFE.test(plan) ? '&plan=eq.' + encodeURIComponent(plan) : '&order_id=eq.__no_such_order__';
+  more += ATTR.filter(q.source);   /* where the buyer came from (last touch) */
   const r = await SB.restPage('orders?select=*&order=created_at.desc' + FILTER[status] + find + span + more, from, from + size - 1);
   if (!r) return res.status(503).json({ ok: false, code: 'DB_ERROR' });
   res.status(200).json({ ok: true, page, size, status, q: term, from: FIND.day(q.from), to: FIND.day(q.to), total: r.total, orders: r.rows.map(row) });
