@@ -209,7 +209,7 @@ const call = (query) => new Promise(resolve => {
   ok(pgx.url() === base + '/policies/terms' && /Terms/.test(await h1()), 'a policy page opens at /policies/terms');
   /* to a #-page from a clean page, tidy address */
   await pgx.click('#ft a[href="#become-teacher"]'); await wait(700);
-  ok(pgx.url() === base + '/#become-teacher', 'moving to a #-page gives /#page: ' + pgx.url());
+  ok(pgx.url() === base + '/become-a-mentor', 'the mentor page now has a clean address (so a shared link shows its own preview): ' + pgx.url());
   ok(await pgx.evaluate(() => window.__same === 'yes'), 'still no reload');
   ok(!/Terms/.test(await h1()), 'the other page replaced the policy page');
   /* back button */
@@ -288,12 +288,12 @@ const call = (query) => new Promise(resolve => {
 
   /* old #-addresses end up on the clean address; sign-in and payment pages keep working */
   const T0 = '11111111-2222-4333-8444-555555555555';
-  for (const [from, to] of [['#about', '/about'], ['#faq', '/faq'], ['#contact', '/contact'], ['#how-it-works', '/how-it-works'], ['#policy-terms', '/policies/terms'], ['#courses', '/courses'], ['#teachers', '/mentors'], ['#blog', '/blog'],
+  for (const [from, to] of [['#about', '/about'], ['#faq', '/faq'], ['#contact', '/contact'], ['#how-it-works', '/how-it-works'], ['#become-teacher', '/become-a-mentor'], ['#policy-terms', '/policies/terms'], ['#courses', '/courses'], ['#teachers', '/mentors'], ['#blog', '/blog'],
     ['#course-c1', '/course/ssc-math-course-1-c1'], ['#course-c1_s2', '/course/ssc-math-course-1-c1'], ['#teacher-' + T0, '/mentor/mahmudul-hasan-' + T0], ['#post-bpbrabc12', '/blog/five-habits-of-students-who-score-well-brabc12']]) {
     await pgx.goto(base + '/' + from); await wait(1400);
     ok(new URL(pgx.url()).pathname === to && !new URL(pgx.url()).hash, 'old ' + from + ' is shown at ' + to + ': ' + pgx.url().replace(base, ''));
   }
-  for (const h of ['#login', '#signup', '#checkout-c1', '#become-teacher', '#eps-return-T1', '#institution-onboard']) {
+  for (const h of ['#login', '#signup', '#checkout-c1', '#eps-return-T1', '#institution-onboard']) {
     await pgx.goto(base + '/' + h); await wait(900);
     ok(new URL(pgx.url()).hash === h, h + ' stays a #-address (no clean twin)');
   }

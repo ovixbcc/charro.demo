@@ -1,6 +1,8 @@
 {
   "cleanUrls": true,
-  "regions": ["hnd1"],
+  "regions": [
+    "hnd1"
+  ],
   "crons": [
     {
       "path": "/api/admin/mailcron",
@@ -125,6 +127,10 @@
       "destination": "/api/public?page=cadet-college-admission&lang=bn"
     },
     {
+      "source": "/become-a-mentor",
+      "destination": "/api/public?page=become-mentor"
+    },
+    {
       "source": "/about",
       "destination": "/api/public?page=about"
     },
@@ -175,6 +181,10 @@
     {
       "source": "/bn",
       "destination": "/api/public?page=home&lang=bn"
+    },
+    {
+      "source": "/bn/become-a-mentor",
+      "destination": "/api/public?page=become-mentor&lang=bn"
     },
     {
       "source": "/bn/about",

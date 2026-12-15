@@ -32,7 +32,7 @@ function build(name, slug, lang) {
   const t = k => I[k] || '';
   const bn = lang === 'bn', x = (b, e) => bn ? b : e;
   const crumb = [[t('nav_home'), '/']];
-  let path_, title, desc, h1, lead, body = '', extra = [];
+  let path_, title, desc, h1, lead, body = '', extra = [], image = '';
 
   if (name === 'about') {
     path_ = '/about'; h1 = t('nav_about'); lead = t('ab_d');
@@ -66,6 +66,13 @@ function build(name, slug, lang) {
 <section><h2>${esc(x('সাধারণ প্রশ্নোত্তর', 'Frequently asked questions'))}</h2>${[1, 2, 3, 4].map(i => `<h3>${esc(t('cd_q' + i))}</h3><p>${esc(t('cd_a' + i))}</p>`).join('')}</section>
 <section><h2>${esc(t('cd_cta_t'))}</h2><p>${esc(t('cd_cta_d'))}</p><p><a href="/courses">${esc(t('cd_btn1'))}</a> · <a href="/contact">${esc(t('cd_btn2'))}</a></p></section>`;
     extra.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: [1, 2, 3, 4].map(i => ({ '@type': 'Question', name: t('cd_q' + i), acceptedAnswer: { '@type': 'Answer', text: t('cd_a' + i) } })) });
+  } else if (name === 'become-mentor') {
+    /* the "Become a mentor" page: it has its own address so a shared link shows its own preview card (the old #become-teacher address keeps working) */
+    path_ = '/become-a-mentor'; h1 = t('bt_t'); lead = t('bt_d');
+    title = x('ছাত্র.com-এ মেন্টর হিসেবে যোগ দিন', 'Become a mentor – teach live online on ছাত্র.com (Chaatro)');
+    desc = shorten(t('bt_d'), 155);
+    image = ORIGIN + '/img/og-become-teacher.jpg';
+    body = `<section><h2>${esc(t('bt_steps_t'))}</h2><p>${esc(t('bt_d'))}</p><p><a href="/#become-teacher">${esc(t('nav_become'))}</a></p></section>`;
   } else if (name === 'contact') {
     path_ = '/contact'; h1 = t('nav_contact'); lead = t('ct_d');
     title = x('যোগাযোগ – ছাত্র.com', 'Contact – ছাত্র.com (Chaatro)');
@@ -94,7 +101,7 @@ function build(name, slug, lang) {
   const crumbsHtml = `<nav aria-label="breadcrumb"><a href="/">${esc(t('nav_home'))}</a> / <span>${esc(h1)}</span></nav>`;
   const html = `<div class="phead"><div class="wrap">${crumbsHtml}<h1>${esc(h1)}</h1>${lead ? `<p>${esc(lead)}</p>` : ''}</div></div><section class="sec"><div class="wrap prose">${body}${nav}</div></section>`;
   const ld = [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumb.filter(c => c[1] !== null).map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c[0], item: c[1].indexOf('http') === 0 ? c[1] : ORIGIN + c[1] })) }].concat(extra);
-  return { path: path_, title, desc, html, ld };
+  return { path: path_, title, desc, html, ld, image };
 }
 
 /* the full page: index.html with this page's head tags and text */
@@ -117,6 +124,14 @@ function frame(p, lang) {
   set(/<meta property="og:locale" content="[^"]*">/, `<meta property="og:locale" content="${bn ? 'bn_BD' : 'en_US'}">\n  <meta property="og:locale:alternate" content="${bn ? 'en_US' : 'bn_BD'}">`);
   set(/<meta name="twitter:title" content="[^"]*">/, `<meta name="twitter:title" content="${esc(p.title)}">`);
   set(/<meta name="twitter:description" content="[^"]*">/, `<meta name="twitter:description" content="${esc(p.desc)}">`);
+  /* the preview picture: the page's own (course cover, mentor photo, post cover, the become-a-mentor card), otherwise the site picture. A page other than the home page never keeps the home picture's description. */
+  if (p.image) {
+    set(/<meta property="og:image" content="[^"]*">/, `<meta property="og:image" content="${esc(p.image)}">`);
+    set(/<meta property="og:image:secure_url" content="[^"]*">/, `<meta property="og:image:secure_url" content="${esc(p.image)}">`);
+    set(/<meta name="twitter:image" content="[^"]*">/, `<meta name="twitter:image" content="${esc(p.image)}">`);
+    if (p.image.indexOf('/img/og-') < 0) { h = h.replace(/\n\s*<meta property="og:image:(type|width|height)" content="[^"]*">/g, ''); }   /* the size of a picture we did not make is unknown: leave it out */
+  }
+  if (p.path !== '/') set(/<meta property="og:image:alt" content="[^"]*">/, `<meta property="og:image:alt" content="${esc(p.title)}">`);
   if (bn) set(/<html lang="en">/, '<html lang="bn">');
   set(/<\/head>/, ld.map(o => `<script type="application/ld+json">${jsonLd(o)}</script>\n`).join('') + '</head>');
   set(/<main id="app"><\/main>/, `<main id="app">${html}</main>`);
@@ -132,6 +147,8 @@ const plain = t => String(t == null ? '' : t).replace(/\*\*?/g, '').replace(/^\s
 const taka = n => '৳' + Math.round(n).toLocaleString('en-US');
 const shorten = (t, n) => { t = plain(t); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t; };
 const ownImg = u => (typeof u === 'string' && (/^\/(?:img|media)\/[A-Za-z0-9._\-\/]+\.(?:png|jpe?g|webp)$/i.test(u) || /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//i.test(u))) ? (u[0] === '/' ? ORIGIN + u : u) : '';
+/* a picture a shared link may show: a file of ours, or a picture the site serves for a course / mentor (/api/public?thumb=… or ?tphoto=…) */
+const ogImg = u => ownImg(u) || ((typeof u === 'string' && /^\/api\/public\?(?:thumb|tphoto)=[A-Za-z0-9_.\-]+(?:&v=[A-Za-z0-9]+)?$/.test(u)) ? ORIGIN + u : '');
 let KAT = null;
 const catalog = () => KAT || (KAT = require('./catalog'));
 
@@ -176,7 +193,7 @@ ${more.length ? `<section><h2>${esc(t('more_posts'))}</h2><ul>${more.map(y => `<
 <p><a href="/blog">${esc(t('nav_blog'))}</a> · <a href="/courses">${esc(t('nav_courses'))}</a></p>`;
     const ld = { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: shorten(b.title, 110), description: shorten(b.topic, 200) || undefined, datePublished: b.date || undefined, dateModified: b.date || undefined, inLanguage: /[\u0980-\u09FF]/.test(b.title) ? 'bn' : 'en',
       author: b.author ? { '@type': 'Person', name: b.author } : { '@type': 'Organization', name: SITE }, publisher: { '@type': 'Organization', name: SITE, logo: { '@type': 'ImageObject', url: ORIGIN + '/img/favicon-512.png' } }, mainEntityOfPage: ORIGIN + path, image: cover || undefined };
-    return { path, title: shorten(b.title, 58) + ' – ' + SITE, desc: shorten(b.topic || (b.blocks && b.blocks[0] && b.blocks[0].p) || b.title, 155),
+    return { path, image: cover, title: shorten(b.title, 58) + ' – ' + SITE, desc: shorten(b.topic || (b.blocks && b.blocks[0] && b.blocks[0].p) || b.title, 155),
       html: wrap(`${bc([[t('nav_blog'), '/blog'], [shorten(b.title, 60), null]])}<h1>${esc(b.title)}</h1><p>${esc([catName(b.cat), b.author, b.date].filter(Boolean).join(' · '))}</p>`, body),
       ld: [crumbs([[t('nav_home'), '/'], [t('nav_blog'), '/blog'], [shorten(b.title, 60), path]]), ld] };
   }
@@ -229,7 +246,7 @@ ${same.length ? `<section><h2>${esc(x('এই শিক্ষকের আরও
       hasCourseInstance: { '@type': 'CourseInstance', courseMode: 'online', startDate: first.start || undefined, instructor: m.id ? { '@type': 'Person', name: mentorName, url: ORIGIN + C.mentorPath(m) } : undefined } };
     if (c.fromPrice) course.offers = { '@type': 'Offer', category: 'Paid', price: String(c.fromPrice), priceCurrency: 'BDT', url: ORIGIN + path, availability: 'https://schema.org/InStock' };
     if (c.reviews > 0 && c.rating > 0) course.aggregateRating = { '@type': 'AggregateRating', ratingValue: String(c.rating), reviewCount: String(c.reviews) };
-    return { path, title: shorten(name, 52) + ' – ' + SITE, desc,
+    return { path, title: shorten(name, 52) + ' – ' + SITE, desc, image: ogImg(c.thumb) || ogImg((first && first.thumb) || ''),
       html: wrap(`${bc([[t('nav_courses'), '/courses'], [name, null]])}<h1>${esc(name)}</h1>${mentorName ? `<p>${esc(x('শিক্ষক: ', 'Teacher: '))}${esc(mentorName)}</p>` : ''}`, body),
       ld: [crumbs([[t('nav_home'), '/'], [t('nav_courses'), '/courses'], [name, path]]), course] };
   }
@@ -248,7 +265,7 @@ ${rows(w.edu, x('শিক্ষা', 'Education'))}${rows(w.work, x('কর্�
 <section><h2>${esc(t('t_courses'))}</h2><ul>${mine.map(c => `<li>${cLink(c)}${c.fromPrice ? ' – ' + esc(x('শুরু ', 'from ')) + taka(c.fromPrice) : ''}</li>`).join('')}</ul></section>
 <p><a href="/mentors">${esc(t('nav_teachers'))}</a> · <a href="/courses">${esc(t('nav_courses'))}</a></p>`;
     const person = { '@context': 'https://schema.org', '@type': 'Person', name, url: ORIGIN + path, jobTitle: x('শিক্ষক', 'Teacher'), description: bio || undefined, affiliation: L(m.inst) ? { '@type': 'Organization', name: L(m.inst) } : undefined, knowsAbout: subs.length ? subs : undefined, image: ownImg(m.photo) || undefined };
-    return { path, title: name + ' – ' + x('শিক্ষক', 'Teacher') + ' – ' + SITE, desc: shorten(bio || (name + (inst ? ', ' + inst : '') + '. ' + x('ছাত্র.com-এ লাইভ অনলাইন ক্লাস।', 'Live online classes on ছাত্র.com.')), 155),
+    return { path, image: ogImg(m.photo), title: name + ' – ' + x('শিক্ষক', 'Teacher') + ' – ' + SITE, desc: shorten(bio || (name + (inst ? ', ' + inst : '') + '. ' + x('ছাত্র.com-এ লাইভ অনলাইন ক্লাস।', 'Live online classes on ছাত্র.com.')), 155),
       html: wrap(`${bc([[t('nav_teachers'), '/mentors'], [name, null]])}<h1>${esc(name)}</h1>${inst ? `<p>${esc(inst)}</p>` : ''}`, body),
       ld: [crumbs([[t('nav_home'), '/'], [t('nav_teachers'), '/mentors'], [name, path]]), person] };
   }
@@ -272,7 +289,7 @@ async function sitemap() {
   let courses = [], teachers = [], programs = [], posts = [], full = true;
   try { const v = await catalog().publicView(); courses = v.courses || []; teachers = v.teachers || []; programs = v.programs || []; } catch (e) { full = false; }
   try { posts = (await require('./content').blogs()).filter(b => b && b.id && b.title); } catch (e) { /* no posts listed */ }
-  const fixed = ['/', '/courses', '/mentors', '/blog', '/cadet-college-admission', '/about', '/how-it-works', '/faq', '/contact'].concat((C.ORDER || []).map(k => '/policies/' + k));
+  const fixed = ['/', '/courses', '/mentors', '/blog', '/become-a-mentor', '/cadet-college-admission', '/about', '/how-it-works', '/faq', '/contact'].concat((C.ORDER || []).map(k => '/policies/' + k));
   const items = fixed.map(u => ({ u }));
   const progs = new Set(courses.map(c => c.program));
   programs.filter(pg => pg && progs.has(pg.id) && !pg.hidden).forEach(pg => items.push({ u: '/courses/' + pg.id }));

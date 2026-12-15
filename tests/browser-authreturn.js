@@ -93,10 +93,10 @@ const FAKE = (phone) => `
       if (c.slow) await pg.waitForTimeout(14000);   /* the old 12-second rescue timer sent slow typists to the home page */
       await pg.fill('#pf_name', 'Test User'); await pg.fill('#pf_phone', '1799999999'); await pg.click('.m-prof button[type=submit]');
     }
-    if (c.early) { await pg.waitForTimeout(2500); const h0 = await pg.evaluate(() => location.hash); if (h0 !== c.early) fail(c.name, 'not opened at once: after 2.5 s the page is', JSON.stringify(h0)); if (!(await pg.$('form[data-form="teacher"]'))) fail(c.name, 'the application form is not on the page'); }
+    if (c.early) { await pg.waitForTimeout(2500); const h0 = await pg.evaluate(() => (location.hash || (location.pathname === '/become-a-mentor' ? '#become-teacher' : ''))); if (h0 !== c.early) fail(c.name, 'not opened at once: after 2.5 s the page is', JSON.stringify(h0)); if (!(await pg.$('form[data-form="teacher"]'))) fail(c.name, 'the application form is not on the page'); }
     await pg.waitForTimeout(c.wait || 3500);
     if (await pg.$('.m-prof')) fail(c.name, 'a phone pop-up was shown: the number is no longer asked at sign-in');
-    const end = await pg.evaluate(() => location.hash || (window.CH && CH.routeHash ? CH.routeHash() : '')), log = await pg.evaluate(() => window.__log);
+    const end = await pg.evaluate(() => (location.hash || (location.pathname === '/become-a-mentor' ? '#become-teacher' : '')) || (window.CH && CH.routeHash ? CH.routeHash() : '')), log = await pg.evaluate(() => window.__log);
     if (end !== c.want) fail(c.name, 'ended on', JSON.stringify(end), 'wanted', c.want);
     const homeSeen = log.filter(x => /^( |#home)? ?\|/.test(x) || /^#home\b/.test(x) || /^ \|/.test(x) && /Learn|Home|হোম|Find|ছাত্র/i.test(x));
     const wrong = log.filter(x => /^#s-home /.test(x) && c.want !== '#s-home');
