@@ -56,17 +56,14 @@ const publicTeachers = async (ids, courses) => {
   const want = [...new Set(ids.filter(x => UUID.test(x || '')))], out = {};
   if (!want.length) return out;
   const list = want.join(',');
-  let [pr, ap, web, upl, flg] = await Promise.all([
+  let [pr, ap, web, upl] = await Promise.all([
     SB.rest('profiles?id=in.(' + list + ')&select=id,full_name,avatar_url'),
     SB.rest('teacher_applications?user_id=in.(' + list + ')&review_status=eq.approved&select=user_id,institution,institution2,dept,year,subjects,experience_years,bio,video_url,files,created_at&order=created_at.desc'),
     /* what each teacher writes about themselves in their portal (qualifications, experience, interests…) */
     SB.rest('admin_records?collection=eq.teacher_web&deleted_at=is.null&id=in.(' + list + ')&select=id,data'),
     /* who has uploaded a picture of their own (only the ids come back: the pictures themselves can be large) */
     SB.rest('profiles?id=in.(' + list + ')&avatar=not.is.null&select=id'),
-    SB.rest('admin_records?collection=eq.teacher_flags&deleted_at=is.null&id=in.(' + list + ')&select=id,data'),
   ]);
-  /* Flagship Mentor: the admin gave this mentor an own company share of exactly 10% (so the mentor keeps 90%). Only this yes/no is published, never the number. */
-  const flagSet = new Set((Array.isArray(flg) ? flg : []).filter(x => x && x.data && x.data.share != null && x.data.share !== '' && +x.data.share === 10).map(x => x.id));
   const uploaded = new Set((Array.isArray(upl) ? upl : []).map(x => x.id));
   const webOf = {}; (Array.isArray(web) ? web : []).forEach(x => { webOf[x.id] = x.data || {}; });
   if (pr === null) throw fail(503, 'DB_ERROR', 'The catalog could not be read');
@@ -91,7 +88,7 @@ const publicTeachers = async (ids, courses) => {
       id: p.id, n: two(p.full_name || 'Mentor'), inst: two(a.institution), inst2: two(a.institution2), dept: two(a.dept), yr: two(a.year),
       subs: Array.isArray(a.subjects) ? a.subjects.slice(0, 10) : [], exp: +a.experience_years || 0, bio: two(a.bio),
       rating: rev ? Math.round(mine.reduce((s, c) => s + (+c.rating || 0) * (+c.reviews || 0), 0) / rev * 10) / 10 : 0, reviews: rev, stu,
-      flagship: flagSet.has(p.id), badges: { id: true, pay: true, doc: true }, color: '#8C52FF', video: ytOk(a.video_url),
+      badges: { id: true, pay: true, doc: true }, color: '#8C52FF', video: ytOk(a.video_url),
       web: webRow(webOf[p.id]),
       /* The picture shown for a teacher: once verified, the photo from the approved application (it cannot be changed
          after that); before that, the one they uploaded, otherwise the photo of their Google account (kept on the
@@ -290,4 +287,4 @@ const ownView = async (userId, sandboxOk, liveCourses) => {
   return { courses: mine, teachers: Object.values(t), notices };
 };
 
-module.exports = { picHash, courseStats, withStats, load, seatsTaken, seatQueue, seatCheck, HOLD_MIN, couponCheck, publicView, ownView, todayDhaka, fail, publicTeachers };
+module.exports = { picHash, courseStats, withStats, load, seatsTaken, seatQueue, seatCheck, HOLD_MIN, couponCheck, publicView, ownView, todayDhaka, fail };

@@ -217,7 +217,6 @@ button, input[type="submit"], input[type="button"], input[type="reset"] { font-w
 .tc-head h3 { font-size: 1.1rem; }
 .tc-head small { color: var(--mute); display: block; line-height: 1.4; }
 .tc-dept { color: var(--mute); font-size: .92rem; }
-.flag-m { display: inline-block; margin-left: .45rem; padding: .08rem .5rem; border-radius: 4px; background: #D92D20; color: #fff; font: 600 .62rem/1.5 system-ui, sans-serif; font-style: normal; letter-spacing: .02em; vertical-align: middle; white-space: nowrap; }
 .vbadges { display: flex; flex-wrap: wrap; gap: .4rem; }
 .vb { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .6rem; border-radius: 99px; font-size: .78rem; font-weight: 600; }
 .vb.ok { background: #E6F0FF; color: #1F6FEB; }

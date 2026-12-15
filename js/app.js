@@ -220,7 +220,7 @@
       <div class="cc-body">
         <div class="tags">${fmtTag(c)}${kindTag(c)}${mediumTag(c)}<span class="tag">${esc(subName(c))}</span></div>
         <h3 class="cc-title"><a href="${chCoursePath(c)}">${esc(L(c.title))}</a></h3>
-        <a class="cc-teacher" href="${chMentorPath(tc)}">${avatar(tc, 30)}<span><b>${esc(L(tc.n))}${flagMark(tc)}</b><small>${esc(instOf(tc))}</small></span></a>
+        <a class="cc-teacher" href="${chMentorPath(tc)}">${avatar(tc, 30)}<span><b>${esc(L(tc.n))}</b><small>${esc(instOf(tc))}</small></span></a>
         <ul class="meta">
           <li>${ic('calendar')}${num(c.cpw)} ${t('cls_week')}</li>
           <li>${ic('clock')}${num(c.weeks)} ${t('weeks')}</li>
@@ -240,7 +240,7 @@
     const cs = liveCourses().filter(c => c.teacher === tc.id);
     return `<article class="tcard">
       <a href="${chMentorPath(tc)}" class="tc-head">${avatar(tc, 64)}
-        <span><h3>${esc(L(tc.n))}${flagMark(tc)}</h3>${instList(tc).map(x => `<small class="tc-inst">${esc(x)}</small>`).join('')}</span></a>
+        <span><h3>${esc(L(tc.n))}</h3>${instList(tc).map(x => `<small class="tc-inst">${esc(x)}</small>`).join('')}</span></a>
       ${[L(tc.dept), L(tc.yr)].filter(Boolean).length ? `<p class="tc-dept">${esc([L(tc.dept), L(tc.yr)].filter(Boolean).join(' · '))}</p>` : ''}
       <ul class="meta">
         <li>${rateN(tc.rating, tc.reviews)}</li>
@@ -252,8 +252,6 @@
     </article>`;
   }
 
-  /* a small red tag with white letters beside a Flagship Mentor's name (the admin gave this mentor a 10% company share); English in both languages */
-  const flagMark = tc => tc && tc.flagship ? ' <em class="flag-m" title="Flagship Mentor">Flagship Mentor</em>' : '';
   function verBadges(tc, compact) {
     const b = tc.badges;
     const it = (ok, k, icn) => `<span class="vg ${ok ? 'ok' : 'wait'}" title="${t(k)}${ok ? '' : ' · ' + t('pending')}"><span class="vg-c">${ic(ok ? icn : 'clock')}${ok ? `<i>${ic('check')}</i>` : ''}</span><small>${t(k)}</small></span>`;
@@ -895,7 +893,7 @@
       <ul class="meta meta-w"><li>${ic('calendar')}${t('starts')}: ${fdate(c.start)}</li><li>${ic('clock')}${num(c.weeks)} ${t('weeks')} · ${num(c.cpw)} ${t('cls_week')}</li><li>${ic('users')}${num(c.enrolled)} ${t('enrolled')}</li><li>${rateN(c.rating, c.reviews)}</li></ul>
       <div class="cd-hero">
         <div class="cd-hero-v">${(c.video && ytId(c.video)) || c.thumb ? player(c.video, c.thumb, L(c.title)) : `<div class="video"><span class="vplay">${ic('play')}</span><div><b>${t('intro_video')}</b><small>${t('video_note')}</small></div></div>`}</div>
-        <div class="cd-hero-t"><a class="thl" href="${chMentorPath(tc)}">${avatar(tc, 64)}<span><b>${esc(L(tc.n))}${flagMark(tc)}</b><small>${esc(instOf(tc))}${L(tc.dept) ? ' · ' + esc(L(tc.dept)) : ''}</small><span class="meta"><span>${rateN(tc.rating, tc.reviews)}</span><span>${ic('users')}${num(tc.stu)} ${t('students')}</span><span>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</span></span></span></a>
+        <div class="cd-hero-t"><a class="thl" href="${chMentorPath(tc)}">${avatar(tc, 64)}<span><b>${esc(L(tc.n))}</b><small>${esc(instOf(tc))}${L(tc.dept) ? ' · ' + esc(L(tc.dept)) : ''}</small><span class="meta"><span>${rateN(tc.rating, tc.reviews)}</span><span>${ic('users')}${num(tc.stu)} ${t('students')}</span><span>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</span></span></span></a>
           <p>${esc(L(tc.bio))}</p><div class="vbadges">${verBadges(tc)}</div>${window.PXB ? PXB.strip(tc) : ''}
           <a class="btn btn-o btn-sm" href="${chMentorPath(tc)}">${t('view_profile')}${ic('arrow')}</a></div>
       </div>
@@ -1077,7 +1075,7 @@
     <div class="phead phead-t"><div class="wrap tp-h">
       <div class="tp-av">${avatar(tc, 176)}</div>
       <div><nav class="crumbs"><a href="#home">${t('nav_home')}</a><span>/</span><a href="#teachers">${t('nav_teachers')}</a></nav>
-        <h1>${esc(L(tc.n))}${flagMark(tc)}</h1>
+        <h1>${esc(L(tc.n))}</h1>
         <p class="tp-inst">${esc([instOf(tc), L(tc.dept), L(tc.yr)].filter(Boolean).join(' · '))}</p>
         ${tc.web && tc.web.tagline ? `<p class="tp-tag">${esc(tc.web.tagline)}</p>` : ''}
         ${tc.feat ? `<span class="featinst">${ic('check')}${t('featured_inst')}: <b>${esc(L(tc.feat))}</b></span>` : ''}
