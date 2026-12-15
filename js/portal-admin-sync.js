@@ -38,6 +38,13 @@
   const copies = rows => rows.map(r => clone(r.data));
   /* website settings: one record per part, always complete, so that "reset" is saved like any other change */
   const str = v => (typeof v === 'string' ? v : '');
+  /* the Cadet page: always complete (empty field / empty list = the built-in text) */
+  const cs = (v, max) => plain(str(v).trim(), max);
+  const strs = a => (Array.isArray(a) ? a : []).map(x => cs(x, 240)).filter(Boolean).slice(0, 12);
+  const cadetLang = o => { o = o || {}; const day = str(o.updated).trim(); return { title: cs(o.title, 160), desc: cs(o.desc, 320), h1: cs(o.h1, 160), lead: cs(o.lead, 700), alt: cs(o.alt, 200), updated: /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : '', facts: strs(o.facts),
+    sections: (Array.isArray(o.sections) ? o.sections : []).map(x => ({ h: cs(x && x.h, 160), p: cs(x && x.p, 8000) })).filter(x => x.h || x.p).slice(0, 30),
+    faq: (Array.isArray(o.faq) ? o.faq : []).map(x => ({ q: cs(x && x.q, 300), a: cs(x && x.a, 3000) })).filter(x => x.q && x.a).slice(0, 40) }; };
+  const cadetRec = c => { c = c || {}; return { id: 'cadet', img: str(c.img), bn: cadetLang(c.bn), en: cadetLang(c.en) }; };
   const siteList = () => {
     const d = SITE.data, b = d.brand || {}, bar = d.bar || {}, tx = d.texts || {}, hidden = {};
     Object.keys((d.nav || {}).hidden || {}).forEach(k => { hidden[k] = !!d.nav.hidden[k]; });
@@ -46,6 +53,7 @@
       { id: 'bar', on: !!bar.on, text: { bn: str((bar.text || {}).bn), en: str((bar.text || {}).en) }, link: str(bar.link), bg: str(bar.bg) },
       { id: 'nav', hidden },
       { id: 'texts', bn: Object.assign({}, tx.bn), en: Object.assign({}, tx.en) },
+      cadetRec(d.cadet),
     ].concat(CH.SLIDES.map(x => { const o = (d.slides || {})[x.k] || {}; return { id: 'slide_' + x.k, off: !!o.off, img: str(o.img) }; }));
   };
   const sitePut = rows => {

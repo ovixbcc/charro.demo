@@ -82,6 +82,49 @@
   A.sitereset = () => { if (!confirm(T('সব ওয়েবসাইট সেটিংস ডিফল্টে ফিরবে। নিশ্চিত?', 'Reset all website settings to default?'))) return; SITE.reset(); done(T('ডিফল্টে ফিরেছে', 'Reset to defaults')); };
   const backup = () => UI.card(T('ব্যাকআপ ও রিসেট', 'Backup & reset'), `<p class="soft">${T('JSON ফাইল ডাউনলোড করে এই সেটিংসের ব্যাকআপ রাখতে পারেন।', 'You can keep a backup of these settings by downloading the JSON file.')}</p><div class="btns"><button class="btn btn-o btn-sm" data-pa="siteexp">${ic('download')} ${T('JSON এক্সপোর্ট', 'Export JSON')}</button> <label class="btn btn-o btn-sm upl">${ic('upload')} ${T('JSON ইমপোর্ট', 'Import JSON')}<input type="file" accept="application/json" data-pc="siteimp" hidden></label> <button class="btn btn-o btn-sm danger" data-pa="sitereset">${T('সব ডিফল্টে ফেরান', 'Reset everything')}</button> <a class="btn btn-p btn-sm" href="#home" target="_blank" rel="noopener">${ic('arrow')} ${T('ওয়েবসাইট দেখুন', 'Open website')}</a></div>`);
 
-  PX.siteUI = () => { const cur = PX.S.tab.site || 'brand', tabs = [['brand', T('ব্র্যান্ড ও লোগো', 'Brand & logo')], ['banners', T('ব্যানার', 'Banners')], ['menu', T('হেডার ও মেনু', 'Header & menu')], ['text', T('পেজের লেখা', 'Page content')]];
-    return UI.tabs('site', tabs, cur) + (cur === 'brand' ? brand() : cur === 'banners' ? banners() : cur === 'menu' ? menu() : UI.card(T('ফুটার, যোগাযোগ ও সব লেখা', 'Footer, contact & all text'), textEditor())) + backup(); };
+  /* ---- Cadet College page: title, text, facts box, sections, FAQ and picture, Bangla and English apart ---- */
+  const CADL = () => PX.S.cadetLang || 'bn';
+  const cadetRows = { f: (i, v) => `<div class="cdr" data-row><input name="fact_${i}" value="${esc(v || '')}" maxlength="240" placeholder="${T('যেমন: ক্লাস ৬ থেকে ৮', 'e.g. Classes 6 to 8')}"><button type="button" class="btn btn-o btn-sm danger" data-pa="cdrm" aria-label="${T('মুছুন', 'Remove')}">✕</button></div>`,
+    s: (i, x) => `<div class="cdr cdr-b" data-row><div class="cdr-h"><b>${T('সেকশন', 'Section')}</b><button type="button" class="btn btn-o btn-sm danger" data-pa="cdrm">✕ ${T('মুছুন', 'Remove')}</button></div>${UI.fi({ name: 'sh_' + i, label: T('হেডিং', 'Heading'), val: x.h || '', full: 1 })}${UI.fi({ name: 'sp_' + i, label: T('লেখা', 'Text'), rows: 6, val: x.p || '', full: 1 })}</div>`,
+    q: (i, x) => `<div class="cdr cdr-b" data-row><div class="cdr-h"><b>${T('প্রশ্ন', 'Question')}</b><button type="button" class="btn btn-o btn-sm danger" data-pa="cdrm">✕ ${T('মুছুন', 'Remove')}</button></div>${UI.fi({ name: 'fq_' + i, label: T('প্রশ্ন', 'Question'), val: x.q || '', full: 1 })}${UI.fi({ name: 'fa_' + i, label: T('উত্তর', 'Answer'), rows: 3, val: x.a || '', full: 1 })}</div>`};
+  const cadetBox = (key, label, items, mk, addTxt) => `<div class="fld full"><label>${label}</label><div id="cd-${key}" data-n="${items.length}">${items.map((x, i) => mk(i, x)).join('')}</div><button type="button" class="btn btn-o btn-sm" data-pa="cdadd" data-k="${key}">+ ${addTxt}</button></div>`;
+  A.cdadd = a => { const box = document.getElementById('cd-' + a.dataset.k); if (!box) return; const n = +box.dataset.n || 0; box.dataset.n = n + 1; box.insertAdjacentHTML('beforeend', cadetRows[a.dataset.k](n, {})); };
+  A.cdrm = a => { const row = a.closest('[data-row]'); if (row) row.remove(); };
+  PX.CHG.cadetlang = el => { PX.S.cadetLang = el.value; PX.refresh(); };
+  const cadetUI = () => {
+    const l = CADL(), R = CHCADET.resolve(SD().cadet, l, I[l]), c = SD().cadet || {};
+    return UI.card(T('ক্যাডেট পেজের ছবি', 'Cadet page picture'), `<p class="soft">${T('বাংলা ও ইংরেজি দুই পেজেই একই ছবি। ছবির বর্ণনা (alt) নিচের লেখার ফর্মে ভাষা অনুযায়ী দিন।', 'The same picture is used on the Bangla and English pages. Write the picture description (alt text) per language in the text form below.')}</p><form data-pf="cadetimg" class="fgrid">${imgField('img', c.img || '', T('হিরো ছবি', 'Hero image'))}<div class="fld"><button class="btn btn-p">${T('ছবি সংরক্ষণ', 'Save picture')}</button></div></form>`)
+      + UI.card(T('ক্যাডেট পেজের লেখা', 'Cadet page content'), `<div class="bar-t site-f"><select data-pc="cadetlang" aria-label="${T('ভাষা', 'Language')}"><option value="bn"${l === 'bn' ? ' selected' : ''}>বাংলা</option><option value="en"${l === 'en' ? ' selected' : ''}>English</option></select>
+        <a class="btn btn-o btn-sm" href="${l === 'bn' ? '/bn' : ''}/cadet-college-admission" target="_blank" rel="noopener">${ic('arrow')} ${T('পেজ দেখুন', 'Open the page')}</a></div>
+        <p class="soft">${T('খালি রাখলে ঠিক যে লেখা এখন পেজে আছে সেটাই দেখানো হয়। সেকশন বা প্রশ্ন সব মুছে সংরক্ষণ করলে পুরনো ডিফল্ট লেখা ফিরে আসে।', 'Leave a field empty to keep the built-in text. If you remove every section or question and save, the built-in ones come back.')}</p>
+        <form data-pf="cadettxt" data-l="${l}" class="fgrid">
+        ${UI.fi({ name: 'title', label: T('টাইটেল (গুগলে যা দেখায়)', 'Title (shown in Google)'), val: R.title, full: 1, hint: T('প্রায় ৬০ অক্ষরের মধ্যে রাখুন', 'Keep it around 60 characters') })}
+        ${UI.fi({ name: 'desc', label: T('ডেসক্রিপশন (গুগলে যা দেখায়)', 'Description (shown in Google)'), rows: 2, val: R.desc, full: 1, hint: T('প্রায় ১৫৫ অক্ষরের মধ্যে রাখুন', 'Keep it around 155 characters') })}
+        ${UI.fi({ name: 'h1', label: T('পেজের বড় হেডিং (H1)', 'Page heading (H1)'), val: R.h1, full: 1 })}
+        ${UI.fi({ name: 'lead', label: T('হেডিংয়ের নিচের ছোট বর্ণনা (Lead)', 'Short intro under the heading (Lead)'), rows: 2, val: R.lead, full: 1 })}
+        ${UI.fi({ name: 'alt', label: T('হিরো ছবির বর্ণনা (alt text)', 'Hero image description (alt text)'), val: ((SD().cadet || {})[l] || {}).alt || '', full: 1 })}
+        ${cadetBox('f', T('"এক নজরে" বক্সের পয়েন্ট (একটার পর একটা)', '"At a glance" box points'), R.facts, cadetRows.f, T('পয়েন্ট যোগ', 'Add point'))}
+        ${UI.fi({ name: 'updated', label: T('সর্বশেষ আপডেটের তারিখ', 'Last updated date'), type: 'date', val: R.updated, full: 1, hint: T('লেখা বদলালে তারিখটাও বদলান। খালি রাখলে তারিখ দেখাবে না।', 'Change it when you change the content. Empty = no date shown.') })}
+        <p class="soft full">${T('লেখায় **মোটা**, *বাঁকা* আর "- " দিয়ে শুরু করা লাইন (তালিকা) চলবে।', 'In text you can use **bold**, *italic* and lines starting with "- " (a list).')}</p>
+        ${cadetBox('s', T('সেকশন', 'Sections'), R.sections, cadetRows.s, T('সেকশন যোগ', 'Add section'))}
+        ${cadetBox('q', T('প্রশ্নোত্তর (FAQ)', 'FAQ'), R.faq, cadetRows.q, T('প্রশ্ন যোগ', 'Add question'))}
+        <div class="fld"><button class="btn btn-p">${T('সংরক্ষণ', 'Save')}</button></div></form>`);
+  };
+  F.cadetimg = (f, d) => { const c = SD().cadet = SD().cadet || { img: '', bn: {}, en: {} }; c.img = d.img || ''; done(T('ক্যাডেট পেজের ছবি সংরক্ষিত', 'Cadet page picture saved')); };
+  F.cadettxt = (f, d) => {
+    const l = f.dataset.l === 'en' ? 'en' : 'bn', D = CHCADET.defaults(I[l]), c = SD().cadet = SD().cadet || { img: '', bn: {}, en: {} };
+    const idx = pre => Object.keys(d).filter(k => k.indexOf(pre) === 0).sort((a, b) => +a.slice(pre.length) - +b.slice(pre.length)).map(k => k.slice(pre.length));
+    const same = (v, def) => (v || '').trim() === (def || '').trim() ? '' : (v || '').trim();
+    const facts = idx('fact_').map(i => (d['fact_' + i] || '').trim()).filter(Boolean);
+    const sections = idx('sh_').map(i => ({ h: (d['sh_' + i] || '').trim(), p: (d['sp_' + i] || '').trim() })).filter(x => x.h || x.p);
+    const faq = idx('fq_').map(i => ({ q: (d['fq_' + i] || '').trim(), a: (d['fa_' + i] || '').trim() })).filter(x => x.q && x.a);
+    const half = idx('fq_').some(i => ((d['fq_' + i] || '').trim() === '') !== ((d['fa_' + i] || '').trim() === ''));
+    if (half) { PX.toast(T('প্রতিটি প্রশ্নের সঙ্গে উত্তর দিন (বা দুটোই খালি রাখুন)', 'Give every question an answer (or leave both empty)')); return; }
+    const same2 = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    c[l] = { title: same(d.title, D.title), desc: same(d.desc, D.desc), h1: same(d.h1, D.h1), lead: same(d.lead, D.lead), alt: (d.alt || '').trim(), updated: d.updated || '', facts,
+      sections: same2(sections, D.sections) ? [] : sections, faq: same2(faq, D.faq) ? [] : faq };
+    done(T('ক্যাডেট পেজ সংরক্ষিত', 'Cadet page saved'));
+  };
+  PX.siteUI = () => { const cur = PX.S.tab.site || 'brand', tabs = [['brand', T('ব্র্যান্ড ও লোগো', 'Brand & logo')], ['banners', T('ব্যানার', 'Banners')], ['menu', T('হেডার ও মেনু', 'Header & menu')], ['cadet', T('ক্যাডেট পেজ', 'Cadet page')], ['text', T('পেজের লেখা', 'Page content')]];
+    return UI.tabs('site', tabs, cur) + (cur === 'brand' ? brand() : cur === 'banners' ? banners() : cur === 'menu' ? menu() : cur === 'cadet' ? cadetUI() : UI.card(T('ফুটার, যোগাযোগ ও সব লেখা', 'Footer, contact & all text'), textEditor())) + backup(); };
 })();

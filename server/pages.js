@@ -16,8 +16,8 @@ function content() {
   if (CONTENT) return CONTENT;
   const win = {};
   const ctx = vm.createContext({ window: win, console: { log() {}, warn() {}, error() {} }, localStorage: { getItem() { return null; }, setItem() {} }, document: {}, navigator: {} });
-  ['js/data.js', 'js/i18n.js', 'js/policies.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }));
-  CONTENT = vm.runInContext('({ I: I, DAYS: DAYS, slug: chSlug, coursePath: chCoursePath, mentorPath: chMentorPath, find: chFind, FAQS: FAQS, POLICIES: window.POLICIES || {}, ORDER: window.POLICY_ORDER || Object.keys(window.POLICIES || {}) })', ctx);
+  ['js/data.js', 'js/i18n.js', 'js/policies.js', 'js/cadet-page.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }));
+  CONTENT = vm.runInContext('({ I: I, DAYS: DAYS, slug: chSlug, coursePath: chCoursePath, mentorPath: chMentorPath, find: chFind, FAQS: FAQS, POLICIES: window.POLICIES || {}, ORDER: window.POLICY_ORDER || Object.keys(window.POLICIES || {}), CADET: window.CHCADET })', ctx);
   return CONTENT;
 }
 function shell() { return SHELL || (SHELL = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')); }
@@ -27,12 +27,12 @@ const jsonLd = o => JSON.stringify(o).replace(/</g, '\\u003c');
 const SITE = 'ছাত্র.com';
 
 /* the pages: slug -> how to build it. lang is 'en' or 'bn' (only 'en' is routed for now). */
-function build(name, slug, lang) {
+function build(name, slug, lang, rec) {
   const C = content(), I = C.I[lang] || C.I.en, L = o => (o && (o[lang] || o.en)) || '';
   const t = k => I[k] || '';
   const bn = lang === 'bn', x = (b, e) => bn ? b : e;
   const crumb = [[t('nav_home'), '/']];
-  let path_, title, desc, h1, lead, body = '', extra = [], image = '';
+  let path_, title, desc, h1, lead, body = '', extra = [], image = '', boot = null;
 
   if (name === 'about') {
     path_ = '/about'; h1 = t('nav_about'); lead = t('ab_d');
@@ -58,14 +58,16 @@ function build(name, slug, lang) {
     body = `<section>${C.FAQS.map(f => `<h2>${esc(L(f.q))}</h2><p>${esc(L(f.a))}</p>`).join('')}</section><section><h2>${esc(t('faq_more'))}</h2><p>${esc(t('faq_more_d'))} <a href="/contact">${esc(t('nav_contact'))}</a></p></section>`;
     extra.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: C.FAQS.map(f => ({ '@type': 'Question', name: L(f.q), acceptedAnswer: { '@type': 'Answer', text: L(f.a) } })) });
   } else if (name === 'cadet-college-admission') {
-    path_ = '/cadet-college-admission'; h1 = t('cd_h1'); lead = t('cd_lead');
-    title = t('cd_title'); desc = t('cd_desc');
-    body = `<section><h2>${esc(t('cd_t1'))}</h2><p>${esc(t('cd_p1'))}</p></section>
-<section><h2>${esc(t('cd_t2'))}</h2><ul>${[1, 2, 3, 4].map(i => `<li>${esc(t('cd_s' + i))}</li>`).join('')}</ul><p>${esc(t('cd_p2'))}</p></section>
-<section><h2>${esc(t('cd_t3'))}</h2><ul>${[1, 2, 3, 4].map(i => `<li>${esc(t('cd_c' + i))}</li>`).join('')}</ul></section>
-<section><h2>${esc(x('সাধারণ প্রশ্নোত্তর', 'Frequently asked questions'))}</h2>${[1, 2, 3, 4].map(i => `<h3>${esc(t('cd_q' + i))}</h3><p>${esc(t('cd_a' + i))}</p>`).join('')}</section>
-<section><h2>${esc(t('cd_cta_t'))}</h2><p>${esc(t('cd_cta_d'))}</p><p><a href="/courses">${esc(t('cd_btn1'))}</a> · <a href="/contact">${esc(t('cd_btn2'))}</a></p></section>`;
-    extra.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: [1, 2, 3, 4].map(i => ({ '@type': 'Question', name: t('cd_q' + i), acceptedAnswer: { '@type': 'Answer', text: t('cd_a' + i) } })) });
+    /* the words come from the admin's "Cadet page" settings (rec) joined with the built-in text; js/cadet-page.js is shared with the website */
+    const K = C.CADET, R = K.resolve(rec, lang, I);
+    path_ = '/cadet-college-admission'; h1 = R.h1; lead = R.lead; title = R.title; desc = R.desc; image = ogImg(R.img);
+    body = K.heroHtml(R) + K.factsHtml(R, lang) + K.sectionsHtml(R)
+      + `<section class="cd-sec"><h2>${esc(x('সাধারণ প্রশ্নোত্তর', 'Frequently asked questions'))}</h2>${R.faq.map(f => `<h3>${esc(f.q)}</h3>${K.rich(f.a)}`).join('')}</section>
+<section class="cd-sec"><h2>${esc(t('cd_cta_t'))}</h2><p>${esc(t('cd_cta_d'))}</p><p><a href="/courses">${esc(t('cd_btn1'))}</a> · <a href="/contact">${esc(t('cd_btn2'))}</a></p></section>`;
+    /* the FAQ data is made from the FAQ items shown on the page, so the two can never differ */
+    extra.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: R.faq.map(f => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: K.plain(f.a) } })) });
+    if (R.updated) extra.push({ '@context': 'https://schema.org', '@type': 'WebPage', name: title, description: desc, dateModified: R.updated, inLanguage: lang });
+    boot = rec && typeof rec === 'object' ? { id: 'cadet', img: R.img, bn: rec.bn || {}, en: rec.en || {} } : null;
   } else if (name === 'become-mentor') {
     /* the "Become a mentor" page: it has its own address so a shared link shows its own preview card (the old #become-teacher address keeps working) */
     path_ = '/become-a-mentor'; h1 = t('bt_t'); lead = t('bt_d');
@@ -101,7 +103,7 @@ function build(name, slug, lang) {
   const crumbsHtml = `<nav aria-label="breadcrumb"><a href="/">${esc(t('nav_home'))}</a> / <span>${esc(h1)}</span></nav>`;
   const html = `<div class="phead"><div class="wrap">${crumbsHtml}<h1>${esc(h1)}</h1>${lead ? `<p>${esc(lead)}</p>` : ''}</div></div><section class="sec"><div class="wrap prose">${body}${nav}</div></section>`;
   const ld = [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumb.filter(c => c[1] !== null).map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c[0], item: c[1].indexOf('http') === 0 ? c[1] : ORIGIN + c[1] })) }].concat(extra);
-  return { path: path_, title, desc, html, ld, image };
+  return { path: path_, title, desc, html, ld, image, boot };
 }
 
 /* the full page: index.html with this page's head tags and text */
@@ -133,12 +135,12 @@ function frame(p, lang) {
   }
   if (p.path !== '/') set(/<meta property="og:image:alt" content="[^"]*">/, `<meta property="og:image:alt" content="${esc(p.title)}">`);
   if (bn) set(/<html lang="en">/, '<html lang="bn">');
-  set(/<\/head>/, ld.map(o => `<script type="application/ld+json">${jsonLd(o)}</script>\n`).join('') + '</head>');
+  set(/<\/head>/, ld.map(o => `<script type="application/ld+json">${jsonLd(o)}</script>\n`).join('') + (p.boot ? `<script type="application/json" id="cadet-data">${jsonLd(p.boot)}</script>\n` : '') + '</head>');
   set(/<main id="app"><\/main>/, `<main id="app">${html}</main>`);
   return h;
 }
-function render(name, slug, lang) {
-  const p = build(name, slug, lang || 'en');
+function render(name, slug, lang, rec) {
+  const p = build(name, slug, lang || 'en', rec);
   return p ? frame(p, lang || 'en') : null;
 }
 

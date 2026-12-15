@@ -1416,3 +1416,11 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 }
 .onb-guide-v { max-width: 720px; margin: 0 auto 1.2rem; }
 .onb-guide-v .vp { border-radius: 14px; overflow: hidden; }
+
+/* Cadet College page (content set in the admin: Website settings -> Cadet page) */
+.cd-hero { display: block; width: 100%; max-width: 100%; height: auto; border-radius: 16px; margin: 0 0 1.2rem; }
+.cd-facts { background: var(--pxl); border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.2rem; margin: 0 0 1.4rem; }
+.cd-facts h2 { margin: 0 0 .5rem; font-size: 1.05rem; }
+.cd-facts ul { margin: 0; padding-left: 1.2rem; }
+.cd-facts .cd-upd { margin: .7rem 0 0; font-size: .85rem; color: var(--mute); }
+.cd-sec { margin: 0 0 1.4rem; }

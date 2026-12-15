@@ -24,7 +24,21 @@ const records = async name => {
 
 /* the website settings as the admin saved them: one record per part (brand, bar, nav, texts, slide_*).
    Served raw; js/site-config.js assembles them into the shape the site reads. No secrets here. */
-const site = () => records('site');
+/* the Cadet page record: a saved picture is served as a real image (/api/public?thumb=site.cadet) instead of being sent inside every page */
+const cadetPublic = d => {
+  if (!d || typeof d !== 'object' || d.id !== 'cadet') return d;
+  const img = typeof d.img === 'string' ? d.img : '';
+  return Object.assign({}, d, { img: /^data:image\//.test(img) ? '/api/public?thumb=site.cadet&v=' + require('./catalog').picHash(img) : img });
+};
+const site = async () => (await records('site')).map(cadetPublic);
+/* just the Cadet page record, or null (also when the database cannot be read: the page then shows its built-in text) */
+const cadetPart = async () => {
+  try {
+    const r = await SB.rest('admin_records?collection=eq.site&deleted_at=is.null&data->>id=eq.cadet&select=data&limit=1');
+    const d = Array.isArray(r) && r[0] && r[0].data;
+    return d && !d.removed ? cadetPublic(d) : null;
+  } catch (e) { return null; }
+};
 const holidays = () => records('holidays');
 
 /* the blog posts the admin has published (and only those), with only the fields the website shows */
@@ -95,4 +109,4 @@ const teacherPhotoUrl = async tid => {
   return await SB.signDownload('form-files', ph.path, 600);
 };
 
-module.exports = { blogs, publicReviews, publicContent, records, teacherPhotoUrl, fail };
+module.exports = { cadetPart, blogs, publicReviews, publicContent, records, teacherPhotoUrl, fail };
