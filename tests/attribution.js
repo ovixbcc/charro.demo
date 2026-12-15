@@ -59,7 +59,7 @@ const A = require('../server/attribution');
   ok('filter strings are escaped and well-formed', /^&attribution-%3Elast-%3E%3Eutm_source=ilike\./.test(A.filter('insta')) && A.filter('') === '' && !/[(),*]/.test(A.filter('a),b(*')));
 
   /* ---- wiring in the code ---- */
-  ok('forms save the cleaned attribution and retry without it', /row\.attribution = require\('\.\.\/server\/attribution'\)\.clean\(b\.attribution\)/.test(rd('api/forms.js')) && /delete row\.attribution/.test(rd('api/forms.js')));
+  ok('forms save the cleaned attribution and retry without it', /clean\(b\.attribution\)/.test(rd('api/forms.js')) && /delete row\.attribution/.test(rd('api/forms.js')) && /if \(attr\) row\.attribution = attr/.test(rd('api/forms.js')));
   const init = rd('api/eps/init.js');
   ok('both order inserts (free and paid) carry attribution', (init.match(/attribution: ATTR\.clean\(b\.attribution\)/g) || []).length === 2, init.match(/attribution/g));
   const app = rd('js/app.js');

@@ -48,6 +48,7 @@ const SUITES = [
   ['flagship.js', 'Flagship Mentor tag: only a custom company share of exactly 10% marks a mentor; the number is never published'],
   ['leads.js', 'marketing step 1: a saved form is one Meta event and one GA4 generate_lead, never on failure; ?track_debug=1 prints every event'],
   ['attribution.js', 'marketing step 2: first/last touch kept 90 days, cleaned on the server, saved with forms, first sign-in and orders; admin Source column, filters and Sources summary'],
+  ['formsattr.js', 'forms save when no attribution is sent and the attribution column is missing (mentor, contact, institution)'],
   ['ogimage.js', 'shared links: own preview picture for course, mentor, post and the new /become-a-mentor page'],
   ['internal.js', 'staff browsers (admin sign-in cookie, ?track_internal) never load or send Meta Pixel / GA4; debug still prints'],
   ['adminmail.js', 'an admin writes to one student or mentor: who may, what is checked, files, log; and the Not applied yet list that leaves the Students CRM'],
