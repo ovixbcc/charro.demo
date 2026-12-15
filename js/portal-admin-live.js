@@ -215,6 +215,72 @@
     MB.files = []; PX.closeModal(); PX.toast(T('ইমেইল পাঠানো হয়েছে', 'E-mail sent'));
   };
 
+  /* ---------- "Email a group" (Mentors CRM tab): one message to every mentor in a group, sent in small batches (server/admin/mailgroup.js) ---------- */
+  PX.MG = { groups: null, loading: false, err: '', mail: true };
+  const mgState = { group: '', label: '', count: 0, key: '', busy: false, armed: false };
+  PX.mgLoad = async force => {
+    const s = PX.MG; if (s.loading || (s.groups && !force)) return; s.loading = true; s.err = '';
+    const r = await api('/api/admin/mailgroup'); s.loading = false;
+    if (r.status === 200 && r.j && r.j.ok) { s.groups = r.j.groups; s.mail = r.j.mail !== false; } else { s.groups = null; s.err = errOf(r.status); }
+    if (/^#a-/.test(location.hash) && PX.refresh) PX.refresh();
+  };
+  PX.mgPage = () => {
+    const s = PX.MG; if (!s.groups && !s.err && !s.loading) setTimeout(() => PX.mgLoad(), 0);
+    if (!acctMay()) return PX.ui.card(T('গ্রুপে ইমেইল', 'Email a group'), `<p>${T('আপনার লেভেলে এটা ব্যবহারের অনুমতি নেই।', 'Your level cannot use this.')}</p>`);
+    const body = s.err ? `<p>${T('লোড করা যায়নি। পরে আবার চেষ্টা করুন।', 'Could not load. Please try again later.')}</p>`
+      : !s.groups ? `<p class="mute">${T('লোড হচ্ছে…', 'Loading…')}</p>`
+      : `${s.mail ? '' : `<p class="adm-warn">${T('এই সাইটে ইমেইল পাঠানো চালু নেই।', 'Sending e-mail is not switched on for this site.')}</p>`}<div class="tbl-w"><table class="ptbl"><thead><tr><th>${T('গ্রুপ', 'Group')}</th><th>${T('কতজন', 'People')}</th><th></th></tr></thead><tbody>${s.groups.map(g => `<tr><td><b>${esc(g.label)}</b></td><td>${g.count}</td><td>${g.count && s.mail ? `<button class="btn btn-p btn-sm" type="button" data-pa="mgopen" data-g="${esc(g.key)}" data-label="${esc(g.label)}" data-n="${g.count}">${T('ইমেইল লিখুন', 'Write an e-mail')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+    return PX.ui.card(T('গ্রুপে ইমেইল', 'Email a group'), `<p class="soft">${T('একটা গ্রুপ বেছে নিন, লিখুন, আগে নিজেকে টেস্ট পাঠান, তারপর সবাইকে পাঠান। প্রত্যেকে আলাদা মেইল পাবে।', 'Pick a group, write the message, send yourself a test, then send to everyone. Each person gets their own e-mail.')}</p>${body}<p><button class="btn btn-o btn-sm" type="button" data-pa="mgreload">${T('সংখ্যা নতুন করে দেখুন', 'Refresh the numbers')}</button></p>`);
+  };
+  PX.ACT.mgreload = () => { PX.MG.groups = null; PX.mgLoad(true); };
+  PX.ACT.mgopen = a => {
+    if (!acctMay()) return;
+    Object.assign(mgState, { group: a.dataset.g, label: a.dataset.label, count: +a.dataset.n || 0, key: mbKey(), busy: false, armed: false, force: false, resume: null });
+    MB.id = ''; MB.files = []; MB.key = '';
+    PX.modal(T('গ্রুপে ইমেইল', 'E-mail a group'), `<div class="mail-box fgrid">
+      <p style="margin:0"><b>${esc(mgState.label)}</b><br><small class="mute">${T('মোট', 'Total')}: ${mgState.count}</small></p>
+      <div class="fld"><label for="mb-sub">${T('বিষয় (Subject)', 'Subject')}</label><input id="mb-sub" type="text" maxlength="150" data-mb-sub autocomplete="off"></div>
+      <div class="fld"><label for="mb-msg">${T('বার্তা', 'Message')}</label><textarea id="mb-msg" rows="9" maxlength="5000" data-mb-msg-in placeholder="Hi {name}, …"></textarea><small class="mute">${T('{name} লিখলে প্রত্যেকের প্রথম নাম বসবে। নিচে একটা "আর না চাইলে hello@chaatro.com-এ লিখুন" লাইন নিজে থেকে যোগ হবে।', '{name} becomes each person\'s first name. A line “write to hello@chaatro.com if you would rather not get these” is added at the bottom.')}</small></div>
+      <div class="fld"><div data-mb-files style="display:grid;gap:.35rem"></div>
+        <label class="btn btn-o btn-sm" data-mb-add style="cursor:pointer;width:max-content">📎 ${T('ফাইল যুক্ত করুন', 'Attach a file')}<input type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx" data-pc="mailfile" hidden></label>
+        <small class="mute">${T('সর্বোচ্চ ৩টি ফাইল, মোট ৩ এমবি।', 'Up to 3 files, 3 MB together.')}</small></div>
+      <div class="fld"><small class="err" role="alert" data-mb-msg style="display:block"></small>
+        <button class="btn btn-o" type="button" data-pa="mgtest">${T('আগে আমাকে টেস্ট পাঠান', 'Send me a test first')}</button>
+        <button class="btn btn-p" type="button" data-pa="mgsend">${T('সবাইকে পাঠান', 'Send to everyone')} (${mgState.count})</button></div></div>`);
+  };
+  const mgFields = () => { const box = mbEl(); if (!box) return null; return { subject: box.querySelector('[data-mb-sub]').value.trim(), message: box.querySelector('[data-mb-msg-in]').value.trim() }; };
+  const mgErr = c => ({ BAD_GROUP: T('গ্রুপটা পাওয়া যায়নি', 'Group not found'), EMPTY_GROUP: T('এই গ্রুপে এখন কেউ নেই', 'Nobody is in this group now'), BAD_KEY: T('আবার চেষ্টা করুন', 'Please try again'), DB_ERROR: T('ডেটাবেজ পড়া যায়নি, আবার চেষ্টা করুন', 'The database could not be read, please try again') }[c] || mbErr(c));
+  PX.ACT.mgtest = async a => {
+    const f = mgFields(); if (!f || mgState.busy) return;
+    if (f.subject.length < 2) return mbMsg(mbErr('BAD_SUBJECT')); if (f.message.length < 2) return mbMsg(mbErr('BAD_MESSAGE'));
+    mgState.busy = true; a.disabled = true; mbMsg(T('টেস্ট পাঠানো হচ্ছে…', 'Sending the test…'), true);
+    const r = await api('/api/admin/mailgroup', { group: mgState.group, subject: f.subject, message: f.message, test: true, files: MB.files.map(x => ({ name: x.name, data: x.data })) });
+    mgState.busy = false; a.disabled = false;
+    mbMsg(r.j && r.j.ok ? T('টেস্ট মেইল আপনার ঠিকানায় গেছে: ', 'Test sent to ') + r.j.to : (r.status === 0 ? T('ইন্টারনেট দেখে আবার চেষ্টা করুন', 'Check your connection and try again') : mgErr(r.j && r.j.code)), !!(r.j && r.j.ok));
+  };
+  PX.ACT.mgsend = async a => {
+    const f = mgFields(); if (!f || mgState.busy) return;
+    if (f.subject.length < 2) return mbMsg(mbErr('BAD_SUBJECT')); if (f.message.length < 2) return mbMsg(mbErr('BAD_MESSAGE'));
+    if (!mgState.armed) { mgState.armed = true; a.textContent = T('নিশ্চিত: ', 'Confirm: send to ') + mgState.count + T(' জনকে পাঠান', ' people'); mbMsg(T('আবার চাপলে পাঠানো শুরু হবে। আপনি কি টেস্ট দেখেছেন?', 'Press again to start sending. Did you look at the test?')); return; }
+    mgState.busy = true; a.disabled = true;
+    let { off, sent, failed } = mgState.resume || { off: 0, sent: 0, failed: 0 }; const force = !!mgState.force; let bad = []; mgState.resume = null;
+    const files = MB.files.map(x => ({ name: x.name, data: x.data }));
+    for (;;) {
+      mbMsg(T('পাঠানো হচ্ছে… ', 'Sending… ') + Math.min(off, mgState.count) + '/' + mgState.count);
+      const r = await api('/api/admin/mailgroup', { group: mgState.group, subject: f.subject, message: f.message, files, key: mgState.key, offset: off, force, sent, failed });
+      if (!r.j || !r.j.ok) {
+        if (r.j && r.j.code === 'RECENT_DUPLICATE') { mgState.busy = false; a.disabled = false; mgState.armed = true; a.textContent = T('তবুও পাঠান', 'Send anyway'); mgState.force = true; mbMsg(T('গত ২৪ ঘণ্টায় এই গ্রুপে একই বিষয়ে মেইল গেছে। তবুও পাঠাতে চাইলে আবার চাপুন।', 'The same subject went to this group in the last 24 hours. Press again to send anyway.')); return; }
+        mgState.busy = false; a.disabled = false; mbMsg((r.status === 0 ? T('ইন্টারনেট চলে গেছে', 'Connection lost') : mgErr(r.j && r.j.code)) + ' — ' + T('পাঠানো হয়েছে ', 'sent so far ') + sent + '/' + mgState.count + T('। আবার চাপলে যেখান থেকে থেমেছিল সেখান থেকে চলবে।', '. Press again to carry on from here.'));
+        mgState.resume = { off, sent, failed }; return;
+      }
+      sent += r.j.sent; failed += r.j.failed; off = r.j.next; bad = bad.concat(r.j.failedTo || []);
+      if (r.j.done) break;
+    }
+    mgState.busy = false; MB.files = []; PX.closeModal();
+    PX.toast(T('পাঠানো ', 'Sent ') + sent + (failed ? T(', ব্যর্থ ', ', failed ') + failed : ''));
+    if (failed && bad.length) PX.toast(T('ব্যর্থ ঠিকানা: ', 'Failed: ') + bad.slice(0, 5).join(', '));
+  };
+
   /* ---------- "Not applied yet": signed in from Become a Mentor, no application sent (Mentors CRM tab) ---------- */
   PX.NA = { rows: null, loading: false, err: '' };
   PX.naLoad = async force => {

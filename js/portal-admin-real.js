@@ -300,7 +300,7 @@
   /* ================= teachers ================= */
   const groupOf = id => DB.tgroups.find(g => g.members.includes(id));
   /* the three tabs of the Mentors CRM; "Not applied yet" shows its count once the list has been read */
-  const tgTabs = tab => UI.tabs('tg', [['list', T('সব মেন্টর', 'All mentors')], ['na', T('এখনো আবেদন করেননি', 'Not applied yet') + (PX.NA && PX.NA.rows ? ' (' + n(PX.NA.rows.length) + ')' : '')], ['groups', T('গ্রুপ ও পেমেন্ট টার্ম', 'Groups & payment terms')]], tab);
+  const tgTabs = tab => UI.tabs('tg', [['list', T('সব মেন্টর', 'All mentors')], ['na', T('এখনো আবেদন করেননি', 'Not applied yet') + (PX.NA && PX.NA.rows ? ' (' + n(PX.NA.rows.length) + ')' : '')], ['groups', T('গ্রুপ ও পেমেন্ট টার্ম', 'Groups & payment terms')]].concat(PX.mgPage ? [['mg', T('গ্রুপে ইমেইল', 'Email a group')]] : []), tab);
   PX.tgTabs = tgTabs;
   /* signed in from Become a Mentor but sent no application and bought nothing: not students yet, not mentors yet */
   const naPage = () => {
@@ -320,6 +320,7 @@
     const tab = PX.S.tab.tg || 'list';
     if (tab === 'groups') return orig();
     if (tab === 'na') return naPage();
+    if (tab === 'mg' && PX.mgPage) return tgTabs('mg') + PX.mgPage();
     /* searched on the teacher id, name or e-mail, within the dates they joined */
     const r = findRows('tch', realTeachers(), t => [t.pid, L(t.n), t.n && t.n.en, t.email].filter(Boolean).join(' '), t => day(t.joined));
     const rows = r.rows.map(t => {

@@ -7,7 +7,7 @@ const SB = require('../../api/_sb');
 const enc = encodeURIComponent;
 const LIMIT = 200;
 
-module.exports = async () => {
+module.exports = async (limit) => {
   const COLS = 'id,full_name,email,phone,created_at';
   const WITH = 'id,short_id,full_name,email,phone,created_at,attribution';
   const q = 'profiles?role=eq.student&mentor_intent=eq.true&order=created_at.desc&limit=' + LIMIT + '&select=';

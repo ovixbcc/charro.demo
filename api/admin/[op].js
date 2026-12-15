@@ -14,6 +14,7 @@ const H = {
   viewas: require('../../server/admin/viewas'),
   account: require('../../server/admin/account'),   /* an admin corrects an account's phone number or picture */
   mail: require('../../server/admin/email'),   /* an admin writes to one student or mentor */
+  mailgroup: require('../../server/admin/mailgroup'),   /* one message to every mentor in a group */
   sources: require('../../server/admin/sources'),   /* where sign-ups, applications and payments came from */
   mailcron: require('../../server/admin/mailcron'),   /* the daily instalment reminders (Vercel cron) */
 };

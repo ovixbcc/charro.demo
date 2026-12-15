@@ -77,3 +77,4 @@ module.exports = async (req, res) => {
   res.status(200).json({ ok: true, to, files: fl.files.length });
 };
 module.exports.MAX_BYTES = MAX_BYTES;
+module.exports.readFiles = readFiles;

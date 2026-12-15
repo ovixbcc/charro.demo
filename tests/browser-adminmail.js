@@ -54,7 +54,7 @@ const POSTS = [];
     return { pg, errs, ctx };
   };
   let { pg, errs, ctx } = await run('super', '#a-teachers');
-  ok('the Mentors CRM has three tabs including Not applied yet', await pg.evaluate(() => [...document.querySelectorAll('.ptabs [data-k="tg"]')].map(b => b.dataset.v).join()) === 'list,na,groups');
+  ok('the Mentors CRM has four tabs including Not applied yet', await pg.evaluate(() => [...document.querySelectorAll('.ptabs [data-k="tg"]')].map(b => b.dataset.v).join()) === 'list,na,groups,mg');
   ok('an approved mentor row has an Email button', !!(await pg.$('[data-pa="mailopen"][data-id="' + MID + '"]')));
   await pg.click('.ptabs [data-k="tg"][data-v="na"]'); await pg.waitForTimeout(1500);
   const txt = await pg.evaluate(() => document.querySelector('main, #app, body').innerText);
