@@ -52,6 +52,7 @@ const SUITES = [
   ['internal.js', 'staff browsers (admin sign-in cookie, ?track_internal) never load or send Meta Pixel / GA4; debug still prints'],
   ['adminmail.js', 'an admin writes to one student or mentor: who may, what is checked, files, log; and the Not applied yet list that leaves the Students CRM'],
   ['mailgroup.js', 'email a mentor group: the five groups, who is in each, a test mail, batches, the 24-hour duplicate guard, a key per person, the log'],
+  ['enrolled.js', 'Students CRM Enrolled / Not enrolled (free courses count); the Become a mentor link at the bottom of the student portal'],
   ['browser-adminmail.js', 'Mentors CRM Not applied yet tab, the Email box (subject, message, files) and the Students CRM Email button'],
   ['terms.js', 'payment terms: every kind, the by-student term, the start date, the order of the rules, and the mentor ledger that uses them'],
   ['browser-terms.js', 'an admin creates a by-student payment term for a mentor group; what is saved is complete and valid'],

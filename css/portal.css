@@ -34,6 +34,7 @@ body.in-portal { background: #F6F3FC; }
 .pt-side nav em { margin-left: auto; font-style: normal; font-size: .75rem; background: var(--bad); color: #fff; border-radius: 99px; padding: 0 .45rem; min-width: 1.3rem; text-align: center; }
 .pt-foot { margin-top: auto; display: grid; gap: .3rem; font-size: .88rem; }
 .pt-foot a { color: var(--mute); font-weight: 500; }
+.pt-foot a.pt-bm { font-size: .78rem; opacity: .8; margin-top: .25rem; }
 .pt-main { min-width: 0; display: flex; flex-direction: column; }
 .pt-top { display: flex; align-items: center; gap: .8rem; padding: .8rem 1.4rem; background: #fff; border-bottom: 1.5px solid var(--line); position: sticky; top: 0; z-index: 20; }
 .pt-top h1 { font-size: 1.25rem; margin: 0; flex: 1; }

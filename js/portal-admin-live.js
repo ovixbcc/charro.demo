@@ -23,7 +23,7 @@
   const can = k => CAN[k].includes(A.level);
   const LIVE = Object.keys(CAN);
 
-  const S = { students: { q: '', course: '', sec: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '', open: {} }, teachers: { status: 'all', q: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '', open: {} },
+  const S = { students: { status: 'all', q: '', course: '', sec: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '', open: {} }, teachers: { status: 'all', q: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '', open: {} },
     payments: { status: 'all', cid: '', tid: '', plan: '', fac: null, facLoading: false, q: '', from: '', to: '', page: 1, size: 10, data: null, loading: false, err: '' }, summary: { data: null, loading: false, err: '' },
     crev: { status: 'pending', data: null, loading: false, err: '', needsSql: false } };
   const reset = k => { S[k].data = null; S[k].err = ''; };
@@ -39,7 +39,7 @@
   const load = async k => {
     const s = S[k]; if (s.loading) return; s.loading = true; s.err = '';
     const paged = '?page=' + s.page + '&size=' + s.size;
-    const find = (s.q ? '&q=' + encodeURIComponent(s.q) : '') + (s.from ? '&from=' + s.from : '') + (s.to ? '&to=' + s.to : '') + (s.source ? '&source=' + encodeURIComponent(s.source) : '') + (k === 'students' ? (s.course ? '&course=' + encodeURIComponent(s.course) : '') + (s.sec ? '&sec=' + encodeURIComponent(s.sec) : '') : '');
+    const find = (s.q ? '&q=' + encodeURIComponent(s.q) : '') + (s.from ? '&from=' + s.from : '') + (s.to ? '&to=' + s.to : '') + (s.source ? '&source=' + encodeURIComponent(s.source) : '') + (k === 'students' ? (s.status === 'enrolled' ? '&enrolled=yes' : s.status === 'not' ? '&enrolled=no' : '') + (s.course ? '&course=' + encodeURIComponent(s.course) : '') + (s.sec ? '&sec=' + encodeURIComponent(s.sec) : '') : '');
     const url = k === 'students' ? 'students' + paged + find : k === 'payments' ? 'orders' + paged + '&status=' + s.status + (s.cid ? '&cid=' + encodeURIComponent(s.cid) : '') + (s.tid ? '&tid=' + encodeURIComponent(s.tid) : '') + (s.plan ? '&plan=' + encodeURIComponent(s.plan) : '') + find : k === 'summary' ? 'orders?view=summary' : 'teachers' + paged + find + (s.status && s.status !== 'all' ? '&status=' + s.status : '');
     const r = await api('/api/admin/' + url);
     s.loading = false;
@@ -77,10 +77,11 @@
     const op = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${l}</option>`;
     const filt = `<div class="tfl"><label>${T('কোর্স', 'Course')}<select data-adf="course">${op('', T('সব কোর্স', 'All courses'), s.course)}${roots.map(c => op(c.id, cname(c), s.course)).join('')}</select></label><label>${T('সেকশন', 'Section')}<select data-adf="sec"${s.course ? '' : ' disabled'}>${op('', T('সব সেকশন', 'All sections'), s.sec)}${secs.map(x => op(x.id, T('সেকশন', 'Section') + ' ' + num(x.no), s.sec)).join('')}</select></label></div>`;
     const srcSel = `<div class="tfl"><label>${T('সোর্স', 'Source')}<select data-adf="source" data-k="students">${op('', T('সব সোর্স', 'All sources'), s.source || '')}${SRC().map(x => op(x[0], esc(x[1]), s.source || '')).join('')}</select></label></div>`;
-    const bars = filt + srcSel + bar('students', T('স্টুডেন্ট আইডি, নাম, ফোন বা ইমেইল', 'Student id, name, phone or e-mail'), d ? d.total : null, T('মোট স্টুডেন্ট', 'Total students'));
+    const stTabs = `<div class="ptabs" role="tablist">${[['all', T('সব', 'All')], ['enrolled', T('এনরোল্ড (কোর্সে আছে)', 'Enrolled')], ['not', T('নট এনরোল্ড', 'Not enrolled')]].map(x => `<button type="button" role="tab" aria-selected="${(s.status || 'all') === x[0]}" data-ad="filter" data-k="students" data-v="${x[0]}">${x[1]}</button>`).join('')}</div><p class="mute" style="margin:.2rem 0 .6rem">${T('এনরোল্ড = অন্তত একটা কোর্সে সফল অর্ডার আছে (ফ্রি কোর্সও গোনা হয়)। নট এনরোল্ড = সাইন-আপ করেছে, কোনো কোর্সে ঢোকেনি।', 'Enrolled = has at least one successful course order (free courses count). Not enrolled = signed up but is in no course.')}</p>`;
+    const bars = stTabs + filt + srcSel + bar('students', T('স্টুডেন্ট আইডি, নাম, ফোন বা ইমেইল', 'Student id, name, phone or e-mail'), d ? d.total : null, T('মোট স্টুডেন্ট', 'Total students'));
     if (s.err) return bars + errView('students', s);
     if (!d) return bars + `<div class="card adm-msg">${T('লোড হচ্ছে…', 'Loading…')}</div>`;
-    if (!d.students.length) return bars + msg(s.q || s.from || s.to || s.course ? T('কোনো স্টুডেন্ট মেলেনি', 'No students match') : T('এখনও কোনো স্টুডেন্ট নিবন্ধন করেননি', 'No students have registered yet'), s.q || s.from || s.to || s.course ? T('অন্য আইডি, নাম, ফোন বা অন্য তারিখ দিয়ে চেষ্টা করুন।', 'Try another id, name, phone or a different date.') : '');
+    if (!d.students.length) return bars + msg(s.q || s.from || s.to || s.course || (s.status && s.status !== 'all') ? T('কোনো স্টুডেন্ট মেলেনি', 'No students match') : T('এখনও কোনো স্টুডেন্ট নিবন্ধন করেননি', 'No students have registered yet'), s.q || s.from || s.to || s.course ? T('অন্য আইডি, নাম, ফোন বা অন্য তারিখ দিয়ে চেষ্টা করুন।', 'Try another id, name, phone or a different date.') : '');
     const SN = PX.DB.stuNotes || {};
     const rows = d.students.map(u => {
       const fx = SN[u.id] || {}, paid = u.orders.filter(o => o.status === 'SUCCESS').length;
