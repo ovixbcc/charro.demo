@@ -48,7 +48,12 @@ const color = (v, p) => (typeof v === 'string' && (v === '' || /^#[0-9a-fA-F]{6}
 const date = str(10);
 
 /* website settings: one record per part of the site */
+/* the Cadet College page: one block of text per language. An empty field or list means "use the built-in text". */
+const isoDay = (v, p) => (v === '' || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) ? v : fail(p));
+const cadetText = obj({ title: str(160), desc: str(320), h1: str(160), lead: str(700), alt: str(200), updated: isoDay,
+  facts: arr(str(240), 0, 12), sections: arr(obj({ h: str(160), p: str(8000) }), 0, 30), faq: arr(obj({ q: str(300), a: str(3000) }), 0, 40) });
 const SITE_PARTS = {
+  cadet: obj({ id, img: image, bn: cadetText, en: cadetText }),
   brand: obj({ id, name: str(80), logo: image, logoFooter: image, favicon: image, color, copyright: str(300), onboardVideo: opt(httpsLink), social: opt(obj({ facebook: opt(httpsLink), whatsapp: opt(httpsLink), tiktok: opt(httpsLink), linkedin: opt(httpsLink), instagram: opt(httpsLink), x: opt(httpsLink) })) }),
   bar: obj({ id, on: bool, text: two(300), link, bg: color }),
   nav: obj({ id, hidden: map(bool, 40) }),

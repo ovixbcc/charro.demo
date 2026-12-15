@@ -55,6 +55,7 @@ const SUITES = [
   ['adminmail.js', 'an admin writes to one student or mentor: who may, what is checked, files, log; and the Not applied yet list that leaves the Students CRM'],
   ['mailgroup.js', 'email a mentor group: the five groups, who is in each, a test mail, batches, the 24-hour duplicate guard, a key per person, the log'],
   ['enrolled.js', 'Students CRM Enrolled / Not enrolled (free courses count); the Become a mentor link at the bottom of the student portal'],
+  ['cadetpage.js', 'Cadet page edited from admin: saved text, facts box, sections, FAQ items and FAQPage data, picture address, built-in fallbacks, admin editor, website view'],
   ['browser-adminmail.js', 'Mentors CRM Not applied yet tab, the Email box (subject, message, files) and the Students CRM Email button'],
   ['terms.js', 'payment terms: every kind, the by-student term, the start date, the order of the rules, and the mentor ledger that uses them'],
   ['browser-terms.js', 'an admin creates a by-student payment term for a mentor group; what is saved is complete and valid'],

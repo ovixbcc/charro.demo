@@ -1741,12 +1741,19 @@
       sec('sec-soft', sechead(t('ab_t3')), `<div class="grid grid-3">${[1, 2, 3].map(i => `<div class="vcard"><h3>${t('ab_w' + i + 't')}</h3><p>${t('ab_w' + i + 'd')}</p></div>`).join('')}</div>`);
   }
 
-  /* Cadet College admission landing page: same text as the search-engine version (server/pages.js) */
+  /* Cadet College admission landing page: the same words as the search-engine version (server/pages.js), both made by js/cadet-page.js from
+     the admin's "Cadet page" settings. The search-engine page leaves its copy of the settings in <script id="cadet-data">; it is used until the
+     website's own settings have loaded, so the words do not flash from the saved text to the built-in text. */
+  const CADET_BOOT = (() => { try { const e = document.getElementById('cadet-data'); return e ? JSON.parse(e.textContent) : null; } catch (e) { return null; } })();
+  const cadetData = () => {
+    const rec = SITE.noStore ? SITE.data.cadet : (CADET_BOOT || SITE.data.cadet);
+    return CHCADET.resolve(rec, lang, new Proxy({}, { get: (_, k) => t(k) }));
+  };
   function viewCadet() {
-    return pagehead(t('cd_h1'), t('cd_lead'), `<span>/</span><span>${t('cd_h1')}</span>`) +
-      sec('', '', `<div class="two"><div class="prose"><h2>${t('cd_t1')}</h2><p>${t('cd_p1')}</p><h2>${t('cd_t2')}</h2><ul>${[1, 2, 3, 4].map(i => `<li>${t('cd_s' + i)}</li>`).join('')}</ul><p>${t('cd_p2')}</p></div>
-      <div class="prose"><h2>${t('cd_t3')}</h2><ul>${[1, 2, 3, 4].map(i => `<li>${t('cd_c' + i)}</li>`).join('')}</ul></div></div>`) +
-      sec('sec-soft', sechead(lang === 'bn' ? 'সাধারণ প্রশ্নোত্তর' : 'Frequently asked questions'), `<div class="acc acc-w">${[1, 2, 3, 4].map(i => `<details ${i === 1 ? 'open' : ''}><summary>${esc(t('cd_q' + i))}</summary><p>${esc(t('cd_a' + i))}</p></details>`).join('')}</div>
+    const R = cadetData(), K = CHCADET;
+    return pagehead(esc(R.h1), esc(R.lead), `<span>/</span><span>${esc(R.h1)}</span>`) +
+      sec('', '', `<div class="prose cd-main">${K.heroHtml(R)}${K.factsHtml(R, lang)}${K.sectionsHtml(R)}</div>`) +
+      sec('sec-soft', sechead(lang === 'bn' ? 'সাধারণ প্রশ্নোত্তর' : 'Frequently asked questions'), `<div class="acc acc-w">${R.faq.map((f, i) => `<details ${i === 0 ? 'open' : ''}><summary>${esc(f.q)}</summary>${K.rich(f.a)}</details>`).join('')}</div>
       <div class="cta cta-s"><div><h2>${t('cd_cta_t')}</h2><p>${t('cd_cta_d')}</p></div><div class="cta-b"><a class="btn btn-w" href="/courses">${t('cd_btn1')}</a><a class="btn btn-w" href="/contact">${t('cd_btn2')}</a></div></div>`);
   }
 
@@ -1989,6 +1996,7 @@
     const md = document.querySelector('meta[name="description"]');
     if (r.name === 'home') document.title = sname() + ' (Chaatro) – ' + (lang === 'bn' ? 'সারা দেশের সেরা শিক্ষক, অনলাইনে' : 'Best Teachers Across Bangladesh, Online');
     if (md) md.content = lang === 'bn' ? 'সারা বাংলাদেশের সেরা শিক্ষকদের সাথে লাইভ অনলাইন ক্লাস। ক্যাডেট কলেজ, BUET, মেডিকেলসহ সব ভর্তি প্রস্তুতি, আর SSC ও HSC।' : 'Live online classes with the best teachers from across Bangladesh. Top preparation for Cadet College, BUET, medical and other admissions, plus SSC and HSC.';
+    if (r.name === 'cadet') { const R = cadetData(); document.title = R.title; if (md) md.content = R.desc; }   /* the Cadet page keeps the title and description set in the admin */
     if (r.name === 'home' || r.name === 'courses') results();
     if (r.name === 'teachers') teachersGrid();
     if (r.name === 'home') { startSlides(); startHw(); }

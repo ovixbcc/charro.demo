@@ -664,3 +664,10 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 @media(max-width:600px){#viewas-bar{font-size:.8rem;padding:.4rem .6rem}}
 
 .adm-viewas{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:.5rem 0}
+
+/* Website settings -> Cadet page: repeating rows (facts, sections, FAQ) */
+.cdr { display: flex; gap: .5rem; align-items: center; margin: 0 0 .5rem; }
+.cdr > input { flex: 1; min-width: 0; }
+.cdr-b { display: block; border: 1px solid var(--line); border-radius: 12px; padding: .7rem .8rem; background: #fff; }
+.cdr-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: .4rem; }
+.cdr-b .fld { margin-bottom: .5rem; }

@@ -39,7 +39,8 @@ module.exports = async (req, res) => {
     const name = String(pg).replace(/[^a-z-]/g, ''), slug = String((req.query && req.query.slug) || '').replace(/[^a-z0-9-]/g, '');
     try {
       const P = require('../server/pages');
-      const html = P.render(name, slug, req.query.lang === 'bn' ? 'bn' : 'en');
+      const rec = name === 'cadet-college-admission' && SB.on() ? await C.cadetPart() : null;   /* the admin's Cadet page text (null = built-in text) */
+      const html = P.render(name, slug, req.query.lang === 'bn' ? 'bn' : 'en', rec);
       if (!html) { res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'public, s-maxage=300'); return res.status(404).send(P.notFound()); }
       res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
       return res.status(200).send(html);
@@ -68,13 +69,13 @@ module.exports = async (req, res) => {
   /* a picture the admin uploaded for a program, subject or course (kept as base64 text on the record): served as a real image so the catalog stays small */
   const thq = req.query && req.query.thumb;
   if (thq) {
-    const m = /^(programs|subjects|courses)\.([A-Za-z0-9_-]{1,80})$/.exec(String(thq));
+    const m = /^(programs|subjects|courses|site)\.([A-Za-z0-9_-]{1,80})$/.exec(String(thq));
     if (!SB.on() || !m) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
     try {
       const r = await SB.rest('admin_records?collection=eq.' + m[1] + '&deleted_at=is.null&data->>id=eq.' + encodeURIComponent(m[2]) + '&select=data&limit=1');
-      const d = Array.isArray(r) && r[0] && r[0].data, mm = d && !d.removed && /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)$/.exec(String(d.thumb || ''));
+      const d = Array.isArray(r) && r[0] && r[0].data, pic = d && (m[1] === 'site' ? (d.id === 'cadet' ? d.img : '') : d.thumb), mm = d && !d.removed && /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)$/.exec(String(pic || ''));
       if (!mm) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
-      const same = String(req.query.v || '') === require('../server/catalog').picHash(d.thumb);   /* the address carries a fingerprint: while it matches, the picture may be kept for a year */
+      const same = String(req.query.v || '') === require('../server/catalog').picHash(pic);   /* the address carries a fingerprint: while it matches, the picture may be kept for a year */
       res.setHeader('Content-Type', mm[1]); res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', same ? 'public, max-age=31536000, s-maxage=31536000, immutable' : 'public, max-age=300');
       return res.status(200).end(Buffer.from(mm[2], 'base64'));
