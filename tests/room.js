@@ -1,6 +1,7 @@
 const path = require('path'), ROOT = path.join(__dirname, '..');
 const td = new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10);
 const now = new Date(Date.now() + 6 * 3600000), hm = d => String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
+/* a class 3 hours from now (the clock wraps past midnight) is never open now: its link opens 15 minutes before it, and a wrapped time is already over today */
 const S1 = '22222222-2222-4222-8222-222222222222', S2 = '33333333-3333-4333-8333-333333333333', LATER = '44444444-4444-4444-8444-444444444444';
 const TCH = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', STU = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', OUT = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const db = { files: [], msgs: [], att: [] }; const log = [];
@@ -11,7 +12,7 @@ const SB = {
     if (p.startsWith('course_files?')) return db.files.slice();
     if (p.startsWith('course_messages?course_id=eq.')) return db.msgs.slice().reverse();
     if (p.startsWith('course_messages?course_id=in.')) return db.msgs.map(m => ({ course_id: m.course_id, user_id: m.user_id, created_at: m.created_at })).reverse();
-    if (p.startsWith('class_sessions?')) return p.includes(S1) ? [{ course_id: 'c1', date: td, status: 'scheduled', start_time: hm(now), duration_min: 60 }] : p.includes(LATER) ? [{ course_id: 'c1', date: td, status: 'scheduled', start_time: '23:59', duration_min: 60 }] : p.includes(S2) ? [{ course_id: 'c1', date: '2026-01-01', status: 'scheduled', start_time: '10:00' }] : [];
+    if (p.startsWith('class_sessions?')) return p.includes(S1) ? [{ course_id: 'c1', date: td, status: 'scheduled', start_time: hm(now), duration_min: 60 }] : p.includes(LATER) ? [{ course_id: 'c1', date: td, status: 'scheduled', start_time: hm(new Date(now.getTime() + 3 * 3600000)), duration_min: 60 }] : p.includes(S2) ? [{ course_id: 'c1', date: '2026-01-01', status: 'scheduled', start_time: '10:00' }] : [];
     if (p.startsWith('class_attendance?student_id')) return db.att.filter(a => p.includes(a.student_id));
     if (p.startsWith('class_attendance?course_id')) return db.att;
     if (p.startsWith('profiles?')) return [{ id: STU, full_name: 'Rahim' }];

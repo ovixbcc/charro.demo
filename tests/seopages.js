@@ -163,7 +163,7 @@ const call = (query) => new Promise(resolve => {
   ok(vj.functions['api/public.js'] && /index\.html/.test(vj.functions['api/public.js'].includeFiles), 'the function ships the files it reads');
 
   /* ---- part 2: the real browser ---- */
-  const { chromium } = require(process.env.PW || '/opt/npm-tools/node_modules/playwright');
+  const { chromium } = require('playwright');
   const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain', '.xml': 'application/xml' };
   const REW = { '/blog': { page: 'blog' }, '/courses': { page: 'courses' }, '/mentors': { page: 'mentors' }, '/about': { page: 'about' }, '/faq': { page: 'faq' }, '/contact': { page: 'contact' }, '/how-it-works': { page: 'how-it-works' } };
   const srv = http.createServer(async (q, r) => {
@@ -182,7 +182,7 @@ const call = (query) => new Promise(resolve => {
     r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
   });
   await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port;
-  const br = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const br = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] });
   const ctx = await br.newContext({ viewport: { width: 1200, height: 800 } });
   await ctx.route('**/*', rt => { const u = new URL(rt.request().url()); if (u.hostname !== '127.0.0.1') return rt.abort(); return rt.continue(); });
   const pgx = await ctx.newPage(); const errs = []; pgx.on('pageerror', e => errs.push(e.message));

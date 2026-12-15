@@ -1,7 +1,7 @@
 /* Part 2 of tests/cadetpage.js: a real browser.
    (a) the admin opens Website settings -> Cadet page, sees the current text, adds and removes rows, saves, and the right record is sent;
    (b) a visitor opens the Cadet page and the website draws the saved text (facts box, sections, FAQ), not the built-in text. */
-const { chromium } = require(process.env.PW || '/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.json': 'application/json' };
@@ -10,7 +10,7 @@ const UID = '11111111-1111-4111-8111-111111111111';
 module.exports = async ok => {
   const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html'; const f = path.join(ROOT, p); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
   await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port;
-  const br = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const br = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] });
   const SAVED = [];
   const SITE_ROW = { id: 'cadet', img: '', bn: {}, en: { title: 'Saved Cadet Title', h1: 'Saved Cadet Heading', lead: 'Saved lead text', facts: ['Fact A', 'Fact B'], updated: '2026-12-10', sections: [{ h: 'Saved section', p: 'Hello **there**\n- item 1\n- item 2' }], faq: [{ q: 'Saved question?', a: 'Saved answer' }, { q: 'Another?', a: 'Another answer' }] } };
   const route = (role, level) => async rt => {

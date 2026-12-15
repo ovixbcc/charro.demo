@@ -1,7 +1,7 @@
 /* The portal scripts (about 1.1 MB) load only for a signed-in person or a portal page, in the right order.
    A visitor on the public pages never downloads them. Real browser; the sign-in and the API are faked.
    ROOT=$PWD node tests/browser-portalload.js */
-const { chromium } = require(process.env.PW || '/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = process.env.ROOT || path.join(__dirname, '..');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json' };
@@ -16,7 +16,7 @@ const FAKE = `
       onAuthStateChange: cb => { setTimeout(() => cb('SIGNED_IN', session), 150); return { data: { subscription: {} } }; }, signOut: async () => ({}) }, from: () => ({}) }; } };`;
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port;
-  const br = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const br = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] });
   const open = async (signedIn) => {
     const ctx = await br.newContext({ viewport: { width: 1000, height: 800 } }), got = [];
     await ctx.route('**/*', rt => {

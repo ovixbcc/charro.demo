@@ -12,13 +12,16 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
-          node-version: '20'
-      - name: Install the test dependency
+          node-version: '22'
+      - name: Install the test dependencies
         working-directory: tests
         run: npm install --no-audit --no-fund
+      - name: Install the browser for the browser checks
+        working-directory: tests
+        run: npx playwright install --with-deps chromium
       - name: Run every check
         working-directory: tests
         run: npm test

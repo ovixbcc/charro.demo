@@ -88,7 +88,7 @@ const PAGES = {
 };
 
 const run = (file, env) => {
-  try { return { ok: true, out: execFileSync(process.execPath, [path.join(__dirname, file)], { encoding: 'utf8', env: Object.assign({}, process.env, env || {}), timeout: 180000 }) }; }
+  try { return { ok: true, out: execFileSync(process.execPath, [path.join(__dirname, file)], { encoding: 'utf8', cwd: path.join(__dirname, '..'), env: Object.assign({}, process.env, env || {}), timeout: 180000 }) }; }
   catch (e) { return { ok: false, out: (e.stdout || '') + (e.stderr || '') + (e.message || '') }; }
 };
 
