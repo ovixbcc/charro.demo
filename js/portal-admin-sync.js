@@ -288,7 +288,12 @@
     names.filter(c => S.have.has(c) && may(c, 'w')).forEach(c => {
       const base = S.base[c], seen = new Set();
       COLS[c].list().forEach(x => {
-        seen.add(x.id); const json = JSON.stringify(x), b = base.get(x.id);
+        seen.add(x.id);
+        const b = base.get(x.id);
+        /* the public catalog (re-applied when the admin opens a public page) shows an uploaded picture as a short /api/public?thumb= address;
+           that is not a change and must never be sent back, so it is swapped for the saved picture before comparing */
+        if (x.thumb && typeof x.thumb === 'string' && x.thumb.indexOf('/api/public?thumb=') === 0) { let was = ''; try { was = b ? JSON.parse(b.json).thumb || '' : ''; } catch (e) {} x = Object.assign({}, x, { thumb: was }); }
+        const json = JSON.stringify(x);
         if (b && b.json === json) return;
         ops.push({ op: b && b.version ? 'update' : 'create', c, id: x.id, data: JSON.parse(json), version: b ? b.version : null, json });
       });
