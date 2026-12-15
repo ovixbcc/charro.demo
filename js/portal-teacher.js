@@ -180,9 +180,9 @@
       ${PX.daySlots(c)}
 
       <div class="fld full"><label for="pf-desc">${T('কোর্সের বিবরণ', 'Course description')}<b class="rq"> *</b></label>
-        <div class="rt-bar"><button type="button" class="btn btn-o btn-sm" data-rt="b" title="${T('বোল্ড', 'Bold')}"><b>B</b></button><button type="button" class="btn btn-o btn-sm" data-rt="i" title="${T('ইটালিক', 'Italic')}"><i>I</i></button><button type="button" class="btn btn-o btn-sm" data-rt="ul" title="${T('বুলেট লিস্ট', 'Bullet list')}">• ${T('লিস্ট', 'List')}</button><small class="rt-wc" data-wc></small></div>
+        <div class="rt-bar"><small class="rt-wc" data-wc></small></div>
         <textarea id="pf-desc" name="desc" rows="8" data-rtdesc placeholder="${T('কোর্সে কী শেখানো হবে, কাদের জন্য, কীভাবে ক্লাস হবে — ৫০ থেকে ২৫০ শব্দে লিখুন।', 'What the course teaches, who it is for, how classes run — in 50 to 250 words.')}">${esc(c.desc || '')}</textarea>
-        <small class="hint">${T('৫০ থেকে ২৫০ শব্দ। লেখা সিলেক্ট করে B (বোল্ড) বা I (ইটালিক) চাপুন; লিস্টের জন্য “• লিস্ট” চাপুন। বিস্তারিত সিলেবাস নিচে টপিকে দিন।', '50 to 250 words. Select text and press B (bold) or I (italic); press “• List” for a bullet list. Put the detailed syllabus in the topics below.')}</small></div>
+        <small class="hint">${T('৫০ থেকে ২৫০ শব্দ, সাধারণ লেখা। বিস্তারিত সিলেবাস নিচে টপিকে দিন।', '50 to 250 words, plain text. Put the detailed syllabus in the topics below.')}</small></div>
       ${PX.ccBuilder(c.topics)}
       ${PX.thumbField(c.thumb, T('কোর্সের থাম্বনেল', 'Course thumbnail'))}
       ${PX.ytField(c.video, T('পরিচিতি ভিডিও (ইউটিউব লিংক)', 'Intro video (YouTube link)'))}
@@ -196,20 +196,12 @@
   PX.CHG.ctsel = el => { const f = el.form, v = el.value; f.querySelectorAll('#pf-blocks .pf').forEach(b => { b.hidden = b.dataset.f !== v; }); };
   /* "Other — type your own": show/hide the free-text box next to a program/subject select */
   PX.CHG.othersel = el => { const w = el.form.querySelector('#pf-' + el.dataset.other + '-wrap'); if (!w) return; const other = el.value === 'other'; w.hidden = !other; const inp = w.querySelector('input'); if (inp && !other) inp.value = ''; };
-  /* the description box: word counter + the three formatting buttons (they only add **, * or "- " marks to the text) */
+  /* the description box: a plain text box with a word counter (no bold / italic / list buttons) */
   PX.words = t => (window.CH && CH.plain ? CH.plain(t) : String(t || '').trim()).split(/\s+/).filter(Boolean).length;
   PX.DESC_MIN = 50; PX.DESC_MAX = 250;
   const wcPaint = ta => { const el = ta && ta.form && ta.form.querySelector('[data-wc]'); if (!el) return; const w = PX.words(ta.value), okw = w >= PX.DESC_MIN && w <= PX.DESC_MAX; el.textContent = n(w) + ' / ' + n(PX.DESC_MIN) + '–' + n(PX.DESC_MAX) + ' ' + T('শব্দ', 'words'); el.className = 'rt-wc ' + (okw ? 'ok' : 'bad'); };
   document.addEventListener('input', e => { if (e.target && e.target.matches && e.target.matches('textarea[data-rtdesc]')) wcPaint(e.target); });
   new MutationObserver(() => { const ta = document.querySelector('textarea[data-rtdesc]'); if (ta && !ta.dataset.wcOn) { ta.dataset.wcOn = '1'; wcPaint(ta); } }).observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('[data-rt]'); if (!b) return; e.preventDefault();
-    const ta = b.closest('.fld').querySelector('textarea'); if (!ta) return;
-    const v = ta.value, a0 = ta.selectionStart || 0, z = ta.selectionEnd || 0, sel = v.slice(a0, z), k = b.dataset.rt; let ins;
-    if (k === 'ul') ins = (a0 > 0 && v[a0 - 1] !== '\n' ? '\n' : '') + (sel || T('লিস্টের লাইন', 'List item')).split('\n').map(l => '- ' + l.replace(/^\s*[-•]\s+/, '')).join('\n') + '\n';
-    else { const m = k === 'b' ? '**' : '*'; ins = m + (sel || (k === 'b' ? T('বোল্ড লেখা', 'bold text') : T('ইটালিক লেখা', 'italic text'))) + m; }
-    ta.value = v.slice(0, a0) + ins + v.slice(z); ta.focus(); try { ta.setSelectionRange(a0 + ins.length, a0 + ins.length); } catch (x) {} wcPaint(ta);
-  });
   PX.buildPlans = d => {
     const out = {};
     CTYPES.map(x => x.id).forEach(f => {
