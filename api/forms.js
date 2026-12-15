@@ -151,19 +151,24 @@ module.exports = async (req, res) => {
   if (type === 'teacher' && !['cv', 'idDoc', 'photo'].every(k => files.some(f => f.key === k))) return bad(res, 400, 'FILES_REQUIRED');
   if (type !== 'contact') row.files = files.map(f => ({ key: f.key, path: f.path, name: f.name, size: f.size }));
 
-  row.attribution = require('../server/attribution').clean(b.attribution);   /* where the visitor came from; cleaned, never trusted */
-  let ok = await SB.insertRow(table, row);
+  /* where the visitor came from; cleaned, never trusted. The key is added ONLY when there is a value: even a null in the row makes
+     Supabase refuse the whole insert when the attribution column is not there yet. */
+  const attr = require('../server/attribution').clean(b.attribution);
+  if (attr) row.attribution = attr;
+  const insert = r => SB.insertRow(table, r);
+  let ok = await insert(row);
   /* the attribution column may not be there yet: save the form without it */
-  if (ok !== true && row.attribution) { delete row.attribution; ok = await SB.insertRow(table, row); }
+  if (ok !== true && 'attribution' in row) { delete row.attribution; ok = await insert(row); }
   /* versions / subjects_other need the newer columns; if that SQL has not been applied yet, save the application
-     without them rather than losing it. */
+     without them rather than losing it. (row has no attribution any more here, so this copy has none either.) */
   if (ok !== true && type === 'teacher') {
-    const r2 = Object.assign({}, row); delete r2.versions; delete r2.subjects_other; delete r2.institution2;
-    ok = await SB.insertRow(table, r2);
+    const r2 = Object.assign({}, row); delete r2.attribution; delete r2.versions; delete r2.subjects_other; delete r2.institution2;
+    ok = await insert(r2);
   }
   /* same for the contact form's e-mail column: never lose a message because the column is not there yet */
-  if (ok !== true && type === 'contact') { const r2 = Object.assign({}, row); delete r2.email; ok = await SB.insertRow(table, r2); }
-  if (ok !== true) return bad(res, 503, 'SAVE_FAILED');
+  if (ok !== true && type === 'contact') { const r2 = Object.assign({}, row); delete r2.attribution; delete r2.email; ok = await insert(r2); }
+  /* every Supabase answer is already logged by api/_sb.js (status and the first 200 characters of its error text); this line says which form it was */
+  if (ok !== true) { console.error('forms SAVE_FAILED', type, table, ok === null ? 'database not configured' : 'every insert attempt was refused; see the "Supabase POST" lines just above'); return bad(res, 503, 'SAVE_FAILED'); }
   /* Tell the reviewers by e-mail that a mentor application is waiting. The application is already saved: a mail problem never fails it. */
   if (type === 'teacher') { try { await require('../server/mail').newApplication({ ref, name: row.full_name, email: row.email, phone: row.phone, institution: row.institution, subjects: row.subjects }); } catch (e) { console.error('new application mail', String(e.message || e)); } }
   /* The mentor application is where a mentor-to-be gives their mobile number for the first time: keep it on the account
