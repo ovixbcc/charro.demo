@@ -1866,7 +1866,7 @@
     } catch (e) { /* ignore */ }
   })();
   /* clean addresses for the pages search engines index: /about /faq /contact /how-it-works /policies/<name>. A #-address, when there is one, still wins, so every old link keeps working. */
-  const PATHPAGES = { '/cadet-college-admission': 'cadet', '/about': 'about', '/faq': 'faq', '/contact': 'contact', '/how-it-works': 'how-it-works', '/courses': 'courses', '/mentors': 'teachers', '/blog': 'blog' };
+  const PATHPAGES = { '/cadet-college-admission': 'cadet', '/about': 'about', '/faq': 'faq', '/contact': 'contact', '/how-it-works': 'how-it-works', '/become-a-mentor': 'become-teacher', '/courses': 'courses', '/mentors': 'teachers', '/blog': 'blog' };
   const pathRoute = p => {
     p = String(p || '').replace(/\/+$/, '') || '/'; p = p.replace(BNP, '/').replace(/\/+$/, '') || '/';
     if (PATHPAGES[p]) return { name: PATHPAGES[p] };
@@ -1883,7 +1883,7 @@
   function hashPath(h) {
     h = String(h || '').replace(/^#/, ''); let m;
     if (/^(about|faq|contact|how-it-works|blog)$/.test(h)) return '/' + h;
-    if (h === 'courses') return '/courses'; if (h === 'teachers') return '/mentors';
+    if (h === 'courses') return '/courses'; if (h === 'teachers') return '/mentors'; if (h === 'become-teacher') return '/become-a-mentor';
     if ((m = h.match(/^policy-([a-z0-9-]+)$/))) return POL(m[1]) ? '/policies/' + m[1] : null;
     if ((m = h.match(/^course-(.+)$/))) { let c = byId(COURSES, m[1]); if (c && c.parent) c = byId(COURSES, c.parent) || c; return c ? chCoursePath(c) : null; }
     if ((m = h.match(/^teacher-(.+)$/))) { const x = byId(TEACHERS, m[1]); return x && !x.off ? chMentorPath(x) : null; }
