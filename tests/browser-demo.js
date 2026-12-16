@@ -68,6 +68,12 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   ok('it is free and the booking form is not shown yet', await pg.locator('form[data-dm-form]').count() === 0);
   ok('no page errors (visitor)', !errs.length, [...new Set(errs)].slice(0, 3)); await ctx.close();
 
+  ({ pg, errs, ctx } = await open('visitor', null, '#checkout-c1', false)); await pg.waitForTimeout(900);
+  { const o = await pg.evaluate(() => { const g = document.querySelector('.ck-wrap > .bt-form'), a = document.querySelector('.ck-wrap > .checkout'); const rg = g.getBoundingClientRect(), ra = a.getBoundingClientRect(); return { gTop: rg.top, aTop: ra.top, gW: Math.round(rg.width), aW: Math.round(ra.width) }; });
+    ok('logged-out checkout: Google login box is above the course card', o.gTop < o.aTop, JSON.stringify(o));
+    ok('logged-out checkout: login box and course card are the same width', Math.abs(o.gW - o.aW) <= 1, JSON.stringify(o)); }
+  if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT });
+  await ctx.close();
   /* ---- the course page has the same button, right after the batch and schedule, with that course already chosen ---- */
   ({ pg, errs, ctx } = await open('student', null, '#course-c1', true));
   ok('the course page has a Book intro class button inside the batch and schedule', await pg.locator('[data-cdp=sched] button[data-demo][data-demo-course="c1"]').count() === 1 && /Book intro class/.test(await pg.locator('[data-cdp=sched] button[data-demo]').innerText()));
