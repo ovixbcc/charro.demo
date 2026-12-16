@@ -1945,6 +1945,9 @@
     const pm = h.match(/^([stai])-([a-z0-9]+)(?:-(.+))?$/);
     if (pm) return { name: 'portal', role: pm[1], sec: pm[2], arg: pm[3] };
     const em = h.match(/^eps-return(?:-(.+))?$/); if (em) return { name: 'epsres', id: em[1] || '' };
+    /* an address cut off after the dash (no id): show the list instead of 'Page not found' */
+    if (h === 'teacher-') return { name: 'teachers' };
+    if (h === 'course-') return { name: 'courses' };
     const m = h.match(/^(course|teacher|policy|checkout|post|bundle|bpay|demo)-(.+)$/);
     if (m) return { name: m[1], id: m[2] };
     return { name: h };

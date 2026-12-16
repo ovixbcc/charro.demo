@@ -125,6 +125,12 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   ok('search and the status filter are sent to the server', ST.adminQ.some(q => /q=sara/.test(q) && /status=upcoming/.test(q)), ST.adminQ);
   ok('no page errors (admin)', !errs.length, [...new Set(errs)].slice(0, 3)); await ctx.close();
 
+  /* ---- an address cut off after "teacher-" shows the mentors list, not "Page not found" ---- */
+  ({ pg, errs, ctx } = await open('visitor', null, '#teacher-', false)); await pg.waitForTimeout(800);
+  const nt = await pg.locator('#app').innerText();
+  ok('#teacher- (no id) does not say Page not found', !/not found/i.test(nt) && /Mr T|mentor/i.test(nt), nt.slice(0, 100));
+  await ctx.close();
+
   /* ---- a mentor or an admin who tries to buy is sent to their own dashboard, with a box that says so ---- */
   for (const [role, level, home, lbl] of [['teacher', null, 't-home', /Back to your mentor dashboard/], ['admin', 'super', 'a-home', /Back to your admin dashboard/]]) {
     ({ pg, errs, ctx } = await open(role, level, '#checkout-c1', true)); await pg.waitForTimeout(1200);
