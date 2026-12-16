@@ -122,6 +122,8 @@
     WINDOW_CLOSED: T('এখন উত্তোলনের সময় নয়।', 'Withdrawals are not open now.'), ONCE_A_MONTH: T('এই মাসে একবার অনুরোধ করা হয়েছে।', 'You have already asked this month.'), PENDING_EXISTS: T('একটি অনুরোধ অপেক্ষায় আছে।', 'A request is already waiting.') }; return M[c] || errText(c); };
   var QRL = null;
   function qrLib() { return QRL || (QRL = new Promise(function (res) { if (window.qrcode) return res(true); var sc = document.createElement('script'); sc.src = 'js/vendor/qrcode.js'; sc.onload = function () { res(true); }; sc.onerror = function () { res(false); }; document.head.appendChild(sc); })); }
+  var BN = null, BNL = null;
+  function bnLib() { return BNL || (BNL = qrLib().then(function (ok) { if (!ok) return false; if (window.CHBANNER) return true; return new Promise(function (res) { var sc = document.createElement('script'); sc.src = 'js/affiliate-banner.js'; sc.onload = function () { res(!!window.CHBANNER); }; sc.onerror = function () { res(false); }; document.head.appendChild(sc); }); })); }
   function drawQr(code) {
     qrLib().then(function (ok) {
       var cv = document.querySelector('canvas[data-af-qr]'); if (!cv || !ok || !window.qrcode) return;
@@ -173,17 +175,29 @@
         + '<p>' + T('পার্টনার কোড: ', 'Partner code: ') + '<b class="af-code">' + esc(d.code) + '</b></p>'
         + '<p><button type="button" class="btn btn-o btn-sm" data-af-qrdl="' + esc(d.code) + '">' + T('কিউআর কোড ডাউনলোড করুন', 'Download QR code') + '</button></p></div>'
         + '<canvas data-af-qr width="10" height="10" aria-label="QR code"></canvas></div>'
+        + '<div class="af-card af-banner"><div class="af-banner-t"><h2>' + T('আপনার প্রিন্টযোগ্য ব্যানার', 'Your printable banner') + '</h2><p class="mute">' + T('এই ব্যানারে আপনার নিজের কিউআর কোড ও নাম বসানো আছে। পিডিএফ ডাউনলোড করে প্রিন্ট করুন (৮ × ১০ ইঞ্চি, বড় করেও প্রিন্ট করা যায়) এবং দোকান, কোচিং বা নোটিশ বোর্ডে লাগান।', 'This banner carries your own QR code and name. Download the PDF and print it (8 × 10 inches; it can be printed larger too), then put it up in a shop, a coaching centre or on a notice board.') + '</p>'
+        + '</div><div class="af-banner-p"><div data-af-bn aria-label="' + T('ব্যানারের প্রিভিউ', 'Banner preview') + '"><p class="mute">' + T('প্রিভিউ লোড হচ্ছে…', 'Loading the preview…') + '</p></div>'
+        + '<p class="af-banner-b"><button type="button" class="btn btn-p" data-af-bndl>' + T('ব্যানার ডাউনলোড করুন (PDF)', 'Download banner (PDF)') + '</button></p><p class="af-note" data-af-bnmsg role="status"></p></div></div>'
         + wcard(d)
         + '<div class="af-card"><h2>' + T('বিক্রি ও কমিশন', 'Sales and commission') + '</h2>' + earn
         + '<p class="af-note">' + T('কমিশন হিসাব হয় শিক্ষার্থীর প্রথম পেমেন্টের উপর। রিফান্ড হলে কমিশন বাদ যায়।', 'Commission is counted on a student\'s first payment. A refund takes the commission back.') + '</p></div>'
         + '<div class="af-card"><h2>' + T('আপনার শিক্ষার্থী', 'Your students') + '</h2>' + stu + '</div><p class="af-note"><a href="#affiliate-terms">' + T('অ্যাফিলিয়েট পার্টনারের শর্তাবলি', 'Affiliate partner terms') + '</a></p>');
       drawQr(d.code);
+      BN = { name: d.name, link: link, code: d.code };
+      bnLib().then(function (ok) { var box = document.querySelector('[data-af-bn]'); if (!box) return; if (!ok) { box.innerHTML = '<p class="mute">' + T('প্রিভিউ দেখানো গেল না।', 'The preview could not be shown.') + '</p>'; return; } window.CHBANNER.preview(box, d.name, link).catch(function () { box.innerHTML = '<p class="mute">' + T('প্রিভিউ দেখানো গেল না।', 'The preview could not be shown.') + '</p>'; }); });
     });
   }
   document.addEventListener('click', function (e) {
     var c = e.target.closest && e.target.closest('[data-af-copy]');
     if (c) { var inp = document.querySelector('[data-af-link]'); if (!inp) return; var done = function () { c.textContent = T('কপি হয়েছে ✓', 'Copied ✓'); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(inp.value).then(done, function () { inp.select(); }); else { inp.select(); try { document.execCommand('copy'); done(); } catch (er) { /* the link is selected: the person can copy it by hand */ } }
+      return; }
+    var bd = e.target.closest && e.target.closest('[data-af-bndl]');
+    if (bd) { if (!BN) return; var ms = document.querySelector('[data-af-bnmsg]'), lb = bd.textContent; bd.disabled = true; bd.textContent = T('তৈরি হচ্ছে…', 'Preparing…'); if (ms) ms.textContent = '';
+      bnLib().then(function (ok) { if (!ok) throw new Error('lib'); return window.CHBANNER.pdf(BN.name, BN.link, 'chaatro-affiliate-banner-' + BN.code + '.pdf'); })
+        .then(function (how) { if (ms) ms.textContent = how === 'print' ? T('প্রিন্ট উইন্ডো খুলেছে। সেখানে “Save as PDF” বেছে নিন।', 'The print window is open. Choose “Save as PDF” there.') : T('ডাউনলোড হয়েছে ✓', 'Downloaded ✓'); })
+        .catch(function () { if (ms) ms.textContent = T('ব্যানার তৈরি করা গেল না। আবার চেষ্টা করুন।', 'The banner could not be made. Please try again.'); })
+        .then(function () { bd.disabled = false; bd.textContent = lb; });
       return; }
     var w = e.target.closest && e.target.closest('[data-af-wd]');
     if (w) { var er = document.querySelector('[data-af-werr]'), am = document.querySelector('[data-af-amt]'); if (er) er.textContent = ''; w.disabled = true;

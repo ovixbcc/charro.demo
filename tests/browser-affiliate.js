@@ -130,6 +130,17 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
     ok('partner page: the QR code is drawn', await pg.locator('canvas[data-af-qr][data-ready]').count() === 1 && await pg.evaluate(() => document.querySelector('canvas[data-af-qr]').width > 100));
     const [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 5000 }).catch(() => null), pg.click('[data-af-qrdl]')]);
     ok('partner page: the QR code downloads as a picture', !!dl && /chaatro-affiliate-ABC2345\.png/.test(dl.suggestedFilename()));
+    await pg.waitForSelector('[data-af-bn][data-ready]', { timeout: 8000 }).catch(() => {});
+    const bn = await pg.evaluate(() => { const b = document.querySelector('[data-af-bn] .bn-art'); if (!b) return null; const root = b.firstElementChild, foot = root.lastElementChild, body = root.children[root.children.length - 2]; const s = +(/scale\(([\d.]+)\)/.exec(b.style.transform) || [])[1];
+      return { name: (b.querySelector('[data-bn-name]') || {}).textContent, qr: !!b.querySelector('[data-bn-qr] svg path'), logo: !!b.querySelector('[data-bn-logo] svg path'), scale: s, bodyBottom: Math.round((body.getBoundingClientRect().bottom - root.getBoundingClientRect().top) / s), footTop: Math.round((foot.getBoundingClientRect().top - root.getBoundingClientRect().top) / s), w: Math.round(document.querySelector('.bn-fit').getBoundingClientRect().width) }; });
+    ok('partner page: the banner preview carries this partner\'s name, QR code and the logo', !!bn && bn.name === 'Karim Uddin' && bn.qr && bn.logo && bn.w > 200 && bn.w <= 342, bn);
+    ok('partner page: nothing on the banner runs under its footer strip', !!bn && bn.bodyBottom + 8 <= bn.footTop && bn.footTop === 1276, bn);
+    { const out = await pg.evaluate(async () => { const p = await CHBANNER._picture('Karim Uddin', location.origin + '/?a=ABC2345'); const buf = new Uint8Array(await p.blob.arrayBuffer()); const pdf = CHBANNER._pdfBytes(buf, p.w, p.h); const head = String.fromCharCode.apply(null, pdf.subarray(0, 8)), tail = String.fromCharCode.apply(null, pdf.subarray(pdf.length - 6)); let b = ''; for (let i = 0; i < buf.length; i += 0x8000) b += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000)); return { w: p.w, h: p.h, kb: Math.round(buf.length / 1024), head, tail, jpg: btoa(b) }; });
+      ok('the banner picture is print size (2700 x 3375) and is wrapped in a PDF', out.w === 2700 && out.h === 3375 && out.kb > 150 && /^%PDF-1\.4/.test(out.head) && /%%EOF/.test(out.tail), { w: out.w, h: out.h, kb: out.kb, head: out.head });
+      if (process.env.SHOT4) require('fs').writeFileSync(process.env.SHOT4, Buffer.from(out.jpg, 'base64')); }
+    { const [d2] = await Promise.all([pg.waitForEvent('download', { timeout: 15000 }).catch(() => null), pg.click('[data-af-bndl]')]);
+      ok('the banner downloads as a PDF named after the partner code', !!d2 && /chaatro-affiliate-banner-ABC2345\.pdf/.test(d2.suggestedFilename()));
+      if (d2 && process.env.SHOT5) await d2.saveAs(process.env.SHOT5); }
     ok('partner page: the withdrawal card shows the balance and where the money goes', /Available now/.test(tx) && /bKash · 01711111111/.test(tx) && await pg.locator('[data-af-amt]').inputValue() === '150');
     await pg.fill('[data-af-amt]', '900'); await pg.click('[data-af-wd]'); await pg.waitForTimeout(600);
     ok('partner page: asking for more than the balance shows the reason', /more than your balance/i.test(await pg.locator('[data-af-werr]').innerText()) && !AFF.asked);

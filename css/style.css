@@ -1553,3 +1553,12 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .af-terms ul { margin: 0 0 .4rem; padding-left: 1.2rem; display: grid; gap: .3rem; } .af-terms li { font-size: .93rem; line-height: 1.55; }
 .af-det2 { border: 1.5px solid var(--line); border-radius: 12px; padding: .7rem .9rem; background: #FAF8FF; }
 .af-det2 summary { cursor: pointer; font-weight: 600; color: #6C3BE0; } .af-det2[open] summary { margin-bottom: .7rem; }
+/* affiliate partner banner: scaled preview of the 1080 x 1350 design */
+.af-banner { display: flex; gap: 1.4rem; flex-wrap: wrap; align-items: flex-start; }
+.af-banner-t { flex: 1 1 280px; }
+.af-banner-p { flex: 0 1 340px; width: 100%; max-width: 340px; }
+.bn-fit { width: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 26px rgba(60,30,140,.12); background: #fff; }
+.bn-art { width: 1080px; height: 1350px; transform-origin: 0 0; }
+.bn-art h1, .bn-art p, .bn-p h1, .bn-p p { font-family: inherit; text-wrap: wrap; }
+.bn-art svg, .bn-art img, .bn-p svg { max-width: none; }
+.af-banner-b { margin: .9rem 0 .2rem; text-align: center; } .af-banner-b .btn { width: 100%; justify-content: center; } .af-banner-p .af-note { text-align: center; }
