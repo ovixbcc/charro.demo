@@ -1424,3 +1424,31 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .cd-facts ul { margin: 0; padding-left: 1.2rem; }
 .cd-facts .cd-upd { margin: .7rem 0 0; font-size: .85rem; color: var(--mute); }
 .cd-sec { margin: 0 0 1.4rem; }
+
+/* free introductory (demo) class: the button on a mentor's profile, the booking window and the "my demo classes" pages (js/demo-book.js) */
+.tp-demo-w { margin: 1.1rem 0 0; display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+.tp-demo-w small { color: rgba(255, 255, 255, .85); font-weight: 600; }
+.tp-demo svg { width: 1.1em; height: 1.1em; margin-right: .45rem; vertical-align: -.15em; }
+.dm-modal .m-box { max-width: 520px; width: calc(100% - 24px); max-height: 92vh; overflow: auto; }
+.dm-box h3 { margin: 0 0 .5rem; }
+.dm-form .fld { margin: .9rem 0; }
+.dm-form label { display: block; font-weight: 600; margin-bottom: .3rem; }
+.dm-form input[type=tel], .dm-form select { width: 100%; }
+.dm-day { margin: .6rem 0 .9rem; }
+.dm-slots { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .4rem; }
+.dm-slot { position: relative; margin: 0 !important; font-weight: 500 !important; }
+.dm-slot input { position: absolute; opacity: 0; pointer-events: none; }
+.dm-slot span { display: inline-block; padding: .5rem .9rem; border: 1.5px solid #d9d2f0; border-radius: 999px; background: #fff; cursor: pointer; }
+.dm-slot input:checked + span { background: var(--p, #6d4bd8); border-color: var(--p, #6d4bd8); color: #fff; }
+.dm-slot input:focus-visible + span { outline: 2px solid var(--p, #6d4bd8); outline-offset: 2px; }
+.dm-page { max-width: 760px; margin: 0 auto; padding: 2rem 0 3rem; }
+.dm-card { background: #fff; border: 1px solid #e6e1f5; border-radius: 14px; padding: 1.1rem 1.3rem; margin: 0 0 .9rem; }
+.dm-card dl { display: grid; grid-template-columns: 8rem 1fr; gap: .5rem 1rem; margin: 0 0 1rem; }
+.dm-card dt { color: #6b6488; }
+.dm-card dd { margin: 0; font-weight: 600; }
+.dm-row { display: grid; grid-template-columns: 1.4fr 1.2fr auto; gap: 1rem; align-items: center; color: inherit; text-decoration: none; }
+.dm-row small { display: block; color: #6b6488; }
+@media (max-width: 560px) { .dm-row { grid-template-columns: 1fr; gap: .3rem; } .dm-card dl { grid-template-columns: 1fr; } }
+.dm-chip { display: inline-block; padding: .1rem .65rem; border-radius: 99px; font-size: .85rem; font-weight: 700; }
+.dm-chip.dm-ok { background: #E3FBF5; color: #0B5A43; }
+.dm-chip.dm-bad { background: #FDE8EC; color: #8C1D3A; }

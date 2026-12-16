@@ -16,6 +16,7 @@ const H = {
   mail: require('../../server/admin/email'),   /* an admin writes to one student or mentor */
   mailgroup: require('../../server/admin/mailgroup'),   /* one message to every mentor in a group */
   sources: require('../../server/admin/sources'),   /* where sign-ups, applications and payments came from */
+  demo: require('../../server/admin/demo'),   /* the admin's list of free introductory classes */
   mailcron: require('../../server/admin/mailcron'),   /* the daily instalment reminders (Vercel cron) */
 };
 module.exports = (req, res) => {

@@ -21,6 +21,7 @@
     ['payouts', 'পেআউট ও আয়', 'Payouts & earnings', 'award', 'payouts'],
     ['subs', 'সাবস্ক্রিপশন', 'Subscriptions', 'repeat', 'subs'],
     ['holidays', 'ছুটির দিন', 'Holidays', 'calendar', 'schedule'],
+    ['demo', 'ডেমো ক্লাস', 'Demo classes', 'calendar', 'schedule'],
     ['content', 'কনটেন্ট ও ঘোষণা', 'Content & banners', 'chat', 'content'],
     ['pricing', 'কুপন, রেফারেল ও প্রাইসিং', 'Coupons, referral, pricing', 'plus', 'pricing'],
     ['referral', 'রেফারেল (স্টুডেন্ট ও মেন্টর)', 'Referral (students & mentors)', 'users', 'pricing'],

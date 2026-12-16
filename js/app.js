@@ -1067,6 +1067,12 @@
       </div></div><div class="rhead" aria-live="polite"><b id="tcount"></b></div><div class="grid grid-t" id="tresults"></div>`));
   }
 
+  /* free introductory class pages (#demo, #demo-<id>): the page is filled by js/demo-book.js */
+  function viewDemo(id) {
+    setTimeout(() => { if (window.CHDEMO) CHDEMO.mount(id || ''); }, 0);
+    return `<section class="sec"><div class="wrap" id="demo-root"><p class="mute">${lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'}</p></div></section>`;
+  }
+
   function viewTeacher(id) {
     const tc = byId(TEACHERS, id); if (!tc || tc.off) return view404();
     const cs = liveCourses().filter(c => c.teacher === tc.id); if (!cs.length) return view404();
@@ -1082,7 +1088,8 @@
         ${tc.web && tc.web.tagline ? `<p class="tp-tag">${esc(tc.web.tagline)}</p>` : ''}
         ${tc.feat ? `<span class="featinst">${ic('check')}${t('featured_inst')}: <b>${esc(L(tc.feat))}</b></span>` : ''}
         <ul class="meta meta-w"><li>${rateN(tc.rating, tc.reviews)}</li><li>${ic('users')}${num(tc.stu)} ${t('students')}</li><li>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</li><li>${ic('book')}${num(cs.length)} ${t('courses_n')}</li></ul>
-        <div class="vbadges vb-w">${verBadges(tc)}</div>${window.PXB ? PXB.strip(tc) : ''}</div>
+        <div class="vbadges vb-w">${verBadges(tc)}</div>${window.PXB ? PXB.strip(tc) : ''}
+        ${tc.demo ? `<p class="tp-demo-w"><button type="button" class="btn btn-w tp-demo" data-demo="${esc(tc.id)}">${ic('calendar')}${lang === 'bn' ? 'ইন্ট্রোডাক্টরি ক্লাস রিকোয়েস্ট করুন' : 'Request introductory class'}</button><small>${lang === 'bn' ? 'সম্পূর্ণ ফ্রি' : 'Completely free'}</small></p>` : ''}</div>
     </div></div>
     <div class="wrap tp">
       <div class="tp-main">
@@ -1920,7 +1927,7 @@
     const pm = h.match(/^([stai])-([a-z0-9]+)(?:-(.+))?$/);
     if (pm) return { name: 'portal', role: pm[1], sec: pm[2], arg: pm[3] };
     const em = h.match(/^eps-return(?:-(.+))?$/); if (em) return { name: 'epsres', id: em[1] || '' };
-    const m = h.match(/^(course|teacher|policy|checkout|post|bundle|bpay)-(.+)$/);
+    const m = h.match(/^(course|teacher|policy|checkout|post|bundle|bpay|demo)-(.+)$/);
     if (m) return { name: m[1], id: m[2] };
     return { name: h };
   }
@@ -1959,6 +1966,7 @@
     const V = {
       home: viewHome, blog: viewBlog, post: () => viewPost(r.id), checkout: () => viewCheckout(r.id), epsres: () => viewEpsRes(r.id), bundles: viewBundles, bundle: () => viewBundle(r.id), bpay: () => viewBundlePay(r.id), courses: viewCourses, course: () => viewCourse(r.id), teachers: viewTeachers, teacher: () => viewTeacher(r.id),
       'become-teacher': viewBecome, 'institution-onboard': viewInstOnboard, 'how-it-works': viewHow, about: viewAbout, cadet: viewCadet, faq: viewFaq, contact: viewContact,
+      demo: () => viewDemo(r.id),
       login: () => viewAuth('login'), signup: () => viewAuth('signup'), authcb: viewAuthCb, policy: () => viewPolicy(r.id),
     };
     const fn = V[r.name] || view404;
@@ -2225,7 +2233,7 @@
     if (ev === 'drop' && e.dataTransfer) addFiles(z.dataset.dz, e.dataTransfer.files);
   }));
 
-  window.CH = { routeHash, rich, plain, SLIDES: SLIDES_ALL, ytId, player, lang: () => lang, num, money, esc, L, fdate, byId, ic, avatar, rate, PCOLOR, planOptions, planLabel, firstOf, cyc, couponFor, rerender: () => render(true), t };
+  window.CH = { openModal, closeModal, routeHash, rich, plain, SLIDES: SLIDES_ALL, ytId, player, lang: () => lang, num, money, esc, L, fdate, byId, ic, avatar, rate, PCOLOR, planOptions, planLabel, firstOf, cyc, couponFor, rerender: () => render(true), t };
   /* the ছাত্র logo loading animation, shown while a new website page is drawn (same look as the first-load splash).
      It covers the moment the new page is being rendered, then fades out once the page has painted. Website pages only. */
   function bootSplashShow() {

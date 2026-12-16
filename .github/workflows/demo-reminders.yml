@@ -1,0 +1,25 @@
+# The 15-minute e-mail reminders of free introductory (demo) classes.
+# Vercel's free plan can only run a job once a day, so GitHub calls the site every 5 minutes instead.
+# The call goes to the existing /api/admin/mailcron endpoint (no extra serverless function) with the same CRON_SECRET the site already uses.
+# It does nothing until the secrets are added: STAGING_CRON_SECRET (staging.chaatro.com) and LIVE_CRON_SECRET (www.chaatro.com).
+# GitHub runs scheduled workflows only from the default branch, and may start a run a few minutes late.
+name: demo-reminders
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    env:
+      STAGING_SECRET: ${{ secrets.STAGING_CRON_SECRET }}
+      LIVE_SECRET: ${{ secrets.LIVE_CRON_SECRET }}
+    steps:
+      - name: Staging reminders
+        if: ${{ env.STAGING_SECRET != '' }}
+        run: curl -sS -m 40 -H "Authorization: Bearer $STAGING_SECRET" "https://staging.chaatro.com/api/admin/mailcron?demo=1"
+      - name: Live reminders
+        if: ${{ env.LIVE_SECRET != '' }}
+        run: curl -sS -m 40 -H "Authorization: Bearer $LIVE_SECRET" "https://www.chaatro.com/api/admin/mailcron?demo=1"

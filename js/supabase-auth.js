@@ -257,7 +257,7 @@
     try {
       let h = location.hash || (window.CH && CH.routeHash ? CH.routeHash() : '');   /* a clean address (/course/…) counts as its #-form */
       if (/^#(login|signup)/.test(h)) { try { h = sessionStorage.getItem('chaatro_prev') || ''; } catch (e2) { h = ''; } }   /* "Log in" from the top menu: go back to the page the person was reading */
-      if (/^#(course|checkout|bpay|bundle|become|teacher|courses|teachers|blog|post)/.test(h)) localStorage.setItem(RET, h); else localStorage.removeItem(RET);
+      if (/^#(course|checkout|bpay|bundle|become|teacher|courses|teachers|blog|post|demo)/.test(h)) localStorage.setItem(RET, h); else localStorage.removeItem(RET);
       /* signing in from the "Become a mentor" page means they came to apply: once back, take them to the form
          itself rather than the top of the page. Read and cleared once, by js/app.js. */
       if (/^#become/.test(h)) { localStorage.setItem(GOFORM, '1'); localStorage.setItem(MI, '1'); } else localStorage.removeItem(GOFORM);

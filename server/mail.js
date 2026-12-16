@@ -178,5 +178,43 @@ const samples = async to => {
   out.push(await courseLive({ cid: 'sample', teacherId: 'x', pre: { u, c } }));
   return out;
 };
+/* ---------- 7. free introductory (demo) classes: booked, 15 minutes before, moved, cancelled ---------- */
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const when = (date, time, mins) => {
+  const d = new Date(date + 'T00:00:00Z'), h = +time.slice(0, 2), ap = h >= 12 ? 'PM' : 'AM';
+  return DAYS[d.getUTCDay()] + ', ' + d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + ' at ' + ((h % 12) || 12) + ':' + time.slice(3) + ' ' + ap + ' (Bangladesh time), ' + mins + ' minutes';
+};
+/* one mail to the student and one to the mentor. b is the booking row (see server/demo.js). The class link is never written in a mail:
+   the button opens the Chaatro page, where the link appears 15 minutes before the class (and the join is recorded). */
+const demoMail = async (kind, b) => {
+  try {
+    if (!on() || !b) return false;
+    const page = SITE + '/#demo-' + b.id, course = esc((b.ctitle && (b.ctitle.en || b.ctitle.bn)) || 'your course');
+    const at = esc(when(b.date, b.time, b.mins)), old = b.before ? esc(when(b.before.date, b.before.time, b.mins)) : '';
+    const sN = esc(first(b.sname) || 'there'), tN = esc(first(b.tname) || 'there');
+    const T = {
+      booked: { sub: 'Your free introductory class is booked', head: 'Introductory class booked',
+        s: p(`Hi ${sN}, your free introductory class with <b>${esc(b.tname)}</b> is booked.`) + p(`<b>${at}</b><br>Course you are interested in: ${course}`)
+          + p('You will get another e-mail 15 minutes before the class. The class link opens on the Chaatro page 15 minutes before it starts. Please log in to Chaatro and press Join there.') + btn(page, 'Open my demo class'),
+        t: p(`Hi ${tN}, <b>${esc(b.sname)}</b> booked a free introductory class with you.`) + p(`<b>${at}</b><br>Interested in: ${course}<br>Phone: ${esc(b.phone)}`)
+          + p('Please log in to Chaatro and press Join 15 minutes before the class. A class counts as held only when both you and the student have pressed Join.') + btn(SITE + '/#t-demo', 'Open my demo classes') },
+      reminder: { sub: 'Your introductory class starts in 15 minutes', head: 'Starting in 15 minutes',
+        s: p(`Hi ${sN}, your free introductory class with <b>${esc(b.tname)}</b> starts in about 15 minutes.`) + p(`<b>${at}</b>`) + p('Log in to Chaatro and press Join to get the class link.') + btn(page, 'Join demo class'),
+        t: p(`Hi ${tN}, your introductory class with <b>${esc(b.sname)}</b> starts in about 15 minutes.`) + p(`<b>${at}</b><br>Interested in: ${course}`) + p('Log in to Chaatro and press Join. The class counts as held when both of you have pressed Join.') + btn(SITE + '/#t-demo', 'Open my demo classes') },
+      moved: { sub: 'Your introductory class time has changed', head: 'Class time changed',
+        s: p(`Hi ${sN}, ${esc(b.tname)} moved your free introductory class.`) + p(`New time: <b>${at}</b>${old ? `<br>Earlier: ${old}` : ''}`) + btn(page, 'Open my demo class'),
+        t: p(`Hi ${tN}, you moved the introductory class with <b>${esc(b.sname)}</b>.`) + p(`New time: <b>${at}</b>${old ? `<br>Earlier: ${old}` : ''}`) + btn(SITE + '/#t-demo', 'Open my demo classes') },
+      cancelled: { sub: 'Your introductory class was cancelled', head: 'Class cancelled',
+        s: p(`Hi ${sN}, the free introductory class with <b>${esc(b.tname)}</b> on ${at} was cancelled${b.by === 'student' ? ' (by you)' : b.by === 'mentor' ? ' by the mentor' : ''}.`) + p('You can book another time from the mentor\'s profile on Chaatro.') + btn(SITE + '/#courses', 'Browse courses'),
+        t: p(`Hi ${tN}, the introductory class with <b>${esc(b.sname)}</b> on ${at} was cancelled${b.by === 'student' ? ' by the student' : b.by === 'mentor' ? ' (by you)' : ''}.`) + btn(SITE + '/#t-demo', 'Open my demo classes') },
+    }[kind];
+    if (!T) return false;
+    /* one key per booking, message and time: a repeat run (or a double click) can never send the same mail twice */
+    const k = 'demo-' + kind + '-' + b.id + '-' + b.date + b.time;
+    const a = await send({ to: b.semail, subject: T.sub, html: frame(T.head, T.s), key: k + '-s' });
+    const c = await send({ to: b.temail, subject: T.sub + ': ' + String(b.sname || '').slice(0, 60), html: frame(T.head, T.t), key: k + '-t' });
+    return a || c;
+  } catch (e) { console.error('demo mail', String(e.message || e)); return false; }
+};
 
-module.exports = { samples, on, send, custom, bodyOf, receipt, dueSoon, teacherApproved, teacherRejected, courseLive, newApplication, adminList, frame, plain };
+module.exports = { demoMail, samples, on, send, custom, bodyOf, receipt, dueSoon, teacherApproved, teacherRejected, courseLive, newApplication, adminList, frame, plain };
