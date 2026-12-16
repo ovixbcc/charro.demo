@@ -1,7 +1,7 @@
 /* Server-side roles. The role is ALWAYS read from the database (profiles.role) for the user behind a verified token.
    Nothing the browser sends about roles is trusted. Roles are changed only by the owner in the Supabase dashboard (see supabase/phase1-roles.sql). */
 const SB = require('./_sb');
-const ROLES = ['student', 'teacher', 'admin', 'institution'];
+const ROLES = ['student', 'teacher', 'admin', 'institution', 'affiliate'];
 const LEVELS = ['super', 'accounts', 'academic', 'dev'];
 
 const bearer = req => { const m = /^Bearer\s+(\S+)/.exec(String((req.headers && req.headers.authorization) || '')); return m ? m[1] : ''; };

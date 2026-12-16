@@ -41,6 +41,11 @@ module.exports = async (req, res) => {
   if (!w.ok) return res.status(w.status).json({ ok: false, code: w.code });
   const fail = (st, code) => res.status(st).json({ ok: false, code });
 
+  if (req.method === 'GET' && req.query && req.query.aff) {   /* the caller's own affiliate application: its state only (server/affiliate.js) */
+    try { const AF = require('../server/affiliate'); const st = await AF.mine(w.user.id); let why = ''; if (st.status === 'none' || st.status === 'rejected') why = await AF.blocked(w.user.id, w.role);
+      return res.status(200).json({ ok: true, aff: st, blocked: why, hasPhoto: !!w.user.avatar, name: w.name || '', phone: w.phone || '' }); }
+    catch (e) { return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
+  }
   if (req.method === 'GET' && req.query && (req.query.demo || req.query.demomine || req.query.demoid)) {   /* free introductory classes (server/demo.js) */
     try {
       const DM = require('../server/demo');

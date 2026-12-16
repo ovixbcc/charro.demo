@@ -52,6 +52,8 @@ const SUITES = [
   ['formsattr.js', 'forms save when no attribution is sent and the attribution column is missing (mentor, contact, institution)'],
   ['descplain.js', 'course description box: plain text only (no bold / italic / list buttons)'],
   ['browser-demo.js', 'free introductory classes in a real browser: the profile button, login prompt, booking window and confirmation, the mentor Intro class page, the admin Demo classes list'],
+  ['affiliate.js', 'affiliate partners, step 1: who may apply, the form and NID pictures, what the applicant sees, approve / reject, the role, own commission, settings'],
+  ['browser-affiliate.js', 'affiliate partners in a real browser: footer link, application page and its states, the admin page'],
   ['browser-mentorgroup.js', 'mentor profile in the Mentors CRM: group drop-down above the company share, moves the mentor between payment-term groups'],
   ['ogimage.js', 'shared links: own preview picture for course, mentor, post and the new /become-a-mentor page'],
   ['internal.js', 'staff browsers (admin sign-in cookie, ?track_internal) never load or send Meta Pixel / GA4; debug still prints'],

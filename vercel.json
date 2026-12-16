@@ -241,5 +241,12 @@
       "destination": "/api/public?page=category&slug=:slug&lang=bn"
     }
   ],
-  "trailingSlash": false
+  "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/become-affiliate",
+      "destination": "/#become-affiliate",
+      "permanent": false
+    }
+  ]
 }

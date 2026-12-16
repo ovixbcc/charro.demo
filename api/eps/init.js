@@ -29,9 +29,9 @@ module.exports = async (req, res) => {
   const w = await identify(req);
   if (!w.ok && w.code === 'ROLE_LOOKUP_FAILED') { res.status(503).json({ ok: false, code: 'ROLE_LOOKUP_FAILED', error: 'We could not check your account just now. Please try again in a moment.' }); return; }
   if (!w.ok || !w.user) { res.status(401).json({ ok: false, code: 'LOGIN_REQUIRED', error: 'Please log in to buy a course.' }); return; }
-  /* An admin never buys. A verified mentor may buy any course except their own (api/_price.js refuses OWN_COURSE). */
-  if (w.role === 'admin') {
-    res.status(403).json({ ok: false, code: 'ROLE_CANNOT_BUY', error: 'An admin account cannot buy a course. Please use a student account.' }); return;
+  /* An admin never buys, and neither does an affiliate partner (a partner's account is kept apart from student accounts). A verified mentor may buy any course except their own (api/_price.js refuses OWN_COURSE). */
+  if (w.role === 'admin' || w.role === 'affiliate') {
+    res.status(403).json({ ok: false, code: 'ROLE_CANNOT_BUY', error: 'This account cannot buy a course. Please use a student account.' }); return;
   }
   const user = w.user;
   /* The purchase page is where a buyer may give their name and mobile number for the first time: when the profile has

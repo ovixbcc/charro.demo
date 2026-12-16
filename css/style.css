@@ -1494,3 +1494,39 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .intro-band .ib-btn:hover { background: #F3EDFF; }
 .intro-band .ib-btn svg { width: 1.1em; height: 1.1em; margin-right: .45rem; vertical-align: -.15em; stroke: #6C3BE0; }
 @media (max-width: 600px) { .intro-band { padding: .95rem; } .intro-band .ib-btn { width: 100%; justify-content: center; text-align: center; } }
+
+/* affiliate partners: application page and partner page */
+.ft-aff { margin: .9rem 0 0; font-size: .8rem; opacity: .75; }
+.ft-aff a { color: inherit; text-decoration: underline; }
+.af-page { max-width: 720px; margin: 0 auto; padding: 2rem 0 3rem; }
+.af-page h1 { margin: 0 0 .6rem; }
+.af-lead { color: var(--mute); margin: 0 0 1.2rem; }
+.af-card { border: 1.5px solid var(--line); border-radius: 18px; padding: 1.3rem; background: #fff; box-shadow: var(--sh); margin: 0 0 1rem; }
+.af-card h2 { margin: 0 0 .5rem; font-size: 1.2rem; }
+.af-card.af-ok { border-color: #BDE5CB; background: #F3FBF6; }
+.af-card.af-bad { border-color: #F3C4C4; background: #FFF6F6; }
+.af-form { display: grid; gap: .95rem; }
+.af-f { display: grid; gap: .3rem; }
+.af-f > span { font-weight: 600; font-size: .95rem; }
+.af-f input:not([type=file]), .af-f select { width: 100%; padding: .7rem .8rem; border: 1.5px solid var(--line); border-radius: 12px; font: inherit; background: #fff; box-sizing: border-box; }
+.af-f small, .af-note { color: var(--mute); font-size: .85rem; margin: 0; }
+.af-agree { display: flex; gap: .55rem; align-items: flex-start; font-size: .92rem; }
+.af-agree input { margin-top: .25rem; }
+.af-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.af-code { font-size: 1.15rem; letter-spacing: .08em; }
+.af-form .err { color: #C62828; margin: 0; min-height: 1em; }
+/* admin: affiliate partners */
+.af-set { display: flex; gap: .7rem; flex-wrap: wrap; align-items: end; margin: 0 0 .6rem; }
+.af-tabs { display: flex; gap: .5rem; flex-wrap: wrap; margin: 0 0 .9rem; }
+.af-row { display: grid; grid-template-columns: minmax(240px, 2fr) repeat(3, minmax(150px, 1fr)); gap: .9rem 1.2rem; padding: 1rem 0; border-bottom: 1px solid var(--line); align-items: start; }
+.af-row:last-child { border-bottom: 0; }
+.af-row small { display: block; color: var(--mute); font-size: .8rem; }
+.af-who { display: flex; gap: .7rem; align-items: flex-start; }
+.af-who img, .af-ph { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; }
+.af-ph { display: grid; place-items: center; background: #EFE7FF; color: #6C3BE0; font-weight: 700; }
+.af-kyc > div, .af-rate > div { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .35rem; }
+.af-pay span { display: block; word-break: break-word; }
+.af-rate input { width: 84px; padding: .4rem .5rem; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; }
+.af-acts, .af-rej { grid-column: 1 / -1; display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.af-rej input { flex: 1 1 260px; padding: .5rem .7rem; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; }
+@media (max-width: 900px) { .af-row { grid-template-columns: 1fr 1fr; } .af-who { grid-column: 1 / -1; } }
