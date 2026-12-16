@@ -79,6 +79,8 @@ const err = async f => { try { await f(); return ''; } catch (e) { return e.code
   ok('a course of another mentor is refused', await err(() => DM.book(U1, { tid: TID, date: '2026-12-16', time: '11:00', cid: 'c9', phone: '01712345678' }, K)) === 'BAD_COURSE');
   ok('a mentor cannot book their own class', await err(() => DM.book(T, { tid: TID, date: '2026-12-16', time: '11:00', cid: 'c1', phone: '01712345678' }, K)) === 'OWN_CLASS');
   const b1 = await DM.book(U1, { tid: TID, date: '2026-12-16', time: '11:00', cid: 'c1', phone: '01712345678' }, K);
+  { const mb = await DM.mine(T, 't'); ok('a mentor sees no student phone or e-mail in the list', mb.length > 0 && mb.every(x => !x.phone && !x.semail && x.sname)); const ob = await DM.one(T, b1.id); ok('a mentor sees no student phone or e-mail on one booking', !ob.phone && !ob.semail);
+    const sb = await DM.one(U1, b1.id); ok('the student still sees their own details', !!sb.phone); }
   ok('booked', b1.status === 'booked' && b1.mins === 30 && b1.sname === 'Student One' && b1.ctitle.en === 'Physics', b1);
   ok('the number is kept on an account that had none', PHONE[S1] === '01712345678');
   ok('both people got an e-mail at once', MAILS.length === 2 && MAILS.some(m => m.to === 's1@x.com') && MAILS.some(m => m.to === 'rahim@x.com'), MAILS.map(m => m.to));

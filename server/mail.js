@@ -196,7 +196,7 @@ const demoMail = async (kind, b) => {
       booked: { sub: 'Your free introductory class is booked', head: 'Introductory class booked',
         s: p(`Hi ${sN}, your free introductory class with <b>${esc(b.tname)}</b> is booked.`) + p(`<b>${at}</b><br>Course you are interested in: ${course}`)
           + p('You will get another e-mail 15 minutes before the class. The class link opens on the Chaatro page 15 minutes before it starts. Please log in to Chaatro and press Join there.') + btn(page, 'Open my demo class'),
-        t: p(`Hi ${tN}, <b>${esc(b.sname)}</b> booked a free introductory class with you.`) + p(`<b>${at}</b><br>Interested in: ${course}<br>Phone: ${esc(b.phone)}`)
+        t: p(`Hi ${tN}, <b>${esc(b.sname)}</b> booked a free introductory class with you.`) + p(`<b>${at}</b><br>Interested in: ${course}`)
           + p('Please log in to Chaatro and press Join 15 minutes before the class. A class counts as held only when both you and the student have pressed Join.') + btn(SITE + '/#t-demo', 'Open my demo classes') },
       reminder: { sub: 'Your introductory class starts in 15 minutes', head: 'Starting in 15 minutes',
         s: p(`Hi ${sN}, your free introductory class with <b>${esc(b.tname)}</b> starts in about 15 minutes.`) + p(`<b>${at}</b>`) + p('Log in to Chaatro and press Join to get the class link.') + btn(page, 'Join demo class'),

@@ -37,8 +37,8 @@ module.exports = async (req, res) => {
       const DM = require('../server/demo'), uid = who.user.id;
       if (op === 'demoget') return res.status(200).json({ ok: true, settings: await DM.getSettings(uid), max: DM.MAX_SLOTS, bookings: await DM.mine(who.user, 't') });
       if (op === 'demosave') return res.status(200).json({ ok: true, settings: await DM.saveSettings(uid, b.data) });
-      if (op === 'democancel') return res.status(200).json({ ok: true, booking: await DM.cancel(who.user, b.id) });
-      if (op === 'demoresched') return res.status(200).json({ ok: true, booking: await DM.resched(who.user, b.id, b.date, b.time) });
+      if (op === 'democancel') return res.status(200).json({ ok: true, booking: DM.noContact(await DM.cancel(who.user, b.id)) });
+      if (op === 'demoresched') return res.status(200).json({ ok: true, booking: DM.noContact(await DM.resched(who.user, b.id, b.date, b.time)) });
       if (op === 'demojoin') return res.status(200).json(Object.assign({ ok: true }, await DM.join(who.user, b.id)));
     }
     if (op === 'content') { const r = await SRV.saveContent(who.user.id, (b && b.data) || {}); return res.status(200).json(Object.assign({ ok: true }, r)); }

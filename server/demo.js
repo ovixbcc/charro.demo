@@ -108,6 +108,8 @@ const view = (b, now) => {
     date: b.date, time: b.time, mins: b.mins, status: e.status, why: e.why, by: e.by, tj: !!b.tj, sj: !!b.sj, created: b.created,
     open: e.status === 'booked' && now >= st - OPEN_MIN * 60000 && now <= endMs(b) + AFTER_MIN * 60000, upcoming: e.status === 'booked' };
 };
+/* the student's contact details stay with the student and the admin: a mentor's copy of a booking has none */
+const noContact = v => Object.assign({}, v, { semail: '', phone: '' });
 const readBookings = async filter => {
   const r = await SB.rest('admin_records?collection=eq.' + BK + '&deleted_at=is.null' + filter + '&select=data,version&order=created_at.desc&limit=1000');
   if (r === null) throw fail(503, 'DB_ERROR');
@@ -210,11 +212,13 @@ const join = async (user, id) => {
 const mine = async (user, role) => {
   const now = Date.now();
   const rows = await readBookings('&data->>' + (role === 't' ? 'tid' : 'sid') + '=eq.' + enc(user.id));
-  return rows.map(b => view(b, now)).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  const out = rows.map(b => view(b, now)).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  return role === 't' ? out.map(noContact) : out;   /* a mentor never sees the student's phone number or e-mail */
 };
 const one = async (user, id) => {
   const b = await oneBooking(id); if (!side(user, b)) throw fail(403, 'FORBIDDEN');
-  return Object.assign(view(b, Date.now()), { side: side(user, b) });
+  const sd = side(user, b), v = view(b, Date.now());
+  return Object.assign(sd === 't' ? noContact(v) : v, { side: sd });
 };
 
 /* the admin's list: every booking, newest class first; filters are applied here (q = name, e-mail, phone, mentor) */
@@ -243,4 +247,4 @@ const tick = async () => {
   return { checked: rows.length, sent };
 };
 
-module.exports = { MAX_SLOTS, DAYS_AHEAD, getSettings, saveSettings, cleanSettings, occurrences, availability, book, cancel, resched, join, mine, one, adminList, tick, effective, view, startMs, bdDate };
+module.exports = { noContact, MAX_SLOTS, DAYS_AHEAD, getSettings, saveSettings, cleanSettings, occurrences, availability, book, cancel, resched, join, mine, one, adminList, tick, effective, view, startMs, bdDate };

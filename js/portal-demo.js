@@ -78,11 +78,11 @@
       <button type="button" class="btn btn-o btn-sm" data-dm="move" data-id="${esc(b.id)}">${T('সময় বদলান', 'Move')}</button>
       <button type="button" class="btn btn-o btn-sm" data-dm="cancel" data-id="${esc(b.id)}">${T('বাতিল', 'Cancel')}</button></div>`
       + (M.moving === b.id ? `<div class="dm-move"><input type="date" data-dmf="mdate" value="${esc(b.date)}"><input type="time" data-dmf="mtime" value="${esc(b.time)}"><button type="button" class="btn btn-p btn-sm" data-dm="moveok" data-id="${esc(b.id)}">${T('নিশ্চিত', 'Confirm')}</button></div>` : '');
-    const upTbl = up.length ? UI.tbl([T('স্টুডেন্ট', 'Student'), T('ফোন', 'Phone'), T('কোর্স', 'Course'), T('তারিখ ও সময়', 'Date & time'), T('অ্যাকশন', 'Actions')],
-      up.slice().reverse().map(b => [`<b>${esc(b.sname)}</b><br><small>${esc(b.semail)}</small>`, esc(b.phone), L(b.ctitle), `${esc(dt(b.date))}<br>${tm(b.time)} · ${n(b.mins)} ${T('মিনিট', 'min')}`, acts(b)]))
+    const upTbl = up.length ? UI.tbl([T('স্টুডেন্ট', 'Student'), T('কোর্স', 'Course'), T('তারিখ ও সময়', 'Date & time'), T('অ্যাকশন', 'Actions')],
+      up.slice().reverse().map(b => [`<b>${esc(b.sname)}</b>`, L(b.ctitle), `${esc(dt(b.date))}<br>${tm(b.time)} · ${n(b.mins)} ${T('মিনিট', 'min')}`, acts(b)]))
       : UI.empty(T('আসন্ন কোনো ডেমো ক্লাস নেই।', 'No upcoming demo classes.'));
     const pastTbl = past.length ? UI.tbl([T('স্টুডেন্ট', 'Student'), T('কোর্স', 'Course'), T('তারিখ ও সময়', 'Date & time'), T('অবস্থা', 'Status')],
-      past.map(b => [`<b>${esc(b.sname)}</b><br><small>${esc(b.phone)}</small>`, L(b.ctitle), `${esc(dt(b.date))}<br>${tm(b.time)}`, status(b.status, b.why)])) : UI.empty(T('এখনো কিছু নেই।', 'Nothing yet.'));
+      past.map(b => [`<b>${esc(b.sname)}</b>`, L(b.ctitle), `${esc(dt(b.date))}<br>${tm(b.time)}`, status(b.status, b.why)])) : UI.empty(T('এখনো কিছু নেই।', 'Nothing yet.'));
     return setCard + UI.card(T('আসন্ন ডেমো ক্লাস (যারা বুক করেছেন)', 'Upcoming demo classes (students who booked)'), upTbl)
       + UI.card(T('আগের ডেমো ক্লাস', 'Past demo classes'), pastTbl)
       + `<p class="soft">${T('ক্লাসের ১৫ মিনিট আগে থেকে “জয়েন” বাটন আসবে। মেন্টর ও স্টুডেন্ট দুজন জয়েন করলে ক্লাস “সম্পন্ন” ধরা হবে; কেউ না ঢুকলে “বাতিল” দেখাবে। ক্লাস শুরুর ১ ঘণ্টা আগের পর নতুন বুকিং নেওয়া হয় না।', 'The Join button appears 15 minutes before a class. A class counts as done when both you and the student have joined; if someone never joins it shows as cancelled. New bookings close 1 hour before a class.')}</p>`;
