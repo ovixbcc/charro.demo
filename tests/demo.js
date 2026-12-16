@@ -84,7 +84,8 @@ const err = async f => { try { await f(); return ''; } catch (e) { return e.code
   ok('booked', b1.status === 'booked' && b1.mins === 30 && b1.sname === 'Student One' && b1.ctitle.en === 'Physics', b1);
   ok('the number is kept on an account that had none', PHONE[S1] === '01712345678');
   ok('both people got an e-mail at once', MAILS.length === 2 && MAILS.some(m => m.to === 's1@x.com') && MAILS.some(m => m.to === 'rahim@x.com'), MAILS.map(m => m.to));
-  ok('the mails never carry the class link', MAILS.every(m => !/meet\.google\.com|zoom\.us/.test(m.html)));
+  ok('both mails carry the same mentor class link', MAILS.every(m => m.html.includes('https://meet.google.com/abc-defg-hij') && /Join demo class/.test(m.html)));
+  ok('the mentor mail has no phone or student e-mail', MAILS.filter(m => m.to === 'rahim@x.com').every(m => !/01712345678|s1@x\.com|Phone/.test(m.html)));
   ok('the mails say the time in Bangladesh time', /11:00 AM \(Bangladesh time\)/.test(MAILS[0].html), MAILS[0].html.slice(0, 80));
   ok('the same student cannot book the same mentor twice', await err(() => DM.book(U1, { tid: TID, date: '2026-12-17', time: '09:00', cid: 'c1', phone: '01712345678' }, K)) === 'ALREADY_BOOKED');
   const b2 = await DM.book(U2, { tid: TID, date: '2026-12-16', time: '11:00', cid: 'c1', phone: '+8801812345678' }, K);
@@ -104,7 +105,9 @@ const err = async f => { try { await f(); return ''; } catch (e) { return e.code
   ok('open exactly 15 minutes before', (await DM.mine(U1, 's'))[0].open === true);
   const j1 = await DM.join(U1, b1.id);
   ok('the student gets the link', /meet\.google\.com|zoom\.us/.test(j1.link), j1);
-  ok('the student is not "done" yet (the mentor has not joined)', (await DM.mine(U1, 's'))[0].status === 'booked');
+  ok('the class is still booked before its time', (await DM.mine(U1, 's'))[0].status === 'booked');
+  ok('the student page carries the mentor class link', (await DM.mine(U1, 's'))[0].link === 'https://meet.google.com/abc-defg-hij' && (await DM.one(U1, b1.id)).link === 'https://meet.google.com/abc-defg-hij');
+  ok('the mentor copy has no student phone or e-mail', (await DM.mine(T, 't')).every(x => !x.phone && !x.semail));
   await DM.join(T, b1.id);
   /* ----- reminder ----- */
   const before = MAILS.length;
@@ -113,7 +116,7 @@ const err = async f => { try { await f(); return ''; } catch (e) { return e.code
   const after = MAILS.length;
   await DM.tick();
   ok('a second run sends nothing more', MAILS.length === after);
-  ok('the reminder has the button to the Chaatro page, not the raw link', MAILS.slice(before).every(m => /#demo-|#t-demo/.test(m.html) && !/meet\.google\.com|zoom\.us/.test(m.html)));
+  ok('the reminder has the Join button with the class link', MAILS.slice(before).every(m => /meet\.google\.com|zoom\.us/.test(m.html) && /Join demo class/.test(m.html)));
 
   /* ----- done / cancelled by who came ----- */
   NOW = Date.parse('2026-12-16T11:30:00+06:00');
@@ -122,10 +125,10 @@ const err = async f => { try { await f(); return ''; } catch (e) { return e.code
   const done = await DM.mine(U1, 's');
   ok('both joined -> done', done[0].status === 'done', done[0]);
   const other = (await DM.mine(U2, 's'))[0];
-  ok('the student who never joined -> cancelled, nobody joined', other.status === 'cancelled' && other.why === 'nobody joined' && other.by === 'system', other);
+  ok('a class nobody cancelled counts as held once its time has passed', other.status === 'done', other);
   const adm = await DM.adminList({});
-  ok('the admin list has both', adm.length === 2 && adm.some(r => r.status === 'done') && adm.some(r => r.status === 'cancelled'));
-  ok('the admin can filter by status', (await DM.adminList({ status: 'done' })).length === 1 && (await DM.adminList({ status: 'cancelled' })).length === 1);
+  ok('the admin list has both', adm.length === 2 && adm.every(r => r.status === 'done'));
+  ok('the admin can filter by status', (await DM.adminList({ status: 'done' })).length === 2 && (await DM.adminList({ status: 'cancelled' })).length === 0);
   ok('the admin can search by name, phone or mentor', (await DM.adminList({ q: 'student two' })).length === 1 && (await DM.adminList({ q: '+88018' })).length === 1 && (await DM.adminList({ q: 'rahim' })).length === 2);
   ok('the admin can filter by dates', (await DM.adminList({ from: '2026-12-17' })).length === 0);
   ok('a class that is over cannot be cancelled', await err(() => DM.cancel(T, b1.id)) === 'NOT_ACTIVE');
@@ -138,7 +141,8 @@ const err = async f => { try { await f(); return ''; } catch (e) { return e.code
   await DM.join(T, b3.id);
   NOW = Date.parse('2026-12-17T09:50:00+06:00');
   const only = (await DM.mine(T, 't')).find(x => x.id === b3.id);
-  ok('only the mentor joined -> cancelled, the student did not join', only.status === 'cancelled' && only.why === 'student did not join', only);
+  ok('past class that was not cancelled -> done', only.status === 'done', only);
+
 
   /* ----- cancel ----- */
   NOW = Date.parse('2026-12-17T10:00:00+06:00');

@@ -188,14 +188,21 @@
     <span class="myc-body"><span class="tags">${myTags(c)}</span><b class="myc-t">${esc(myTitle(c))}</b>${c.teacher ? `<small class="myc-tr">${CH.ic('user')}<span>${esc(c.teacher)}${c.teacherInst ? `<i class="myc-inst">${esc(c.teacherInst)}</i>` : ''}</span></small>` : ''}${whenTxt(c) ? `<small class="myc-w">${CH.ic('calendar')}${esc(whenTxt(c))}</small>` : ''}${c.sub && !c.sub.done && subLine(c) ? `<small class="myc-sub">${subLine(c)}</small>` : ''}</span></a>`;
   const soonCard = (title, msg) => UI.card(title, UI.empty(msg));
 
+  /* intro (demo) classes still to come: the course, the time and a Join button that opens the mentor's class link */
+  const INTRO = { d: null, l: false };
+  const introCard = () => {
+    if (!INTRO.d && !INTRO.l && window.CHDEMO) { INTRO.l = true; CHDEMO.upcoming(d => { INTRO.d = d; INTRO.l = false; if (d.length) PX.refresh(); }); }
+    const d = INTRO.d || []; if (!d.length) return '';
+    return UI.card(T('ইন্ট্রো ক্লাস (বাকি আছে)', 'Intro classes still to come'), d.map(b => `<div class="dm-row2"><div><b>${L(b.ctitle)}</b><small>${esc(b.tname)} · ${esc(CHDEMO.fmt(b))}</small></div>${b.link ? `<a class="btn btn-p btn-sm" href="${esc(b.link)}" target="_blank" rel="noopener noreferrer">${T('ইন্ট্রো ক্লাসে যোগ দিন', 'Join intro class')}</a>` : ''}<a class="lnk" href="#demo-${esc(b.id)}">${T('বিস্তারিত', 'Details')}</a></div>`).join(''));
+  };
   const liveHome = () => {
-    const parts = [subBanner(), upcomingCard()];
+    const parts = [subBanner(), introCard(), upcomingCard()];
     const w = svNeed('courses', T('আমার কোর্স', 'My courses'));
     if (w) parts.push(w);
     else { const cs = SV.courses.d || []; parts.push(UI.card(T('আমার কোর্স', 'My courses') + (cs.length ? ' (' + n(cs.length) + ')' : ''), cs.length ? `<div class="mc-g">${cs.map(courseCardMini).join('')}</div>` : UI.empty(T('আপনি এখনো কোনো কোর্সে এনরোল করেননি।', 'You have not enrolled in any course yet.')), cs.length ? `<a class="lnk" href="#s-courses">${T('সব দেখুন', 'View all')}</a>` : '')); }
     return parts.join('');
   };
-  const coursesView = () => { const w = svNeed('courses', T('আমার কোর্স', 'My courses')); if (w) return w; const cs = SV.courses.d || []; return subBanner() + UI.card(T('আমার কোর্স', 'My courses'), cs.length ? `<div class="mc-g">${cs.map(courseCardMini).join('')}</div>` : UI.empty(T('আপনি এখনো কোনো কোর্সে এনরোল করেননি। ', 'You have not enrolled in any course yet. ') + `<a href="#courses">${T('কোর্স দেখুন', 'Browse courses')}</a>`)); };
+  const coursesView = () => { const w = svNeed('courses', T('আমার কোর্স', 'My courses')); if (w) return w; const cs = SV.courses.d || []; return subBanner() + introCard() + UI.card(T('আমার কোর্স', 'My courses'), cs.length ? `<div class="mc-g">${cs.map(courseCardMini).join('')}</div>` : UI.empty(T('আপনি এখনো কোনো কোর্সে এনরোল করেননি। ', 'You have not enrolled in any course yet. ') + `<a href="#courses">${T('কোর্স দেখুন', 'Browse courses')}</a>`)); };
   const courseDetail = cid => {
     if (!SC.loaded && !SC.err && !SC.loading) setTimeout(loadSched, 0);
     const c = (SV.courses.d || []).find(x => x.cid === cid);

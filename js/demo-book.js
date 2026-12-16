@@ -109,8 +109,8 @@
       btn.disabled = false;
       if (r.status === 200 && r.j && r.j.ok) {
         var bk = r.j.booking;
-        if (window.CHOK) CHOK(T('আপনার ডেমো ক্লাস ' + dt(bk.date) + ', ' + tm(bk.time) + ' (বাংলাদেশ সময়) এ বুক হয়েছে। দুজনের কাছেই ইমেইল গেছে। ক্লাসের লিংক ১৫ মিনিট আগে থেকে খুলবে।',
-          'Your demo class is booked for ' + dt(bk.date) + ' at ' + tm(bk.time) + ' (Bangladesh time). Both of you got an e-mail. The class link opens 15 minutes before the class.'),
+        if (window.CHOK) CHOK(T('আপনার ডেমো ক্লাস ' + dt(bk.date) + ', ' + tm(bk.time) + ' (বাংলাদেশ সময়) এ বুক হয়েছে। দুজনের কাছেই ক্লাসের লিংকসহ ইমেইল গেছে।',
+          'Your demo class is booked for ' + dt(bk.date) + ' at ' + tm(bk.time) + ' (Bangladesh time). Both of you got an e-mail with the class link.'),
           { title: T('ডেমো ক্লাস বুক হয়েছে', 'Demo class has been booked'), home: '#home', homeLabel: T('হোমে ফিরে যান', 'Return to home'), extra: '<p><a href="#demo-' + esc(bk.id) + '" data-act="close">' + T('আমার ডেমো ক্লাস দেখুন', 'View my demo class') + '</a></p>' });
         else close();
         return;
@@ -134,9 +134,8 @@
 
   function drawOne(b) {
     var r = root(); if (!r) return;
-    var info = b.status === 'booked'
-      ? (b.open ? '<p>' + T('ক্লাস এখন খোলা। নিচের বাটনে চাপলে ক্লাসের লিংক খুলবে। মেন্টর ও স্টুডেন্ট দুজন ঢুকলে ক্লাস সম্পন্ন ধরা হবে।', 'The class is open. Press the button to enter. The class counts as held when both the mentor and the student have joined.') + '</p>'
-        : '<p>' + T('ক্লাসের লিংক ক্লাস শুরুর ১৫ মিনিট আগে থেকে এখানে খুলবে। আমরা তখন ইমেইলও পাঠাব।', 'The class link opens here 15 minutes before the class. We will also e-mail you then.') + '</p>')
+    var info = b.status === 'booked' && b.link
+      ? '<p>' + T('ক্লাসের সময় নিচের বাটনে চাপলে মেন্টরের ক্লাসের লিংক খুলবে। লিংকটি ইমেইলেও পাঠানো হয়েছে।', 'At class time press the button to open the mentor\'s class link. The link was also sent to you by e-mail.') + '</p><p class="mute"><small>' + esc(b.link) + '</small></p>'
       : '';
     r.innerHTML = '<div class="dm-page"><p><a href="#demo">← ' + T('সব ডেমো ক্লাস', 'All demo classes') + '</a></p><h1>' + T('ইন্ট্রোডাক্টরি ক্লাস', 'Introductory class') + '</h1>'
       + '<div class="dm-card"><dl>'
@@ -144,7 +143,7 @@
       + '<dt>' + T('কোর্স', 'Course') + '</dt><dd>' + esc(L(b.ctitle)) + '</dd>'
       + '<dt>' + T('সময়', 'When') + '</dt><dd>' + esc(dt(b.date)) + ', ' + tm(b.time) + ' (' + num(b.mins) + ' ' + T('মিনিট', 'min') + ', ' + T('বাংলাদেশ সময়', 'Bangladesh time') + ')</dd>'
       + '<dt>' + T('অবস্থা', 'Status') + '</dt><dd>' + chip(b.status, b.why) + '</dd></dl>' + info
-      + '<div class="btns">' + (b.status === 'booked' ? '<button type="button" class="btn btn-p" data-dm-join="' + esc(b.id) + '"' + (b.open ? '' : ' disabled') + '>' + T('ক্লাসে যোগ দিন', 'Join demo class') + '</button>'
+      + '<div class="btns">' + (b.status === 'booked' ? (b.link ? '<a class="btn btn-p" href="' + esc(b.link) + '" target="_blank" rel="noopener noreferrer" data-dm-join="' + esc(b.id) + '">' + T('ক্লাসে যোগ দিন', 'Join demo class') + '</a>' : '')
         + (b.side === 's' ? '<button type="button" class="btn btn-o" data-dm-cancel="' + esc(b.id) + '">' + T('বাতিল করুন', 'Cancel booking') + '</button>' : '') : '')
       + '</div><small class="err" data-dm-perr role="alert"></small></div></div>';
   }
@@ -173,14 +172,7 @@
 
   document.addEventListener('click', function (e) {
     var j = e.target.closest && e.target.closest('[data-dm-join]'), c = e.target.closest && e.target.closest('[data-dm-cancel]');
-    if (j) {
-      var w = window.open('', '_blank'); j.disabled = true;
-      call('/api/me', { op: 'demojoin', id: j.getAttribute('data-dm-join') }).then(function (r) {
-        j.disabled = false;
-        if (r.status === 200 && r.j && r.j.link) { if (w) w.location = r.j.link; else location.href = r.j.link; return; }
-        if (w) w.close(); var er = document.querySelector('[data-dm-perr]'); if (er) er.textContent = errText(r.j && r.j.code);
-      });
-    }
+    if (j) { call('/api/me', { op: 'demojoin', id: j.getAttribute('data-dm-join') }); return; }   /* the link opens by itself; this only notes the join (may be refused outside the class window, which is fine) */
     if (c) {
       if (!window.confirm(T('এই ডেমো ক্লাসটি বাতিল করবেন?', 'Cancel this demo class?'))) return;
       c.disabled = true;
@@ -203,5 +195,7 @@
   window.addEventListener('hashchange', function () { stop(); setTimeout(resume, 400); });
   setTimeout(resume, 1500);
 
-  window.CHDEMO = { mount: mount, open: open };
+  /* the student's upcoming classes, for the student portal: cb(list) */
+  function upcoming(cb) { call('/api/me?demomine=1').then(function (r) { cb(r.status === 200 && r.j && r.j.ok ? (r.j.bookings || []).filter(function (b) { return b.status === 'booked'; }).reverse() : []); }); }
+  window.CHDEMO = { mount: mount, open: open, upcoming: upcoming, fmt: function (b) { return dt(b.date) + ', ' + tm(b.time); } };
 })();

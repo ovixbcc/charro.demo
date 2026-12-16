@@ -32,8 +32,8 @@ const answer = u => {
 
 
 const ST = { settings: { on: false, link: '', slots: [] }, saved: [], booked: [], adminQ: [] };
-const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Student', semail: 'sara@example.com', phone: '01911111111', cid: 'c1', ctitle: { bn: 'গণিত', en: 'Math course' }, date: '2027-01-05', time: '17:00', mins: 15, status: 'booked', why: '', by: '', tj: false, sj: false, open: false, upcoming: true },
-  { id: 'dm2', tid: UID, tname: 'Mr T', sid: 's2', sname: 'Old Student', semail: 'old@example.com', phone: '01922222222', cid: 'c1', ctitle: { bn: 'গণিত', en: 'Math course' }, date: '2026-12-01', time: '10:00', mins: 30, status: 'done', why: '', by: '', tj: true, sj: true, open: false, upcoming: false }];
+const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Student', semail: '', phone: '', link: 'https://meet.google.com/abc-defg-hij', cid: 'c1', ctitle: { bn: 'গণিত', en: 'Math course' }, date: '2027-01-05', time: '17:00', mins: 15, status: 'booked', why: '', by: '', tj: false, sj: false, open: false, upcoming: true },
+  { id: 'dm2', tid: UID, tname: 'Mr T', sid: 's2', sname: 'Old Student', semail: '', phone: '', cid: 'c1', ctitle: { bn: 'গণিত', en: 'Math course' }, date: '2026-12-01', time: '10:00', mins: 30, status: 'done', why: '', by: '', tj: true, sj: true, open: false, upcoming: false }];
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port;
   const br = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] });
@@ -46,7 +46,7 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
       if (u.pathname === '/api/teacher' && post.op === 'demoget') a = { ok: true, settings: ST.settings, max: 10, bookings: BK };
       else if (u.pathname === '/api/teacher' && post.op === 'demosave') { ST.saved.push(post.data); ST.settings = post.data; a = { ok: true, settings: post.data }; }
       else if (u.pathname === '/api/teacher' && post.op === 'democancel') { a = { ok: true, booking: BK[0] }; ST.cancelled = post.id; }
-      else if (u.pathname === '/api/admin/demo') { ST.adminQ.push(u.search); a = { ok: true, rows: BK, counts: { all: 2, upcoming: 1, done: 1, cancelled: 0 } }; }
+      else if (u.pathname === '/api/admin/demo') { ST.adminQ.push(u.search); a = { ok: true, rows: BK.map((x, i) => Object.assign({}, x, { phone: i ? '01922222222' : '01911111111', semail: 'x@example.com' })), counts: { all: 2, upcoming: 1, done: 1, cancelled: 0 } }; }
       else if (u.pathname === '/api/me' && u.searchParams.get('demo')) a = { ok: true, on: true, slots: [{ date: '2027-01-05', time: '17:00', mins: 15 }, { date: '2027-01-05', time: '18:00', mins: 30 }, { date: '2027-01-07', time: '09:00', mins: 15 }], courses: [{ id: 'c1', title: { bn: 'গণিত', en: 'Math course' } }] };
       else if (u.pathname === '/api/me' && u.searchParams.get('demoid')) a = { ok: true, booking: Object.assign({}, BK[0], { side: 's' }) };
       else if (u.pathname === '/api/me' && u.searchParams.get('demomine')) a = { ok: true, bookings: BK };
@@ -74,6 +74,9 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
     ok('logged-out checkout: login box and course card are the same width', Math.abs(o.gW - o.aW) <= 1, JSON.stringify(o)); }
   if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT });
   await ctx.close();
+  ({ pg, errs, ctx } = await open('student', null, '#s-home', true)); await pg.waitForTimeout(2000);
+  { const t = await pg.locator('#app').innerText(); ok('student portal: intro class still to come with a Join button to the mentor link', /Math course|গণিত/.test(t) && await pg.locator('a[href="https://meet.google.com/abc-defg-hij"]').count() >= 1, t.slice(0, 200)); }
+  await ctx.close();
   /* ---- the course page has the same button, right after the batch and schedule, with that course already chosen ---- */
   ({ pg, errs, ctx } = await open('student', null, '#course-c1', true));
   ok('the course page has a Book intro class button inside the batch and schedule', await pg.locator('[data-cdp=sched] button[data-demo][data-demo-course="c1"]').count() === 1 && /Book intro class/.test(await pg.locator('[data-cdp=sched] button[data-demo]').innerText()));
@@ -100,7 +103,7 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   ok('#demo lists my demo classes', /Mr T/.test(await pg.locator('#demo-root').innerText()));
   await pg.evaluate(() => { location.hash = '#demo-dm1'; }); await pg.waitForTimeout(1500);
   const one = await pg.locator('#demo-root').innerText();
-  ok('one class: details, the link is not shown, Join is disabled', /Mr T/.test(one) && /15 minutes before/.test(one) && await pg.locator('[data-dm-join][disabled]').count() === 1 && await pg.locator('[data-dm-cancel]').count() === 1, one);
+  ok('one class: details, the mentor link and a Join button that opens it', /Mr T/.test(one) && await pg.locator('a[data-dm-join][href="https://meet.google.com/abc-defg-hij"]').count() === 1 && await pg.locator('[data-dm-cancel]').count() === 1, one);
   ok('no page errors (student)', !errs.length, [...new Set(errs)].slice(0, 3)); await ctx.close();
 
   /* ---- the mentor's page ---- */
@@ -108,7 +111,7 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   const t0 = await pg.locator('.pt-body').innerText();
   ok('the Intro class page opens (menu item and the settings card)', /Introductory \(demo\) class settings/.test(t0) && await pg.locator('.pt-side a[href="#t-demo"]').count() === 1, t0.slice(0, 120));
   ok('it starts switched off with no times', /Switched off/.test(t0) && /No times yet/.test(t0));
-  ok('the students who booked are listed with their phone', /Sara Student/.test(t0) && /01911111111/.test(t0) && /Old Student/.test(t0));
+  ok('the students who booked are listed by name only: no phone, no e-mail', /Sara Student/.test(t0) && /Old Student/.test(t0) && !/01911111111|sara@example/.test(t0) && await pg.locator('#app >> text=Phone').count() === 0);
   await pg.click('[data-dm=add]'); await pg.waitForTimeout(300); await pg.click('[data-dm=add]'); await pg.waitForTimeout(300);
   ok('two rows appear', await pg.locator('.dm-srow').count() === 2);
   const r0 = pg.locator('.dm-srow').nth(0); await r0.locator('select[data-dmf=day]').selectOption('3'); await r0.locator('input[data-dmf=time]').fill('19:30'); await r0.locator('select[data-dmf=mins]').selectOption('30');

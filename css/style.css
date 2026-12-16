@@ -1464,3 +1464,8 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .cd-demo { display: flex; align-items: center; justify-content: space-between; gap: .8rem 1rem; flex-wrap: wrap; margin-top: 1rem; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .cd-demo > div { display: grid; gap: .15rem; }
 .cd-demo small { color: var(--mute); }
+
+/* student portal: intro classes still to come */
+.dm-row2 { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.dm-row2:last-child { border-bottom: 0; }
+.dm-row2 > div { flex: 1 1 220px; display: grid; gap: .15rem; }
