@@ -944,7 +944,7 @@
     const SL = PX.slotsOf(d); if (SL.err) { PX.toast(SL.err); return; }
     if (!(d.days || []).length || !(d.formats || []).length) { PX.toast(T('ক্লাসের দিন ও ধরন বেছে নিন', 'Pick class days and a class type')); return; }
     if (!(d.formats || []).every(x => plans[x])) { PX.toast(T('বেছে নেওয়া ধরনের জন্য অন্তত একটি মেয়াদের দাম দিন', 'Add at least one priced tenure for the chosen class type')); return; }
-    const ye = PX.ytCheck(d.video); if (ye) { const e = f.querySelector('[data-yte]'); if (e) e.textContent = ye; PX.toast(ye); return; }
+    const ye = PX.courseNeeds(d); if (ye) { const e = f.querySelector('[data-yte]'); if (e && /ইউটিউব|YouTube/.test(ye)) e.textContent = ye; PX.toast(ye, true); return; }
 
     if (d.status === 'review' && PX.words) { const wn = PX.words(d.desc); if (wn < PX.DESC_MIN || wn > PX.DESC_MAX) { PX.toast(wn < PX.DESC_MIN ? T('কোর্সের বিবরণ কমপক্ষে ৫০ শব্দের হতে হবে (এখন ' + n(wn) + ')।', 'The course description needs at least 50 words (now ' + wn + ').') : T('কোর্সের বিবরণ সর্বোচ্চ ২৫০ শব্দের হতে পারে (এখন ' + n(wn) + ')।', 'The course description can have at most 250 words (now ' + wn + ').'), true); const ta = f.querySelector('#pf-desc'); if (ta) ta.focus(); return; } }
     const id = (f.dataset.id || '').trim();
@@ -973,6 +973,9 @@
         }
         PX.toast(
           c === 'ONBOARD_REQUIRED' ? T('নতুন কোর্স যোগ করতে আগে অনবোর্ডিং সম্পূর্ণ করুন (প্রোফাইল → জমা দিন)।', 'Please finish your onboarding first (Profile → Submit) to add a new course.')
+          : c === 'NEEDS_THUMB' ? T('কোর্সের থাম্বনেল ছবি দিন।', 'Please add the course thumbnail image.')
+          : c === 'NEEDS_START' ? T('কোর্স শুরুর তারিখ দিন।', 'Please pick the course start date.')
+          : c === 'NEEDS_TOPICS' ? T('কোর্স কন্টেন্টে অন্তত একটি হেডিং দিন।', 'Please add at least one heading to the course content.')
           : c === 'NEEDS_VIDEO' ? T('কোর্সের ইউটিউব ভিডিও লিংক দিন।', 'Please add the course’s YouTube video link.')
           : c === 'NEEDS_DRIVE' ? T('মেন্টর্স কন্টেন্টে এই কোর্সের গুগল ড্রাইভ লিংক আগে দিন।', 'Please add this course’s Google Drive link in Mentor’s Content first.')
           : r.status === 409 && c === 'COURSE_LIVE' ? T('কোর্সটি ইতিমধ্যে লাইভ — আর পরিবর্তন করা যাবে না।', 'This course is already live and can no longer be changed.')

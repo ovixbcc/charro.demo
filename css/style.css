@@ -1452,3 +1452,7 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .dm-chip { display: inline-block; padding: .1rem .65rem; border-radius: 99px; font-size: .85rem; font-weight: 700; }
 .dm-chip.dm-ok { background: #E3FBF5; color: #0B5A43; }
 .dm-chip.dm-bad { background: #FDE8EC; color: #8C1D3A; }
+
+/* course page: the mentor box under the video keeps its own border and sits a little apart from the video */
+.cd-hero-t { border: 1px solid var(--line); border-radius: 12px; padding: .85rem .95rem; background: #fff; }
+.cd-hero > .cd-hero-v + .cd-hero-t { margin-top: 1rem; }

@@ -32,7 +32,7 @@ const SRV = require(path.join(ROOT, 'server/teacher.js'));
 const K = require(path.join(ROOT, 'server/catalog.js'));
 const code = async f => { try { await f(); return 'ok'; } catch (e) { return e.code || String(e.message); } };
 const DRIVE = 'https://drive.google.com/drive/folders/1AbCdEf';
-const course = { title: 'My course', program: 'ssc', subject: 'math', kind: 'regular', medium: 'bangla', weeks: 12, cpw: 2, days: ['sat'], formats: ['one'], desc: Array(60).fill('word').join(' '), video: 'https://youtu.be/abc', thumb: '', time: '', plans: {}, topics: [] };
+const course = { title: 'My course', program: 'ssc', subject: 'math', kind: 'regular', medium: 'bangla', weeks: 12, cpw: 2, days: ['sat'], formats: ['one'], desc: Array(60).fill('word').join(' '), video: 'https://youtu.be/abc', thumb: 'data:image/png;base64,AAAA', start: '2027-01-10', time: '', plans: {}, topics: [{ t: 'Algebra', subs: ['Sets'] }] };
 
 (async () => {
   ok('only a Google Drive / Docs https link is accepted', SRV.driveOk(DRIVE) && SRV.driveOk('https://docs.google.com/document/d/x') && !SRV.driveOk('http://drive.google.com/x') && !SRV.driveOk('https://evil.com/drive.google.com/') && !SRV.driveOk('javascript:alert(1)') && !SRV.driveOk('https://youtu.be/x'), 0);
@@ -52,6 +52,13 @@ const course = { title: 'My course', program: 'ssc', subject: 'math', kind: 'reg
   const dr = await code(() => SRV.createOne(TID, Object.assign({ id: 'cr1' }, course), 'draft')); ok('a draft of a new course can be saved now', dr === 'ok', dr);
   ok('a new course cannot be sent straight for approval', (await code(() => SRV.createOne(TID, Object.assign({ id: 'cr2' }, course), 'review'))) === 'NEEDS_DRAFT_FIRST', 0);
   const v = DB.find(r => r.id === 'cr1').version;
+  ok('a new course without a YouTube link is refused, even as a draft', (await code(() => SRV.createOne(TID, Object.assign({ id: 'cr3' }, course, { video: '' }), 'draft'))) === 'NEEDS_VIDEO', 0);
+  ok('and a link that is not YouTube is refused too', (await code(() => SRV.createOne(TID, Object.assign({ id: 'cr3' }, course, { video: 'https://example.com/v' }), 'draft'))) === 'NEEDS_VIDEO', 0);
+  for (const [what, patch, want] of [['thumbnail', { thumb: '' }, 'NEEDS_THUMB'], ['start date', { start: '' }, 'NEEDS_START'], ['content heading', { topics: [] }, 'NEEDS_TOPICS'], ['description (too short)', { desc: 'too short' }, 'BAD_DESC']]) {
+    ok('a new course without its ' + what + ' is refused, even as a draft', (await code(() => SRV.createOne(TID, Object.assign({ id: 'cr3' }, course, patch), 'draft'))) === want, what);
+    ok('and saving the draft again without its ' + what + ' is refused', (await code(() => SRV.updateOne(TID, 'cr1', v, Object.assign({}, course, patch), 'draft'))) === want, what);
+  }
+  ok('saving a draft again without the YouTube link is refused', (await code(() => SRV.updateOne(TID, 'cr1', v, Object.assign({}, course, { video: '' }), 'draft'))) === 'NEEDS_VIDEO', 0);
   ok('sending it for approval without its Drive link is refused', (await code(() => SRV.updateOne(TID, 'cr1', v, course, 'review'))) === 'NEEDS_DRIVE', 0);
   ok('and without its YouTube video is refused', (await code(() => SRV.updateOne(TID, 'cr1', v, Object.assign({}, course, { video: '' }), 'review'))) === 'NEEDS_VIDEO', 0);
   await SRV.saveContent(TID, { intro: DRIVE, courses: [{ cid: 'cr1', url: DRIVE + '2' }] });

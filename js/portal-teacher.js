@@ -176,7 +176,7 @@
       ${UI.fi({ name: 'medium', label: T('ভার্সন / মাধ্যম', 'Version / medium'), half: 1, opts: [['bangla', T('বাংলা ভার্সন', 'Bangla version')], ['english', T('ইংলিশ ভার্সন', 'English version')], ['em', T('ইংলিশ মিডিয়াম', 'English medium')]], val: c.medium || 'bangla' })}
       ${UI.fi({ name: 'weeks', label: T('মোট সপ্তাহ', 'Total weeks'), type: 'number', min: 1, half: 1, req: 1, val: c.weeks })}
       ${UI.fi({ name: 'cpw', label: T('সপ্তাহে ক্লাস', 'Classes / week'), type: 'number', min: 1, half: 1, req: 1, val: c.cpw })}
-      ${UI.fi({ name: 'start', label: T('শুরুর তারিখ', 'Start date'), type: 'date', half: 1, val: c.start || '' })}
+      ${UI.fi({ name: 'start', label: T('শুরুর তারিখ', 'Start date'), type: 'date', half: 1, req: 1, val: c.start || '' })}
       ${PX.daySlots(c)}
 
       <div class="fld full"><label for="pf-desc">${T('কোর্সের বিবরণ', 'Course description')}<b class="rq"> *</b></label>
@@ -184,8 +184,8 @@
         <textarea id="pf-desc" name="desc" rows="8" data-rtdesc placeholder="${T('কোর্সে কী শেখানো হবে, কাদের জন্য, কীভাবে ক্লাস হবে — ৫০ থেকে ২৫০ শব্দে লিখুন।', 'What the course teaches, who it is for, how classes run — in 50 to 250 words.')}">${esc(c.desc || '')}</textarea>
         <small class="hint">${T('৫০ থেকে ২৫০ শব্দ, সাধারণ লেখা। বিস্তারিত সিলেবাস নিচে টপিকে দিন।', '50 to 250 words, plain text. Put the detailed syllabus in the topics below.')}</small></div>
       ${PX.ccBuilder(c.topics)}
-      ${PX.thumbField(c.thumb, T('কোর্সের থাম্বনেল', 'Course thumbnail'))}
-      ${PX.ytField(c.video, T('পরিচিতি ভিডিও (ইউটিউব লিংক)', 'Intro video (YouTube link)'))}
+      ${PX.thumbField(c.thumb, T('কোর্সের থাম্বনেল', 'Course thumbnail') + '<b class="rq"> *</b>')}
+      ${PX.ytField(c.video, T('পরিচিতি ভিডিও (ইউটিউব লিংক)', 'Intro video (YouTube link)'), 'video', true)}
       <div class="fld full" id="pf-blocks">${CTYPES.filter(x => x.on || x.id === cur).map(x => fmt(x.id)).join('')}</div>
       ${admin ? UI.fi({ name: 'status', label: T('অবস্থা', 'Status'), half: 1, opts: [['live', T('সরাসরি লাইভ', 'Go live')], ['draft', T('খসড়া', 'Draft')]] }) : UI.fi({ name: 'status', label: T('এখন কী করবেন?', 'Action'), half: 1, opts: [['review', T('অ্যাডমিন রিভিউয়ে জমা দিন', 'Submit for admin review')], ['draft', T('খসড়া হিসেবে রাখুন', 'Save as draft')]] })}
       <div class="fld"><button class="btn btn-p">${T('সংরক্ষণ', 'Save')}</button></div></form>`;
@@ -199,6 +199,15 @@
   /* the description box: a plain text box with a word counter (no bold / italic / list buttons) */
   PX.words = t => (window.CH && CH.plain ? CH.plain(t) : String(t || '').trim()).split(/\s+/).filter(Boolean).length;
   PX.DESC_MIN = 50; PX.DESC_MAX = 250;
+  /* the course form: everything on it must be filled (video, thumbnail, start date, description, content) - returns the message to show, or '' when complete */
+  PX.courseNeeds = d => {
+    const ye = PX.ytReq(d.video); if (ye) return ye;
+    if (!String(d.thumb || '').trim()) return T('কোর্সের থাম্বনেল ছবি দিন (বাধ্যতামূলক)', 'Add the course thumbnail image (required)');
+    if (!String(d.start || '').trim()) return T('কোর্স শুরুর তারিখ দিন (বাধ্যতামূলক)', 'Pick the course start date (required)');
+    const wn = PX.words(d.desc); if (wn < PX.DESC_MIN || wn > PX.DESC_MAX) return wn < PX.DESC_MIN ? T('কোর্সের বিবরণ কমপক্ষে ৫০ শব্দের হতে হবে (এখন ' + n(wn) + ')।', 'The course description needs at least 50 words (now ' + wn + ').') : T('কোর্সের বিবরণ সর্বোচ্চ ২৫০ শব্দের হতে পারে (এখন ' + n(wn) + ')।', 'The course description can have at most 250 words (now ' + wn + ').');
+    if (!PX.ccTopics(d.topics_raw).some(x => x && String(x.t || '').trim())) return T('কোর্স কন্টেন্টে অন্তত একটি হেডিং দিন (বাধ্যতামূলক)', 'Add at least one heading to the course content (required)');
+    return '';
+  };
   const wcPaint = ta => { const el = ta && ta.form && ta.form.querySelector('[data-wc]'); if (!el) return; const w = PX.words(ta.value), okw = w >= PX.DESC_MIN && w <= PX.DESC_MAX; el.textContent = n(w) + ' / ' + n(PX.DESC_MIN) + '–' + n(PX.DESC_MAX) + ' ' + T('শব্দ', 'words'); el.className = 'rt-wc ' + (okw ? 'ok' : 'bad'); };
   document.addEventListener('input', e => { if (e.target && e.target.matches && e.target.matches('textarea[data-rtdesc]')) wcPaint(e.target); });
   new MutationObserver(() => { const ta = document.querySelector('textarea[data-rtdesc]'); if (ta && !ta.dataset.wcOn) { ta.dataset.wcOn = '1'; wcPaint(ta); } }).observe(document.documentElement, { childList: true, subtree: true });
@@ -254,7 +263,7 @@
     const SL = PX.slotsOf(d); if (SL.err) { PX.toast(SL.err); return; }
     if (!(d.days || []).length || !(d.formats || []).length) { PX.toast(T('ক্লাসের দিন ও ধরন বেছে নিন', 'Pick class days and a class type')); return; }
     if (!(d.formats || []).every(x => plans[x])) { PX.toast(T('বেছে নেওয়া ধরনের জন্য অন্তত একটি মেয়াদের দাম দিন', 'Add at least one priced tenure for the chosen class type')); return; }
-    const ye = PX.ytCheck(d.video); if (ye) { const e = f.querySelector('[data-yte]'); if (e) e.textContent = ye; PX.toast(ye); return; }
+    const ye = f.dataset.id ? PX.ytCheck(d.video) : PX.courseNeeds(d); if (ye) { const e = f.querySelector('[data-yte]'); if (e) e.textContent = ye; PX.toast(ye); return; }
     if (d.program === 'other' && !(d.program_other || '').trim()) { PX.toast(T('অন্যান্য প্রোগ্রামের নাম লিখুন', 'Type the name of the other program')); return; }
     if (d.subject === 'other' && !(d.subject_other || '').trim()) { PX.toast(T('অন্যান্য বিষয়ের নাম লিখুন', 'Type the name of the other subject')); return; }
     const admin = !!f.dataset.admin, tid = admin ? d.tid : TID;
@@ -277,7 +286,7 @@
       <div class="cc-topics">${(s.subs || []).map((tp, j) => `<div class="cc-trow"><span class="cc-dot"></span><input type="text" class="cc-topic" value="${esc(tp)}" placeholder="${T('টপিক', 'Topic')}" maxlength="200"><button type="button" class="cc-ib cc-x" data-pa="cctdel" data-i="${i}" data-j="${j}" aria-label="${T('টপিক মুছুন', 'Delete topic')}">✕</button></div>`).join('')}</div>
       <button type="button" class="btn btn-o btn-xs cc-addt" data-pa="ccaddtopic" data-i="${i}">${ic('plus')} ${T('টপিক যোগ করুন', 'Add topic')}</button>
     </div>`).join('')) || `<p class="mute sm cc-empty">${T('এখনো কোনো হেডিং নেই। নিচের বোতাম দিয়ে শুরু করুন।', 'No headings yet. Start with the button below.')}</p>`;
-  PX.ccBuilder = topics => `<div class="fld full"><label>${T('কোর্স কন্টেন্ট (হেডিং ও টপিক)', 'Course content (headings & topics)')}</label>
+  PX.ccBuilder = topics => `<div class="fld full"><label>${T('কোর্স কন্টেন্ট (হেডিং ও টপিক)', 'Course content (headings & topics)')}<b class="rq"> *</b></label>
     <div class="cc-builder" id="cc-builder">${ccRows(topics || [])}</div>
     <input type="hidden" name="topics_raw" id="cc-json" value="${esc(JSON.stringify(topics || []))}">
     <div class="cc-badd"><button type="button" class="btn btn-o btn-sm" data-pa="ccaddhead">${ic('plus')} ${T('হেডিং যোগ করুন', 'Add heading')}</button></div>

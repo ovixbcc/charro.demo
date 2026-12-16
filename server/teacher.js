@@ -43,10 +43,20 @@ const ownRow = async (userId, id) => {
 /* a course sent for review needs a description of 50 to 250 words (formatting marks are not counted) */
 const descWords = t => String(t == null ? '' : t).replace(/\*\*?/g, '').replace(/^\s*[-•]\s+/gm, '').trim().split(/\s+/).filter(Boolean).length;
 const descOk = (raw, status) => { if (status !== 'review') return; const w = descWords(raw && raw.desc); if (w < 50 || w > 250) throw fail(400, 'BAD_DESC'); };
+/* every course carries ALL of its public details, even as a draft: YouTube video, thumbnail, start date, description (50-250 words) and at least one content heading */
+const needAll = raw => {
+  const r = raw || {};
+  if (!YT.test(String(r.video || '').trim())) throw fail(400, 'NEEDS_VIDEO');
+  if (!String(r.thumb || '').trim()) throw fail(400, 'NEEDS_THUMB');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(r.start || '').trim())) throw fail(400, 'NEEDS_START');
+  if (!Array.isArray(r.topics) || !r.topics.some(x => x && String(x.t || '').trim())) throw fail(400, 'NEEDS_TOPICS');
+  descOk(r, 'review');
+};
 const createOne = async (userId, raw, status) => {
   if (!OWN_STATUS.includes(status)) throw fail(400, 'BAD_STATUS');
   await requireReady(userId);   /* a new course needs the teacher onboarding finished */
   descOk(raw, status);
+  needAll(raw);
   if (status === 'review') throw fail(400, 'NEEDS_DRAFT_FIRST');   /* the course's Drive link is added to Mentor's Content after the draft exists */
   const data = Object.assign({}, raw, { tid: userId, status, date: K.todayDhaka(), liveId: undefined, reason: undefined });
   const v = check('course_requests', data);
@@ -60,6 +70,7 @@ const updateOne = async (userId, id, version, raw, status) => {
   if (!OWN_STATUS.includes(status)) throw fail(400, 'BAD_STATUS');
   descOk(raw, status);
   if (typeof version !== 'number' || version <= 0) throw fail(400, 'BAD_BODY');
+  needAll(raw);
   const old = await ownRow(userId, id);
   if (old.version !== version) throw fail(409, 'CONFLICT');
   /* sending a NEW course (not an edit of a live one) for approval: onboarding done, the course's YouTube video and its Drive link in */
