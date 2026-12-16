@@ -133,8 +133,7 @@ const phoneOk = v => /^01[3-9]\d{8}$/.test(v) || /^\+\d{6,15}$/.test(v);
 /* what the booking window shows to a signed-in student: the times, and which of this mentor's live courses to pick from */
 const availability = async (tid, K) => {
   if (!UUID.test(String(tid || ''))) throw fail(404, 'NOT_FOUND');
-  const s = await getSettings(tid);
-  const k = await K.load();
+  const [s, k] = await Promise.all([getSettings(tid), K.load()]);
   const courses = (k.courses || []).filter(c => c.teacher === tid && !c.parent).map(c => ({ id: c.id, title: c.title }));
   if (!s.on || !s.link || !s.slots.length || !courses.length) return { on: false, slots: [], courses: [] };
   return { on: true, slots: occurrences(s, Date.now()), courses };
@@ -146,24 +145,26 @@ const book = async (user, b, K) => {
   if (!UUID.test(tid) || !DATE.test(date) || !TIME.test(time)) throw fail(400, 'BAD_REQUEST');
   if (!phoneOk(phone)) throw fail(400, 'BAD_PHONE');
   if (tid === user.id) throw fail(403, 'OWN_CLASS');
-  const now = Date.now(), s = await getSettings(tid);
+  /* every look-up at once: one after the other they took long enough for the booking to time out */
+  const now = Date.now();
+  const [s, k, all, sp, tp] = await Promise.all([getSettings(tid), K.load(), readBookings('&data->>sid=eq.' + enc(user.id)), profileOf(user.id), profileOf(tid)]);
   if (!s.on || !s.link) throw fail(409, 'NOT_OFFERED');
   const occ = occurrences(s, now).find(o => o.date === date && o.time === time);
   if (!occ) throw fail(409, 'SLOT_GONE');
-  const k = await K.load(), course = (k.courses || []).find(c => c.id === cid && c.teacher === tid && !c.parent);
+  const course = (k.courses || []).find(c => c.id === cid && c.teacher === tid && !c.parent);
   if (!course) throw fail(400, 'BAD_COURSE');
-  const mine = (await readBookings('&data->>sid=eq.' + enc(user.id))).filter(x => effective(x, now).status === 'booked');
+  const mine = all.filter(x => effective(x, now).status === 'booked');
   if (mine.some(x => x.tid === tid)) throw fail(409, 'ALREADY_BOOKED');
   if (mine.length >= MAX_UPCOMING) throw fail(409, 'TOO_MANY');
-  const [sp, tp] = await Promise.all([profileOf(user.id), profileOf(tid)]);
   const row = { id: 'dm' + rid(6), tid, tname: (tp && tp.name) || 'Mentor', temail: (tp && tp.email) || '', sid: user.id,
     sname: String(user.name || (sp && sp.name) || 'Student').slice(0, 120), semail: user.email || (sp && sp.email) || '', phone,
     cid, ctitle: { bn: (course.title && (course.title.bn || course.title.en)) || '', en: (course.title && (course.title.en || course.title.bn)) || '' },
     date, time, mins: occ.mins, status: 'booked', by: '', why: '', tj: null, sj: null, rem: false, created: new Date(now).toISOString() };
   await save(row, user.id);
   /* a number is kept on the account only when it has none (a number already there is never replaced from here) */
-  try { if (sp && !sp.phone) await SB.patchRows('profiles?id=eq.' + enc(user.id), { phone }); } catch (e) { /* the booking holds the number anyway */ }
-  await MAIL.demoMail('booked', row);
+  await Promise.all([
+    (async () => { try { if (sp && !sp.phone) await SB.patchRows('profiles?id=eq.' + enc(user.id), { phone }); } catch (e) { /* the booking holds the number anyway */ } })(),
+    MAIL.demoMail('booked', row)]);
   return view(row, now);
 };
 
