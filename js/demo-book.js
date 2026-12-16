@@ -104,9 +104,9 @@
     var er = f.querySelector('[data-dm-err]'), btn = f.querySelector('button[type=submit]'); er.textContent = '';
     var v = f.elements, slot = (v.slot && v.slot.value || '').split('|');
     if (!slot[1]) { er.textContent = T('একটি সময় বেছে নিন।', 'Please pick a time.'); return; }
-    btn.disabled = true;
+    btn.disabled = true; var lbl = btn.textContent; btn.textContent = T('বুক করা হচ্ছে…', 'Booking…');
     call('/api/me', { op: 'demobook', tid: f.getAttribute('data-dm-form'), date: slot[0], time: slot[1], cid: v.cid.value, phone: v.phone.value.trim() }).then(function (r) {
-      btn.disabled = false;
+      btn.disabled = false; btn.textContent = lbl;
       if (r.status === 200 && r.j && r.j.ok) {
         var bk = r.j.booking;
         if (window.CHOK) CHOK(T('আপনার ডেমো ক্লাস ' + dt(bk.date) + ', ' + tm(bk.time) + ' (বাংলাদেশ সময়) এ বুক হয়েছে। দুজনের কাছেই ইমেইল গেছে। ক্লাসের ১৫ মিনিট আগে আপনার ড্যাশবোর্ড থেকে “এখনই যোগ দিন” চাপুন।',

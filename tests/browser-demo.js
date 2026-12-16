@@ -107,6 +107,15 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
       ok('the x closes the video', await pg.locator('iframe').count() === 0);
     } }
   await ctx.close();
+  ({ pg, errs, ctx } = await open('visitor', null, '#course-c1', false)); await pg.waitForTimeout(900);
+  { const o = await pg.evaluate(() => { const b = document.querySelector('.intro-band'); if (!b) return null; const cs = getComputedStyle(b), sch = [...document.querySelectorAll('.blk h2')].find(h => /Batch|schedule|ব্যাচ/i.test(h.textContent)); return { bg: cs.backgroundImage, col: cs.color, icon: !!b.querySelector('.ib-ic svg'), btn: !!b.querySelector('button[data-demo][data-demo-course="c1"]'), after: sch ? !!(sch.compareDocumentPosition(b) & 4) : null }; });
+    ok('course page: highlighted intro class band in the brand colour with white words, an icon and the button', !!o && /gradient/.test(o.bg) && o.col === 'rgb(255, 255, 255)' && o.icon && o.btn, JSON.stringify(o));
+    ok('course page: the band comes after the schedule', !!o && o.after !== false, JSON.stringify(o));
+    if (process.env.SHOT3) { await pg.locator('.intro-band').scrollIntoViewIfNeeded(); await pg.screenshot({ path: process.env.SHOT3 }); } }
+  await ctx.close();
+  ({ pg, errs, ctx } = await open('visitor', null, '#teacher-' + tid, false)); await pg.waitForTimeout(900);
+  ok('mentor profile: the same highlighted band', await pg.locator('.tp-main .intro-band button[data-demo]').count() === 1);
+  await ctx.close();
   /* ---- the course page has the same button, right after the batch and schedule, with that course already chosen ---- */
   ({ pg, errs, ctx } = await open('student', null, '#course-c1', true));
   ok('the course page has a Book intro class button inside the batch and schedule', await pg.locator('[data-cdp=sched] button[data-demo][data-demo-course="c1"]').count() === 1 && /Book intro class/.test(await pg.locator('[data-cdp=sched] button[data-demo]').innerText()));

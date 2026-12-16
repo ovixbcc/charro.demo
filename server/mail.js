@@ -211,8 +211,9 @@ const demoMail = async (kind, b) => {
     if (!T) return false;
     /* one key per booking, message and time: a repeat run (or a double click) can never send the same mail twice */
     const k = 'demo-' + kind + '-' + b.id + '-' + b.date + b.time;
-    const a = await send({ to: b.semail, subject: T.sub, html: frame(T.head, T.s), key: k + '-s' });
-    const c = await send({ to: b.temail, subject: T.sub + ': ' + String(b.sname || '').slice(0, 60), html: frame(T.head, T.t), key: k + '-t' });
+    const [a, c] = await Promise.all([
+      send({ to: b.semail, subject: T.sub, html: frame(T.head, T.s), key: k + '-s' }),
+      send({ to: b.temail, subject: T.sub + ': ' + String(b.sname || '').slice(0, 60), html: frame(T.head, T.t), key: k + '-t' })]);
     return a || c;
   } catch (e) { console.error('demo mail', String(e.message || e)); return false; }
 };
