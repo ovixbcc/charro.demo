@@ -10,8 +10,8 @@ const sbPath = require.resolve(path.join(ROOT, 'api/_sb.js'));
 require.cache[sbPath] = { id: sbPath, filename: sbPath, loaded: true, exports: {
   on: () => true,
   rest: async p => {
-    if (p.startsWith('admin_records?collection=eq.courses') && p.includes('data->>mentor=eq.' + TID)) return [{ id: 'c1' }, { id: 'c2' }];
-    if (p.startsWith('admin_records?collection=eq.courses') && p.includes('data->>mentor=eq.')) return [];
+    if (p.startsWith('admin_records?collection=eq.courses') && p.includes('data->>teacher=eq.' + TID)) return [{ id: 'c1' }, { id: 'c2' }];
+    if (p.startsWith('admin_records?collection=eq.courses') && p.includes('data->>teacher=eq.')) return [];
     if (p.startsWith('profiles?role=eq.teacher')) return [{ id: TID, full_name: 'Karim', short_id: 20001 }];
     return [];
   },

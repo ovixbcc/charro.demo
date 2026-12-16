@@ -25,7 +25,7 @@ const myRequests = async tid => {
   return r;
 };
 const myCourses = async tid => {
-  const r = await SB.rest('admin_records?collection=eq.courses&deleted_at=is.null&data->>mentor=eq.' + tid + '&select=id,data&order=created_at.desc');
+  const r = await SB.rest('admin_records?collection=eq.courses&deleted_at=is.null&data->>teacher=eq.' + tid + '&select=id,data&order=created_at.desc');
   if (r === null) throw fail(503, 'DB_ERROR');
   return r;
 };

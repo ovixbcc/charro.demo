@@ -11,7 +11,7 @@ const ev = v => (v || '').replace(/^eq\./, '');
 const rowsFor = p => { const o = parse(p);
   return DB.filter(r => (!o.collection || r.collection === ev(o.collection)) && (!o.id || r.id === ev(o.id))
     && !(o.deleted_at === 'is.null' && r.deleted_at) && !(o.deleted_at === 'not.is.null' && !r.deleted_at)
-    && !(o['data->>tid'] && r.data.tid !== ev(o['data->>tid'])) && !(o['data->>mentor'] && r.data.teacher !== ev(o['data->>mentor']))); };
+    && !(o['data->>tid'] && r.data.tid !== ev(o['data->>tid'])) && !(o['data->>teacher'] && r.data.teacher !== ev(o['data->>teacher']))); };
 const sbPath = require.resolve(path.join(ROOT, 'api/_sb.js'));
 require.cache[sbPath] = { id: sbPath, filename: sbPath, loaded: true, exports: {
   on: () => true,

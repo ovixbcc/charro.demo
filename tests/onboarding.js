@@ -17,7 +17,7 @@ require.cache[sbPath] = { id: sbPath, filename: sbPath, loaded: true, exports: {
     if (p.startsWith('teacher_applications')) return [APP];
     if (p.startsWith('admin_records')) {
       const o = q(p);
-      if (o['data->>mentor']) return DB.filter(r => r.collection === 'courses' && r.data.teacher === o['data->>mentor'].replace('eq.', '')).map(r => ({ id: r.id, data: r.data }));
+      if (o['data->>teacher']) return DB.filter(r => r.collection === 'courses' && r.data.teacher === o['data->>teacher'].replace('eq.', '')).map(r => ({ id: r.id, data: r.data }));
       if (o['data->>tid']) return DB.filter(r => r.collection === o.collection.replace('eq.', '') && r.data.tid === o['data->>tid'].replace('eq.', '')).map(r => ({ id: r.id, data: r.data, version: r.version }));
       return rows(p).map(r => ({ id: r.id, data: r.data, version: r.version, deleted_at: r.deleted_at || null }));
     }
@@ -74,6 +74,9 @@ const course = { title: 'My course', program: 'ssc', subject: 'math', kind: 'reg
   ok('the public payload holds no Drive link', pub.indexOf('drive.google') < 0 && pub.indexOf('teacher_content') < 0 && !/^ERR/.test(pub), pub.slice(0, 80));
   const src = require('fs').readFileSync(path.join(ROOT, 'server/catalog.js'), 'utf8') + require('fs').readFileSync(path.join(ROOT, 'api/public.js'), 'utf8') + require('fs').readFileSync(path.join(ROOT, 'api/catalog.js'), 'utf8');
   ok('no public code reads the teacher_content collection', src.indexOf('teacher_content') < 0, 0);
+  /* a course stores its owner in "teacher" (the public catalog reads it too): the lookups that find a mentor's courses must filter on that same field */
+  const fsx = require('fs'); const owners = ['server/teacher.js', 'server/admin/orders.js', 'server/admin/sessions.js'].map(f => fsx.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
+  ok('a mentor\'s courses are looked up by the "teacher" field, never "mentor"', owners.indexOf('data->>teacher=eq.') >= 0 && owners.indexOf('data->>mentor') < 0, 0);
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('FAIL (threw) ' + e.stack); process.exit(1); });
