@@ -46,6 +46,38 @@
       + '<p class="af-lead">' + T('আপনার এলাকার শিক্ষার্থীদের ছাত্র.com-এ নিয়ে আসুন। আপনার নিজস্ব লিংক বা কিউআর কোড দিয়ে আসা শিক্ষার্থী কোর্সে ভর্তি হলে আপনি কমিশন পাবেন।',
         'Bring the students around you to Chaatro.com. When a student who came through your own link or QR code enrols in a course, you earn a commission.') + '</p>';
   };
+  /* ---------- the affiliate terms (shown on #affiliate-terms and inside the application form). The numbers come from the owner's rules;
+     the default rate, the smallest withdrawal and the withdrawal days are set by the admin and may differ per partner. ---------- */
+  var TERMS = [
+    ['কে অ্যাফিলিয়েট পার্টনার হতে পারেন', 'Who can be an affiliate partner',
+      ['১৮ বছর বা তার বেশি বয়সী, বৈধ জাতীয় পরিচয়পত্র (এনআইডি) আছে এমন ব্যক্তি।', 'আবেদন ছাত্র.com যাচাই করে অনুমোদন করলে তবেই আপনি পার্টনার হবেন।', 'মেন্টর বা স্টুডেন্ট অ্যাকাউন্ট দিয়ে অ্যাফিলিয়েট হওয়া যায় না; আলাদা একটি Google অ্যাকাউন্ট লাগবে। অ্যাফিলিয়েট অ্যাকাউন্ট দিয়ে কোর্স কেনা বা মেন্টর আবেদন করা যায় না।'],
+      ['A person aged 18 or over with a valid National ID (NID).', 'You become a partner only after Chaatro.com has checked and approved your application.', 'A mentor or student account cannot be an affiliate; a separate Google account is needed. An affiliate account cannot buy a course or apply as a mentor.']],
+    ['আপনার লিংক ও কিউআর কোড', 'Your link and QR code',
+      ['অনুমোদনের পর আপনি একটি নিজস্ব লিংক ও কিউআর কোড পাবেন।', 'কোনো শিক্ষার্থী আপনার লিংক বা কিউআর দিয়ে ছাত্র.com-এ ঢুকে লগইন করলে সে আপনার শিক্ষার্থী হিসেবে গণ্য হবে। শিক্ষার্থী আগে অন্য পার্টনারের মাধ্যমে এলে সে ওই পার্টনারেরই থাকবে।', 'শিক্ষার্থী লিংক খুলে লগইন না করলে, বা পরে অন্য ফোন/ব্রাউজার থেকে এলে তাকে আপনার সাথে মেলানো সম্ভব নাও হতে পারে।'],
+      ['After approval you get your own link and QR code.', 'A student who opens your link or QR code and logs in to Chaatro.com counts as your student. A student who first came through another partner stays with that partner.', 'If a student opens the link without logging in, or comes back later from another phone or browser, we may not be able to match them to you.']],
+    ['কমিশন', 'Commission',
+      ['কমিশন হিসাব হয় আপনার শিক্ষার্থীর প্রথম পেমেন্টে সে আসলে যত টাকা পরিশোধ করেছে তার উপর। কিস্তিতে কেনা কোর্সে শুধু প্রথম কিস্তি ধরা হয়।', 'কমিশনের হার আপনার ড্যাশবোর্ডে দেখানো থাকে (সাধারণ হার ৫%)। ছাত্র.com পার্টনারভেদে বা সময়ের সাথে হার বদলাতে পারে; বদল শুধু পরের বিক্রিতে প্রযোজ্য।', 'ফ্রি কোর্সে ভর্তি বা শিক্ষার্থীর পরের কেনাকাটায় কমিশন নেই।', 'কোনো পেমেন্ট রিফান্ড হলে তার কমিশন বাদ যায় (আংশিক রিফান্ডে আনুপাতিক)। কমিশন তোলার পর রিফান্ড হলে তা পরের কমিশন থেকে সমন্বয় হবে।'],
+      ['Commission is counted on what your student actually paid in their first payment. For a course bought in instalments only the first instalment counts.', 'Your rate is shown on your dashboard (the usual rate is 5%). Chaatro.com may change the rate per partner or over time; a change applies to later sales only.', 'A free enrolment and a student\'s later purchases earn no commission.', 'If a payment is refunded its commission is taken back (in proportion for a part refund). If the refund comes after you withdrew the commission, it is set off against your later commission.']],
+    ['কমিশন উত্তোলন', 'Withdrawing commission',
+      ['মাসে একবার, মাসের প্রথম সপ্তাহে ড্যাশবোর্ড থেকে উত্তোলনের অনুরোধ করা যায়। সর্বনিম্ন পরিমাণ ড্যাশবোর্ডে দেখানো থাকে (সাধারণত ৳২০০)।', 'আবেদনে দেওয়া bKash/Nagad/Rocket নম্বর বা ব্যাংক অ্যাকাউন্টে টাকা পাঠানো হয়। তথ্য ভুল হলে তার দায় পার্টনারের। নম্বর বদলাতে হলে ছাত্র.com-কে জানান।', 'প্রযোজ্য কর বা চার্জ থাকলে তা পার্টনারের।'],
+      ['Once a month, in the first week of the month, you can ask for a withdrawal from your dashboard. The smallest amount is shown on the dashboard (usually ৳200).', 'The money is sent to the bKash / Nagad / Rocket number or bank account given in your application. A wrong detail is the partner\'s responsibility. To change it, tell Chaatro.com.', 'Any tax or charge that applies is the partner\'s.']],
+    ['যা করা যাবে না', 'What is not allowed',
+      ['ছাত্র.com, কোর্স, ফি বা ফলাফল নিয়ে মিথ্যা বা বাড়িয়ে বলা, বা ছাত্র.com যা দেয়নি এমন ছাড়/অফারের প্রতিশ্রুতি দেওয়া।', 'নিজের লিংকে নিজে বা ভুয়া অ্যাকাউন্ট দিয়ে কেনা, বা শিক্ষার্থীর হয়ে তার অজান্তে অ্যাকাউন্ট খোলা বা পেমেন্ট করা।', 'শিক্ষার্থী বা অভিভাবকের কাছ থেকে নগদ টাকা নেওয়া। সব পেমেন্ট শুধু ছাত্র.com ওয়েবসাইটে হবে।', 'নিজেকে ছাত্র.com-এর কর্মী বা প্রতিনিধি হিসেবে পরিচয় দেওয়া, স্প্যাম করা, বা ছাত্র.com-এর নাম/লোগো অনুমতি ছাড়া বিজ্ঞাপনে ব্যবহার করা।'],
+      ['Saying anything false or exaggerated about Chaatro.com, its courses, fees or results, or promising a discount or offer Chaatro.com has not given.', 'Buying through your own link, using fake accounts, or opening an account or paying for a student without their knowledge.', 'Taking cash from a student or guardian. Every payment is made on the Chaatro.com website only.', 'Presenting yourself as an employee or agent of Chaatro.com, spamming, or using the Chaatro.com name or logo in advertising without permission.']],
+    ['তথ্য ও গোপনীয়তা', 'Information and privacy',
+      ['আপনার এনআইডি নম্বর ও ছবি শুধু যাচাইয়ের জন্য নেওয়া হয় এবং শুধু ছাত্র.com-এর অনুমোদিত অ্যাডমিন দেখেন।', 'আপনি আপনার শিক্ষার্থীর শুধু নাম ও কেনা কোর্স দেখতে পাবেন; ফোন নম্বর বা ইমেইল নয়। এই তথ্য অন্য কোনো কাজে ব্যবহার করা যাবে না।'],
+      ['Your NID number and pictures are taken for verification only and are seen only by authorised Chaatro.com admins.', 'You see only your students\' names and the courses they bought; no phone number or e-mail. You may not use this information for anything else.']],
+    ['পার্টনারশিপ শেষ করা ও পরিবর্তন', 'Ending the partnership and changes',
+      ['আপনি যেকোনো সময় পার্টনারশিপ শেষ করতে পারেন। শর্ত ভঙ্গ বা প্রতারণা হলে ছাত্র.com পার্টনারশিপ বাতিল করতে এবং সংশ্লিষ্ট কমিশন আটকে রাখতে পারে।', 'পার্টনারশিপ শেষ হলে নতুন শিক্ষার্থী বা কমিশন যোগ হবে না।', 'অ্যাফিলিয়েট পার্টনার ছাত্র.com-এর কর্মী নন; এটি চাকরি বা এজেন্সি চুক্তি নয়।', 'ছাত্র.com এই শর্ত হালনাগাদ করতে পারে; হালনাগাদ শর্ত এই পেজে থাকবে।'],
+      ['You may end the partnership at any time. For a breach of these terms or fraud, Chaatro.com may end the partnership and hold back the commission concerned.', 'When the partnership ends, no new students or commission are added.', 'An affiliate partner is not an employee of Chaatro.com; this is not an employment or agency contract.', 'Chaatro.com may update these terms; the updated terms will be on this page.']]
+  ];
+  function termsHtml() {
+    return TERMS.map(function (t, i) { return '<h3>' + (window.CH ? CH.num(i + 1) : i + 1) + '. ' + T(t[0], t[1]) + '</h3><ul>' + (B() ? t[2] : t[3]).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'; }).join('');
+  }
+  function termsPage() {
+    put('<h1>' + T('অ্যাফিলিয়েট পার্টনারের শর্তাবলি', 'Affiliate partner terms') + '</h1><div class="af-card af-terms">' + termsHtml()
+      + '<p class="af-note">' + T('প্রশ্ন থাকলে লিখুন: hello@chaatro.com', 'Questions? Write to hello@chaatro.com') + '</p></div><p><a class="btn btn-o" href="#become-affiliate">' + T('আবেদন পেজে ফিরে যান', 'Back to the application page') + '</a></p>');
+  }
   function needLogin() {
     put(intro() + '<div class="af-card"><p>' + T('আবেদন করতে একটি Google অ্যাকাউন্ট দিয়ে লগইন করুন। মেন্টর বা স্টুডেন্ট অ্যাকাউন্ট নয়, আলাদা একটি অ্যাকাউন্ট ব্যবহার করুন।',
       'Log in with a Google account to apply. Use a separate account, not a mentor or student account.') + '</p><button type="button" class="btn btn-p btn-lg" data-google>' + T('Google দিয়ে লগইন করুন', 'Log in with Google') + '</button></div>');
@@ -75,7 +107,8 @@
       + (need ? f(T('আপনার নিজের ছবি', 'A photo of yourself'), '<input type="file" name="photo" accept=".jpg,.jpeg,.png" required>', T('আপনার Google অ্যাকাউন্টে ছবি নেই, তাই এটি দরকার।', 'Your Google account has no picture, so we need this.'))
         : '<p class="af-note">' + T('প্রোফাইল ছবি হিসেবে আপনার Google অ্যাকাউন্টের ছবিটি ব্যবহার হবে।', 'Your Google account picture will be used as your profile picture.') + '</p>')
       + '<p class="af-note">' + T('আপনার এনআইডি নম্বর ও ছবি শুধু ছাত্র.com-এর অ্যাডমিন যাচাইয়ের জন্য দেখবেন। অন্য কাউকে দেখানো হয় না।', 'Your NID number and pictures are seen only by the Chaatro.com admin, for verification. They are shown to nobody else.') + '</p>'
-      + '<label class="af-agree"><input type="checkbox" name="agree" required> <span>' + T('আমি নিশ্চিত করছি যে তথ্যগুলো সঠিক এবং ছাত্র.com-এর অ্যাফিলিয়েট শর্ত মেনে চলব।', 'I confirm that this information is correct and I will follow the Chaatro.com affiliate terms.') + '</span></label>'
+      + '<details class="af-terms af-det2"><summary>' + T('অ্যাফিলিয়েট পার্টনারের শর্তাবলি পড়ুন', 'Read the affiliate partner terms') + '</summary>' + termsHtml() + '</details>'
+      + '<label class="af-agree"><input type="checkbox" name="agree" required> <span>' + T('আমি নিশ্চিত করছি যে তথ্যগুলো সঠিক এবং উপরের অ্যাফিলিয়েট শর্তাবলি পড়ে মেনে নিচ্ছি।', 'I confirm that this information is correct and that I have read and accept the affiliate partner terms above.') + '</span></label>'
       + '<p class="err" data-af-err role="alert"></p>'
       + '<button type="submit" class="btn btn-p btn-lg">' + T('আবেদন জমা দিন', 'Send application') + '</button></form>');
   }
@@ -143,7 +176,7 @@
         + wcard(d)
         + '<div class="af-card"><h2>' + T('বিক্রি ও কমিশন', 'Sales and commission') + '</h2>' + earn
         + '<p class="af-note">' + T('কমিশন হিসাব হয় শিক্ষার্থীর প্রথম পেমেন্টের উপর। রিফান্ড হলে কমিশন বাদ যায়।', 'Commission is counted on a student\'s first payment. A refund takes the commission back.') + '</p></div>'
-        + '<div class="af-card"><h2>' + T('আপনার শিক্ষার্থী', 'Your students') + '</h2>' + stu + '</div>');
+        + '<div class="af-card"><h2>' + T('আপনার শিক্ষার্থী', 'Your students') + '</h2>' + stu + '</div><p class="af-note"><a href="#affiliate-terms">' + T('অ্যাফিলিয়েট পার্টনারের শর্তাবলি', 'Affiliate partner terms') + '</a></p>');
       drawQr(d.code);
     });
   }
@@ -164,6 +197,7 @@
 
   function mount(kind) {
     if (!root()) return;
+    if (kind === 'terms') { termsPage(); return; }
     if (!who()) { if (A && A.settled) { if (kind === 'dash') { location.replace('#become-affiliate'); return; } needLogin(); } else put('<p class="mute">' + T('লোড হচ্ছে…', 'Loading…') + '</p>'); return; }
     put('<p class="mute">' + T('লোড হচ্ছে…', 'Loading…') + '</p>');
     call('/api/me?aff=1').then(function (r) {

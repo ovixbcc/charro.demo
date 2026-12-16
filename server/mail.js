@@ -218,4 +218,39 @@ const demoMail = async (kind, b) => {
   } catch (e) { console.error('demo mail', String(e.message || e)); return false; }
 };
 
-module.exports = { demoMail, samples, on, send, custom, bodyOf, receipt, dueSoon, teacherApproved, teacherRejected, courseLive, newApplication, adminList, frame, plain };
+/* ---------- affiliate partners (server/affiliate.js) ----------
+   kind: applied | approved | rejected | payoutAsked | payoutPaid | payoutRejected.  d = { name, email, ref, code, reason, amount, text, payMethod, payNumber, id }.
+   The applicant / partner gets a message for every kind except payoutAsked; the reviewers (ADMIN_NOTIFY) get "applied" and "payoutAsked".
+   An NID number or picture is never put in a mail. */
+const affiliateMail = async (kind, d) => {
+  try {
+    if (!on() || !d) return false;
+    const nm = esc(first(d.name) || 'there'), dashUrl = SITE + '/#affiliate', adminUrl = SITE + '/#a-affiliates';
+    const PAY = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket', bank: 'Bank account' }, to = esc((PAY[d.payMethod] || d.payMethod || '') + (d.payNumber ? ' · ' + d.payNumber : ''));
+    const U = {
+      applied: { sub: 'We received your affiliate partner application', head: 'Application received',
+        html: p(`Hi ${nm}, thank you for applying to become a Chaatro.com affiliate partner.`) + p(`Your reference is <b>${esc(d.ref)}</b>. We are checking your details and will write to you when it is decided.`) + btn(SITE + '/#become-affiliate', 'See my application') },
+      approved: { sub: 'You are now a Chaatro.com affiliate partner', head: 'Welcome, partner',
+        html: p(`Hi ${nm}, your application was approved. You are now a Chaatro.com affiliate partner.`) + p(`Your partner code is <b>${esc(d.code)}</b>. Your own link and QR code are on your dashboard. A student who opens them and logs in stays your student, and you earn a commission on that student's first payment.`) + btn(dashUrl, 'Open my partner dashboard') },
+      rejected: { sub: 'About your affiliate partner application', head: 'Application not accepted',
+        html: p(`Hi ${nm}, we could not accept your affiliate partner application.`) + p(`Reason: ${esc(d.reason)}`) + p('You may correct it and apply again.') + btn(SITE + '/#become-affiliate', 'Apply again') },
+      payoutPaid: { sub: 'Your commission has been paid', head: 'Withdrawal paid',
+        html: p(`Hi ${nm}, we have paid your withdrawal of <b>${taka(d.amount)}</b>.`) + p(`Sent to: ${to}<br>Transfer reference: <b>${esc(d.text)}</b>`) + btn(dashUrl, 'Open my partner dashboard') },
+      payoutRejected: { sub: 'About your withdrawal request', head: 'Withdrawal not paid',
+        html: p(`Hi ${nm}, your withdrawal request of <b>${taka(d.amount)}</b> was not paid.`) + p(`Reason: ${esc(d.text)}`) + p('The amount is back in your balance.') + btn(dashUrl, 'Open my partner dashboard') },
+    }[kind];
+    const ADM = {
+      applied: { sub: 'New affiliate partner application: ' + String(d.name || '').slice(0, 80), head: 'New affiliate partner application',
+        html: p('A new affiliate partner application is waiting for review.') + p(`Name: <b>${esc(d.name)}</b><br>E-mail: ${esc(d.email)}<br>Reference: ${esc(d.ref)}`) + btn(adminUrl, 'Open affiliate partners') },
+      payoutAsked: { sub: 'Affiliate withdrawal request: ' + taka(d.amount) + ' · ' + String(d.name || '').slice(0, 60), head: 'Withdrawal request',
+        html: p(`<b>${esc(d.name)}</b> (${esc(d.code)}) asked to withdraw <b>${taka(d.amount)}</b>.`) + p(`Send to: ${to}`) + p('After sending the money, mark the request Paid with the transfer reference.') + btn(adminUrl, 'Open withdrawal requests') },
+    }[kind];
+    const k = 'aff-' + kind + '-' + String(d.id || d.ref || d.code || '').slice(0, 60);
+    const jobs = [];
+    if (U) jobs.push(send({ to: d.email, subject: U.sub, html: frame(U.head, U.html), key: k + '-u' }));
+    if (ADM) for (const a of adminList()) jobs.push(send({ to: a, subject: ADM.sub, html: frame(ADM.head, ADM.html), key: k + '-a-' + a }));
+    return (await Promise.all(jobs)).some(Boolean);
+  } catch (e) { console.error('affiliate mail', String(e.message || e)); return false; }
+};
+
+module.exports = { affiliateMail, demoMail, samples, on, send, custom, bodyOf, receipt, dueSoon, teacherApproved, teacherRejected, courseLive, newApplication, adminList, frame, plain };

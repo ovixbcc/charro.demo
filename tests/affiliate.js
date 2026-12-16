@@ -35,6 +35,11 @@ require.cache[sbPath] = { id: sbPath, filename: sbPath, loaded: true, exports: {
   signUpload: async (b, pth) => 'https://up.example/' + pth,
   signDownload: async (b, pth) => 'https://dl.example/' + pth,
 } };
+const MAILS = [];
+const mailPath = require.resolve(path.join(ROOT, 'server/mail.js'));
+process.env.RESEND_API_KEY = 'test'; process.env.ADMIN_NOTIFY = 'boss@chaatro.com';
+const tfPath = require.resolve(path.join(ROOT, 'api/_fetch.js'));
+require.cache[tfPath] = { id: tfPath, filename: tfPath, loaded: true, exports: { timedFetch: async (u, o) => { const b = JSON.parse(o.body); MAILS.push({ to: b.to[0], subject: b.subject, html: b.html }); return { ok: true, text: async () => '' }; } } };
 const AF = require(path.join(ROOT, 'server/affiliate.js'));
 const user = (id, avatar) => ({ id, email: id.slice(0, 4) + '@x.com', name: 'Karim Uddin', avatar: avatar === undefined ? 'https://lh3.example/p.jpg' : avatar });
 const form = o => Object.assign({ name: 'Karim Uddin', phone: '01712345678', area: 'Rajshahi', payMethod: 'bkash', payNumber: '01712345678', nid: '1234567890', agree: true }, o || {});
@@ -201,6 +206,15 @@ const code = async f => { try { await f(); return 'OK'; } catch (e) { return e.c
   { const fs0 = require('fs'), ref = fs0.readFileSync(path.join(ROOT, 'server/referral.js'), 'utf8');
     ok('the settlement asks the affiliate module first and drops the referral bonus for a partner\'s student', /require\('\.\/affiliate'\)\.onPaid\(key\)/.test(ref) && /if \(aff\) p\.bonus = 0;/.test(ref));
     ok('a refund tells the affiliate module', /require\('\.\.\/affiliate'\)\.onRefund\(txn, total\)/.test(fs0.readFileSync(path.join(ROOT, 'server/admin/orders.js'), 'utf8'))); }
+
+  /* ---- e-mails ---- */
+  { const has = (to, re) => MAILS.some(m => m.to === to && re.test(m.subject));
+    ok('the applicant and the reviewers are told about a new application', has(user(U1).email, /received your affiliate/i) && has('boss@chaatro.com', /New affiliate partner application/i), MAILS.slice(0, 3).map(m => m.to + ' | ' + m.subject));
+    ok('approval and rejection are mailed to the applicant', has(user(U1).email, /now a Chaatro\.com affiliate partner/i) && MAILS.some(m => /NID picture is not readable/.test(m.html)));
+    ok('a withdrawal request goes to the reviewers; paid and rejected go to the partner', has('boss@chaatro.com', /withdrawal request/i) && has(user(P).email, /commission has been paid/i) && MAILS.some(m => /bKash TrxID 9AB12CD/.test(m.html)) && has(user(P).email, /About your withdrawal request/i));
+    ok('no mail ever carries an NID number', MAILS.every(m => !/1234567890|1990123456789/.test(m.html)), MAILS.length);
+    const src = require('fs').readFileSync(path.join(ROOT, 'server/mail.js'), 'utf8'); const blk = src.slice(src.indexOf('const affiliateMail'), src.indexOf('module.exports'));
+    ok('the affiliate mails do not mention the NID', !/nid/i.test(blk.replace(/An NID number or picture is never put in a mail\./, ''))); }
 
   /* ---- the wiring ---- */
   const fs = require('fs'), rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');

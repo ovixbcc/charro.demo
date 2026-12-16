@@ -2010,7 +2010,7 @@
       home: viewHome, blog: viewBlog, post: () => viewPost(r.id), checkout: () => viewCheckout(r.id), epsres: () => viewEpsRes(r.id), bundles: viewBundles, bundle: () => viewBundle(r.id), bpay: () => viewBundlePay(r.id), courses: viewCourses, course: () => viewCourse(r.id), teachers: viewTeachers, teacher: () => viewTeacher(r.id),
       'become-teacher': viewBecome, 'institution-onboard': viewInstOnboard, 'how-it-works': viewHow, about: viewAbout, cadet: viewCadet, faq: viewFaq, contact: viewContact,
       demo: () => viewDemo(r.id),
-      'become-affiliate': () => viewAff('apply'), affiliate: () => viewAff('dash'),
+      'become-affiliate': () => viewAff('apply'), affiliate: () => viewAff('dash'), 'affiliate-terms': () => viewAff('terms'),
       login: () => viewAuth('login'), signup: () => viewAuth('signup'), authcb: viewAuthCb, policy: () => viewPolicy(r.id),
     };
     const fn = V[r.name] || view404;

@@ -21,6 +21,8 @@ const PAY = ['bkash', 'nagad', 'rocket', 'bank'];
 const FILES = { nidFront: /\.(jpe?g|png)$/i, nidBack: /\.(jpe?g|png)$/i, photo: /\.(jpe?g|png)$/i };
 const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
 const MAXB = 5 * 1048576;
+/* e-mails are a courtesy after the thing is saved: never awaited into a failure */
+const mail = async (kind, d) => { try { await require('./mail').affiliateMail(kind, d); } catch (e) { /* ignore */ } };
 const fail = (status, code) => Object.assign(new Error(code), { status, code });
 const str = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, n);
 const digits = v => String(v == null ? '' : v).replace(/[\s-]/g, '');
@@ -107,6 +109,7 @@ const apply = async (user, role, d, fin) => {
   await putRow(COL, user.id, row, user.id);
   const uploads = [];
   for (const f of files) uploads.push({ key: f.key, url: (await SB.signUpload(BUCKET, f.path)) || '', mime: f.mime });
+  await mail('applied', { name: row.name, email: row.email, ref, id: ref });
   return { ref, uploads };
 };
 
@@ -158,6 +161,7 @@ const decide = async (id, dec, reason, by) => {
     Object.assign(r, { status: 'rejected', reason: why, decidedAt: new Date().toISOString(), decidedBy: by });
   } else throw fail(400, 'BAD_REQUEST');
   await putRow(COL, id, r, by);
+  await mail(r.status === 'approved' ? 'approved' : 'rejected', { name: r.name, email: r.email, ref: r.ref, code: r.code, reason: r.reason, id: r.ref + '-' + r.decidedAt });
   return adminView(r, (await settings()).rate);
 };
 /* one partner's own commission; '' or null puts them back on the default */
@@ -315,6 +319,7 @@ const requestPayout = async (uid, amount) => {
   const row = { id: 'po_' + crypto.randomBytes(6).toString('hex'), aff: uid, name: a.name, code: a.code, amount: amt, payMethod: a.payMethod, payNumber: a.payNumber, month: monthOf(bdNow()),
     status: 'pending', at: new Date().toISOString(), decidedAt: '', decidedBy: '', ref: '', reason: '' };
   await putRow(PAYO, row.id, row, uid);
+  await mail('payoutAsked', { name: a.name, code: a.code, amount: amt, payMethod: a.payMethod, payNumber: a.payNumber, id: row.id });
   return payView(row);
 };
 /* the admin: Paid (with the transfer reference) or Rejected (with a reason). Only a waiting request can be decided. */
@@ -327,6 +332,7 @@ const decidePayout = async (id, dec, text, by) => {
   else throw fail(400, 'BAD_REQUEST');
   Object.assign(p, { decidedAt: new Date().toISOString(), decidedBy: by });
   await putRow(PAYO, p.id, p, by);
+  { const a = await getRow(COL, p.aff); if (a) await mail(p.status === 'paid' ? 'payoutPaid' : 'payoutRejected', { name: a.name, email: a.email, amount: p.amount, text: t, payMethod: p.payMethod, payNumber: p.payNumber, id: p.id }); }
   return Object.assign(payView(p), { aff: p.aff, name: p.name, code: p.code });
 };
 const adminPayouts = async () => (await listOf(PAYO)).sort((a, b) => String(b.at).localeCompare(String(a.at))).map(p => Object.assign(payView(p), { aff: p.aff, name: p.name, code: p.code, ref: p.ref || '', reason: p.reason || '' }));

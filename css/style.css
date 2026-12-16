@@ -1549,3 +1549,7 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .af-st { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: .8rem; font-weight: 600; background: #EEE; }
 .af-st.ok { background: #E3F6EA; color: #1B7A3E; } .af-st.bad { background: #FDE7E7; color: #B3261E; } .af-st.warn { background: #FFF3D6; color: #8A5A00; }
 .af-link input[type=number] { max-width: 180px; }
+.af-terms h3 { font-size: 1.02rem; margin: 1rem 0 .35rem; } .af-terms h3:first-child { margin-top: 0; }
+.af-terms ul { margin: 0 0 .4rem; padding-left: 1.2rem; display: grid; gap: .3rem; } .af-terms li { font-size: .93rem; line-height: 1.55; }
+.af-det2 { border: 1.5px solid var(--line); border-radius: 12px; padding: .7rem .9rem; background: #FAF8FF; }
+.af-det2 summary { cursor: pointer; font-weight: 600; color: #6C3BE0; } .af-det2[open] summary { margin-bottom: .7rem; }

@@ -89,6 +89,9 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   ({ pg, errs, ctx } = await open('student', null, '#become-affiliate', true));
   ok('a signed-in plain account sees the form with the NID fields', await pg.locator('form[data-af-form] input[name=nid]').count() === 1 && await pg.locator('input[name=nidFront]').count() === 1 && await pg.locator('input[name=nidBack]').count() === 1);
   ok('with a Google picture no photo is asked', await pg.locator('input[name=photo]').count() === 0);
+  ok('the form carries the terms to read before agreeing', await pg.locator('form[data-af-form] details.af-terms summary').count() === 1 && /first payment/i.test(await pg.locator('form[data-af-form] details.af-terms').textContent()) && /read and accept the affiliate partner terms/i.test(await pg.locator('.af-agree').innerText()));
+  { const p3 = await ctx.newPage(); await p3.goto(base + '/#affiliate-terms'); await p3.waitForTimeout(900); const tt = await p3.locator('#aff-root').innerText();
+    ok('the terms have their own page', /Affiliate partner terms/.test(tt) && /Commission/.test(tt) && /What is not allowed/.test(tt) && /Withdrawing commission/.test(tt), tt.slice(0, 120)); await p3.close(); }
   await pg.click('form[data-af-form] button[type=submit]'); await pg.waitForTimeout(300);
   ok('sending without the NID pictures is stopped on the page', /both the front and the back/i.test(await pg.locator('[data-af-err]').innerText()) && AFF.sent.length === 0);
   await pg.fill('input[name=area]', 'Rajshahi Sadar'); await pg.fill('input[name=payNumber]', '01711111111'); await pg.fill('input[name=nid]', '1234567890');
