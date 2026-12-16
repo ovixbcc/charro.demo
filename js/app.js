@@ -637,6 +637,7 @@
         ${buyBlock(k.cs) ? buyNote(buyBlock(k.cs)) : `<a class="btn btn-p btn-block btn-lg" href="#bpay-${b.id}">${t('bd_enrol')}${ic('arrow')}</a>`}<p class="co-note">${ic('video')}${t('bd_note')}</p></div></aside></div>`;
   }
   function viewBundlePay(id) {
+    if (portalBounce()) return '';
     const b = byId(BUNDLES, id); if (!b || !b.active) return view404();
     const k = bdFinal(b); if (k.cs.length < 2) return view404();
     const cpn = `<div class="coupon"><label for="bcpn">${t('co_coupon')}</label><div class="cp-row"><input id="bcpn" type="text" value="${esc(BCO.id === b.id ? BCO.input : '')}" placeholder="BUNDLE10" autocomplete="off" autocapitalize="characters"><button type="button" class="btn btn-o" data-act="bapply" data-id="${b.id}">${t('apply')}</button></div>
@@ -1555,6 +1556,21 @@
       : (Array.isArray(c) ? 'This bundle contains your own course, so you cannot buy it.' : 'This is your own course — you cannot enroll in it.');
     return '';
   }
+  /* A mentor or an admin can never buy. Once the sign-in has shown who they are, they are taken straight to their own dashboard
+     and told so in a box with one button back to that dashboard (the server refuses the purchase too). */
+  function portalBounce() {
+    const A = window.CHAUTH; if (!A || !A.user || !A.roleLoaded || (A.role !== 'admin' && A.role !== 'teacher')) return false;
+    const adm = A.role === 'admin', dash = homeHash(), bnL = lang === 'bn';
+    location.replace(dash);
+    setTimeout(() => {
+      openModal(`<div class="okp" role="alertdialog"><span class="done-i">${ic('close')}</span>
+        <h3>${bnL ? 'আপনি এই কোর্সটি কিনতে পারবেন না' : 'You can’t purchase this course'}</h3>
+        <p>${bnL ? (adm ? 'অ্যাডমিন অ্যাকাউন্ট দিয়ে কোর্স কেনা যায় না। কোর্স কিনতে স্টুডেন্ট অ্যাকাউন্ট ব্যবহার করুন।' : 'মেন্টর অ্যাকাউন্ট দিয়ে কোর্স কেনা যায় না। কোর্স কিনতে স্টুডেন্ট অ্যাকাউন্ট ব্যবহার করুন।') : (adm ? 'An admin account cannot buy a course. Please use a student account to buy.' : 'A mentor account cannot buy a course. Please use a student account to buy.')}</p>
+        <div class="btns"><a class="btn btn-p" href="${dash}" data-act="close">${bnL ? (adm ? 'আপনার অ্যাডমিন ড্যাশবোর্ডে ফিরে যান' : 'আপনার মেন্টর ড্যাশবোর্ডে ফিরে যান') : (adm ? 'Back to your admin dashboard' : 'Back to your mentor dashboard')}</a></div></div>`, 'm-ok');
+      const m = $('#modal'); if (m) m.dataset.keep = '1';
+    }, 350);
+    return true;
+  }
   const buyNote = r => '<p class="paynote bad">' + ic('close') + esc(r) + '</p>';
   const PEND = 'chaatro_eps_pending';
   /* logged-in: send the Supabase access token (the server verifies it and sets orders.user_id); guests send none */
@@ -1690,6 +1706,7 @@
     : fld({ name: 'en_email', label: t('f_email'), type: 'email', auto: 'email' }); };
 
   function viewCheckout(id) {
+    if (portalBounce()) return '';
     const c = byId(COURSES, id); if (!c || c.off || !progOn(c.program)) return view404();
     if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false, ref: '', refInput: storedRef(), refCfg: null, refErr: false, wallet: 0 };
     if (!CO.refInput && !CO.ref) CO.refInput = storedRef();
@@ -2137,7 +2154,7 @@
     else if (act === 'ytplay') { const id = a.dataset.yt; if (id) { a.outerHTML = `<div class="vp vp-on"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`; } }
     else if (act === 'receipt') { if (LASTRC && window.XL) XL.receipt(LASTRC); }
     else if (act === 'enroll' && /^pv-/.test(String(CO && CO.id))) { alert(lang === 'bn' ? 'এটি শুধু প্রিভিউ। কোর্সটি এখনো লাইভ হয়নি, তাই কেনা যাবে না।' : 'This is only a preview. The course is not live yet, so it cannot be bought.'); }
-    else if (act === 'enroll') { const sid = secPick(byId(COURSES, CO.id) || {}) || CO.id, r = buyBlock(byId(COURSES, sid)); if (r) { alert(r); return; } location.hash = '#checkout-' + sid; }
+    else if (act === 'enroll') { const sid = secPick(byId(COURSES, CO.id) || {}) || CO.id, r = buyBlock(byId(COURSES, sid)); if (r) { if (!portalBounce()) alert(r); return; } location.hash = '#checkout-' + sid; }
     else if (act === 'pick-sec') { CO.sec = a.dataset.id; const sc = window.scrollY; render(true); window.scrollTo(0, sc); }
     else if (act === 'scroll-co') { const c = $('#checkout'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (act === 'scroll-form') { const c = $('#apply'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }

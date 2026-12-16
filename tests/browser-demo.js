@@ -124,5 +124,16 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   await pg.fill('input[data-dmf=aq]', 'sara'); await pg.selectOption('select[data-dmf=astatus]', 'upcoming'); await pg.waitForTimeout(1200);
   ok('search and the status filter are sent to the server', ST.adminQ.some(q => /q=sara/.test(q) && /status=upcoming/.test(q)), ST.adminQ);
   ok('no page errors (admin)', !errs.length, [...new Set(errs)].slice(0, 3)); await ctx.close();
+
+  /* ---- a mentor or an admin who tries to buy is sent to their own dashboard, with a box that says so ---- */
+  for (const [role, level, home, lbl] of [['teacher', null, 't-home', /Back to your mentor dashboard/], ['admin', 'super', 'a-home', /Back to your admin dashboard/]]) {
+    ({ pg, errs, ctx } = await open(role, level, '#checkout-c1', true)); await pg.waitForTimeout(1200);
+    const hh = await pg.evaluate(() => location.hash), bx = await pg.locator('.okp').innerText().catch(() => '');
+    ok(role + ': taken straight to the own dashboard', hh === '#' + home, hh);
+    ok(role + ': the box says the course cannot be purchased', /can’t purchase this course/.test(bx) && lbl.test(bx), bx.slice(0, 120));
+    await pg.click('.okp a.btn'); await pg.waitForTimeout(600);
+    ok(role + ': the button goes back to the dashboard and closes the box', (await pg.evaluate(() => location.hash)) === '#' + home && await pg.locator('.okp').count() === 0);
+    ok('no page errors (' + role + ' buying)', !errs.length, [...new Set(errs)].slice(0, 3)); await ctx.close();
+  }
   console.log(bad ? bad + ' failed' : 'all passed'); await br.close(); srv.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('HARNESS FAILED', e.stack); process.exit(1); });
