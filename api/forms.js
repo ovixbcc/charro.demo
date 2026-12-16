@@ -86,6 +86,12 @@ module.exports = async (req, res) => {
     return res.status(200).json({ ok: true });
   }
 
+  /* a partner's link or QR code was opened: count the visit. No login; throttled; says nothing about whether the code exists. */
+  if (type === 'affvisit') {
+    if (!TH.check(req, 'affvisit', { per: 12, all: 600, every: 600000 })) { try { await require('../server/affiliate').visit(d.code); } catch (e) { /* ignore */ } }
+    return res.status(200).json({ ok: true });
+  }
+
   /* An affiliate partner's application. It is kept in the admin store (server/affiliate.js), not in a form table, and it always
      belongs to a signed-in plain account. The answer has the one-time upload addresses for the NID pictures. */
   if (type === 'affiliate') {

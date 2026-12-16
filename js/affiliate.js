@@ -26,6 +26,7 @@
     MENTOR_CANNOT_APPLY: ['মেন্টর অ্যাকাউন্ট দিয়ে অ্যাফিলিয়েট হওয়া যায় না। আলাদা একটি Google অ্যাকাউন্ট ব্যবহার করুন।', 'A mentor account cannot become an affiliate. Please use a separate Google account.'],
     STUDENT_CANNOT_APPLY: ['যে অ্যাকাউন্ট দিয়ে কোর্স কেনা হয়েছে সেটি দিয়ে অ্যাফিলিয়েট হওয়া যায় না। আলাদা একটি Google অ্যাকাউন্ট ব্যবহার করুন।', 'An account that has bought a course cannot become an affiliate. Please use a separate Google account.'],
     TOO_MANY: ['অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।', 'Too many tries. Please try again later.'],
+    NOT_PARTNER: ['এই পেজ শুধু অনুমোদিত অ্যাফিলিয়েট পার্টনারদের জন্য।', 'This page is for approved affiliate partners only.'],
     LOGIN_REQUIRED: ['আগে লগইন করুন।', 'Please log in first.']
   };
   function errText(code) { var e = ERR[code]; return e ? T(e[0], e[1]) : T('এখন করা গেল না। ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'That did not work. Please check your connection and try again.'); }
@@ -79,13 +80,57 @@
       + '<button type="submit" class="btn btn-p btn-lg">' + T('আবেদন জমা দিন', 'Send application') + '</button></form>');
   }
 
-  /* the partner's own page. Step 1: the state only; the link, the QR code and the earnings arrive with the next steps. */
-  function dash(a) {
-    put('<h1>' + T('অ্যাফিলিয়েট পার্টনার ড্যাশবোর্ড', 'Affiliate partner dashboard') + '</h1>'
-      + '<div class="af-card af-ok"><h2>' + T('অভিনন্দন! আপনি অনুমোদিত পার্টনার।', 'Congratulations! You are an approved partner.') + '</h2>'
-      + '<p>' + T('আপনার পার্টনার কোড: ', 'Your partner code: ') + '<b class="af-code">' + esc(a.code || '') + '</b></p>'
-      + '<p class="mute">' + T('আপনার নিজস্ব লিংক, কিউআর কোড, শিক্ষার্থীর তালিকা ও কমিশনের হিসাব শীঘ্রই এখানে যুক্ত হবে।', 'Your own link, QR code, student list and commission account will be added here soon.') + '</p></div>');
+  /* ---------- the partner's own page: link, QR code, figures, students and what they bought ---------- */
+  var money = function (x) { return '৳' + (window.CH ? CH.num(Math.round(Number(x) || 0).toLocaleString('en-US')) : Math.round(Number(x) || 0)); };
+  var num = function (x) { return window.CH ? CH.num(x) : String(x); };
+  var day = function (iso) { return iso ? new Date(iso).toLocaleDateString(T('bn-BD', 'en-GB'), { day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
+  var linkOf = function (code) { return location.origin + '/?a=' + encodeURIComponent(code); };
+  var QRL = null;
+  function qrLib() { return QRL || (QRL = new Promise(function (res) { if (window.qrcode) return res(true); var sc = document.createElement('script'); sc.src = 'js/vendor/qrcode.js'; sc.onload = function () { res(true); }; sc.onerror = function () { res(false); }; document.head.appendChild(sc); })); }
+  function drawQr(code) {
+    qrLib().then(function (ok) {
+      var cv = document.querySelector('canvas[data-af-qr]'); if (!cv || !ok || !window.qrcode) return;
+      var q = window.qrcode(0, 'M'); q.addData(linkOf(code)); q.make();
+      var nm = q.getModuleCount(), cell = 8, pad = 4 * cell, size = nm * cell + pad * 2; cv.width = cv.height = size;
+      var c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, size, size); c.fillStyle = '#111';
+      for (var r = 0; r < nm; r++) for (var k = 0; k < nm; k++) if (q.isDark(r, k)) c.fillRect(pad + k * cell, pad + r * cell, cell, cell);
+      cv.setAttribute('data-ready', '1');
+    });
   }
+  function dash(a) {
+    put('<h1>' + T('অ্যাফিলিয়েট পার্টনার ড্যাশবোর্ড', 'Affiliate partner dashboard') + '</h1><p class="mute">' + T('লোড হচ্ছে…', 'Loading…') + '</p>');
+    call('/api/me?affdash=1').then(function (r) {
+      if (!root()) return;
+      if (!(r.status === 200 && r.j && r.j.ok)) { put('<div class="af-card af-bad"><p>' + esc(errText(r.j && r.j.code)) + '</p></div>'); return; }
+      var d = r.j, link = linkOf(d.code);
+      var kpi = function (l, v, s) { return '<div class="af-kpi"><small>' + l + '</small><b>' + v + '</b>' + (s ? '<span>' + s + '</span>' : '') + '</div>'; };
+      var earn = d.earnings.length ? '<div class="tbl-w"><table class="ptbl"><thead><tr><th>' + T('শিক্ষার্থী', 'Student') + '</th><th>' + T('কোর্স', 'Course') + '</th><th>' + T('পরিশোধ', 'Paid') + '</th><th>' + T('আপনার কমিশন', 'Your commission') + '</th><th>' + T('তারিখ', 'Date') + '</th></tr></thead><tbody>'
+        + d.earnings.map(function (e) { return '<tr><td><b>' + esc(e.name) + '</b></td><td>' + esc(e.product) + '</td><td>' + money(e.amount) + (e.refunded > 0 ? '<br><small class="err">' + T('রিফান্ড: ', 'Refunded: ') + money(e.refunded) + '</small>' : '') + '</td><td><b>' + money(e.commission) + '</b> <small class="mute">(' + num(e.rate) + '%)</small></td><td>' + esc(day(e.at)) + '</td></tr>'; }).join('') + '</tbody></table></div>'
+        : '<p class="mute">' + T('এখনো কেউ কোর্স কেনেনি।', 'Nobody has bought a course yet.') + '</p>';
+      var stu = d.students.length ? '<ul class="af-stu">' + d.students.map(function (x) { return '<li><b>' + esc(x.name) + '</b><small>' + esc(day(x.at)) + (x.bought ? ' · ' + T('কোর্স কিনেছে', 'bought a course') : '') + '</small></li>'; }).join('') + '</ul>'
+        : '<p class="mute">' + T('আপনার লিংক দিয়ে এখনো কেউ অ্যাকাউন্ট খোলেনি।', 'Nobody has signed up through your link yet.') + '</p>';
+      put('<h1>' + T('অ্যাফিলিয়েট পার্টনার ড্যাশবোর্ড', 'Affiliate partner dashboard') + '</h1>'
+        + '<div class="af-kpis">' + kpi(T('লিংক খোলা হয়েছে', 'Link opened'), num(d.visits), T('বার', 'times')) + kpi(T('অ্যাকাউন্ট খুলেছে', 'Signed up'), num(d.students.length)) + kpi(T('কোর্স কিনেছে', 'Bought a course'), num(d.buyers))
+        + kpi(T('মোট বিক্রি', 'Total sales'), money(d.sales)) + kpi(T('আপনার কমিশন', 'Your commission'), money(d.commission), num(d.rate) + '%') + '</div>'
+        + '<div class="af-card af-share"><div><h2>' + T('আপনার লিংক ও কিউআর কোড', 'Your link and QR code') + '</h2><p class="mute">' + T('শিক্ষার্থী এই লিংক বা কিউআর দিয়ে ঢুকে লগইন করলে সে আপনার শিক্ষার্থী হিসেবে থেকে যাবে, পরে যখনই কোর্স কিনুক।', 'A student who opens this link or QR code and logs in stays your student, whenever they buy a course later.') + '</p>'
+        + '<div class="af-link"><input readonly value="' + esc(link) + '" data-af-link><button type="button" class="btn btn-p btn-sm" data-af-copy>' + T('কপি করুন', 'Copy') + '</button></div>'
+        + '<p>' + T('পার্টনার কোড: ', 'Partner code: ') + '<b class="af-code">' + esc(d.code) + '</b></p>'
+        + '<p><button type="button" class="btn btn-o btn-sm" data-af-qrdl="' + esc(d.code) + '">' + T('কিউআর কোড ডাউনলোড করুন', 'Download QR code') + '</button></p></div>'
+        + '<canvas data-af-qr width="10" height="10" aria-label="QR code"></canvas></div>'
+        + '<div class="af-card"><h2>' + T('বিক্রি ও কমিশন', 'Sales and commission') + '</h2>' + earn
+        + '<p class="af-note">' + T('কমিশন হিসাব হয় শিক্ষার্থীর প্রথম পেমেন্টের উপর। রিফান্ড হলে কমিশন বাদ যায়। টাকা তোলা যাবে মাসে একবার, সর্বনিম্ন ', 'Commission is counted on a student\'s first payment. A refund takes the commission back. You can withdraw once a month, from at least ') + money(d.minPayout) + T('।', '.') + '</p></div>'
+        + '<div class="af-card"><h2>' + T('আপনার শিক্ষার্থী', 'Your students') + '</h2>' + stu + '</div>');
+      drawQr(d.code);
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest && e.target.closest('[data-af-copy]');
+    if (c) { var inp = document.querySelector('[data-af-link]'); if (!inp) return; var done = function () { c.textContent = T('কপি হয়েছে ✓', 'Copied ✓'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(inp.value).then(done, function () { inp.select(); }); else { inp.select(); try { document.execCommand('copy'); done(); } catch (er) { /* the link is selected: the person can copy it by hand */ } }
+      return; }
+    var q = e.target.closest && e.target.closest('[data-af-qrdl]');
+    if (q) { var cv = document.querySelector('canvas[data-af-qr][data-ready]'); if (!cv) return; var a2 = document.createElement('a'); a2.download = 'chaatro-affiliate-' + q.getAttribute('data-af-qrdl') + '.png'; a2.href = cv.toDataURL('image/png'); document.body.appendChild(a2); a2.click(); a2.remove(); }
+  });
 
   function mount(kind) {
     if (!root()) return;
@@ -135,5 +180,30 @@
   /* the account changes (login, logout, role read): draw again */
   window.addEventListener('chauth', function () { var r = root(); if (r) mount(r.getAttribute('data-kind') || 'apply'); });
 
-  window.CHAFF = { mount: mount };
+  /* ---------- a visitor who came through a partner's link (/?a=CODE) or QR code ----------
+     The code is kept in this browser; the visit is counted once per browser and code; when the person logs in as a student the
+     server is told once, and from then on the account itself remembers the partner (server/affiliate.js tag()). */
+  var KEY = 'chaatro_aff', SEEN = 'chaatro_aff_seen', SENT = 'chaatro_aff_sent';
+  var get = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+  var set = function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode: the link still works for this page view */ } };
+  var MEM = '';
+  (function capture() {
+    var m = /[?&]a=([A-Za-z0-9]{7})(?:&|$)/.exec(location.search || ''); if (!m) return;
+    var code = m[1].toUpperCase(); MEM = code;
+    if (!get(KEY)) set(KEY, code);   /* the first partner whose link was opened keeps the visitor */
+    if (get(SEEN).split(',').indexOf(code) < 0) {
+      set(SEEN, (get(SEEN) ? get(SEEN) + ',' : '') + code);
+      try { fetch('/api/forms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'affvisit', data: { code: code } }), keepalive: true }).catch(function () {}); } catch (e) { /* ignore */ }
+    }
+  })();
+  var BUSY = '', MEMSENT = '';
+  function tagNow() {
+    var code = get(KEY) || MEM; if (!code || !A || !who() || !A.roleLoaded || A.role !== 'student') return;
+    var uid = who().id; if (get(SENT) === uid + ':' + code || MEMSENT === uid + ':' + code || BUSY === uid) return;
+    BUSY = uid; MEMSENT = uid + ':' + code;
+    call('/api/me', { op: 'afftag', code: code }).then(function (r) { BUSY = ''; if (r.status === 200 && r.j && r.j.ok) set(SENT, uid + ':' + code); else MEMSENT = ''; });
+  }
+  window.addEventListener('chauth', tagNow); setTimeout(tagNow, 1500);
+
+  window.CHAFF = { mount: mount, code: function () { return get(KEY) || MEM; } };
 })();

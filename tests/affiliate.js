@@ -6,6 +6,7 @@ let pass = 0, fail = 0;
 const ok = (n, c, got) => { if (c) { pass++; console.log('PASS ' + n); } else { fail++; console.log('FAIL ' + n + '  got: ' + JSON.stringify(got)); } };
 const U1 = '11111111-1111-4111-8111-111111111111', U2 = '22222222-2222-4222-8222-222222222222', U3 = '33333333-3333-4333-8333-333333333333', ADM = '99999999-9999-4999-8999-999999999999';
 
+const ORD = [];
 const ROWS = [], ROLE = { [U1]: 'student', [U2]: 'student', [U3]: 'student', [ADM]: 'admin' }, APPS = {}, ORDERS = {};
 let SQL_DONE = true;
 const parse = p => { const [, qs] = p.split('?'); const o = []; (qs || '').split('&').forEach(x => { const i = x.indexOf('='); if (i > 0) o.push([decodeURIComponent(x.slice(0, i)), decodeURIComponent(x.slice(i + 1))]); }); return o; };
@@ -17,11 +18,14 @@ require.cache[sbPath] = { id: sbPath, filename: sbPath, loaded: true, exports: {
     const id = (/(?:user_)?id=eq\.([^&]+)/.exec(p) || [])[1];
     if (p.startsWith('profiles?')) return ROLE[id] ? [{ role: ROLE[id] }] : [];
     if (p.startsWith('teacher_applications?')) return (APPS[id] || []).map(s => ({ review_status: s }));
+    if (p.startsWith('orders?txn=eq.')) { const t = decodeURIComponent((/txn=eq\.([^&]+)/.exec(p) || [])[1]); return ORD.filter(x => x.txn === t); }
+    if (p.startsWith('orders?') && /txn=neq\./.test(p)) { const t = decodeURIComponent((/txn=neq\.([^&]+)/.exec(p) || [])[1]); return ORD.filter(x => x.user_id === id && x.txn !== t && ['SUCCESS', 'REFUNDED'].includes(x.status) && x.amount > 0); }
     if (p.startsWith('orders?')) return ORDERS[id] ? [{ txn: 't1' }] : [];
     if (p.startsWith('admin_records?')) { const q = parse(p); return ROWS.filter(r => match(r, q)).map(r => ({ id: r.id, data: r.data, version: r.version })); }
     return [];
   },
   write: async (m, p, body) => {
+    if (m === 'POST' && ROWS.some(r => r.collection === body.collection && r.id === body.id)) return { ok: false, status: 409, rows: [] };
     if (m === 'POST') { ROWS.push({ collection: body.collection, id: body.id, data: body.data, version: 1 }); return { ok: true, status: 201, rows: [{ version: 1 }] }; }
     const q = parse(p), r = ROWS.find(x => match(x, q.filter(([k]) => k !== 'version'))); const vq = q.find(([k]) => k === 'version');
     if (!r || (vq && vq[1] !== 'eq.' + r.version)) return { ok: true, status: 200, rows: [] };
@@ -102,6 +106,62 @@ const code = async f => { try { await f(); return 'OK'; } catch (e) { return e.c
   /* ---- taking a partnership back ---- */
   const off = await AF.decide(U1, 'reject', 'Shared a false offer', ADM);
   ok('rejecting an approved partner makes the account plain again', off.status === 'rejected' && ROLE[U1] === 'student');
+
+  /* ================= steps 2-4: link, students, commission ================= */
+  const P = '55555555-5555-4555-8555-555555555555', S1 = '66666666-6666-4666-8666-666666666666', S2 = '77777777-7777-4777-8777-777777777777', S3 = '88888888-8888-4888-8888-888888888888';
+  ROLE[P] = 'student'; ROLE[S1] = ROLE[S2] = ROLE[S3] = 'student';
+  await AF.saveSettings({ rate: 5, minPayout: 200 }, ADM);
+  await AF.apply(user(P), 'student', form({ phone: '01912345678' }), files('nidFront', 'nidBack'));
+  const pc = (await AF.decide(P, 'approve', '', ADM)).code;
+  ok('a wrong or unknown code counts nothing', (await AF.visit('NOPE')) === false && (await AF.visit('ZZZZZZZ')) === false);
+  ok('opening the link counts a visit', (await AF.visit(pc)) === true && (await AF.visit(pc.toLowerCase())) === true);
+  ok('the partner cannot be their own student', (await AF.tag({ id: P, name: 'x' }, 'affiliate', pc, 'x')).tagged === false && (await AF.tag({ id: P }, 'student', pc, 'x')).why === 'SELF');
+  ok('a mentor account is never tagged', (await AF.tag({ id: S1 }, 'teacher', pc, 'T')).tagged === false);
+  ok('a student who logs in after opening the link is tagged', (await AF.tag({ id: S1 }, 'student', pc, 'Sara Islam')).tagged === true);
+  ok('the tag is set once: a second partner cannot take the student', (await AF.tag({ id: S1 }, 'student', ap.code, 'Sara Islam')).tagged === false);
+  await AF.tag({ id: S2 }, 'student', pc, 'Rafi Ahmed');
+
+  const order = (txn, uid, amount, status, at) => ORD.push({ txn, user_id: uid, amount, status: status || 'SUCCESS', cid: 'c1', product: 'Math course · Group', customer_name: 'X', created_at: at });
+  order('T1', S1, 3000, 'SUCCESS', '2026-12-17T10:00:00Z');
+  ok('a paid first order of a tagged student earns 5%', (await AF.onPaid('T1')) === true && ROWS.find(r => r.id === 'earn_T1').data.commission === 150);
+  ok('counting the same payment twice changes nothing', (await AF.onPaid('T1')) === true && ROWS.filter(r => r.collection === 'affiliate_earnings').length === 1);
+  order('T2', S1, 1000, 'SUCCESS', '2027-01-17T10:00:00Z');
+  ok('the second instalment / a later purchase earns nothing, and still blocks the referral bonus', (await AF.onPaid('T2')) === true && !ROWS.find(r => r.id === 'earn_T2'));
+  order('T3', S3, 5000, 'SUCCESS', '2026-12-17T11:00:00Z');
+  ok('a student who is nobody\'s: no commission, referral works as before', (await AF.onPaid('T3')) === false && !ROWS.find(r => r.id === 'earn_T3'));
+  order('T4', S2, 0, 'SUCCESS', '2026-12-17T12:00:00Z');
+  ok('a free enrolment earns nothing', (await AF.onPaid('T4')) === true && !ROWS.find(r => r.id === 'earn_T4'));
+  order('T5', S2, 2000, 'PENDING', '2026-12-18T12:00:00Z');
+  ok('an unpaid order earns nothing', (await AF.onPaid('T5')) === true && !ROWS.find(r => r.id === 'earn_T5'));
+  ORD.find(x => x.txn === 'T5').status = 'SUCCESS';
+  await AF.setRate(P, 10, ADM);
+  ok('a free course first does not use up the first paid order; the partner\'s own rate is used', (await AF.onPaid('T5')) === true && ROWS.find(r => r.id === 'earn_T5').data.commission === 200 && ROWS.find(r => r.id === 'earn_T5').data.rate === 10);
+  ok('an earning already written keeps its old rate', ROWS.find(r => r.id === 'earn_T1').data.rate === 5);
+
+  let d = await AF.dash(P);
+  ok('the partner sees visits, students, buyers, sales and commission', d.visits === 2 && d.students.length === 2 && d.buyers === 2 && d.sales === 5000 && d.commission === 350 && d.code === pc, { v: d.visits, s: d.students.length, b: d.buyers, sales: d.sales, c: d.commission });
+  ok('the partner sees names and courses only: no phone, e-mail or account id', d.students.every(x => x.name && !('id' in x)) && d.earnings.every(e => e.name && e.product && !('sid' in e) && !('txn' in e)) && !/@|017|018|019/.test(JSON.stringify(d.students) + JSON.stringify(d.earnings)), d.earnings);
+  ok('someone who is not an approved partner gets no dashboard', (await code(() => AF.dash(S1))) === 'NOT_PARTNER');
+
+  ok('a part refund shrinks the commission in proportion', (await AF.onRefund('T1', 1500)) === true && ROWS.find(r => r.id === 'earn_T1').data.commission === 75);
+  ok('a full refund takes the commission back', (await AF.onRefund('T1', 3000)) === true && ROWS.find(r => r.id === 'earn_T1').data.commission === 0);
+  ok('a refund of an order with no commission does nothing', (await AF.onRefund('T3', 5000)) === false);
+  d = await AF.dash(P);
+  ok('after the refund the figures follow', d.sales === 2000 && d.commission === 200 && d.buyers === 1, { sales: d.sales, c: d.commission, b: d.buyers });
+
+  const AD = await AF.adminDetail(P);
+  ok('the admin sees the partner with students, payments and totals', AD.partner.code === pc && AD.students.length === 2 && AD.students.every(x => x.id) && AD.earnings.length === 2 && AD.earnings.every(e => e.txn) && AD.commission === 200 && AD.visits === 2);
+  const LF = await AF.adminListFull();
+  ok('the admin list carries each partner\'s figures and the totals', LF.rows.find(r => r.id === P).students === 2 && LF.rows.find(r => r.id === P).commission === 200 && LF.totals.commission === 200 && LF.totals.students === 2, LF.totals);
+
+  await AF.decide(P, 'reject', 'Left the programme', ADM);
+  order('T6', S3, 100, 'SUCCESS', '2026-12-19T12:00:00Z'); await AF.tag({ id: S3 }, 'student', pc, 'Late');
+  ok('an ended partnership earns nothing new and tags nobody new', !ROWS.some(r => r.collection === 'affiliate_students' && r.id === S3));
+
+  /* ---- the referral bonus is skipped for a partner's student ---- */
+  { const fs0 = require('fs'), ref = fs0.readFileSync(path.join(ROOT, 'server/referral.js'), 'utf8');
+    ok('the settlement asks the affiliate module first and drops the referral bonus for a partner\'s student', /require\('\.\/affiliate'\)\.onPaid\(key\)/.test(ref) && /if \(aff\) p\.bonus = 0;/.test(ref));
+    ok('a refund tells the affiliate module', /require\('\.\.\/affiliate'\)\.onRefund\(txn, total\)/.test(fs0.readFileSync(path.join(ROOT, 'server/admin/orders.js'), 'utf8'))); }
 
   /* ---- the wiring ---- */
   const fs = require('fs'), rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');

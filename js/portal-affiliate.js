@@ -32,11 +32,12 @@
   const errText = c => (ERR[c] ? T(ERR[c][0], ERR[c][1]) : T('এখন করা গেল না। আবার চেষ্টা করুন।', 'That did not work. Please try again.'));
   const PAYN = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket', bank: 'Bank' };
 
-  const D = { loaded: false, loading: false, err: '', rows: [], settings: { rate: 5, minPayout: 200 }, tab: 'pending', msg: '', rej: '' };
+  const D = { loaded: false, loading: false, err: '', rows: [], totals: null, settings: { rate: 5, minPayout: 200 }, tab: 'pending', msg: '', rej: '', q: '', open: '', det: null };
+  const money = x => '৳' + n(Math.round(Number(x) || 0).toLocaleString('en-US'));
   const load = async () => {
     if (D.loading) return; D.loading = true; D.err = '';
     const r = await call('/api/admin/affiliates'); D.loading = false;
-    if (r.status === 200 && r.j && r.j.ok) { D.rows = r.j.rows || []; D.settings = r.j.settings || D.settings; D.loaded = true; }
+    if (r.status === 200 && r.j && r.j.ok) { D.rows = r.j.rows || []; D.totals = r.j.totals || null; D.settings = r.j.settings || D.settings; D.loaded = true; if (!D.rows.some(x => x.status === D.tab) && D.rows.some(x => x.status === 'approved') && D.tab === 'pending' && !D.rows.some(x => x.status === 'pending')) D.tab = 'approved'; }
     else D.err = r.status === 403 ? T('এই অংশে প্রবেশাধিকার নেই।', 'No access to this section.') : errText(r.j && r.j.code);
     if (here()) PX.refresh();
   };
@@ -55,21 +56,43 @@
       <div class="af-kyc"><small>${T('এনআইডি নম্বর', 'NID number')}</small><b>${esc(r.nid)}</b><div>${fileBtn('nidFront', T('সামনের ছবি', 'Front'))} ${fileBtn('nidBack', T('পেছনের ছবি', 'Back'))} ${fileBtn('photo', T('নিজের ছবি', 'Photo'))}</div></div>
       <div class="af-pay"><small>${T('পেমেন্ট', 'Payment')}</small><b>${esc(PAYN[r.payMethod] || r.payMethod)}</b><span>${esc(r.payNumber)}</span></div>
       <div class="af-rate"><small>${T('কমিশন %', 'Commission %')}</small><div><input type="number" min="0" max="50" step="0.5" data-aff="rate" data-id="${esc(r.id)}" value="${r.rate == null ? '' : esc(r.rate)}" placeholder="${esc(D.settings.rate)}"><button type="button" class="btn btn-o btn-sm" data-afa="rate" data-id="${esc(r.id)}">${T('সেভ', 'Save')}</button></div><small>${r.rate == null ? T('ডিফল্ট হার চলছে', 'Using the default') : T('নিজস্ব হার', 'Own rate')}</small></div>
+      ${r.status === 'approved' || r.students ? `<div class="af-det"><div class="af-figs"><span>${T('লিংক খোলা', 'Link opened')}: <b>${n(r.visits || 0)}</b></span><span>${T('রেজিস্ট্রেশন', 'Sign-ups')}: <b>${n(r.students || 0)}</b></span><span>${T('কোর্স কিনেছে', 'Buyers')}: <b>${n(r.buyers || 0)}</b></span><span>${T('মোট বিক্রি', 'Total sales')}: <b>${money(r.sales)}</b></span><span>${T('কমিশন', 'Commission')}: <b>${money(r.commission)}</b></span>
+        <button type="button" class="btn btn-o btn-sm" data-afa="detail" data-id="${esc(r.id)}">${D.open === r.id ? T('বিস্তারিত বন্ধ করুন', 'Hide details') : T('শিক্ষার্থী ও পেমেন্ট দেখুন', 'See students and payments')}</button></div>${D.open === r.id ? detail() : ''}</div>` : ''}
       <div class="af-acts">${acts}</div>${rejBox}</div>`;
   };
 
+  const detail = () => {
+    const d = D.det; if (!d) return `<p class="soft">${T('লোড হচ্ছে…', 'Loading…')}</p>`;
+    if (d.err) return `<p class="err">${esc(d.err)}</p>`;
+    const pay = d.earnings.length ? UI.tbl([T('শিক্ষার্থী', 'Student'), T('কোর্স', 'Course'), T('পরিশোধ', 'Paid'), T('কমিশন', 'Commission'), T('তারিখ', 'Date'), T('ট্রানজ্যাকশন', 'Transaction')],
+      d.earnings.map(e => [`<b>${esc(e.name)}</b>`, esc(e.product), money(e.amount) + (e.refunded > 0 ? `<br><small class="err">${T('রিফান্ড', 'Refunded')}: ${money(e.refunded)}</small>` : ''), `<b>${money(e.commission)}</b> <small>(${n(e.rate)}%)</small>`, esc(day(e.at)), `<small>${esc(e.txn)}</small>`]))
+      : UI.empty(T('এখনো কোনো পেমেন্ট নেই।', 'No payments yet.'));
+    const stu = d.students.length ? UI.tbl([T('শিক্ষার্থী', 'Student'), T('রেজিস্ট্রেশনের তারিখ', 'Signed up'), T('কোর্স কিনেছে?', 'Bought?')], d.students.map(x => [`<b>${esc(x.name)}</b>`, esc(day(x.at)), x.bought ? UI.chip(T('হ্যাঁ', 'Yes'), 'ok') : UI.chip(T('না', 'Not yet'), '')]))
+      : UI.empty(T('এই পার্টনারের লিংক দিয়ে এখনো কেউ রেজিস্ট্রেশন করেনি।', 'Nobody has signed up through this partner yet.'));
+    return `<h4>${T('পেমেন্ট হিস্ট্রি', 'Payment history')}</h4>${pay}<h4>${T('এই পার্টনারের মাধ্যমে আসা শিক্ষার্থী', 'Students who came through this partner')}</h4>${stu}`;
+  };
+  const loadDetail = async id => {
+    D.det = null; const r = await call('/api/admin/affiliates?detail=' + encodeURIComponent(id));
+    if (D.open !== id) return;
+    D.det = r.status === 200 && r.j && r.j.ok ? r.j : { err: errText(r.j && r.j.code) };
+    if (here()) PX.refresh();
+  };
   PX.affAdmin = () => {
     if (!D.loaded && !D.err) { setTimeout(load, 0); return `<div class="card adm-msg">${T('লোড হচ্ছে…', 'Loading…')}</div>`; }
     if (!D.loaded) return `<div class="card adm-msg">${esc(D.err)}</div>`;
     const c = { pending: D.rows.filter(r => r.status === 'pending').length, approved: D.rows.filter(r => r.status === 'approved').length, rejected: D.rows.filter(r => r.status === 'rejected').length };
-    const kp = `<div class="kpis">${UI.kpi(T('অপেক্ষায়', 'Waiting'), n(c.pending), '', c.pending ? 'warn' : '')}${UI.kpi(T('অনুমোদিত পার্টনার', 'Approved partners'), n(c.approved), '', 'ok')}${UI.kpi(T('বাতিল', 'Rejected'), n(c.rejected))}${UI.kpi(T('ডিফল্ট কমিশন', 'Default commission'), n(D.settings.rate) + '%')}</div>`;
+    const kp = `<div class="kpis">${UI.kpi(T('অপেক্ষায়', 'Waiting'), n(c.pending), '', c.pending ? 'warn' : '')}${UI.kpi(T('অনুমোদিত পার্টনার', 'Approved partners'), n(c.approved), '', 'ok')}${UI.kpi(T('বাতিল', 'Rejected'), n(c.rejected))}${UI.kpi(T('ডিফল্ট কমিশন', 'Default commission'), n(D.settings.rate) + '%')}</div>`
+      + (D.totals ? `<div class="kpis">${UI.kpi(T('মোট রেজিস্ট্রেশন', 'All sign-ups'), n(D.totals.students))}${UI.kpi(T('কোর্স কিনেছে', 'Buyers'), n(D.totals.buyers))}${UI.kpi(T('অ্যাফিলিয়েট বিক্রি', 'Affiliate sales'), money(D.totals.sales))}${UI.kpi(T('মোট কমিশন', 'Total commission'), money(D.totals.commission), '', 'warn')}</div>` : '');
     const set = UI.card(T('সেটিংস', 'Settings'), `<div class="af-set"><label class="tfl"><small>${T('ডিফল্ট কমিশন (%)', 'Default commission (%)')}</small><input type="number" min="0" max="50" step="0.5" data-aff="srate" value="${esc(D.settings.rate)}"></label>
       <label class="tfl"><small>${T('সর্বনিম্ন উত্তোলন (টাকা)', 'Smallest withdrawal (taka)')}</small><input type="number" min="0" max="100000" step="50" data-aff="smin" value="${esc(D.settings.minPayout)}"></label>
       <button type="button" class="btn btn-p btn-sm" data-afa="settings">${T('সেভ করুন', 'Save')}</button></div>
       <p class="soft">${T('কমিশন হিসাব হয় শিক্ষার্থী আসলে যত টাকা পরিশোধ করেছে তার উপর, ছাত্র.com-এর অংশ থেকে। যে পার্টনারের নিজস্ব হার নেই, তার জন্য ডিফল্ট হার চলে।', 'Commission is counted on what the student actually paid, out of Chaatro.com\'s own share. A partner without an own rate gets the default.')}</p>`);
     const tabs = [['pending', T('অপেক্ষায়', 'Waiting')], ['approved', T('অনুমোদিত', 'Approved')], ['rejected', T('বাতিল', 'Rejected')]];
-    const list = D.rows.filter(r => r.status === D.tab);
+    const ql = D.q.trim().toLowerCase();
+    const list = D.rows.filter(r => r.status === D.tab && (!ql || [r.name, r.email, r.phone, r.code, r.ref, r.area].some(v => String(v || '').toLowerCase().includes(ql))));
+    const tt = D.totals;
     const body = `<div class="af-tabs">${tabs.map(([k, l]) => `<button type="button" class="btn btn-sm ${D.tab === k ? 'btn-p' : 'btn-o'}" data-afa="tab" data-tab="${k}">${l} (${n(c[k])})</button>`).join('')}</div>`
+      + `<div class="af-set"><label class="tfl"><small>${T('পার্টনার খুঁজুন (নাম, কোড, ফোন, ইমেইল)', 'Find a partner (name, code, phone, e-mail)')}</small><input data-aff="q" value="${esc(D.q)}" placeholder="${T('যেমন: ABC2345', 'e.g. ABC2345')}"></label><label class="tfl"><small>${T('অথবা বেছে নিন', 'Or pick one')}</small><select data-aff="pick"><option value="">${T('সব পার্টনার', 'All partners')}</option>${D.rows.filter(r => r.status === 'approved').map(r => `<option value="${esc(r.code)}"${D.q === r.code ? ' selected' : ''}>${esc(r.name)} (${esc(r.code)})</option>`).join('')}</select></label></div>`
       + (D.msg ? `<p class="err" role="alert">${esc(D.msg)}</p>` : '')
       + (list.length ? list.map(row).join('') : UI.empty(T('এখানে কেউ নেই।', 'Nobody here.')));
     return kp + set + UI.card(T('অ্যাফিলিয়েট পার্টনার', 'Affiliate partners'), body)
@@ -84,6 +107,7 @@
     if (a === 'tab') { D.tab = b.getAttribute('data-tab'); D.msg = ''; D.rej = ''; PX.refresh(); return; }
     if (a === 'rejask') { D.rej = id; D.msg = ''; PX.refresh(); return; }
     if (a === 'rejno') { D.rej = ''; PX.refresh(); return; }
+    if (a === 'detail') { if (D.open === id) { D.open = ''; D.det = null; PX.refresh(); } else { D.open = id; D.det = null; PX.refresh(); loadDetail(id); } return; }
     if (a === 'file') {
       const w = window.open('', '_blank'); b.disabled = true;
       const r = await call('/api/admin/affiliates?id=' + encodeURIComponent(id) + '&file=' + encodeURIComponent(b.getAttribute('data-key'))); b.disabled = false;
@@ -97,5 +121,8 @@
     else if (a === 'settings') { const r = await call('/api/admin/affiliates', { op: 'settings', rate: val('[data-aff=srate]'), minPayout: val('[data-aff=smin]') }); if (done(r) && PX.toast) PX.toast(T('সেটিংস সেভ হয়েছে', 'Settings saved')); }
     b.disabled = false;
   });
-  window.addEventListener('hashchange', () => { if (!here()) { D.loaded = false; D.msg = ''; D.rej = ''; } });
+  document.addEventListener('change', e => { const el = e.target.closest && e.target.closest('[data-aff=pick]'); if (!el || !here()) return; D.q = el.value; if (el.value) D.tab = 'approved'; PX.refresh(); });
+  document.addEventListener('keydown', e => { const el = e.target.closest && e.target.closest('[data-aff=q]'); if (!el || !here() || e.key !== 'Enter') return; e.preventDefault(); D.q = el.value; PX.refresh(); });
+  document.addEventListener('focusout', e => { const el = e.target.closest && e.target.closest('[data-aff=q]'); if (!el || !here() || D.q === el.value) return; D.q = el.value; PX.refresh(); });
+  window.addEventListener('hashchange', () => { if (!here()) { D.loaded = false; D.msg = ''; D.rej = ''; D.open = ''; D.det = null; } });
 })();

@@ -31,9 +31,9 @@ const answer = u => {
 
 
 
-const AFF = { me: { aff: { status: 'none' } }, sent: [], up: [], fileQ: [], posts: [], settings: { rate: 5, minPayout: 200 },
+const AFF = { visits: [], tags: [], detQ: [], me: { aff: { status: 'none' } }, sent: [], up: [], fileQ: [], posts: [], settings: { rate: 5, minPayout: 200 },
   rows: [{ id: 'u1', ref: 'CHT-A-11111', name: 'Karim Uddin', email: 'karim@example.com', phone: '01711111111', area: 'Rajshahi', payMethod: 'bkash', payNumber: '01711111111', nid: '1234567890', avatar: '', files: ['nidFront', 'nidBack'], status: 'pending', reason: '', code: '', rate: null, effRate: 5, created: '2026-12-16T10:00:00Z' },
-    { id: 'u2', ref: 'CHT-A-22222', name: 'Old Partner', email: 'old@example.com', phone: '01811111111', area: 'Khulna', payMethod: 'bank', payNumber: 'DBBL 123', nid: '1990123456789', avatar: '', files: ['nidFront', 'nidBack', 'photo'], status: 'approved', reason: '', code: 'XYZ2345', rate: 7, effRate: 7, created: '2026-12-10T10:00:00Z' }] };
+    { id: 'u2', ref: 'CHT-A-22222', name: 'Old Partner', email: 'old@example.com', phone: '01811111111', area: 'Khulna', payMethod: 'bank', payNumber: 'DBBL 123', nid: '1990123456789', avatar: '', files: ['nidFront', 'nidBack', 'photo'], status: 'approved', reason: '', code: 'XYZ2345', rate: 7, effRate: 7, created: '2026-12-10T10:00:00Z', visits: 12, students: 2, buyers: 1, sales: 3000, commission: 150 }] };
 const ST = { settings: { on: false, link: '', slots: [] }, saved: [], booked: [], adminQ: [] };
 const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Student', semail: '', phone: '', cid: 'c1', ctitle: { bn: 'গণিত', en: 'Math course' }, date: '2027-01-05', time: '17:00', mins: 15, status: 'booked', why: '', by: '', tj: false, sj: false, open: false, upcoming: true },
   { id: 'dm2', tid: UID, tname: 'Mr T', sid: 's2', sname: 'Old Student', semail: '', phone: '', cid: 'c1', ctitle: { bn: 'গণিত', en: 'Math course' }, date: '2026-12-01', time: '10:00', mins: 30, status: 'done', why: '', by: '', tj: true, sj: true, open: false, upcoming: false }];
@@ -46,7 +46,11 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
     const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } });
     await ctx.route('**/*', async rt => { const rq = rt.request(), u = new URL(rq.url()); if (u.hostname !== '127.0.0.1') return rt.abort(); if (u.pathname.startsWith('/api/')) {
       let a; const post = rq.method() === 'POST' ? JSON.parse(rq.postData() || '{}') : {};
-      if (u.pathname === '/api/me' && u.searchParams.get('aff')) a = Object.assign({ ok: true, hasPhoto: true, name: 'Karim Uddin', phone: '01711111111', blocked: '' }, AFF.me);
+      if (u.pathname === '/api/me' && u.searchParams.get('affdash')) a = { ok: true, code: 'ABC2345', name: 'Karim Uddin', rate: 5, minPayout: 200, visits: 12, buyers: 1, sales: 3000, commission: 150, students: [{ name: 'Sara Islam', at: '2026-12-17T10:00:00Z', bought: true }, { name: 'Rafi Ahmed', at: '2026-12-18T10:00:00Z', bought: false }], earnings: [{ name: 'Sara Islam', product: 'Math course · Group', amount: 3000, refunded: 0, rate: 5, commission: 150, at: '2026-12-17T11:00:00Z' }] };
+      else if (u.pathname === '/api/forms' && post.type === 'affvisit') { AFF.visits.push(post.data.code); a = { ok: true }; }
+      else if (u.pathname === '/api/me' && post.op === 'afftag') { AFF.tags.push(post.code); a = { ok: true, tagged: true }; }
+      else if (u.pathname === '/api/admin/affiliates' && rq.method() === 'GET' && u.searchParams.get('detail')) { AFF.detQ.push(u.searchParams.get('detail')); a = { ok: true, partner: AFF.rows[1], visits: 12, buyers: 1, sales: 3000, commission: 150, students: [{ id: 's1', name: 'Sara Islam', at: '2026-12-17T10:00:00Z', bought: true }], earnings: [{ name: 'Sara Islam', product: 'Math course · Group', amount: 3000, refunded: 0, rate: 5, commission: 150, at: '2026-12-17T11:00:00Z', txn: 'TXN123', sid: 's1' }] }; }
+      else if (u.pathname === '/api/me' && u.searchParams.get('aff')) a = Object.assign({ ok: true, hasPhoto: true, name: 'Karim Uddin', phone: '01711111111', blocked: '' }, AFF.me);
       else if (u.pathname === '/api/forms' && post.type === 'affiliate') { AFF.sent.push(post); a = { ok: true, ref: 'CHT-A-12345', uploads: post.files.map(f => ({ key: f.key, url: base + '/api/upload-' + f.key, mime: 'image/jpeg' })) }; }
       else if (u.pathname.startsWith('/api/upload-')) { AFF.up.push(u.pathname); a = { ok: true }; }
       else if (u.pathname === '/api/admin/affiliates' && rq.method() === 'GET' && u.searchParams.get('file')) { AFF.fileQ.push(u.search); a = { ok: true, url: base + '/img/logo.png' }; }
@@ -115,13 +119,38 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   /* ---- an approved partner ---- */
   AFF.me = { aff: { status: 'approved', code: 'ABC2345' } };
   ({ pg, errs, ctx } = await open('affiliate', null, '#become-affiliate', true));
-  ok('an approved partner is taken to the partner page with the code', (await pg.evaluate(() => location.hash)) === '#affiliate' && /ABC2345/.test(await pg.locator('#aff-root').innerText()), await pg.evaluate(() => location.hash));
+  await pg.waitForTimeout(1200);
+  { const tx = await pg.locator('#aff-root').innerText();
+    ok('an approved partner is taken to the partner page with the code', (await pg.evaluate(() => location.hash)) === '#affiliate' && /ABC2345/.test(tx), await pg.evaluate(() => location.hash));
+    ok('partner page: link, figures, sales and students by name', /\?a=ABC2345/.test(await pg.locator('[data-af-link]').inputValue()) && /Link opened/.test(tx) && /12/.test(tx) && /Sara Islam/.test(tx) && /Math course/.test(tx) && /Rafi Ahmed/.test(tx) && /150/.test(tx), tx.slice(0, 300));
+    ok('partner page: the QR code is drawn', await pg.locator('canvas[data-af-qr][data-ready]').count() === 1 && await pg.evaluate(() => document.querySelector('canvas[data-af-qr]').width > 100));
+    const [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 5000 }).catch(() => null), pg.click('[data-af-qrdl]')]);
+    ok('partner page: the QR code downloads as a picture', !!dl && /chaatro-affiliate-ABC2345\.png/.test(dl.suggestedFilename()));
+    if (process.env.SHOT2) await pg.screenshot({ path: process.env.SHOT2, fullPage: true }); }
   ok('the partner\'s home is the partner page', await pg.evaluate(() => CHAUTH.home()) === '#affiliate');
   await pg.evaluate(() => { location.hash = '#s-home'; }); await pg.waitForTimeout(1500);
   ok('a partner has no student portal', /No access to this portal/i.test(await pg.locator('#app').innerText()), (await pg.locator('#app').innerText()).slice(0, 160));
   await pg.evaluate(() => { location.hash = '#checkout-c1'; }); await pg.waitForTimeout(1200);
   ok('a partner cannot buy a course', /affiliate partner account cannot buy/i.test(await pg.locator('#app').innerText()), (await pg.locator('#app').innerText()).slice(0, 300));
   ok('no page errors (partner)', !errs.length, [...new Set(errs)].slice(0, 3)); await ctx.close();
+
+  /* ---- a visitor opens a partner's link, then logs in ---- */
+  { const c2 = await br.newContext({ viewport: { width: 1280, height: 900 } }); ROLE = 'student';
+    await c2.route('**/*', async rt => { const rq = rt.request(), u = new URL(rq.url()); if (u.hostname !== '127.0.0.1') return rt.abort(); if (u.pathname.startsWith('/api/')) { const post = rq.method() === 'POST' ? JSON.parse(rq.postData() || '{}') : {}; let a;
+      if (u.pathname === '/api/forms' && post.type === 'affvisit') { AFF.visits.push(post.data.code); a = { ok: true }; } else if (u.pathname === '/api/me' && post.op === 'afftag') { AFF.tags.push(post.code); a = { ok: true, tagged: true }; } else a = answer(u.pathname + u.search);
+      return rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(a) }); } return rt.continue(); });
+    const p2 = await c2.newPage(); await p2.goto(base + '/?a=abc2345'); await p2.waitForTimeout(900);
+    ok('opening a partner link counts one visit and remembers the code', AFF.visits.join() === 'ABC2345' && await p2.evaluate(() => CHAFF.code()) === 'ABC2345', AFF.visits);
+    await p2.goto(base + '/?a=abc2345'); await p2.waitForTimeout(700);
+    ok('the same browser opening it again is not counted twice', AFF.visits.length === 1);
+    await p2.goto(base + '/?a=XYZ2345'); await p2.waitForTimeout(700);
+    ok('the first partner keeps the visitor', await p2.evaluate(() => CHAFF.code()) === 'ABC2345');
+    ok('nothing is sent about the account before login', AFF.tags.length === 0);
+    await p2.evaluate(async uid => { const A = window.CHAUTH; A.token = async () => 'tok'; A.settled = true; A.provisional = false; A.user = { id: uid, email: 'stu@example.com', name: 'Student' }; A._rid = null; A.orders = async () => []; await A.loadRole(); window.dispatchEvent(new CustomEvent('chauth')); }, UID);
+    await p2.waitForTimeout(900);
+    ok('after login the server is told whose student this is, once', AFF.tags.join() === 'ABC2345', AFF.tags);
+    await p2.evaluate(() => window.dispatchEvent(new CustomEvent('chauth'))); await p2.waitForTimeout(500);
+    ok('it is not sent again', AFF.tags.length === 1); await c2.close(); }
 
   /* ---- the admin ---- */
   ({ pg, errs, ctx } = await open('admin', 'super', '#a-affiliates', true)); await pg.waitForTimeout(1200);
@@ -139,6 +168,14 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   await pg.click('[data-afa=tab][data-tab=approved]'); await pg.waitForTimeout(400);
   at = await pg.locator('#app').innerText();
   ok('admin: the approved list shows both partners and their codes', /Karim Uddin/.test(at) && /Old Partner/.test(at) && /XYZ2345/.test(at), at.slice(0, 200));
+  ok('admin: each partner row shows sign-ups, buyers, sales and commission', /Sign-ups: 2/.test(at) && /Buyers: 1/.test(at) && /3,000/.test(at) && /150/.test(at), at.slice(200, 700));
+  await pg.click('[data-afa=detail][data-id=u2]'); await pg.waitForTimeout(900);
+  at = await pg.locator('#app').innerText();
+  ok('admin: details list the partner\'s students and payment history', AFF.detQ.join() === 'u2' && /Payment history/.test(at) && /Sara Islam/.test(at) && /TXN123/.test(at) && /Students who came through this partner/.test(at), at.slice(0, 200));
+  await pg.selectOption('[data-aff=pick]', 'XYZ2345'); await pg.waitForTimeout(500);
+  at = await pg.locator('#app').innerText();
+  ok('admin: picking a partner shows only that partner', await pg.locator('.af-row').count() === 1 && /Old Partner/.test(await pg.locator('.af-row').innerText()));
+  await pg.selectOption('[data-aff=pick]', ''); await pg.waitForTimeout(400);
   await pg.fill('[data-aff=rate][data-id=u2]', '8'); await pg.click('[data-afa=rate][data-id=u2]'); await pg.waitForTimeout(900);
   ok('admin: one partner\'s own commission is sent', AFF.posts.some(p => p.op === 'rate' && p.id === 'u2' && String(p.rate) === '8'), AFF.posts);
   await pg.fill('[data-aff=srate]', '6'); await pg.fill('[data-aff=smin]', '300'); await pg.click('[data-afa=settings]'); await pg.waitForTimeout(900);

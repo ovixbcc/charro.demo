@@ -171,4 +171,100 @@ const fileUrl = async (id, key) => {
   return url;
 };
 
-module.exports = { DEF, settings, saveSettings, blocked, isPartner, apply, mine, adminList, decide, setRate, fileUrl, fail };
+/* =====================================================================================================================
+   STEPS 2-4: the partner's link, the students who came through it, the commission, the partner's and the admin's figures.
+
+     affiliate_visits    id = the partner's account id        { id, n }                       how many times the link / QR was opened
+     affiliate_students  id = the STUDENT's account id        { id, aff, code, name, at }     set once, at the student's first login after
+                                                                                              opening a partner's link; never changed afterwards
+     affiliate_earnings  id = 'earn_' + txn                   { id, aff, sid, sname, product, cid, amount, rate, commission, refunded, at }
+
+   Money rules (owner, 16 Dec 2026):
+     - commission = the partner's rate (own, or the default) of what the student ACTUALLY PAID;
+     - only on the student's FIRST paid order, so with instalments only the first instalment counts;
+     - it comes out of Chaatro's own share: a mentor's earnings are not touched by any of this;
+     - a refund takes the commission back (in proportion for a part refund);
+     - a partner's student never also pays out a referral bonus (server/referral.js asks onPaid()). */
+const VIS = 'affiliate_visits', STU = 'affiliate_students', EARN = 'affiliate_earnings';
+const CODE = /^[A-HJ-NP-Z2-9]{7}$/;
+const round2 = x => Math.round(x * 100) / 100;
+const listOf = async (c, filter) => { const r = await SB.rest('admin_records?collection=eq.' + c + '&deleted_at=is.null' + (filter || '') + '&select=data&limit=5000'); if (r === null) throw fail(503, 'DB_ERROR'); return r.map(x => x.data || {}); };
+const byCode = async code => {
+  const c = String(code || '').trim().toUpperCase(); if (!CODE.test(c)) return null;
+  const r = await listOf(COL, '&data->>code=eq.' + enc(c) + '&data->>status=eq.approved');
+  return r[0] || null;
+};
+/* the link or the QR code was opened: count it. Never throws (a visit that is not counted must not break the page). */
+const visit = async code => {
+  try { const a = await byCode(code); if (!a) return false; const cur = (await getRow(VIS, a.id)) || { id: a.id, n: 0 }; await putRow(VIS, a.id, { id: a.id, n: (Number(cur.n) || 0) + 1 }); return true; }
+  catch (e) { return false; }
+};
+/* a student who opened a partner's link has logged in: remember whose student this is. Once only; the first partner keeps the student. */
+const tag = async (user, role, code, name) => {
+  if (role !== 'student') return { tagged: false, why: 'ROLE' };
+  const a = await byCode(code); if (!a) return { tagged: false, why: 'NO_PARTNER' };
+  if (a.id === user.id) return { tagged: false, why: 'SELF' };
+  if (await getRow(STU, user.id)) return { tagged: false, why: 'ALREADY' };
+  await putRow(STU, user.id, { id: user.id, aff: a.id, code: a.code, name: str(name || user.name || 'Student', 120), at: new Date().toISOString() }, user.id);
+  return { tagged: true };
+};
+/* a payment succeeded. -> true when the buyer is a partner's student (the caller then pays no referral bonus). Idempotent: the earning's id is the txn. */
+const onPaid = async txn => {
+  const key = String(txn || '').slice(0, 80); if (!key) return false;
+  let o = await SB.rest('orders?txn=eq.' + enc(key) + '&select=txn,user_id,amount,status,cid,product,customer_name,created_at&limit=1');
+  if (o === null) o = await SB.rest('orders?txn=eq.' + enc(key) + '&select=txn,user_id,amount,status,product,customer_name,created_at&limit=1');   /* a database without the newer cid column */
+  if (!o || !o[0] || !o[0].user_id) return false;
+  const ord = o[0], st = await getRow(STU, ord.user_id);
+  if (!st) return false;
+  const amount = Number(ord.amount) || 0;
+  if (ord.status !== 'SUCCESS' || amount <= 0) return true;
+  /* first paid order only: any earlier paid (or refunded) order of this student means the commission was already decided */
+  const others = await SB.rest('orders?user_id=eq.' + enc(ord.user_id) + '&status=in.(SUCCESS,REFUNDED)&amount=gt.0&txn=neq.' + enc(key) + '&select=txn,created_at&limit=50');
+  if (others === null) throw fail(503, 'DB_ERROR');
+  if (others.some(x => !ord.created_at || !x.created_at || String(x.created_at) <= String(ord.created_at))) return true;
+  const a = await getRow(COL, st.aff); if (!a || a.status !== 'approved') return true;   /* the partnership ended: no new commission */
+  const rate = a.rate == null ? (await settings()).rate : Number(a.rate);
+  const row = { id: 'earn_' + key, txn: key, aff: a.id, sid: ord.user_id, sname: st.name || str(ord.customer_name, 120) || 'Student', product: str(ord.product, 100), cid: ord.cid || '',
+    amount, rate, commission: round2(amount * rate / 100), refunded: 0, at: new Date().toISOString() };
+  const w = await SB.write('POST', 'admin_records?select=version', { collection: EARN, id: row.id, data: row });
+  if (!w.ok && w.status !== 409) throw fail(503, 'DB_ERROR');   /* 409: this payment was already counted */
+  return true;
+};
+/* an order was refunded (total = everything refunded on it so far): the commission shrinks with it, down to nothing for a full refund */
+const onRefund = async (txn, total) => {
+  const id = 'earn_' + String(txn || '').slice(0, 80), e = await getRow(EARN, id); if (!e) return false;
+  const back = Math.max(0, Math.min(Number(e.amount) || 0, Number(total) || 0));
+  e.refunded = round2(back); e.commission = round2(((Number(e.amount) || 0) - back) * (Number(e.rate) || 0) / 100);
+  await putRow(EARN, id, e);
+  return true;
+};
+const sum = (rows, k) => round2(rows.reduce((a, r) => a + (Number(r[k]) || 0), 0));
+const figures = (visits, students, earns) => ({ visits: Number(visits) || 0, students: students.length, buyers: new Set(earns.filter(e => e.commission > 0 || !(e.refunded > 0)).map(e => e.sid)).size,
+  sales: round2(sum(earns, 'amount') - sum(earns, 'refunded')), commission: sum(earns, 'commission') });
+const earnView = e => ({ name: e.sname, product: e.product, amount: e.amount, refunded: e.refunded || 0, rate: e.rate, commission: e.commission, at: e.at });
+
+/* the partner's own page: figures, the students who came through the link (names only) and what they bought. No phone, no e-mail. */
+const dash = async uid => {
+  const a = await getRow(COL, uid); if (!a || a.status !== 'approved') throw fail(403, 'NOT_PARTNER');
+  const [v, students, earns, s] = await Promise.all([getRow(VIS, uid), listOf(STU, '&data->>aff=eq.' + enc(uid)), listOf(EARN, '&data->>aff=eq.' + enc(uid)), settings()]);
+  const by = k => (x, y) => String(y[k]).localeCompare(String(x[k]));
+  return Object.assign({ code: a.code, name: a.name, rate: a.rate == null ? s.rate : a.rate, minPayout: s.minPayout }, figures(v && v.n, students, earns),
+    { students: students.sort(by('at')).map(x => ({ name: x.name, at: x.at, bought: earns.some(e => e.sid === x.id) })), earnings: earns.sort(by('at')).map(earnView) });
+};
+/* the admin: one partner with everything, students' account ids included */
+const adminDetail = async id => {
+  const a = await getRow(COL, id); if (!a) throw fail(404, 'NOT_FOUND');
+  const [v, students, earns, s] = await Promise.all([getRow(VIS, id), listOf(STU, '&data->>aff=eq.' + enc(id)), listOf(EARN, '&data->>aff=eq.' + enc(id)), settings()]);
+  const by = k => (x, y) => String(y[k]).localeCompare(String(x[k]));
+  return Object.assign({ partner: adminView(a, s.rate) }, figures(v && v.n, students, earns),
+    { students: students.sort(by('at')).map(x => ({ id: x.id, name: x.name, at: x.at, bought: earns.some(e => e.sid === x.id) })), earnings: earns.sort(by('at')).map(e => Object.assign(earnView(e), { txn: e.txn, sid: e.sid })) });
+};
+/* the admin list with each partner's figures */
+const adminListFull = async () => {
+  const [base, vis, students, earns] = await Promise.all([adminList(), listOf(VIS), listOf(STU), listOf(EARN)]);
+  base.rows.forEach(r => { Object.assign(r, figures((vis.find(v => v.id === r.id) || {}).n, students.filter(x => x.aff === r.id), earns.filter(e => e.aff === r.id))); });
+  base.totals = figures(vis.reduce((a, v) => a + (Number(v.n) || 0), 0), students, earns);
+  return base;
+};
+
+module.exports = { DEF, settings, saveSettings, blocked, isPartner, apply, mine, adminList, adminListFull, adminDetail, decide, setRate, fileUrl, fail, byCode, visit, tag, onPaid, onRefund, dash };

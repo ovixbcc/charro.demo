@@ -41,6 +41,11 @@ module.exports = async (req, res) => {
   if (!w.ok) return res.status(w.status).json({ ok: false, code: w.code });
   const fail = (st, code) => res.status(st).json({ ok: false, code });
 
+  if (req.method === 'GET' && req.query && req.query.affdash) {   /* an affiliate partner's own figures */
+    if (w.role !== 'affiliate') return res.status(403).json({ ok: false, code: 'NOT_PARTNER' });
+    try { return res.status(200).json(Object.assign({ ok: true }, await require('../server/affiliate').dash(w.user.id))); }
+    catch (e) { return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
+  }
   if (req.method === 'GET' && req.query && req.query.aff) {   /* the caller's own affiliate application: its state only (server/affiliate.js) */
     try { const AF = require('../server/affiliate'); const st = await AF.mine(w.user.id); let why = ''; if (st.status === 'none' || st.status === 'rejected') why = await AF.blocked(w.user.id, w.role);
       return res.status(200).json({ ok: true, aff: st, blocked: why, hasPhoto: !!w.user.avatar, name: w.name || '', phone: w.phone || '' }); }
@@ -236,6 +241,11 @@ module.exports = async (req, res) => {
   const op = b && b.op;
 
   /* a student or parent books, cancels or joins a free introductory class (server/demo.js); a mentor does the same from /api/teacher */
+  if (op === 'afftag') {   /* this account opened an affiliate partner's link before logging in: remember whose student it is (once) */
+    if (w.viewAs) return res.status(403).json({ ok: false, code: 'VIEW_ONLY' });
+    try { return res.status(200).json(Object.assign({ ok: true }, await require('../server/affiliate').tag(w.user, w.role, b.code, w.name))); }
+    catch (e) { return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
+  }
   if (op === 'demobook' || op === 'democancel' || op === 'demojoin') {
     if (w.user.viewAs || w.role === 'admin') return fail(403, 'FORBIDDEN');
     try {

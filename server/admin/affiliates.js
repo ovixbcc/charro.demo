@@ -1,5 +1,6 @@
 /* /api/admin/affiliates   (admin: super and accounts levels)
    GET                         -> { ok, rows, settings }   every affiliate application / partner, newest first
+   GET  ?detail=<id>           -> { ok, partner, visits, students, buyers, sales, commission, students:[…], earnings:[…] }
    GET  ?file=<key>&id=<id>    -> { ok, url }              a 60-second link to an applicant's NID picture or photo
    POST { op:'decide', id, dec:'approve'|'reject', reason } -> { ok, row }
    POST { op:'rate', id, rate }        one partner's own commission % ('' = back to the default)
@@ -15,7 +16,8 @@ module.exports = async (req, res) => {
     if (req.method === 'GET') {
       const q = req.query || {};
       if (q.file) return res.status(200).json({ ok: true, url: await AF.fileUrl(String(q.id || ''), String(q.file)), expiresIn: 60 });
-      return res.status(200).json(Object.assign({ ok: true }, await AF.adminList()));
+      if (q.detail) return res.status(200).json(Object.assign({ ok: true }, await AF.adminDetail(String(q.detail))));
+      return res.status(200).json(Object.assign({ ok: true }, await AF.adminListFull()));
     }
     if (req.method !== 'POST') return res.status(405).json({ ok: false, code: 'METHOD' });
     if (who.viewAs) return res.status(403).json({ ok: false, code: 'VIEW_ONLY' });
