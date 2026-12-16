@@ -1456,3 +1456,8 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 /* course page: the mentor box under the video keeps its own border and sits a little apart from the video */
 .cd-hero-t { border: 1px solid var(--line); border-radius: 12px; padding: .85rem .95rem; background: #fff; }
 .cd-hero > .cd-hero-v + .cd-hero-t { margin-top: 1rem; }
+
+/* course page: the free intro class box right after the batch and schedule */
+.cd-demo { display: flex; align-items: center; justify-content: space-between; gap: .8rem 1rem; flex-wrap: wrap; margin-top: 1rem; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.cd-demo > div { display: grid; gap: .15rem; }
+.cd-demo small { color: var(--mute); }

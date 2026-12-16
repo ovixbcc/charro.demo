@@ -922,7 +922,8 @@
             ${!c.formats.includes('one') ? `<div>${ic('users')}<span><small>${t('seats_left')}</small><b>${num(ss.left)} / ${num(ctSeats(c.formats[0]))}</b></span></div>` : `<div>${ic('users')}<span><small>${t('co_fmt')}</small><b>${t('priv_val')}</b></span></div>`}
           </div>
           ${(() => { const today = new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10); const up = (window.CHHOL || []).filter(h => h && h.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8); return up.length ? `<div class="hol-note">${ic('calendar')}<div><b>${lang === 'bn' ? 'আসন্ন ছুটি — এই দিনগুলোতে ক্লাস বন্ধ' : 'Upcoming holidays — no class on these days'}</b><ul>${up.map(h => `<li><b>${fdate(h.date)}</b> — ${esc(h.name)}</li>`).join('')}</ul></div></div>` : ''; })()}
-          <p class="mute sm">${t('sched_note')}</p></section>
+          <p class="mute sm">${t('sched_note')}</p>
+          ${tc && tc.demo ? `<div class="cd-demo"><div><b>${lang === 'bn' ? 'কোর্সটি নিয়ে নিশ্চিত নন?' : 'Not sure about this course?'}</b><small>${lang === 'bn' ? 'মেন্টরের সাথে একটি ফ্রি ইন্ট্রো ক্লাস করে দেখুন।' : 'Try a free intro class with the mentor first.'}</small></div><button type="button" class="btn btn-p" data-demo="${esc(tc.id)}" data-demo-course="${esc(c.id)}">${ic('calendar')}${lang === 'bn' ? 'ইন্ট্রো ক্লাস বুক করুন' : 'Book intro class'}</button></div>` : ''}</section>
 
         <section class="blk" data-cdp="reviews"><h2>${t('reviews')}</h2>
           ${revs.length ? `<div class="grid grid-r2">${revs.map(reviewCard).join('')}</div>` : `<p class="mute">${t('no_reviews')}</p>`}</section>
@@ -1089,7 +1090,7 @@
         ${tc.feat ? `<span class="featinst">${ic('check')}${t('featured_inst')}: <b>${esc(L(tc.feat))}</b></span>` : ''}
         <ul class="meta meta-w"><li>${rateN(tc.rating, tc.reviews)}</li><li>${ic('users')}${num(tc.stu)} ${t('students')}</li><li>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</li><li>${ic('book')}${num(cs.length)} ${t('courses_n')}</li></ul>
         <div class="vbadges vb-w">${verBadges(tc)}</div>${window.PXB ? PXB.strip(tc) : ''}
-        ${tc.demo ? `<p class="tp-demo-w"><button type="button" class="btn btn-w tp-demo" data-demo="${esc(tc.id)}">${ic('calendar')}${lang === 'bn' ? 'ইন্ট্রোডাক্টরি ক্লাস রিকোয়েস্ট করুন' : 'Request introductory class'}</button><small>${lang === 'bn' ? 'সম্পূর্ণ ফ্রি' : 'Completely free'}</small></p>` : ''}</div>
+        ${tc.demo ? `<p class="tp-demo-w"><button type="button" class="btn btn-w tp-demo" data-demo="${esc(tc.id)}">${ic('calendar')}${lang === 'bn' ? 'ইন্ট্রো ক্লাস বুক করুন' : 'Book intro class'}</button><small>${lang === 'bn' ? 'সম্পূর্ণ ফ্রি' : 'Completely free'}</small></p>` : ''}</div>
     </div></div>
     <div class="wrap tp">
       <div class="tp-main">

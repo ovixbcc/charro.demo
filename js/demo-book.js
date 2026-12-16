@@ -7,6 +7,7 @@
 (function () {
   'use strict';
   var A = window.CHAUTH;
+  var CHC = 'chaatro_demo_course';   /* the course whose button was pressed (chosen again in the window after login) */
   var CHK = 'chaatro_demo';   /* the mentor whose window was opened before the person had to log in */
   var timer = null;
 
@@ -64,8 +65,8 @@
       + '<button type="button" class="btn btn-o" data-act="close">' + T('বন্ধ করুন', 'Close') + '</button></div>');
   }
 
-  function open(tid) {
-    if (!who()) { try { sessionStorage.setItem(CHK, tid); } catch (e) {} loginBox(tid); return; }
+  function open(tid, cid) {
+    if (!who()) { try { sessionStorage.setItem(CHK, tid); if (cid) sessionStorage.setItem(CHC, cid); else sessionStorage.removeItem(CHC); } catch (e) {} loginBox(tid); return; }
     box('<h3>' + T('ইন্ট্রোডাক্টরি ক্লাস রিকোয়েস্ট', 'Request an introductory class') + '</h3><p class="mute" id="dm-load">' + T('সময়গুলো আনা হচ্ছে…', 'Loading the times…') + '</p>');
     call('/api/me?demo=' + encodeURIComponent(tid)).then(function (r) {
       var m = document.querySelector('.dm-box'); if (!m) return;
@@ -85,7 +86,7 @@
         + '<form data-dm-form="' + esc(tid) + '" class="dm-form">'
         + '<div class="fld"><label>' + T('ফোন নম্বর', 'Phone number') + '</label><input name="phone" type="tel" inputmode="tel" required value="' + esc(phone) + '" placeholder="01712345678"></div>'
         + '<div class="fld"><label>' + T('কোন কোর্সে আগ্রহী', 'Course you are interested in') + '</label><select name="cid" required><option value="">' + T('একটি কোর্স বেছে নিন', 'Choose a course') + '</option>'
-        + d.courses.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(L(c.title)) + '</option>'; }).join('') + '</select></div>'
+        + d.courses.map(function (c) { return '<option value="' + esc(c.id) + '"' + (cid && String(c.id) === String(cid) ? ' selected' : '') + '>' + esc(L(c.title)) + '</option>'; }).join('') + '</select></div>'
         + '<div class="fld"><label>' + T('সময় বেছে নিন', 'Pick a time') + '</label>' + slots + '</div>'
         + '<small class="err" data-dm-err role="alert"></small>'
         + '<div class="btns"><button type="submit" class="btn btn-p">' + T('ডেমো ক্লাস বুক করুন', 'Book demo class') + '</button><button type="button" class="btn btn-o" data-act="close">' + T('বাতিল', 'Cancel') + '</button></div></form>';
@@ -94,7 +95,7 @@
 
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-demo]'); if (!b) return;
-    e.preventDefault(); open(b.getAttribute('data-demo'));
+    e.preventDefault(); open(b.getAttribute('data-demo'), b.getAttribute('data-demo-course') || '');
   });
 
   document.addEventListener('submit', function (e) {
@@ -195,8 +196,8 @@
   function resume() {
     var tid = ''; try { tid = sessionStorage.getItem(CHK) || ''; } catch (e) {}
     if (!tid || !who() || !window.CH || !document.querySelector('[data-demo="' + tid + '"]')) return;
-    try { sessionStorage.removeItem(CHK); } catch (e) {}
-    open(tid);
+    var cid = ''; try { cid = sessionStorage.getItem(CHC) || ''; sessionStorage.removeItem(CHK); sessionStorage.removeItem(CHC); } catch (e) {}
+    open(tid, cid);
   }
   window.addEventListener('chauth', function () { setTimeout(resume, 400); });
   window.addEventListener('hashchange', function () { stop(); setTimeout(resume, 400); });

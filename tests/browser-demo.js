@@ -62,11 +62,18 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
 
   /* ---- a visitor on the mentor's profile ---- */
   let { pg, errs, ctx } = await open('visitor', null, '#teacher-' + tid, false);
-  ok('the profile has the Request introductory class button', await pg.locator('button[data-demo]').count() === 1 && /introductory/i.test(await pg.locator('button[data-demo]').innerText()));
+  ok('the profile has the Book intro class button', await pg.locator('button[data-demo]').count() === 1 && /Book intro class/.test(await pg.locator('button[data-demo]').innerText()));
   await pg.click('button[data-demo]'); await pg.waitForTimeout(500);
   ok('a visitor is asked to log in first', await pg.locator('.dm-box [data-google]').count() === 1 && /Log in/i.test(await pg.locator('.dm-box').innerText()));
   ok('it is free and the booking form is not shown yet', await pg.locator('form[data-dm-form]').count() === 0);
   ok('no page errors (visitor)', !errs.length, [...new Set(errs)].slice(0, 3)); await ctx.close();
+
+  /* ---- the course page has the same button, right after the batch and schedule, with that course already chosen ---- */
+  ({ pg, errs, ctx } = await open('student', null, '#course-c1', true));
+  ok('the course page has a Book intro class button inside the batch and schedule', await pg.locator('[data-cdp=sched] button[data-demo][data-demo-course="c1"]').count() === 1 && /Book intro class/.test(await pg.locator('[data-cdp=sched] button[data-demo]').innerText()));
+  await pg.click('[data-cdp=sched] button[data-demo]'); await pg.waitForTimeout(900);
+  ok('the window opens with this course already chosen', await pg.inputValue('select[name=cid]') === 'c1');
+  ok('no page errors (course page)', !errs.length, [...new Set(errs)].slice(0, 3)); await ctx.close();
 
   /* ---- a signed-in student books ---- */
   ({ pg, errs, ctx } = await open('student', null, '#teacher-' + tid, true));
