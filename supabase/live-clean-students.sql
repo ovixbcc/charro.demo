@@ -2,7 +2,7 @@
 -- =========================================================================
 -- Removes : accounts whose role is 'student' (and who have NOT applied to be a mentor),
 --           their login, orders and payments, attendance, class reviews, course messages,
---           website contact messages, referral records, notes and instalment flags.
+--           website contact messages, referral records, notes, instalment flags and intro (demo) class bookings.
 -- Keeps   : admins, mentors, mentor applicants (role 'student' + an application),
 --           courses, bundles, coupons, mentor payouts, all site setup.
 --
@@ -26,7 +26,14 @@ union all select 'mentors (kept)',                      count(*) from public.pro
 union all select 'applicants kept (student + application)', count(*) from public.profiles p
           where p.role = 'student' and exists (select 1 from public.teacher_applications a where a.user_id = p.id)
 union all select 'orders that will go',                 count(*) from public.orders where user_id in (select id from s)
-union all select 'orders that stay (mentors/others)',   count(*) from public.orders where user_id is null or user_id not in (select id from s);
+union all select 'orders that stay (mentors/others)',   count(*) from public.orders where user_id is null or user_id not in (select id from s)
+
+-- Who will be DELETED (check this list before STEP 2):
+select p.short_id, p.full_name, p.email, p.phone, u.created_at as joined
+  from public.profiles p join auth.users u on u.id = p.id
+ where p.role = 'student'
+   and not exists (select 1 from public.teacher_applications a where a.user_id = p.id)
+ order by u.created_at;
 
 
 -- ============================ STEP 2 - remove (run all at once) ============================
@@ -64,6 +71,7 @@ delete from public.admin_records
      or (collection = 'referral_earnings' and data->>'uid'     in (select id::text from _stu))
      or (collection = 'referral_pending'  and data->>'buyer'   in (select id::text from _stu))
      or (collection = 'support_tickets'   and data->>'tid'     in (select id::text from _stu))
+     or (collection = 'demo_bookings'     and data->>'sid'     in (select id::text from _stu))
      or (collection = 'reviews'           and data->>'by' = 's')
    );
 
