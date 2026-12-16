@@ -21,6 +21,7 @@
     ['payouts', 'পেআউট ও আয়', 'Payouts & earnings', 'award', 'payouts'],
     ['subs', 'সাবস্ক্রিপশন', 'Subscriptions', 'repeat', 'subs'],
     ['holidays', 'ছুটির দিন', 'Holidays', 'calendar', 'schedule'],
+    ['demo', 'ডেমো ক্লাস', 'Demo classes', 'calendar', 'schedule'],
     ['content', 'কনটেন্ট ও ঘোষণা', 'Content & banners', 'chat', 'content'],
     ['pricing', 'কুপন, রেফারেল ও প্রাইসিং', 'Coupons, referral, pricing', 'plus', 'pricing'],
     ['referral', 'রেফারেল (স্টুডেন্ট ও মেন্টর)', 'Referral (students & mentors)', 'users', 'pricing'],
@@ -116,6 +117,7 @@
     location.hash = '#course-pv-' + c.id; window.scrollTo(0, 0); };
   /* back on the Courses page the list is read from the server again: wait for this request to be there, then decide it */
   const pvDecide = (id, dec, reason, title) => { window.CHPREVIEW = null; location.hash = '#a-courses'; let n = 0;
+    if (dec === 'approve') PX.toast(T('অনুমোদন করা হচ্ছে…', 'Approving…'));
     const go = () => { const c = DB.newCourses.find(x => x.id === id);
       if (c && c.status === 'review' && /^#a-courses/.test(location.hash)) {
         /* a real form inside a titled box: the panel's usual "are you sure" step (js/portal-confirm.js) reads the title from it,

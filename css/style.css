@@ -217,6 +217,7 @@ button, input[type="submit"], input[type="button"], input[type="reset"] { font-w
 .tc-head h3 { font-size: 1.1rem; }
 .tc-head small { color: var(--mute); display: block; line-height: 1.4; }
 .tc-dept { color: var(--mute); font-size: .92rem; }
+.flag-m { display: inline-block; margin-left: .45rem; padding: .08rem .5rem; border-radius: 4px; background: #D92D20; color: #fff; font: 600 .62rem/1.5 system-ui, sans-serif; font-style: normal; letter-spacing: .02em; vertical-align: middle; white-space: nowrap; }
 .vbadges { display: flex; flex-wrap: wrap; gap: .4rem; }
 .vb { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .6rem; border-radius: 99px; font-size: .78rem; font-weight: 600; }
 .vb.ok { background: #E6F0FF; color: #1F6FEB; }
@@ -1233,13 +1234,16 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .tm-body { max-height: 52vh; overflow-y: auto; padding-right: .5rem; border-block: 1px solid var(--line); padding-block: .8rem; }
 .tm-hint { margin: 0; font-size: .82rem; color: var(--mute, #777); text-align: center; }
 .tm-box .btn:disabled { opacity: .45; cursor: not-allowed; }
-/* logged-out / blocked checkout: the sign-in box goes under the order summary, never above it */
+/* logged-out / blocked checkout: the Google sign-in box goes on top, then the order summary card */
+.ck-wrap > .bt-form:not(.ck-form), .ck-wrap > .alert { order: 0 !important; }
 .ck-wrap > .checkout { order: 1 !important; }
-.ck-wrap .ck-d, .ck-wrap > .bt-form:not(.ck-form), .ck-wrap > .alert { order: 2 !important; }
+.ck-wrap .ck-d { order: 2 !important; }
 .ck-wrap .ck-r { order: 3 !important; }
 /* checkout: the form must not be a box of its own (it was sorting above the summary on desktop), and all three sections share one width */
 .ck-wrap > form.ck-form { display: contents !important; }
-.ck-wrap > .checkout, .ck-wrap .ck-d, .ck-wrap .ck-r { width: 100%; max-width: none; box-sizing: border-box; margin: 0; }
+.ck-wrap > .checkout, .ck-wrap .ck-d, .ck-wrap .ck-r, .ck-wrap > .bt-form:not(.ck-form), .ck-wrap > .alert { width: 100%; max-width: none; box-sizing: border-box; margin: 0; }
+.ck-wrap > .bt-form:not(.ck-form) { border: 1.5px solid var(--line); border-radius: 22px; padding: 1.3rem; box-shadow: var(--sh); background: #fff; }
+.ck-wrap > .bt-form:not(.ck-form) .done-w, .ck-wrap > .bt-form:not(.ck-form) .done { max-width: none; box-shadow: none; border: 0; padding: 0; margin: 0; background: transparent; }
 /* teacher profile: the profile blocks as a left-to-right carousel of cards */
 .tp-car .scr-t { padding-bottom: 1rem; }
 .tp-card { width: min(340px, 84vw); background: #fff; border: 1.5px solid var(--line); border-radius: 20px; padding: 1.1rem 1.2rem; box-shadow: var(--sh); min-height: 190px; max-height: 360px; overflow-y: auto; }
@@ -1423,3 +1427,58 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .cd-facts ul { margin: 0; padding-left: 1.2rem; }
 .cd-facts .cd-upd { margin: .7rem 0 0; font-size: .85rem; color: var(--mute); }
 .cd-sec { margin: 0 0 1.4rem; }
+
+/* free introductory (demo) class: the button on a mentor's profile, the booking window and the "my demo classes" pages (js/demo-book.js) */
+.tp-demo-w { margin: 1.1rem 0 0; display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+.tp-demo-w small { color: rgba(255, 255, 255, .85); font-weight: 600; }
+.tp-demo svg { width: 1.1em; height: 1.1em; margin-right: .45rem; vertical-align: -.15em; }
+.dm-modal .m-box { max-width: 520px; width: calc(100% - 24px); max-height: 92vh; overflow: auto; }
+.dm-box h3 { margin: 0 0 .5rem; }
+.dm-form .fld { margin: .9rem 0; }
+.dm-form label { display: block; font-weight: 600; margin-bottom: .3rem; }
+.dm-form input[type=tel], .dm-form select { width: 100%; }
+.dm-day { margin: .6rem 0 .9rem; }
+.dm-slots { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .4rem; }
+.dm-slot { position: relative; margin: 0 !important; font-weight: 500 !important; }
+.dm-slot input { position: absolute; opacity: 0; pointer-events: none; }
+.dm-slot span { display: inline-block; padding: .5rem .9rem; border: 1.5px solid #d9d2f0; border-radius: 999px; background: #fff; cursor: pointer; }
+.dm-slot input:checked + span { background: var(--p, #6d4bd8); border-color: var(--p, #6d4bd8); color: #fff; }
+.dm-slot input:focus-visible + span { outline: 2px solid var(--p, #6d4bd8); outline-offset: 2px; }
+.dm-page { max-width: 760px; margin: 0 auto; padding: 2rem 0 3rem; }
+.dm-card { background: #fff; border: 1px solid #e6e1f5; border-radius: 14px; padding: 1.1rem 1.3rem; margin: 0 0 .9rem; }
+.dm-card dl { display: grid; grid-template-columns: 8rem 1fr; gap: .5rem 1rem; margin: 0 0 1rem; }
+.dm-card dt { color: #6b6488; }
+.dm-card dd { margin: 0; font-weight: 600; }
+.dm-row { display: grid; grid-template-columns: 1.4fr 1.2fr auto; gap: 1rem; align-items: center; color: inherit; text-decoration: none; }
+.dm-row small { display: block; color: #6b6488; }
+@media (max-width: 560px) { .dm-row { grid-template-columns: 1fr; gap: .3rem; } .dm-card dl { grid-template-columns: 1fr; } }
+.dm-chip { display: inline-block; padding: .1rem .65rem; border-radius: 99px; font-size: .85rem; font-weight: 700; }
+.dm-chip.dm-ok { background: #E3FBF5; color: #0B5A43; }
+.dm-chip.dm-bad { background: #FDE8EC; color: #8C1D3A; }
+
+/* course page: the mentor box under the video keeps its own border and sits a little apart from the video */
+.cd-hero-t { border: 1px solid var(--line); border-radius: 12px; padding: .85rem .95rem; background: #fff; }
+.cd-hero > .cd-hero-v + .cd-hero-t { margin-top: 1rem; }
+
+/* course page: the free intro class box right after the batch and schedule */
+.cd-demo { display: flex; align-items: center; justify-content: space-between; gap: .8rem 1rem; flex-wrap: wrap; margin-top: 1rem; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.cd-demo > div { display: grid; gap: .15rem; }
+.cd-demo small { color: var(--mute); }
+
+/* student portal: intro classes still to come */
+.dm-row2 { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.dm-row2:last-child { border-bottom: 0; }
+.dm-row2 > div { flex: 1 1 220px; display: grid; gap: .15rem; }
+
+/* playing video: stays in its place (the slot keeps the space) and floats small in the bottom-left corner (the right side holds the Enroll box) when scrolled past */
+.vp-slot { width: 100%; aspect-ratio: 16/9; }
+.vp-slot > .vp-on { width: 100%; }
+.vp-x { display: none; position: absolute; top: 4px; right: 4px; z-index: 3; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(0,0,0,.7); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
+.vp.vp-mini { position: fixed; bottom: 18px; left: 18px; width: min(300px, 58vw); z-index: 70; border-radius: 12px; box-shadow: 0 10px 30px rgba(20,10,50,.35); }
+.vp.vp-mini .vp-x { display: block; }
+@media (max-width: 700px) { .vp.vp-mini { left: auto; bottom: 14px; right: 12px; width: 52vw; } }
+.dm-row2 .dm-hint, .dm-row2 .err { flex: 1 1 100%; }
+/* dashboard summary boxes that are links */
+.kpis > a.kpi-l { display: block; text-decoration: none; color: inherit; border-radius: 16px; }
+.kpis > a.kpi-l > .kpi { height: 100%; transition: transform .12s, box-shadow .12s; }
+.kpis > a.kpi-l:hover > .kpi, .kpis > a.kpi-l:focus-visible > .kpi { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(60,30,140,.14); }

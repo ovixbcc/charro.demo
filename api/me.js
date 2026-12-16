@@ -41,6 +41,15 @@ module.exports = async (req, res) => {
   if (!w.ok) return res.status(w.status).json({ ok: false, code: w.code });
   const fail = (st, code) => res.status(st).json({ ok: false, code });
 
+  if (req.method === 'GET' && req.query && (req.query.demo || req.query.demomine || req.query.demoid)) {   /* free introductory classes (server/demo.js) */
+    try {
+      const DM = require('../server/demo');
+      if (req.query.demomine) return res.status(200).json({ ok: true, bookings: await DM.mine(w.user, 's') });
+      if (req.query.demoid) return res.status(200).json({ ok: true, booking: await DM.one(w.user, String(req.query.demoid)) });
+      return res.status(200).json(Object.assign({ ok: true }, await DM.availability(String(req.query.demo), require('../server/catalog'))));
+    } catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
+  }
+
   if (req.method === 'GET') {
     /* keep the Google account photo on the profile row (best effort, never blocks): the sign-up trigger only copies it
        once, so an older account, or a photo changed at Google, would otherwise never reach the public pages. */
@@ -220,6 +229,17 @@ module.exports = async (req, res) => {
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
   const op = b && b.op;
+
+  /* a student or parent books, cancels or joins a free introductory class (server/demo.js); a mentor does the same from /api/teacher */
+  if (op === 'demobook' || op === 'democancel' || op === 'demojoin') {
+    if (w.user.viewAs || w.role === 'admin') return fail(403, 'FORBIDDEN');
+    try {
+      const DM = require('../server/demo');
+      if (op === 'demobook') return res.status(200).json({ ok: true, booking: await DM.book(w.user, b, require('../server/catalog')) });
+      if (op === 'democancel') return res.status(200).json({ ok: true, booking: await DM.cancel(w.user, b.id) });
+      return res.status(200).json(Object.assign({ ok: true }, await DM.join(w.user, b.id)));
+    } catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
+  }
 
   /* Save the signed-in user's own display name + phone (collected after Google sign-in).
      Service role writes the row, so it works for students and teachers alike; a user can only ever change their own row here. */

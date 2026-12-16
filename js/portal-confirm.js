@@ -71,7 +71,8 @@
     if (er) er.textContent = '';
     ask(d.dec === 'approved' ? 'approve0' : 'reject0', (f.closest('.m-box').querySelector('h3') || {}).textContent, () => { PX._cfOk = true; try { apo.call(this, f, d); } finally { PX._cfOk = false; } log('apdec:' + d.dec, (f.closest('.m-box').querySelector('h3') || {}).textContent, d.note.trim()); });
   };
-  wrapF('cdec', d => d.dec === 'approve' ? 'approve' : 'reject');
+  /* a course: "Approve & go live" approves at once, with no box (it can be switched off or edited afterwards); a rejection still asks for its reason */
+  wrapF('cdec', d => d.dec === 'approve' ? '' : 'reject');
   wrapF('payconfirm', d => (d.ref || '').trim().length >= 4 ? 'approve' : '');
   wrapF('manpayout', () => 'accept');
 

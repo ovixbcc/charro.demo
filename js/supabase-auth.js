@@ -16,7 +16,9 @@
      Default side: a teacher, or an applicant still under review, opens the teacher portal; everyone else the student one. */
   const SW = 'chaatro_view:';
   const teacherSide = () => !!(A.role === 'teacher' || (A.role === 'student' && !!A.teacherStatus));
-  A.canSwitch = () => !!(A.user && A.roleLoaded && teacherSide() && A.bought);
+  /* every verified (approved) mentor may switch to a student side, to buy and attend other mentors' courses; an applicant only when they have bought something */
+  A.canSwitch = () => !!(A.user && A.roleLoaded && (A.role === 'teacher' || (teacherSide() && A.bought)));
+  A.useSide = l => { if (!A.canSwitch() || (l !== 's' && l !== 't') || A.letter() === l) return false; try { localStorage.setItem(SW + A.user.id, l); } catch (e) {} return true; };
   A.letter = () => {
     if (!A.roleLoaded) return null;
     const base = (A.role === 'student' && A.teacherPending && A.teacherStatus !== 'rejected') ? 't' : (RL[A.role] || 's');
@@ -257,7 +259,7 @@
     try {
       let h = location.hash || (window.CH && CH.routeHash ? CH.routeHash() : '');   /* a clean address (/course/…) counts as its #-form */
       if (/^#(login|signup)/.test(h)) { try { h = sessionStorage.getItem('chaatro_prev') || ''; } catch (e2) { h = ''; } }   /* "Log in" from the top menu: go back to the page the person was reading */
-      if (/^#(course|checkout|bpay|bundle|become|teacher|courses|teachers|blog|post)/.test(h)) localStorage.setItem(RET, h); else localStorage.removeItem(RET);
+      if (/^#(course|checkout|bpay|bundle|become|teacher|courses|teachers|blog|post|demo)/.test(h)) localStorage.setItem(RET, h); else localStorage.removeItem(RET);
       /* signing in from the "Become a mentor" page means they came to apply: once back, take them to the form
          itself rather than the top of the page. Read and cleared once, by js/app.js. */
       if (/^#become/.test(h)) { localStorage.setItem(GOFORM, '1'); localStorage.setItem(MI, '1'); } else localStorage.removeItem(GOFORM);

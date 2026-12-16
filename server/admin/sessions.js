@@ -38,7 +38,7 @@ async function holidaysIn(dates) {
 }
 /* course ids a teacher owns (admin_records collection 'courses', data.teacher = their id) */
 async function ownedCourseIds(tid) {
-  const rows = await SB.rest("admin_records?collection=eq.courses&deleted_at=is.null&data->>mentor=eq." + enc(tid) + "&select=id");
+  const rows = await SB.rest("admin_records?collection=eq.courses&deleted_at=is.null&data->>teacher=eq." + enc(tid) + "&select=id");
   return Array.isArray(rows) ? rows.map(r => r.id) : [];
 }
 /* the owning teacher id stored on a course (so an admin-created session records the right teacher) */

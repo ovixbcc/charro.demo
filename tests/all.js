@@ -6,6 +6,7 @@ const path = require('path');
 
 /* 1) the server suites: each one prints "N passed, M failed" and exits non-zero on a failure */
 const SUITES = [
+  ['demo.js', 'free introductory classes: mentor times and link, booking, several students per time, one-hour cut-off, cancel, move, 15-minute link, done/cancelled by who joined, e-mails, reminder, admin list'],
   ['sections.js', 'course sections: add a batch, its own days/time/start, same price, 7 seats (1 for 1-to-1), full batch closed'],
   ['onboarding.js', 'mentor onboarding: private Drive links, profile ready, new course/section gates, nothing private reaches the public site'],
   ['viewas.js', 'view as: a super admin opens a mentor or student read-only (signed 30-minute pass, logged, nothing can be changed or paid)'],
@@ -45,12 +46,13 @@ const SUITES = [
   ['noavatar.js', 'a signed-in request does not read the profile picture unless it is the profile call; polling pauses in hidden tabs'],
   ['sharefile.js', 'one course file given to every section of the course in one go; who can open it; nothing leaks to other mentors or courses'],
   ['seeddemo.js', 'the large staging demo SQL only adds, is marked staging-only, and its pictures exist'],
-  ['ogimage.js', 'shared links: own preview picture for course, mentor, post and the new /become-a-mentor page'],
   ['leads.js', 'marketing step 1: a saved form is one Meta event and one GA4 generate_lead, never on failure; ?track_debug=1 prints every event'],
   ['attribution.js', 'marketing step 2: first/last touch kept 90 days, cleaned on the server, saved with forms, first sign-in and orders; admin Source column, filters and Sources summary'],
-  ['descplain.js', 'course description box: plain text only (no bold / italic / list buttons)'],
   ['formsattr.js', 'forms save when no attribution is sent and the attribution column is missing (mentor, contact, institution)'],
+  ['descplain.js', 'course description box: plain text only (no bold / italic / list buttons)'],
+  ['browser-demo.js', 'free introductory classes in a real browser: the profile button, login prompt, booking window and confirmation, the mentor Intro class page, the admin Demo classes list'],
   ['browser-mentorgroup.js', 'mentor profile in the Mentors CRM: group drop-down above the company share, moves the mentor between payment-term groups'],
+  ['ogimage.js', 'shared links: own preview picture for course, mentor, post and the new /become-a-mentor page'],
   ['internal.js', 'staff browsers (admin sign-in cookie, ?track_internal) never load or send Meta Pixel / GA4; debug still prints'],
   ['adminmail.js', 'an admin writes to one student or mentor: who may, what is checked, files, log; and the Not applied yet list that leaves the Students CRM'],
   ['mailgroup.js', 'email a mentor group: the five groups, who is in each, a test mail, batches, the 24-hour duplicate guard, a key per person, the log'],

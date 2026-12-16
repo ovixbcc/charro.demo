@@ -135,6 +135,17 @@
     if (!id) return thumb ? `<div class="vp vp-img"><img src="${thumb}" alt="${esc(title || '')}"></div>` : '';
     return `<div class="vp" data-act="ytplay" data-yt="${id}" role="button" tabindex="0" aria-label="${esc(title || 'Play video')}"><img src="${thumb || 'https://img.youtube.com/vi/' + id + '/hqdefault.jpg'}" alt="" loading="lazy" onerror="this.style.display='none'"><span class="vp-b">${ic('play')}</span>${title ? `<span class="vp-t">${esc(title)}</span>` : ''}</div>`;
   };
+  /* a video that is playing shrinks into a small player in the bottom-left corner while the page is scrolled past it (× closes it); back in view it returns to its place */
+  function miniVideo(slot) {
+    const vp = slot.querySelector('.vp-on'); if (!vp || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(es => {
+      if (!slot.isConnected) { io.disconnect(); return; }
+      const e = es[es.length - 1], gone = !e.isIntersecting && e.boundingClientRect.top < 0;
+      vp.classList.toggle('vp-mini', gone);
+    }, { threshold: 0.15 });
+    io.observe(slot);
+    vp.querySelector('.vp-x').addEventListener('click', ev => { ev.stopPropagation(); io.disconnect(); vp.remove(); slot.style.display = 'none'; });
+  }
   /* পেমেন্ট রিসিট: চেকআউটের পরে ডাউনলোড (প্রিন্ট → Save as PDF) */
   let LASTRC = null;
   const fv = (f, n) => (f && f.elements && f.elements[n] ? f.elements[n].value.trim() : '');
@@ -220,7 +231,7 @@
       <div class="cc-body">
         <div class="tags">${fmtTag(c)}${kindTag(c)}${mediumTag(c)}<span class="tag">${esc(subName(c))}</span></div>
         <h3 class="cc-title"><a href="${chCoursePath(c)}">${esc(L(c.title))}</a></h3>
-        <a class="cc-teacher" href="${chMentorPath(tc)}">${avatar(tc, 30)}<span><b>${esc(L(tc.n))}</b><small>${esc(instOf(tc))}</small></span></a>
+        <a class="cc-teacher" href="${chMentorPath(tc)}">${avatar(tc, 30)}<span><b>${esc(L(tc.n))}${flagMark(tc)}</b><small>${esc(instOf(tc))}</small></span></a>
         <ul class="meta">
           <li>${ic('calendar')}${num(c.cpw)} ${t('cls_week')}</li>
           <li>${ic('clock')}${num(c.weeks)} ${t('weeks')}</li>
@@ -240,7 +251,7 @@
     const cs = liveCourses().filter(c => c.teacher === tc.id);
     return `<article class="tcard">
       <a href="${chMentorPath(tc)}" class="tc-head">${avatar(tc, 64)}
-        <span><h3>${esc(L(tc.n))}</h3>${instList(tc).map(x => `<small class="tc-inst">${esc(x)}</small>`).join('')}</span></a>
+        <span><h3>${esc(L(tc.n))}${flagMark(tc)}</h3>${instList(tc).map(x => `<small class="tc-inst">${esc(x)}</small>`).join('')}</span></a>
       ${[L(tc.dept), L(tc.yr)].filter(Boolean).length ? `<p class="tc-dept">${esc([L(tc.dept), L(tc.yr)].filter(Boolean).join(' · '))}</p>` : ''}
       <ul class="meta">
         <li>${rateN(tc.rating, tc.reviews)}</li>
@@ -252,6 +263,8 @@
     </article>`;
   }
 
+  /* a small red tag with white letters beside a Flagship Mentor's name (the admin gave this mentor a 10% company share); English in both languages */
+  const flagMark = tc => tc && tc.flagship ? ' <em class="flag-m" title="Flagship Mentor">Flagship Mentor</em>' : '';
   function verBadges(tc, compact) {
     const b = tc.badges;
     const it = (ok, k, icn) => `<span class="vg ${ok ? 'ok' : 'wait'}" title="${t(k)}${ok ? '' : ' · ' + t('pending')}"><span class="vg-c">${ic(ok ? icn : 'clock')}${ok ? `<i>${ic('check')}</i>` : ''}</span><small>${t(k)}</small></span>`;
@@ -284,6 +297,7 @@
       out.push(['#' + L + '-courses', lang === 'bn' ? 'আমার কোর্স' : 'My courses', 'book']);
     }
     out.push([homeHash(), lang === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard', 'home']);
+    if (window.CHAUTH && CHAUTH.canSwitch && CHAUTH.canSwitch()) out.push(['@switch', L === 't' ? (lang === 'bn' ? 'স্টুডেন্ট হিসেবে সুইচ করুন' : 'Switch as a student') : (lang === 'bn' ? 'মেন্টর প্রোফাইলে ফিরুন' : 'Switch to mentor'), 'users']);
     return out;
   };
   window.CHUM = {
@@ -299,7 +313,7 @@
         <button type="button" class="um-btn" data-act="umenu" aria-haspopup="true" aria-expanded="${userMenu}" title="${esc(email || '')}">${face}<span class="um-id"><b>${esc(first)}</b>${role ? `<small class="um-role">${esc(role)}</small>` : ''}</span></button>
         ${userMenu ? `<div class="um-pop" role="menu">
           <div class="um-head"><b>${esc(full)}</b>${email ? `<small>${esc(email)}</small>` : ''}</div>
-          ${umLinks().map(([h, l, i]) => `<a href="${h}" role="menuitem">${ic(i)}<span>${l}</span></a>`).join('')}
+          ${umLinks().map(([h, l, i]) => h === '@switch' ? `<button type="button" role="menuitem" data-act="switchacct">${ic(i)}<span>${l}</span></button>` : `<a href="${h}" role="menuitem">${ic(i)}<span>${l}</span></a>`).join('')}
           <button type="button" role="menuitem" data-act="logout">${ic('right')}<span>${lang === 'bn' ? 'লগআউট' : 'Log out'}</span></button>
         </div>` : ''}
       </div>`;
@@ -635,6 +649,7 @@
         ${buyBlock(k.cs) ? buyNote(buyBlock(k.cs)) : `<a class="btn btn-p btn-block btn-lg" href="#bpay-${b.id}">${t('bd_enrol')}${ic('arrow')}</a>`}<p class="co-note">${ic('video')}${t('bd_note')}</p></div></aside></div>`;
   }
   function viewBundlePay(id) {
+    if (portalBounce()) return '';
     const b = byId(BUNDLES, id); if (!b || !b.active) return view404();
     const k = bdFinal(b); if (k.cs.length < 2) return view404();
     const cpn = `<div class="coupon"><label for="bcpn">${t('co_coupon')}</label><div class="cp-row"><input id="bcpn" type="text" value="${esc(BCO.id === b.id ? BCO.input : '')}" placeholder="BUNDLE10" autocomplete="off" autocapitalize="characters"><button type="button" class="btn btn-o" data-act="bapply" data-id="${b.id}">${t('apply')}</button></div>
@@ -893,7 +908,7 @@
       <ul class="meta meta-w"><li>${ic('calendar')}${t('starts')}: ${fdate(c.start)}</li><li>${ic('clock')}${num(c.weeks)} ${t('weeks')} · ${num(c.cpw)} ${t('cls_week')}</li><li>${ic('users')}${num(c.enrolled)} ${t('enrolled')}</li><li>${rateN(c.rating, c.reviews)}</li></ul>
       <div class="cd-hero">
         <div class="cd-hero-v">${(c.video && ytId(c.video)) || c.thumb ? player(c.video, c.thumb, L(c.title)) : `<div class="video"><span class="vplay">${ic('play')}</span><div><b>${t('intro_video')}</b><small>${t('video_note')}</small></div></div>`}</div>
-        <div class="cd-hero-t"><a class="thl" href="${chMentorPath(tc)}">${avatar(tc, 64)}<span><b>${esc(L(tc.n))}</b><small>${esc(instOf(tc))}${L(tc.dept) ? ' · ' + esc(L(tc.dept)) : ''}</small><span class="meta"><span>${rateN(tc.rating, tc.reviews)}</span><span>${ic('users')}${num(tc.stu)} ${t('students')}</span><span>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</span></span></span></a>
+        <div class="cd-hero-t"><a class="thl" href="${chMentorPath(tc)}">${avatar(tc, 64)}<span><b>${esc(L(tc.n))}${flagMark(tc)}</b><small>${esc(instOf(tc))}${L(tc.dept) ? ' · ' + esc(L(tc.dept)) : ''}</small><span class="meta"><span>${rateN(tc.rating, tc.reviews)}</span><span>${ic('users')}${num(tc.stu)} ${t('students')}</span><span>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</span></span></span></a>
           <p>${esc(L(tc.bio))}</p><div class="vbadges">${verBadges(tc)}</div>${window.PXB ? PXB.strip(tc) : ''}
           <a class="btn btn-o btn-sm" href="${chMentorPath(tc)}">${t('view_profile')}${ic('arrow')}</a></div>
       </div>
@@ -920,7 +935,8 @@
             ${!c.formats.includes('one') ? `<div>${ic('users')}<span><small>${t('seats_left')}</small><b>${num(ss.left)} / ${num(ctSeats(c.formats[0]))}</b></span></div>` : `<div>${ic('users')}<span><small>${t('co_fmt')}</small><b>${t('priv_val')}</b></span></div>`}
           </div>
           ${(() => { const today = new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10); const up = (window.CHHOL || []).filter(h => h && h.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8); return up.length ? `<div class="hol-note">${ic('calendar')}<div><b>${lang === 'bn' ? 'আসন্ন ছুটি — এই দিনগুলোতে ক্লাস বন্ধ' : 'Upcoming holidays — no class on these days'}</b><ul>${up.map(h => `<li><b>${fdate(h.date)}</b> — ${esc(h.name)}</li>`).join('')}</ul></div></div>` : ''; })()}
-          <p class="mute sm">${t('sched_note')}</p></section>
+          <p class="mute sm">${t('sched_note')}</p>
+          ${tc && tc.demo ? `<div class="cd-demo"><div><b>${lang === 'bn' ? 'কোর্সটি নিয়ে নিশ্চিত নন?' : 'Not sure about this course?'}</b><small>${lang === 'bn' ? 'মেন্টরের সাথে একটি ফ্রি ইন্ট্রো ক্লাস করে দেখুন।' : 'Try a free intro class with the mentor first.'}</small></div><button type="button" class="btn btn-p" data-demo="${esc(tc.id)}" data-demo-course="${esc(c.id)}">${ic('calendar')}${lang === 'bn' ? 'ইন্ট্রো ক্লাস বুক করুন' : 'Book intro class'}</button></div>` : ''}</section>
 
         <section class="blk" data-cdp="reviews"><h2>${t('reviews')}</h2>
           ${revs.length ? `<div class="grid grid-r2">${revs.map(reviewCard).join('')}</div>` : `<p class="mute">${t('no_reviews')}</p>`}</section>
@@ -1065,6 +1081,12 @@
       </div></div><div class="rhead" aria-live="polite"><b id="tcount"></b></div><div class="grid grid-t" id="tresults"></div>`));
   }
 
+  /* free introductory class pages (#demo, #demo-<id>): the page is filled by js/demo-book.js */
+  function viewDemo(id) {
+    setTimeout(() => { if (window.CHDEMO) CHDEMO.mount(id || ''); }, 0);
+    return `<section class="sec"><div class="wrap" id="demo-root"><p class="mute">${lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'}</p></div></section>`;
+  }
+
   function viewTeacher(id) {
     const tc = byId(TEACHERS, id); if (!tc || tc.off) return view404();
     const cs = liveCourses().filter(c => c.teacher === tc.id); if (!cs.length) return view404();
@@ -1075,12 +1097,13 @@
     <div class="phead phead-t"><div class="wrap tp-h">
       <div class="tp-av">${avatar(tc, 176)}</div>
       <div><nav class="crumbs"><a href="#home">${t('nav_home')}</a><span>/</span><a href="#teachers">${t('nav_teachers')}</a></nav>
-        <h1>${esc(L(tc.n))}</h1>
+        <h1>${esc(L(tc.n))}${flagMark(tc)}</h1>
         <p class="tp-inst">${esc([instOf(tc), L(tc.dept), L(tc.yr)].filter(Boolean).join(' · '))}</p>
         ${tc.web && tc.web.tagline ? `<p class="tp-tag">${esc(tc.web.tagline)}</p>` : ''}
         ${tc.feat ? `<span class="featinst">${ic('check')}${t('featured_inst')}: <b>${esc(L(tc.feat))}</b></span>` : ''}
         <ul class="meta meta-w"><li>${rateN(tc.rating, tc.reviews)}</li><li>${ic('users')}${num(tc.stu)} ${t('students')}</li><li>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</li><li>${ic('book')}${num(cs.length)} ${t('courses_n')}</li></ul>
-        <div class="vbadges vb-w">${verBadges(tc)}</div>${window.PXB ? PXB.strip(tc) : ''}</div>
+        <div class="vbadges vb-w">${verBadges(tc)}</div>${window.PXB ? PXB.strip(tc) : ''}
+        ${tc.demo ? `<p class="tp-demo-w"><button type="button" class="btn btn-w tp-demo" data-demo="${esc(tc.id)}">${ic('calendar')}${lang === 'bn' ? 'ইন্ট্রো ক্লাস বুক করুন' : 'Book intro class'}</button><small>${lang === 'bn' ? 'সম্পূর্ণ ফ্রি' : 'Completely free'}</small></p>` : ''}</div>
     </div></div>
     <div class="wrap tp">
       <div class="tp-main">
@@ -1538,12 +1561,27 @@
     if (c && !Array.isArray(c) && secFull(c.id)) return fullMsg();
     const A = window.CHAUTH; if (!A || !A.user || !A.roleLoaded) return '';
     if (A.role === 'admin') return lang === 'bn' ? 'অ্যাডমিন অ্যাকাউন্ট দিয়ে কোর্স কেনা যায় না। স্টুডেন্ট অ্যাকাউন্ট ব্যবহার করুন।' : 'An admin account cannot buy a course. Please use a student account.';
-    if (A.role === 'teacher') return lang === 'bn' ? 'মেন্টর অ্যাকাউন্ট দিয়ে কোর্স কেনা যায় না। স্টুডেন্ট অ্যাকাউন্ট ব্যবহার করুন।' : 'A mentor account cannot buy a course. Please use a student account.';
+/* a verified mentor may buy any course but their own (checked just below and again on the server) */
     const mine = x => !!(x && x.teacher && A.user.id === x.teacher);
     if (Array.isArray(c) ? c.some(mine) : mine(c)) return lang === 'bn'
       ? (Array.isArray(c) ? 'এই বান্ডলে আপনার নিজের কোর্স আছে, তাই এটি কেনা যাবে না।' : 'এটি আপনার নিজের কোর্স, নিজের কোর্সে ভর্তি হওয়া যায় না।')
       : (Array.isArray(c) ? 'This bundle contains your own course, so you cannot buy it.' : 'This is your own course — you cannot enroll in it.');
     return '';
+  }
+  /* A mentor or an admin can never buy. Once the sign-in has shown who they are, they are taken straight to their own dashboard
+     and told so in a box with one button back to that dashboard (the server refuses the purchase too). */
+  function portalBounce() {
+    const A = window.CHAUTH; if (!A || !A.user || !A.roleLoaded || A.role !== 'admin') return false;
+    const adm = A.role === 'admin', dash = homeHash(), bnL = lang === 'bn';
+    location.replace(dash);
+    setTimeout(() => {
+      openModal(`<div class="okp" role="alertdialog"><span class="done-i">${ic('close')}</span>
+        <h3>${bnL ? 'আপনি এই কোর্সটি কিনতে পারবেন না' : 'You can’t purchase this course'}</h3>
+        <p>${bnL ? (adm ? 'অ্যাডমিন অ্যাকাউন্ট দিয়ে কোর্স কেনা যায় না। কোর্স কিনতে স্টুডেন্ট অ্যাকাউন্ট ব্যবহার করুন।' : 'মেন্টর অ্যাকাউন্ট দিয়ে কোর্স কেনা যায় না। কোর্স কিনতে স্টুডেন্ট অ্যাকাউন্ট ব্যবহার করুন।') : (adm ? 'An admin account cannot buy a course. Please use a student account to buy.' : 'A mentor account cannot buy a course. Please use a student account to buy.')}</p>
+        <div class="btns"><a class="btn btn-p" href="${dash}" data-act="close">${bnL ? (adm ? 'আপনার অ্যাডমিন ড্যাশবোর্ডে ফিরে যান' : 'আপনার মেন্টর ড্যাশবোর্ডে ফিরে যান') : (adm ? 'Back to your admin dashboard' : 'Back to your mentor dashboard')}</a></div></div>`, 'm-ok');
+      const m = $('#modal'); if (m) m.dataset.keep = '1';
+    }, 350);
+    return true;
   }
   const buyNote = r => '<p class="paynote bad">' + ic('close') + esc(r) + '</p>';
   const PEND = 'chaatro_eps_pending';
@@ -1680,6 +1718,7 @@
     : fld({ name: 'en_email', label: t('f_email'), type: 'email', auto: 'email' }); };
 
   function viewCheckout(id) {
+    if (portalBounce()) return '';
     const c = byId(COURSES, id); if (!c || c.off || !progOn(c.program)) return view404();
     if (!CO || CO.id !== c.id) CO = { id: c.id, fmt: c.formats[0], plan: 'x', code: '', input: '', err: false, ref: '', refInput: storedRef(), refCfg: null, refErr: false, wallet: 0 };
     if (!CO.refInput && !CO.ref) CO.refInput = storedRef();
@@ -1918,7 +1957,10 @@
     const pm = h.match(/^([stai])-([a-z0-9]+)(?:-(.+))?$/);
     if (pm) return { name: 'portal', role: pm[1], sec: pm[2], arg: pm[3] };
     const em = h.match(/^eps-return(?:-(.+))?$/); if (em) return { name: 'epsres', id: em[1] || '' };
-    const m = h.match(/^(course|teacher|policy|checkout|post|bundle|bpay)-(.+)$/);
+    /* an address cut off after the dash (no id): show the list instead of 'Page not found' */
+    if (h === 'teacher-') return { name: 'teachers' };
+    if (h === 'course-') return { name: 'courses' };
+    const m = h.match(/^(course|teacher|policy|checkout|post|bundle|bpay|demo)-(.+)$/);
     if (m) return { name: m[1], id: m[2] };
     return { name: h };
   }
@@ -1957,6 +1999,7 @@
     const V = {
       home: viewHome, blog: viewBlog, post: () => viewPost(r.id), checkout: () => viewCheckout(r.id), epsres: () => viewEpsRes(r.id), bundles: viewBundles, bundle: () => viewBundle(r.id), bpay: () => viewBundlePay(r.id), courses: viewCourses, course: () => viewCourse(r.id), teachers: viewTeachers, teacher: () => viewTeacher(r.id),
       'become-teacher': viewBecome, 'institution-onboard': viewInstOnboard, 'how-it-works': viewHow, about: viewAbout, cadet: viewCadet, faq: viewFaq, contact: viewContact,
+      demo: () => viewDemo(r.id),
       login: () => viewAuth('login'), signup: () => viewAuth('signup'), authcb: viewAuthCb, policy: () => viewPolicy(r.id),
     };
     const fn = V[r.name] || view404;
@@ -2123,10 +2166,10 @@
     else if (act === 'terms') { e.preventDefault(); openTerms(); }
     else if (act === 'termsok') { closeModal(true); const tb = $('#ck_terms'); if (tb) { tb.checked = true; const er = $('#e-pay'); if (er) er.textContent = ''; } }
     else if (act === 'wallet') { CO.wallet = a.checked ? 1e9 : 0; render(true); }
-    else if (act === 'ytplay') { const id = a.dataset.yt; if (id) { a.outerHTML = `<div class="vp vp-on"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`; } }
+    else if (act === 'ytplay') { const id = a.dataset.yt; if (id) { const slot = document.createElement('div'); slot.className = 'vp-slot'; a.parentNode.insertBefore(slot, a); slot.appendChild(a); a.outerHTML = `<div class="vp vp-on"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe><button type="button" class="vp-x" aria-label="${lang === 'bn' ? 'ভিডিও বন্ধ করুন' : 'Close video'}">×</button></div>`; miniVideo(slot); } }
     else if (act === 'receipt') { if (LASTRC && window.XL) XL.receipt(LASTRC); }
     else if (act === 'enroll' && /^pv-/.test(String(CO && CO.id))) { alert(lang === 'bn' ? 'এটি শুধু প্রিভিউ। কোর্সটি এখনো লাইভ হয়নি, তাই কেনা যাবে না।' : 'This is only a preview. The course is not live yet, so it cannot be bought.'); }
-    else if (act === 'enroll') { const sid = secPick(byId(COURSES, CO.id) || {}) || CO.id, r = buyBlock(byId(COURSES, sid)); if (r) { alert(r); return; } location.hash = '#checkout-' + sid; }
+    else if (act === 'enroll') { const sid = secPick(byId(COURSES, CO.id) || {}) || CO.id, r = buyBlock(byId(COURSES, sid)); if (r) { if (!portalBounce()) alert(r); return; } location.hash = '#checkout-' + sid; }
     else if (act === 'pick-sec') { CO.sec = a.dataset.id; const sc = window.scrollY; render(true); window.scrollTo(0, sc); }
     else if (act === 'scroll-co') { const c = $('#checkout'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (act === 'scroll-form') { const c = $('#apply'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
@@ -2223,7 +2266,7 @@
     if (ev === 'drop' && e.dataTransfer) addFiles(z.dataset.dz, e.dataTransfer.files);
   }));
 
-  window.CH = { routeHash, rich, plain, SLIDES: SLIDES_ALL, ytId, player, lang: () => lang, num, money, esc, L, fdate, byId, ic, avatar, rate, PCOLOR, planOptions, planLabel, firstOf, cyc, couponFor, rerender: () => render(true), t };
+  window.CH = { openModal, closeModal, routeHash, rich, plain, SLIDES: SLIDES_ALL, ytId, player, lang: () => lang, num, money, esc, L, fdate, byId, ic, avatar, rate, PCOLOR, planOptions, planLabel, firstOf, cyc, couponFor, rerender: () => render(true), t };
   /* the ছাত্র logo loading animation, shown while a new website page is drawn (same look as the first-load splash).
      It covers the moment the new page is being rendered, then fades out once the page has painted. Website pages only. */
   function bootSplashShow() {

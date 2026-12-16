@@ -141,24 +141,28 @@
     const r = need(); if (r.html) return r.html; const d = r.d, rows = reqs(d);
     const live = (d.courses || []).filter(c => c.state !== 'off').length, off = (d.courses || []).length - live;
     const review = byStatus(rows, 'review').length, draft = byStatus(rows, 'draft').length, rej = byStatus(rows, 'rejected').length;
-    const kpis = `<div class="kpis">${UI.kpi(T('লাইভ কোর্স', 'Live courses'), n(live))}${UI.kpi(T('রিভিউয়ে', 'In review'), n(review), '', review ? 'warn' : '')}${UI.kpi(T('খসড়া', 'Drafts'), n(draft))}${UI.kpi(T('বাতিল', 'Rejected'), n(rej), '', rej ? 'bad' : '')}</div>`;
+    const kl = (href, html) => `<a class="kpi-l" href="${href}">${html}</a>`;
+    const hasCourse = (d.courses || []).length + rows.length > 0;
+    const kpis = `<div class="kpis">${kl('#t-courses', UI.kpi(T('লাইভ কোর্স', 'Live courses'), n(live)))}${kl('#t-courses', UI.kpi(T('খসড়া', 'Drafts'), n(draft)))}${kl('#t-courses', UI.kpi(T('রিভিউয়ে', 'In review'), n(review), '', review ? 'warn' : ''))}${rej ? kl('#t-courses', UI.kpi(T('বাতিল', 'Rejected'), n(rej), '', 'bad')) : ''}</div>`;
     const alerts = (review ? `<div class="alert warn">${PX.ic('clock')}<div><b>${T('অ্যাডমিন রিভিউয়ের অপেক্ষায়', 'Awaiting admin review')}</b><p>${T(n(review) + 'টি কোর্স অনুমোদনের অপেক্ষায় আছে।', n(review) + ' course request(s) pending approval.')}</p></div><a class="btn btn-o btn-sm" href="#t-courses">${T('দেখুন', 'View')}</a></div>` : '')
       + (rej ? `<div class="alert bad">${PX.ic('close')}<div><b>${T('বাতিল হওয়া কোর্স', 'Rejected course requests')}</b><p>${T(n(rej) + 'টি কোর্স বাতিল হয়েছে — কারণ দেখে সম্পাদনা করে আবার জমা দিন।', n(rej) + ' request(s) were rejected — see the reason, edit and resubmit.')}</p></div><a class="btn btn-o btn-sm" href="#t-courses">${T('দেখুন', 'View')}</a></div>` : '');
     /* the teacher's own numbers (server-computed from real payments and payouts) */
     const st = d.stats;
     const money = !st ? '' : `<div class="kpis">`
-      + UI.kpi(T('মোট এনরোলড স্টুডেন্ট', 'Students enrolled'), n(st.students), T(n(st.liveCourses) + 'টি চলমান কোর্স/ব্যাচে', 'across ' + n(st.liveCourses) + ' running course(s) / batch(es)'))
+      + kl('#t-students', UI.kpi(T('মোট এনরোলড স্টুডেন্ট', 'Students enrolled'), n(st.students), T(n(st.liveCourses) + 'টি চলমান কোর্স/ব্যাচে', 'across ' + n(st.liveCourses) + ' running course(s) / batch(es)')))
       + UI.kpi(T('মোট কোর্স বিক্রি', 'Total course sales'), mny(st.sales), T(n(st.orders) + 'টি পেমেন্ট', n(st.orders) + ' payment(s)'))
       + UI.kpi(T('এ মাসের বিক্রি', 'Sales this month'), mny(st.salesMonth))
-      + (st.earned != null ? UI.kpi(T('আপনার আয় (শেয়ার ' + n(100 - st.sharePct) + '%)', 'Your earnings (' + n(100 - st.sharePct) + '% share)'), mny(st.earned),
-        st.shareFrom === 'teacher' ? T('আপনার জন্য নির্ধারিত হার', 'rate set for you') : '', 'ok') : '')
-      + UI.kpi(T('পরিশোধ পেয়েছেন', 'Paid out to you'), mny(st.paid))
-      + (st.due != null ? UI.kpi(T('বাকি পাওনা', 'Still due to you'), mny(st.due), st.requested ? T('রিকোয়েস্ট করা: ', 'requested: ') + mny(st.requested) : '', st.due > 0 ? 'warn' : '') : '')
+      + (st.earned != null ? kl('#t-earnings', UI.kpi(T('আপনার আয় (শেয়ার ' + n(100 - st.sharePct) + '%)', 'Your earnings (' + n(100 - st.sharePct) + '% share)'), mny(st.earned),
+        T('পেআউট পেজ →', 'Go to payouts →'), 'ok')) : '')
+      + kl('#t-earnings', UI.kpi(T('পরিশোধ পেয়েছেন', 'Paid out to you'), mny(st.paid)))
+      + (st.due != null ? kl('#t-earnings', UI.kpi(T('বাকি পাওনা', 'Still due to you'), mny(st.due), st.requested ? T('রিকোয়েস্ট করা: ', 'requested: ') + mny(st.requested) : '', st.due > 0 ? 'warn' : '')) : '')
       + `</div>` + (st.earned == null ? `<p class="soft">${T('আপনার আয়ের শেয়ার হার এখনো ঠিক করা হয়নি, তাই শুধু মোট বিক্রি দেখানো হচ্ছে।', 'Your earnings share has not been set yet, so only total sales are shown.')}</p>` : '');
     const per = !st || !st.perCourse.length ? '' : UI.card(T('কোর্স অনুযায়ী', 'By course'),
       UI.tbl([T('কোর্স', 'Course'), T('অবস্থা', 'Status'), T('স্টুডেন্ট', 'Students'), T('বিক্রি', 'Sales')], st.perCourse.map(x => [`<b>${L(x.title)}</b>`, UI.stChip(x.state === 'off' ? 'off' : 'live'), n(x.students), mny(x.sales)])),
       `<a class="btn btn-o btn-sm" href="#t-earnings">${T('আয় ও পেআউট', 'Earnings & payouts')}</a>`);
-    return `<div class="onb-corner"><a class="btn btn-p btn-sm" href="#t-onboard">${T('প্রথম কোর্স লঞ্চ করুন ↗', 'Launch your first course ↗')}</a></div>` + kpis + money + alerts + per;
+    /* top of the dashboard: Create course; the first-course journey is shown only until the mentor has made a course */
+    const top = `<div class="onb-corner">${hasCourse ? '' : `<a class="btn btn-o btn-sm" href="#t-onboard">${T('প্রথম কোর্স লঞ্চ করুন ↗', 'Launch your first course ↗')}</a> `}<a class="btn btn-p btn-sm" href="${obLocked() ? '#t-onboard' : '#t-new'}">${PX.ic('plus')} ${T('কোর্স তৈরি করুন', 'Create course')}</a></div>`;
+    return top + kpis + money + alerts + per;
   };
 
   const reqRow = c => {
@@ -856,11 +860,12 @@
 
   const NAV = () => [
     { k: 'home', l: T('ড্যাশবোর্ড', 'Dashboard'), i: 'home' },
-    ...(isPending() ? [] : [{ k: 'onboard', l: T('প্রথম কোর্স লঞ্চ করুন', 'Launch your first course'), i: 'award' }]),
+    ...(isPending() || (S.data && ((S.data.courses || []).length + (S.data.requests || []).length > 0)) ? [] : [{ k: 'onboard', l: T('প্রথম কোর্স লঞ্চ করুন', 'Launch your first course'), i: 'award' }]),
     { k: 'courses', l: T('কোর্স', 'Courses'), i: 'book', also: ['edit', 'new', 'requests', 'course'] },
     { k: 'students', l: T('স্টুডেন্ট', 'Students'), i: 'users' },
     { k: 'schedule', l: T('শিডিউল', 'Schedule'), i: 'calendar' },
     { k: 'classlink', l: T('সেট ক্লাস লিংক', 'Set class link'), i: 'phone' },
+    { k: 'demo', l: T('ইন্ট্রো ক্লাস (ফ্রি)', 'Intro class (free)'), i: 'calendar' },
     { k: 'makeup', l: T('মেকআপ ক্লাস', 'Make-up class'), i: 'calendar' },
     { k: 'notices', l: T('নোটিশ ও রেজাল্ট', 'Notices & results'), i: 'file' },
     { k: 'files', l: T('কোর্সের ফাইল', 'Course files'), i: 'file' },
@@ -873,7 +878,7 @@
     { k: 'policies', l: T('পলিসি', 'Policies'), i: 'shield' },
     { k: 'profile', l: T('প্রোফাইল ও ভেরিফিকেশন', 'Profile & verification'), i: 'user' },
   ];
-  const LIVE = ['home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings', 'notices', 'support', 'schedule', 'classlink', 'makeup', 'students', 'reviews', 'policies', 'files', 'messages', 'blog', 'course', 'onboard'];
+  const LIVE = ['demo', 'home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings', 'notices', 'support', 'schedule', 'classlink', 'makeup', 'students', 'reviews', 'policies', 'files', 'messages', 'blog', 'course', 'onboard'];
   const comingSoon = title => `<div class="alert warn" style="margin-bottom:1rem"><div><b>${T('এই অংশটি এখনো চালু হয়নি', 'This section is not active yet')}</b><p>${T('মেন্টর পোর্টালের টুলগুলো ধাপে ধাপে আসল ডেটার সঙ্গে যুক্ত হচ্ছে। যুক্ত হলে এখানে আসল তথ্য দেখা যাবে — ততক্ষণ নকল কিছু দেখানো হচ্ছে না।', 'The mentor tools are being connected to real data step by step. Real information will appear here once connected — no sample data is shown in the meantime.')}</p></div></div>`
     + (title === T('সাপোর্ট', 'Support') ? UI.card(T('সাপোর্ট', 'Support'), `<p>${T('কোনো সমস্যা হলে যোগাযোগ করুন:', 'For any problem, contact us:')} <b>hello@chaatro.com</b></p>`) : '');
 
@@ -909,6 +914,7 @@
     else if (sec === 'blog') body = blogView();
     else if (sec === 'schedule') body = scheduleView();
     else if (sec === 'classlink' || sec === 'makeup') body = clView(sec);
+    else if (sec === 'demo') body = pending ? pendingView() : (PX.demoMentor ? PX.demoMentor() : '');   /* free introductory classes: js/portal-demo.js */
     else if (sec === 'students') body = studentsView();
     else if (sec === 'reviews') body = reviewsView();
     else if (sec === 'policies') body = policiesView();
@@ -942,7 +948,7 @@
     const SL = PX.slotsOf(d); if (SL.err) { PX.toast(SL.err); return; }
     if (!(d.days || []).length || !(d.formats || []).length) { PX.toast(T('ক্লাসের দিন ও ধরন বেছে নিন', 'Pick class days and a class type')); return; }
     if (!(d.formats || []).every(x => plans[x])) { PX.toast(T('বেছে নেওয়া ধরনের জন্য অন্তত একটি মেয়াদের দাম দিন', 'Add at least one priced tenure for the chosen class type')); return; }
-    const ye = PX.ytCheck(d.video); if (ye) { const e = f.querySelector('[data-yte]'); if (e) e.textContent = ye; PX.toast(ye); return; }
+    const ye = PX.courseNeeds(d); if (ye) { const e = f.querySelector('[data-yte]'); if (e && /ইউটিউব|YouTube/.test(ye)) e.textContent = ye; PX.toast(ye, true); return; }
 
     if (d.status === 'review' && PX.words) { const wn = PX.words(d.desc); if (wn < PX.DESC_MIN || wn > PX.DESC_MAX) { PX.toast(wn < PX.DESC_MIN ? T('কোর্সের বিবরণ কমপক্ষে ৫০ শব্দের হতে হবে (এখন ' + n(wn) + ')।', 'The course description needs at least 50 words (now ' + wn + ').') : T('কোর্সের বিবরণ সর্বোচ্চ ২৫০ শব্দের হতে পারে (এখন ' + n(wn) + ')।', 'The course description can have at most 250 words (now ' + wn + ').'), true); const ta = f.querySelector('#pf-desc'); if (ta) ta.focus(); return; } }
     const id = (f.dataset.id || '').trim();
@@ -971,6 +977,9 @@
         }
         PX.toast(
           c === 'ONBOARD_REQUIRED' ? T('নতুন কোর্স যোগ করতে আগে অনবোর্ডিং সম্পূর্ণ করুন (প্রোফাইল → জমা দিন)।', 'Please finish your onboarding first (Profile → Submit) to add a new course.')
+          : c === 'NEEDS_THUMB' ? T('কোর্সের থাম্বনেল ছবি দিন।', 'Please add the course thumbnail image.')
+          : c === 'NEEDS_START' ? T('কোর্স শুরুর তারিখ দিন।', 'Please pick the course start date.')
+          : c === 'NEEDS_TOPICS' ? T('কোর্স কন্টেন্টে অন্তত একটি হেডিং দিন।', 'Please add at least one heading to the course content.')
           : c === 'NEEDS_VIDEO' ? T('কোর্সের ইউটিউব ভিডিও লিংক দিন।', 'Please add the course’s YouTube video link.')
           : c === 'NEEDS_DRIVE' ? T('মেন্টর্স কন্টেন্টে এই কোর্সের গুগল ড্রাইভ লিংক আগে দিন।', 'Please add this course’s Google Drive link in Mentor’s Content first.')
           : r.status === 409 && c === 'COURSE_LIVE' ? T('কোর্সটি ইতিমধ্যে লাইভ — আর পরিবর্তন করা যাবে না।', 'This course is already live and can no longer be changed.')

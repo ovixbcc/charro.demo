@@ -17,7 +17,7 @@ require.cache[sbPath] = { id: sbPath, filename: sbPath, loaded: true, exports: {
     if (p.startsWith('teacher_applications')) return [APP];
     if (p.startsWith('admin_records')) {
       const o = q(p);
-      if (o['data->>mentor']) return DB.filter(r => r.collection === 'courses' && r.data.teacher === o['data->>mentor'].replace('eq.', '')).map(r => ({ id: r.id, data: r.data }));
+      if (o['data->>teacher']) return DB.filter(r => r.collection === 'courses' && r.data.teacher === o['data->>teacher'].replace('eq.', '')).map(r => ({ id: r.id, data: r.data }));
       if (o['data->>tid']) return DB.filter(r => r.collection === o.collection.replace('eq.', '') && r.data.tid === o['data->>tid'].replace('eq.', '')).map(r => ({ id: r.id, data: r.data, version: r.version }));
       return rows(p).map(r => ({ id: r.id, data: r.data, version: r.version, deleted_at: r.deleted_at || null }));
     }
@@ -32,7 +32,7 @@ const SRV = require(path.join(ROOT, 'server/teacher.js'));
 const K = require(path.join(ROOT, 'server/catalog.js'));
 const code = async f => { try { await f(); return 'ok'; } catch (e) { return e.code || String(e.message); } };
 const DRIVE = 'https://drive.google.com/drive/folders/1AbCdEf';
-const course = { title: 'My course', program: 'ssc', subject: 'math', kind: 'regular', medium: 'bangla', weeks: 12, cpw: 2, days: ['sat'], formats: ['one'], desc: Array(60).fill('word').join(' '), video: 'https://youtu.be/abc', thumb: '', time: '', plans: {}, topics: [] };
+const course = { title: 'My course', program: 'ssc', subject: 'math', kind: 'regular', medium: 'bangla', weeks: 12, cpw: 2, days: ['sat'], formats: ['one'], desc: Array(60).fill('word').join(' '), video: 'https://youtu.be/abc', thumb: 'data:image/png;base64,AAAA', start: '2027-01-10', time: '', plans: {}, topics: [{ t: 'Algebra', subs: ['Sets'] }] };
 
 (async () => {
   ok('only a Google Drive / Docs https link is accepted', SRV.driveOk(DRIVE) && SRV.driveOk('https://docs.google.com/document/d/x') && !SRV.driveOk('http://drive.google.com/x') && !SRV.driveOk('https://evil.com/drive.google.com/') && !SRV.driveOk('javascript:alert(1)') && !SRV.driveOk('https://youtu.be/x'), 0);
@@ -52,6 +52,13 @@ const course = { title: 'My course', program: 'ssc', subject: 'math', kind: 'reg
   const dr = await code(() => SRV.createOne(TID, Object.assign({ id: 'cr1' }, course), 'draft')); ok('a draft of a new course can be saved now', dr === 'ok', dr);
   ok('a new course cannot be sent straight for approval', (await code(() => SRV.createOne(TID, Object.assign({ id: 'cr2' }, course), 'review'))) === 'NEEDS_DRAFT_FIRST', 0);
   const v = DB.find(r => r.id === 'cr1').version;
+  ok('a new course without a YouTube link is refused, even as a draft', (await code(() => SRV.createOne(TID, Object.assign({ id: 'cr3' }, course, { video: '' }), 'draft'))) === 'NEEDS_VIDEO', 0);
+  ok('and a link that is not YouTube is refused too', (await code(() => SRV.createOne(TID, Object.assign({ id: 'cr3' }, course, { video: 'https://example.com/v' }), 'draft'))) === 'NEEDS_VIDEO', 0);
+  for (const [what, patch, want] of [['thumbnail', { thumb: '' }, 'NEEDS_THUMB'], ['start date', { start: '' }, 'NEEDS_START'], ['content heading', { topics: [] }, 'NEEDS_TOPICS'], ['description (too short)', { desc: 'too short' }, 'BAD_DESC']]) {
+    ok('a new course without its ' + what + ' is refused, even as a draft', (await code(() => SRV.createOne(TID, Object.assign({ id: 'cr3' }, course, patch), 'draft'))) === want, what);
+    ok('and saving the draft again without its ' + what + ' is refused', (await code(() => SRV.updateOne(TID, 'cr1', v, Object.assign({}, course, patch), 'draft'))) === want, what);
+  }
+  ok('saving a draft again without the YouTube link is refused', (await code(() => SRV.updateOne(TID, 'cr1', v, Object.assign({}, course, { video: '' }), 'draft'))) === 'NEEDS_VIDEO', 0);
   ok('sending it for approval without its Drive link is refused', (await code(() => SRV.updateOne(TID, 'cr1', v, course, 'review'))) === 'NEEDS_DRIVE', 0);
   ok('and without its YouTube video is refused', (await code(() => SRV.updateOne(TID, 'cr1', v, Object.assign({}, course, { video: '' }), 'review'))) === 'NEEDS_VIDEO', 0);
   await SRV.saveContent(TID, { intro: DRIVE, courses: [{ cid: 'cr1', url: DRIVE + '2' }] });
@@ -67,6 +74,9 @@ const course = { title: 'My course', program: 'ssc', subject: 'math', kind: 'reg
   ok('the public payload holds no Drive link', pub.indexOf('drive.google') < 0 && pub.indexOf('teacher_content') < 0 && !/^ERR/.test(pub), pub.slice(0, 80));
   const src = require('fs').readFileSync(path.join(ROOT, 'server/catalog.js'), 'utf8') + require('fs').readFileSync(path.join(ROOT, 'api/public.js'), 'utf8') + require('fs').readFileSync(path.join(ROOT, 'api/catalog.js'), 'utf8');
   ok('no public code reads the teacher_content collection', src.indexOf('teacher_content') < 0, 0);
+  /* a course stores its owner in "teacher" (the public catalog reads it too): the lookups that find a mentor's courses must filter on that same field */
+  const fsx = require('fs'); const owners = ['server/teacher.js', 'server/admin/orders.js', 'server/admin/sessions.js'].map(f => fsx.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
+  ok('a mentor\'s courses are looked up by the "teacher" field, never "mentor"', owners.indexOf('data->>teacher=eq.') >= 0 && owners.indexOf('data->>mentor') < 0, 0);
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('FAIL (threw) ' + e.stack); process.exit(1); });

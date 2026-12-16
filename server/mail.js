@@ -178,5 +178,43 @@ const samples = async to => {
   out.push(await courseLive({ cid: 'sample', teacherId: 'x', pre: { u, c } }));
   return out;
 };
+/* ---------- 7. free introductory (demo) classes: booked, 15 minutes before, moved, cancelled ---------- */
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const when = (date, time, mins) => {
+  const d = new Date(date + 'T00:00:00Z'), h = +time.slice(0, 2), ap = h >= 12 ? 'PM' : 'AM';
+  return DAYS[d.getUTCDay()] + ', ' + d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + ' at ' + ((h % 12) || 12) + ':' + time.slice(3) + ' ' + ap + ' (Bangladesh time), ' + mins + ' minutes';
+};
+/* one mail to the student and one to the mentor. b is the booking row (see server/demo.js). The class link is never written in a mail:
+   each mail sends the person to their Chaatro dashboard, where "Join now" opens the class and notes that they came. A class counts as
+   held only when both people pressed Join now. The mentor's mail has no student phone or e-mail. */
+const demoMail = async (kind, b) => {
+  try {
+    if (!on() || !b) return false;
+    const sDash = SITE + '/#s-home', tDash = SITE + '/#t-demo', course = esc((b.ctitle && (b.ctitle.en || b.ctitle.bn)) || 'your course');
+    const at = esc(when(b.date, b.time, b.mins)), old = b.before ? esc(when(b.before.date, b.before.time, b.mins)) : '';
+    const sN = esc(first(b.sname) || 'there'), tN = esc(first(b.tname) || 'there');
+    const how = 'Your class link is on your Chaatro dashboard. From 15 minutes before the class, open your dashboard and press <b>Join now</b>. The class counts as completed only when both the mentor and the student have pressed Join now.';
+    const T = {
+      booked: { sub: 'Your free introductory class is booked', head: 'Introductory class booked',
+        s: p(`Hi ${sN}, your free introductory class with <b>${esc(b.tname)}</b> is booked.`) + p(`<b>${at}</b><br>Course you are interested in: ${course}`) + p(how) + btn(sDash, 'Go to dashboard'),
+        t: p(`Hi ${tN}, <b>${esc(b.sname)}</b> booked a free introductory class with you.`) + p(`<b>${at}</b><br>Interested in: ${course}`) + p(how) + btn(tDash, 'Go to dashboard') },
+      reminder: { sub: 'Your introductory class starts in 15 minutes', head: 'Starting in 15 minutes',
+        s: p(`Hi ${sN}, your free introductory class with <b>${esc(b.tname)}</b> starts in about 15 minutes.`) + p(`<b>${at}</b><br>Course: ${course}`) + p('Open your dashboard now and press <b>Join now</b>. The class counts as completed only when both of you have pressed Join now.') + btn(sDash, 'Go to dashboard'),
+        t: p(`Hi ${tN}, your introductory class with <b>${esc(b.sname)}</b> starts in about 15 minutes.`) + p(`<b>${at}</b><br>Interested in: ${course}`) + p('Open your dashboard now and press <b>Join now</b>. The class counts as completed only when both of you have pressed Join now.') + btn(tDash, 'Go to dashboard') },
+      moved: { sub: 'Your introductory class time has changed', head: 'Class time changed',
+        s: p(`Hi ${sN}, ${esc(b.tname)} moved your free introductory class.`) + p(`New time: <b>${at}</b>${old ? `<br>Earlier: ${old}` : ''}`) + p(how) + btn(sDash, 'Go to dashboard'),
+        t: p(`Hi ${tN}, you moved the introductory class with <b>${esc(b.sname)}</b>.`) + p(`New time: <b>${at}</b>${old ? `<br>Earlier: ${old}` : ''}`) + btn(tDash, 'Go to dashboard') },
+      cancelled: { sub: 'Your introductory class was cancelled', head: 'Class cancelled',
+        s: p(`Hi ${sN}, the free introductory class with <b>${esc(b.tname)}</b> on ${at} was cancelled${b.by === 'student' ? ' (by you)' : b.by === 'mentor' ? ' by the mentor' : ''}.`) + p('You can book another time from the mentor\'s profile on Chaatro.') + btn(SITE + '/#courses', 'Browse courses'),
+        t: p(`Hi ${tN}, the introductory class with <b>${esc(b.sname)}</b> on ${at} was cancelled${b.by === 'student' ? ' by the student' : b.by === 'mentor' ? ' (by you)' : ''}.`) + btn(tDash, 'Go to dashboard') },
+    }[kind];
+    if (!T) return false;
+    /* one key per booking, message and time: a repeat run (or a double click) can never send the same mail twice */
+    const k = 'demo-' + kind + '-' + b.id + '-' + b.date + b.time;
+    const a = await send({ to: b.semail, subject: T.sub, html: frame(T.head, T.s), key: k + '-s' });
+    const c = await send({ to: b.temail, subject: T.sub + ': ' + String(b.sname || '').slice(0, 60), html: frame(T.head, T.t), key: k + '-t' });
+    return a || c;
+  } catch (e) { console.error('demo mail', String(e.message || e)); return false; }
+};
 
-module.exports = { samples, on, send, custom, bodyOf, receipt, dueSoon, teacherApproved, teacherRejected, courseLive, newApplication, adminList, frame, plain };
+module.exports = { demoMail, samples, on, send, custom, bodyOf, receipt, dueSoon, teacherApproved, teacherRejected, courseLive, newApplication, adminList, frame, plain };

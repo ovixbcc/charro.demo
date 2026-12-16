@@ -88,12 +88,14 @@
   };
 
   /* ইউটিউব লিংক ফিল্ড ও লাইভ প্রিভিউ */
-  PX.ytField = (cur, label, name) => `<div class="fld full"><label>${label || T('ইউটিউব ভিডিও লিংক', 'YouTube video link')}</label>
+  PX.ytField = (cur, label, name, req) => `<div class="fld full"><label>${label || T('ইউটিউব ভিডিও লিংক', 'YouTube video link')}${req ? '<b class="rq"> *</b>' : ''}</label>
     <input name="${name || 'video'}" value="${esc(cur || '')}" placeholder="https://www.youtube.com/watch?v=…" data-pi="ytprev" inputmode="url" autocomplete="off">
     <small class="soft">${T('ইউটিউব লিংক পেস্ট করুন; ভিডিওটি সাইটে প্লে হবে', 'Paste a YouTube link; the video will play on the site')}</small><small class="err" data-yte role="alert"></small>
     <div class="ytp" data-ytp>${CH_player(cur)}</div></div>`;
   const CH_player = u => (window.CH && CH.ytId(u) ? CH.player(u, '', '') : '');
   CHG.ytprev = el => { const box = el.closest('.fld'), v = el.value.trim(); box.querySelector('[data-ytp]').innerHTML = CH_player(v); box.querySelector('[data-yte]').textContent = !v || CH.ytId(v) ? '' : T('সঠিক ইউটিউব লিংক দিন', 'Enter a valid YouTube link'); };
   /* সাবমিটের সময় যাচাই: ফাঁকা হলে ঠিক আছে */
+  /* the course form: the YouTube link may not be left empty */
+  PX.ytReq = v => !(v || '').trim() ? T('কোর্সের ইউটিউব ভিডিও লিংক দিন (বাধ্যতামূলক)', 'Add the course’s YouTube video link (required)') : PX.ytCheck(v);
   PX.ytCheck = v => (!(v || '').trim() || CH.ytId(v)) ? '' : T('সঠিক ইউটিউব লিংক দিন (youtube.com বা youtu.be)', 'Enter a valid YouTube link (youtube.com or youtu.be)');
 })();
