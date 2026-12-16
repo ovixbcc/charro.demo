@@ -19,7 +19,9 @@ jobs:
     steps:
       - name: Staging reminders
         if: ${{ env.STAGING_SECRET != '' }}
-        run: curl -sS -m 40 -H "Authorization: Bearer $STAGING_SECRET" "https://staging.chaatro.com/api/admin/mailcron?demo=1"
+        run: |
+          curl -sS -m 40 -H "Authorization: Bearer $STAGING_SECRET" "https://staging.chaatro.com/api/admin/mailcron?demo=1"
       - name: Live reminders
         if: ${{ env.LIVE_SECRET != '' }}
-        run: curl -sS -m 40 -H "Authorization: Bearer $LIVE_SECRET" "https://www.chaatro.com/api/admin/mailcron?demo=1"
+        run: |
+          curl -sS -m 40 -H "Authorization: Bearer $LIVE_SECRET" "https://www.chaatro.com/api/admin/mailcron?demo=1"
