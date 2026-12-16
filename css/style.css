@@ -1546,3 +1546,6 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .af-det { grid-column: 1 / -1; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: .9rem; }
 .af-det h4 { margin: .8rem 0 .4rem; }
 .af-figs { display: flex; gap: .4rem 1.2rem; flex-wrap: wrap; font-size: .9rem; }
+.af-st { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: .8rem; font-weight: 600; background: #EEE; }
+.af-st.ok { background: #E3F6EA; color: #1B7A3E; } .af-st.bad { background: #FDE7E7; color: #B3261E; } .af-st.warn { background: #FFF3D6; color: #8A5A00; }
+.af-link input[type=number] { max-width: 180px; }

@@ -154,9 +154,48 @@ const code = async f => { try { await f(); return 'OK'; } catch (e) { return e.c
   const LF = await AF.adminListFull();
   ok('the admin list carries each partner\'s figures and the totals', LF.rows.find(r => r.id === P).students === 2 && LF.rows.find(r => r.id === P).commission === 200 && LF.totals.commission === 200 && LF.totals.students === 2, LF.totals);
 
+  /* ================= step 5: withdrawals ================= */
+  { const realNow = Date.now; const at = iso => { Date.now = () => Date.parse(iso); };
+    const S5 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'; ROLE[S5] = 'student'; order('T7', S5, 20000, 'SUCCESS', '2026-12-20T12:00:00Z'); await AF.tag({ id: S5 }, 'student', pc, 'Tania'); await AF.onPaid('T7');   /* 10% of 20000 = 2000; with T5's 200 the partner has 2200 */
+    at('2027-01-15T10:00:00+06:00');
+    let dd = await AF.dash(P);
+    ok('the balance is what was earned', dd.balance.earned === 2200 && dd.balance.available === 2200 && dd.balance.paid === 0, dd.balance);
+    ok('after the first week of the month a withdrawal cannot be asked', dd.cannotAsk === 'WINDOW_CLOSED' && (await code(() => AF.requestPayout(P, ''))) === 'WINDOW_CLOSED');
+    at('2027-02-03T10:00:00+06:00');
+    ok('someone who is not a partner cannot ask', (await code(() => AF.requestPayout(S1, 100))) === 'NOT_PARTNER');
+    ok('more than the balance is refused', (await code(() => AF.requestPayout(P, 5000))) === 'OVER_BALANCE');
+    ok('less than the smallest withdrawal is refused', (await code(() => AF.requestPayout(P, 50))) === 'BELOW_MIN');
+    const r1 = await AF.requestPayout(P, 1000);
+    ok('in the first week a withdrawal is asked, with the payout details of the application', r1.status === 'pending' && r1.amount === 1000 && r1.payMethod === 'bkash' && r1.payNumber === '01712345678', r1);
+    ok('a second request while one waits is refused', (await code(() => AF.requestPayout(P, 500))) === 'PENDING_EXISTS');
+    dd = await AF.dash(P);
+    ok('money that is asked for leaves the available balance', dd.balance.available === 1200 && dd.balance.waiting === 1000 && dd.payouts.length === 1, dd.balance);
+    ok('marking paid needs the transfer reference', (await code(() => AF.decidePayout(r1.id, 'paid', '', ADM))) === 'REF_REQUIRED');
+    const pd = await AF.decidePayout(r1.id, 'paid', 'bKash TrxID 9AB12CD', ADM);
+    ok('the admin marks it paid with the reference', pd.status === 'paid' && pd.ref === 'bKash TrxID 9AB12CD' && pd.name === 'Karim Uddin');
+    ok('a decided request cannot be decided again', (await code(() => AF.decidePayout(r1.id, 'reject', 'oops', ADM))) === 'ALREADY_DECIDED');
+    ok('only one withdrawal in a month', (await code(() => AF.requestPayout(P, 500))) === 'ONCE_A_MONTH');
+    at('2027-03-02T10:00:00+06:00');
+    const r2 = await AF.requestPayout(P, '');
+    ok('next month: an empty amount asks for everything available', r2.amount === 1200, r2);
+    ok('a rejection needs a reason', (await code(() => AF.decidePayout(r2.id, 'reject', '', ADM))) === 'REASON_REQUIRED');
+    await AF.decidePayout(r2.id, 'reject', 'Wrong bKash number', ADM);
+    dd = await AF.dash(P);
+    ok('a rejected request gives the money back and may be asked again the same month', dd.balance.available === 1200 && dd.cannotAsk === '' && dd.payouts.find(x => x.id === r2.id).reason === 'Wrong bKash number', dd.balance);
+    await AF.onRefund('T7', 20000);
+    dd = await AF.dash(P);
+    ok('a refund after a payout never shows a negative balance, and blocks asking', dd.balance.available === 0 && dd.cannotAsk === 'BELOW_MIN', dd.balance);
+    await AF.saveSettings({ rate: 5, minPayout: 200, payDays: 0 }, ADM);
+    ok('the window can be opened to any day (0)', (await AF.settings()).payDays === 0 && AF.cannotAsk({ available: 500 }, [], { minPayout: 200, payDays: 0 }, new Date('2027-03-25T00:00:00Z')) === '');
+    ok('bad window days are refused', (await code(() => AF.saveSettings({ rate: 5, minPayout: 200, payDays: 40 }, ADM))) === 'BAD_DAYS');
+    await AF.saveSettings({ rate: 5, minPayout: 200, payDays: 7 }, ADM);
+    const LP = await AF.adminListFull();
+    ok('the admin sees every request with the partner, and what is still owed', LP.payouts.length === 2 && LP.payouts.every(x => x.name === 'Karim Uddin' && x.code === pc) && LP.rows.find(r => r.id === P).balance.paid === 1000 && typeof LP.owed.available === 'number', LP.owed);
+    Date.now = realNow; }
+
   await AF.decide(P, 'reject', 'Left the programme', ADM);
-  order('T6', S3, 100, 'SUCCESS', '2026-12-19T12:00:00Z'); await AF.tag({ id: S3 }, 'student', pc, 'Late');
-  ok('an ended partnership earns nothing new and tags nobody new', !ROWS.some(r => r.collection === 'affiliate_students' && r.id === S3));
+  const S4 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'; ROLE[S4] = 'student'; await AF.tag({ id: S4 }, 'student', pc, 'Late');
+  ok('an ended partnership tags nobody new and cannot withdraw', !ROWS.some(r => r.collection === 'affiliate_students' && r.id === S4) && (await code(() => AF.requestPayout(P, ''))) === 'NOT_PARTNER');
 
   /* ---- the referral bonus is skipped for a partner's student ---- */
   { const fs0 = require('fs'), ref = fs0.readFileSync(path.join(ROOT, 'server/referral.js'), 'utf8');

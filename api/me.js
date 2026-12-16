@@ -241,6 +241,12 @@ module.exports = async (req, res) => {
   const op = b && b.op;
 
   /* a student or parent books, cancels or joins a free introductory class (server/demo.js); a mentor does the same from /api/teacher */
+  if (op === 'affpayout') {   /* an affiliate partner asks for a withdrawal (server/affiliate.js has the rules) */
+    if (w.viewAs) return res.status(403).json({ ok: false, code: 'VIEW_ONLY' });
+    if (w.role !== 'affiliate') return res.status(403).json({ ok: false, code: 'NOT_PARTNER' });
+    try { return res.status(200).json({ ok: true, payout: await require('../server/affiliate').requestPayout(w.user.id, b.amount) }); }
+    catch (e) { return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
+  }
   if (op === 'afftag') {   /* this account opened an affiliate partner's link before logging in: remember whose student it is (once) */
     if (w.viewAs) return res.status(403).json({ ok: false, code: 'VIEW_ONLY' });
     try { return res.status(200).json(Object.assign({ ok: true }, await require('../server/affiliate').tag(w.user, w.role, b.code, w.name))); }

@@ -85,6 +85,8 @@
   var num = function (x) { return window.CH ? CH.num(x) : String(x); };
   var day = function (iso) { return iso ? new Date(iso).toLocaleDateString(T('bn-BD', 'en-GB'), { day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
   var linkOf = function (code) { return location.origin + '/?a=' + encodeURIComponent(code); };
+  var WERR = function (c) { var M = { BELOW_MIN: T('পরিমাণ সর্বনিম্ন সীমার কম।', 'The amount is below the smallest withdrawal.'), OVER_BALANCE: T('পরিমাণ আপনার ব্যালেন্সের বেশি।', 'The amount is more than your balance.'), BAD_AMOUNT: T('সঠিক পরিমাণ লিখুন।', 'Please enter a valid amount.'),
+    WINDOW_CLOSED: T('এখন উত্তোলনের সময় নয়।', 'Withdrawals are not open now.'), ONCE_A_MONTH: T('এই মাসে একবার অনুরোধ করা হয়েছে।', 'You have already asked this month.'), PENDING_EXISTS: T('একটি অনুরোধ অপেক্ষায় আছে।', 'A request is already waiting.') }; return M[c] || errText(c); };
   var QRL = null;
   function qrLib() { return QRL || (QRL = new Promise(function (res) { if (window.qrcode) return res(true); var sc = document.createElement('script'); sc.src = 'js/vendor/qrcode.js'; sc.onload = function () { res(true); }; sc.onerror = function () { res(false); }; document.head.appendChild(sc); })); }
   function drawQr(code) {
@@ -96,6 +98,27 @@
       for (var r = 0; r < nm; r++) for (var k = 0; k < nm; k++) if (q.isDark(r, k)) c.fillRect(pad + k * cell, pad + r * cell, cell, cell);
       cv.setAttribute('data-ready', '1');
     });
+  }
+  var PAYN = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket', bank: 'Bank' };
+  /* the withdrawal card: balance, the request button (or why it is closed now) and the earlier requests */
+  function wcard(d) {
+    var b = d.balance || { earned: 0, paid: 0, waiting: 0, available: 0 }, why = d.cannotAsk || '';
+    var WHY = {
+      PENDING_EXISTS: T('আপনার একটি উত্তোলনের অনুরোধ অপেক্ষায় আছে।', 'You have a withdrawal request waiting.'),
+      ONCE_A_MONTH: T('এই মাসে একবার উত্তোলনের অনুরোধ করা হয়েছে। পরের মাসে আবার করতে পারবেন।', 'You have already asked this month. You can ask again next month.'),
+      WINDOW_CLOSED: T('উত্তোলনের অনুরোধ করা যায় প্রতি মাসের প্রথম ', 'Withdrawals can be asked in the first ') + num(d.payDays) + T(' দিনে।', ' days of each month.'),
+      BELOW_MIN: T('সর্বনিম্ন ', 'You need at least ') + money(d.minPayout) + T(' জমা হলে উত্তোলন করা যাবে।', ' to withdraw.')
+    };
+    var st = function (p) { return p.status === 'paid' ? '<span class="af-st ok">' + T('পরিশোধিত', 'Paid') + '</span>' : p.status === 'rejected' ? '<span class="af-st bad">' + T('বাতিল', 'Rejected') + '</span>' : '<span class="af-st warn">' + T('অপেক্ষায়', 'Waiting') + '</span>'; };
+    var hist = (d.payouts || []).length ? '<div class="tbl-w"><table class="ptbl"><thead><tr><th>' + T('তারিখ', 'Date') + '</th><th>' + T('পরিমাণ', 'Amount') + '</th><th>' + T('অবস্থা', 'Status') + '</th><th>' + T('তথ্য', 'Details') + '</th></tr></thead><tbody>'
+      + d.payouts.map(function (p) { return '<tr><td>' + esc(day(p.at)) + '</td><td><b>' + money(p.amount) + '</b></td><td>' + st(p) + '</td><td><small>' + esc(p.status === 'paid' ? T('রেফারেন্স: ', 'Reference: ') + p.ref : p.status === 'rejected' ? p.reason : (PAYN[p.payMethod] || p.payMethod) + ' · ' + p.payNumber) + '</small></td></tr>'; }).join('') + '</tbody></table></div>' : '';
+    return '<div class="af-card"><h2>' + T('কমিশন উত্তোলন', 'Withdraw commission') + '</h2>'
+      + '<div class="af-kpis">' + '<div class="af-kpi"><small>' + T('এখন তোলা যাবে', 'Available now') + '</small><b>' + money(b.available) + '</b></div>'
+      + '<div class="af-kpi"><small>' + T('অনুরোধ অপেক্ষায়', 'Waiting') + '</small><b>' + money(b.waiting) + '</b></div><div class="af-kpi"><small>' + T('এ পর্যন্ত পেয়েছেন', 'Paid to you so far') + '</small><b>' + money(b.paid) + '</b></div></div>'
+      + '<p class="mute">' + T('টাকা যাবে: ', 'Paid to: ') + '<b>' + esc(PAYN[d.payMethod] || d.payMethod || '') + ' · ' + esc(d.payNumber || '') + '</b></p>'
+      + (why ? '<p class="af-note">' + esc(WHY[why] || '') + '</p>'
+        : '<div class="af-link"><input type="number" data-af-amt min="' + esc(d.minPayout) + '" max="' + esc(b.available) + '" step="1" value="' + esc(Math.floor(b.available)) + '" aria-label="' + T('পরিমাণ', 'Amount') + '"><button type="button" class="btn btn-p btn-sm" data-af-wd>' + T('উত্তোলনের অনুরোধ করুন', 'Ask for withdrawal') + '</button></div><p class="err" data-af-werr role="alert"></p>')
+      + '<p class="af-note">' + T('মাসে একবার, প্রথম ', 'Once a month, in the first ') + num(d.payDays) + T(' দিনে অনুরোধ করা যায়। সর্বনিম্ন ', ' days. Smallest amount ') + money(d.minPayout) + T('। অ্যাডমিন টাকা পাঠিয়ে “পরিশোধিত” চিহ্ন দেবেন।', '. The admin sends the money and marks it Paid.') + '</p>' + hist + '</div>';
   }
   function dash(a) {
     put('<h1>' + T('অ্যাফিলিয়েট পার্টনার ড্যাশবোর্ড', 'Affiliate partner dashboard') + '</h1><p class="mute">' + T('লোড হচ্ছে…', 'Loading…') + '</p>');
@@ -117,8 +140,9 @@
         + '<p>' + T('পার্টনার কোড: ', 'Partner code: ') + '<b class="af-code">' + esc(d.code) + '</b></p>'
         + '<p><button type="button" class="btn btn-o btn-sm" data-af-qrdl="' + esc(d.code) + '">' + T('কিউআর কোড ডাউনলোড করুন', 'Download QR code') + '</button></p></div>'
         + '<canvas data-af-qr width="10" height="10" aria-label="QR code"></canvas></div>'
+        + wcard(d)
         + '<div class="af-card"><h2>' + T('বিক্রি ও কমিশন', 'Sales and commission') + '</h2>' + earn
-        + '<p class="af-note">' + T('কমিশন হিসাব হয় শিক্ষার্থীর প্রথম পেমেন্টের উপর। রিফান্ড হলে কমিশন বাদ যায়। টাকা তোলা যাবে মাসে একবার, সর্বনিম্ন ', 'Commission is counted on a student\'s first payment. A refund takes the commission back. You can withdraw once a month, from at least ') + money(d.minPayout) + T('।', '.') + '</p></div>'
+        + '<p class="af-note">' + T('কমিশন হিসাব হয় শিক্ষার্থীর প্রথম পেমেন্টের উপর। রিফান্ড হলে কমিশন বাদ যায়।', 'Commission is counted on a student\'s first payment. A refund takes the commission back.') + '</p></div>'
         + '<div class="af-card"><h2>' + T('আপনার শিক্ষার্থী', 'Your students') + '</h2>' + stu + '</div>');
       drawQr(d.code);
     });
@@ -127,6 +151,12 @@
     var c = e.target.closest && e.target.closest('[data-af-copy]');
     if (c) { var inp = document.querySelector('[data-af-link]'); if (!inp) return; var done = function () { c.textContent = T('কপি হয়েছে ✓', 'Copied ✓'); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(inp.value).then(done, function () { inp.select(); }); else { inp.select(); try { document.execCommand('copy'); done(); } catch (er) { /* the link is selected: the person can copy it by hand */ } }
+      return; }
+    var w = e.target.closest && e.target.closest('[data-af-wd]');
+    if (w) { var er = document.querySelector('[data-af-werr]'), am = document.querySelector('[data-af-amt]'); if (er) er.textContent = ''; w.disabled = true;
+      call('/api/me', { op: 'affpayout', amount: am ? am.value : '' }).then(function (r) { w.disabled = false;
+        if (r.status === 200 && r.j && r.j.ok) { dash(); return; }
+        if (er) er.textContent = WERR(r.j && r.j.code); });
       return; }
     var q = e.target.closest && e.target.closest('[data-af-qrdl]');
     if (q) { var cv = document.querySelector('canvas[data-af-qr][data-ready]'); if (!cv) return; var a2 = document.createElement('a'); a2.download = 'chaatro-affiliate-' + q.getAttribute('data-af-qrdl') + '.png'; a2.href = cv.toDataURL('image/png'); document.body.appendChild(a2); a2.click(); a2.remove(); }

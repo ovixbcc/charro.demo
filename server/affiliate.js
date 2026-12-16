@@ -15,7 +15,7 @@ const crypto = require('crypto');
 const SB = require('../api/_sb');
 const enc = encodeURIComponent;
 const COL = 'affiliates', SET = 'affiliate_settings', BUCKET = 'form-files';
-const DEF = { rate: 5, minPayout: 200 };
+const DEF = { rate: 5, minPayout: 200, payDays: 7 };   /* payDays: withdrawals are asked for in the first N days of a month (0 = any day) */
 const PHONE = /^(?:\+?88)?01[3-9]\d{8}$/, NID = /^(\d{10}|\d{13}|\d{17})$/;
 const PAY = ['bkash', 'nagad', 'rocket', 'bank'];
 const FILES = { nidFront: /\.(jpe?g|png)$/i, nidBack: /\.(jpe?g|png)$/i, photo: /\.(jpe?g|png)$/i };
@@ -49,15 +49,20 @@ const putRow = async (c, id, data, by) => {
 const settings = async () => {
   const d = (await getRow(SET, 'main')) || {};
   const rate = Number(d.rate), min = Number(d.minPayout);
-  return { rate: isFinite(rate) && rate >= 0 && rate <= 50 ? rate : DEF.rate, minPayout: isFinite(min) && min >= 0 && min <= 100000 ? Math.round(min) : DEF.minPayout };
+  const pd = d.payDays === undefined || d.payDays === null || d.payDays === '' ? NaN : Number(d.payDays);
+  return { rate: isFinite(rate) && rate >= 0 && rate <= 50 ? rate : DEF.rate, minPayout: isFinite(min) && min >= 0 && min <= 100000 ? Math.round(min) : DEF.minPayout,
+    payDays: Number.isInteger(pd) && pd >= 0 && pd <= 31 ? pd : DEF.payDays };
 };
 const cleanRate = v => { const r = Math.round(Number(v) * 100) / 100; if (!isFinite(r) || r < 0 || r > 50) throw fail(400, 'BAD_RATE'); return r; };
 const saveSettings = async (raw, by) => {
   const min = Math.round(Number(raw && raw.minPayout));
   if (!isFinite(min) || min < 0 || min > 100000) throw fail(400, 'BAD_MIN');
-  const d = { id: 'main', rate: cleanRate(raw && raw.rate), minPayout: min };
+  const cur = await settings();
+  const pd = raw && raw.payDays !== undefined && raw.payDays !== '' && raw.payDays !== null ? Number(raw.payDays) : cur.payDays;
+  if (!Number.isInteger(pd) || pd < 0 || pd > 31) throw fail(400, 'BAD_DAYS');
+  const d = { id: 'main', rate: cleanRate(raw && raw.rate), minPayout: min, payDays: pd };
   await putRow(SET, 'main', d, by);
-  return { rate: d.rate, minPayout: d.minPayout };
+  return { rate: d.rate, minPayout: d.minPayout, payDays: d.payDays };
 };
 
 /* ---------- who may apply ---------- */
@@ -246,25 +251,85 @@ const earnView = e => ({ name: e.sname, product: e.product, amount: e.amount, re
 /* the partner's own page: figures, the students who came through the link (names only) and what they bought. No phone, no e-mail. */
 const dash = async uid => {
   const a = await getRow(COL, uid); if (!a || a.status !== 'approved') throw fail(403, 'NOT_PARTNER');
-  const [v, students, earns, s] = await Promise.all([getRow(VIS, uid), listOf(STU, '&data->>aff=eq.' + enc(uid)), listOf(EARN, '&data->>aff=eq.' + enc(uid)), settings()]);
+  const [v, students, earns, s, pays] = await Promise.all([getRow(VIS, uid), listOf(STU, '&data->>aff=eq.' + enc(uid)), listOf(EARN, '&data->>aff=eq.' + enc(uid)), settings(), listOf('affiliate_payouts', '&data->>aff=eq.' + enc(uid))]);
   const by = k => (x, y) => String(y[k]).localeCompare(String(x[k]));
-  return Object.assign({ code: a.code, name: a.name, rate: a.rate == null ? s.rate : a.rate, minPayout: s.minPayout }, figures(v && v.n, students, earns),
+  const bal = balanceOf(earns, pays);
+  return Object.assign({ code: a.code, name: a.name, rate: a.rate == null ? s.rate : a.rate, minPayout: s.minPayout, payDays: s.payDays, payMethod: a.payMethod, payNumber: a.payNumber,
+    balance: bal, cannotAsk: cannotAsk(bal, pays, s), payouts: pays.sort(by('at')).map(payView) }, figures(v && v.n, students, earns),
     { students: students.sort(by('at')).map(x => ({ name: x.name, at: x.at, bought: earns.some(e => e.sid === x.id) })), earnings: earns.sort(by('at')).map(earnView) });
 };
 /* the admin: one partner with everything, students' account ids included */
 const adminDetail = async id => {
   const a = await getRow(COL, id); if (!a) throw fail(404, 'NOT_FOUND');
-  const [v, students, earns, s] = await Promise.all([getRow(VIS, id), listOf(STU, '&data->>aff=eq.' + enc(id)), listOf(EARN, '&data->>aff=eq.' + enc(id)), settings()]);
+  const [v, students, earns, s, pays] = await Promise.all([getRow(VIS, id), listOf(STU, '&data->>aff=eq.' + enc(id)), listOf(EARN, '&data->>aff=eq.' + enc(id)), settings(), listOf('affiliate_payouts', '&data->>aff=eq.' + enc(id))]);
   const by = k => (x, y) => String(y[k]).localeCompare(String(x[k]));
-  return Object.assign({ partner: adminView(a, s.rate) }, figures(v && v.n, students, earns),
+  return Object.assign({ partner: adminView(a, s.rate), balance: balanceOf(earns, pays), payouts: pays.sort(by('at')).map(payView) }, figures(v && v.n, students, earns),
     { students: students.sort(by('at')).map(x => ({ id: x.id, name: x.name, at: x.at, bought: earns.some(e => e.sid === x.id) })), earnings: earns.sort(by('at')).map(e => Object.assign(earnView(e), { txn: e.txn, sid: e.sid })) });
 };
 /* the admin list with each partner's figures */
 const adminListFull = async () => {
-  const [base, vis, students, earns] = await Promise.all([adminList(), listOf(VIS), listOf(STU), listOf(EARN)]);
-  base.rows.forEach(r => { Object.assign(r, figures((vis.find(v => v.id === r.id) || {}).n, students.filter(x => x.aff === r.id), earns.filter(e => e.aff === r.id))); });
+  const [base, vis, students, earns, pays] = await Promise.all([adminList(), listOf(VIS), listOf(STU), listOf(EARN), listOf('affiliate_payouts')]);
+  base.rows.forEach(r => { const er = earns.filter(e => e.aff === r.id); Object.assign(r, figures((vis.find(v => v.id === r.id) || {}).n, students.filter(x => x.aff === r.id), er), { balance: balanceOf(er, pays.filter(p => p.aff === r.id)) }); });
+  base.payouts = await adminPayouts(); base.owed = balanceOf(earns, pays);
   base.totals = figures(vis.reduce((a, v) => a + (Number(v.n) || 0), 0), students, earns);
   return base;
 };
 
-module.exports = { DEF, settings, saveSettings, blocked, isPartner, apply, mine, adminList, adminListFull, adminDetail, decide, setRate, fileUrl, fail, byCode, visit, tag, onPaid, onRefund, dash };
+/* =====================================================================================================================
+   STEP 5: withdrawals.
+     affiliate_payouts  id = 'po_' + 12 hex   { id, aff, amount, payMethod, payNumber, month:'YYYY-MM', status: 'pending' | 'paid' | 'rejected',
+                                               at, decidedAt, decidedBy, ref (the admin's transfer reference), reason }
+   Rules (owner, 16 Dec 2026): a partner asks once a month, in the first week (settings.payDays, Bangladesh dates), for at least settings.minPayout.
+   The site moves no money: the admin sends it by bKash / bank as usual and then marks the request Paid with the transfer reference.
+     balance = commission earned − requests that are paid or still waiting   (a rejected request gives the money back to the balance) */
+const PAYO = 'affiliate_payouts';
+const bdNow = () => new Date(Date.now() + 6 * 3600000);
+const monthOf = d => d.toISOString().slice(0, 7);
+const balanceOf = (earns, pays) => {
+  const earned = sum(earns, 'commission'), paid = sum(pays.filter(p => p.status === 'paid'), 'amount'), waiting = sum(pays.filter(p => p.status === 'pending'), 'amount');
+  return { earned, paid, waiting, available: Math.max(0, round2(earned - paid - waiting)) };
+};
+/* may this partner ask now? -> '' or the reason */
+const cannotAsk = (bal, pays, s, now) => {
+  const d = now || bdNow();
+  if (pays.some(p => p.status === 'pending')) return 'PENDING_EXISTS';
+  if (pays.some(p => p.month === monthOf(d) && p.status !== 'rejected')) return 'ONCE_A_MONTH';
+  if (s.payDays > 0 && d.getUTCDate() > s.payDays) return 'WINDOW_CLOSED';
+  if (bal.available < s.minPayout || bal.available <= 0) return 'BELOW_MIN';
+  return '';
+};
+const payView = p => ({ id: p.id, amount: p.amount, status: p.status, at: p.at, decidedAt: p.decidedAt || '', ref: p.status === 'paid' ? p.ref || '' : '', reason: p.status === 'rejected' ? p.reason || '' : '', payMethod: p.payMethod, payNumber: p.payNumber });
+const money = async uid => {
+  const [earns, pays, s] = await Promise.all([listOf(EARN, '&data->>aff=eq.' + enc(uid)), listOf(PAYO, '&data->>aff=eq.' + enc(uid)), settings()]);
+  const bal = balanceOf(earns, pays);
+  return { earns, pays, s, bal, why: cannotAsk(bal, pays, s) };
+};
+/* the partner asks for a withdrawal. amount empty = everything available. */
+const requestPayout = async (uid, amount) => {
+  const a = await getRow(COL, uid); if (!a || a.status !== 'approved') throw fail(403, 'NOT_PARTNER');
+  const m = await money(uid); if (m.why) throw fail(409, m.why);
+  const amt = amount === '' || amount == null ? m.bal.available : round2(Number(amount));
+  if (!isFinite(amt) || amt <= 0) throw fail(400, 'BAD_AMOUNT');
+  if (amt < m.s.minPayout) throw fail(400, 'BELOW_MIN');
+  if (amt > m.bal.available + 0.005) throw fail(400, 'OVER_BALANCE');
+  const row = { id: 'po_' + crypto.randomBytes(6).toString('hex'), aff: uid, name: a.name, code: a.code, amount: amt, payMethod: a.payMethod, payNumber: a.payNumber, month: monthOf(bdNow()),
+    status: 'pending', at: new Date().toISOString(), decidedAt: '', decidedBy: '', ref: '', reason: '' };
+  await putRow(PAYO, row.id, row, uid);
+  return payView(row);
+};
+/* the admin: Paid (with the transfer reference) or Rejected (with a reason). Only a waiting request can be decided. */
+const decidePayout = async (id, dec, text, by) => {
+  const p = await getRow(PAYO, String(id || '')); if (!p) throw fail(404, 'NOT_FOUND');
+  if (p.status !== 'pending') throw fail(409, 'ALREADY_DECIDED');
+  const t = str(text, 200);
+  if (dec === 'paid') { if (t.length < 3) throw fail(400, 'REF_REQUIRED'); Object.assign(p, { status: 'paid', ref: t }); }
+  else if (dec === 'reject') { if (t.length < 3) throw fail(400, 'REASON_REQUIRED'); Object.assign(p, { status: 'rejected', reason: t }); }
+  else throw fail(400, 'BAD_REQUEST');
+  Object.assign(p, { decidedAt: new Date().toISOString(), decidedBy: by });
+  await putRow(PAYO, p.id, p, by);
+  return Object.assign(payView(p), { aff: p.aff, name: p.name, code: p.code });
+};
+const adminPayouts = async () => (await listOf(PAYO)).sort((a, b) => String(b.at).localeCompare(String(a.at))).map(p => Object.assign(payView(p), { aff: p.aff, name: p.name, code: p.code, ref: p.ref || '', reason: p.reason || '' }));
+
+module.exports = { DEF, settings, saveSettings, blocked, isPartner, apply, mine, adminList, adminListFull, adminDetail, decide, setRate, fileUrl, fail, byCode, visit, tag, onPaid, onRefund, dash,
+  balanceOf, cannotAsk, requestPayout, decidePayout, adminPayouts };

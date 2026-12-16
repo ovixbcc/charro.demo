@@ -31,7 +31,7 @@ const answer = u => {
 
 
 
-const AFF = { visits: [], tags: [], detQ: [], me: { aff: { status: 'none' } }, sent: [], up: [], fileQ: [], posts: [], settings: { rate: 5, minPayout: 200 },
+const AFF = { wd: [], asked: false, closed: false, pays: [{ id: 'po9', aff: 'u2', name: 'Old Partner', code: 'XYZ2345', amount: 500, status: 'pending', at: '2027-01-02T10:00:00Z', payMethod: 'bank', payNumber: 'DBBL 123', ref: '', reason: '' }], visits: [], tags: [], detQ: [], me: { aff: { status: 'none' } }, sent: [], up: [], fileQ: [], posts: [], settings: { rate: 5, minPayout: 200 },
   rows: [{ id: 'u1', ref: 'CHT-A-11111', name: 'Karim Uddin', email: 'karim@example.com', phone: '01711111111', area: 'Rajshahi', payMethod: 'bkash', payNumber: '01711111111', nid: '1234567890', avatar: '', files: ['nidFront', 'nidBack'], status: 'pending', reason: '', code: '', rate: null, effRate: 5, created: '2026-12-16T10:00:00Z' },
     { id: 'u2', ref: 'CHT-A-22222', name: 'Old Partner', email: 'old@example.com', phone: '01811111111', area: 'Khulna', payMethod: 'bank', payNumber: 'DBBL 123', nid: '1990123456789', avatar: '', files: ['nidFront', 'nidBack', 'photo'], status: 'approved', reason: '', code: 'XYZ2345', rate: 7, effRate: 7, created: '2026-12-10T10:00:00Z', visits: 12, students: 2, buyers: 1, sales: 3000, commission: 150 }] };
 const ST = { settings: { on: false, link: '', slots: [] }, saved: [], booked: [], adminQ: [] };
@@ -46,16 +46,17 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
     const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } });
     await ctx.route('**/*', async rt => { const rq = rt.request(), u = new URL(rq.url()); if (u.hostname !== '127.0.0.1') return rt.abort(); if (u.pathname.startsWith('/api/')) {
       let a; const post = rq.method() === 'POST' ? JSON.parse(rq.postData() || '{}') : {};
-      if (u.pathname === '/api/me' && u.searchParams.get('affdash')) a = { ok: true, code: 'ABC2345', name: 'Karim Uddin', rate: 5, minPayout: 200, visits: 12, buyers: 1, sales: 3000, commission: 150, students: [{ name: 'Sara Islam', at: '2026-12-17T10:00:00Z', bought: true }, { name: 'Rafi Ahmed', at: '2026-12-18T10:00:00Z', bought: false }], earnings: [{ name: 'Sara Islam', product: 'Math course · Group', amount: 3000, refunded: 0, rate: 5, commission: 150, at: '2026-12-17T11:00:00Z' }] };
+      if (u.pathname === '/api/me' && u.searchParams.get('affdash')) a = { ok: true, code: 'ABC2345', name: 'Karim Uddin', rate: 5, minPayout: 200, payDays: 7, payMethod: 'bkash', payNumber: '01711111111', balance: AFF.asked ? { earned: 150, paid: 0, waiting: 150, available: 0 } : { earned: 150, paid: 0, waiting: 0, available: 150 }, cannotAsk: AFF.asked ? 'PENDING_EXISTS' : AFF.closed ? 'WINDOW_CLOSED' : '', payouts: AFF.asked ? [{ id: 'po1', amount: 150, status: 'pending', at: '2027-01-03T10:00:00Z', payMethod: 'bkash', payNumber: '01711111111' }] : [], visits: 12, buyers: 1, sales: 3000, commission: 150, students: [{ name: 'Sara Islam', at: '2026-12-17T10:00:00Z', bought: true }, { name: 'Rafi Ahmed', at: '2026-12-18T10:00:00Z', bought: false }], earnings: [{ name: 'Sara Islam', product: 'Math course · Group', amount: 3000, refunded: 0, rate: 5, commission: 150, at: '2026-12-17T11:00:00Z' }] };
       else if (u.pathname === '/api/forms' && post.type === 'affvisit') { AFF.visits.push(post.data.code); a = { ok: true }; }
       else if (u.pathname === '/api/me' && post.op === 'afftag') { AFF.tags.push(post.code); a = { ok: true, tagged: true }; }
+      else if (u.pathname === '/api/me' && post.op === 'affpayout') { AFF.wd.push(post.amount); if (+post.amount > 150) a = { ok: false, code: 'OVER_BALANCE', __s: 400 }; else { AFF.asked = true; a = { ok: true, payout: { id: 'po1' } }; } }
       else if (u.pathname === '/api/admin/affiliates' && rq.method() === 'GET' && u.searchParams.get('detail')) { AFF.detQ.push(u.searchParams.get('detail')); a = { ok: true, partner: AFF.rows[1], visits: 12, buyers: 1, sales: 3000, commission: 150, students: [{ id: 's1', name: 'Sara Islam', at: '2026-12-17T10:00:00Z', bought: true }], earnings: [{ name: 'Sara Islam', product: 'Math course · Group', amount: 3000, refunded: 0, rate: 5, commission: 150, at: '2026-12-17T11:00:00Z', txn: 'TXN123', sid: 's1' }] }; }
       else if (u.pathname === '/api/me' && u.searchParams.get('aff')) a = Object.assign({ ok: true, hasPhoto: true, name: 'Karim Uddin', phone: '01711111111', blocked: '' }, AFF.me);
       else if (u.pathname === '/api/forms' && post.type === 'affiliate') { AFF.sent.push(post); a = { ok: true, ref: 'CHT-A-12345', uploads: post.files.map(f => ({ key: f.key, url: base + '/api/upload-' + f.key, mime: 'image/jpeg' })) }; }
       else if (u.pathname.startsWith('/api/upload-')) { AFF.up.push(u.pathname); a = { ok: true }; }
       else if (u.pathname === '/api/admin/affiliates' && rq.method() === 'GET' && u.searchParams.get('file')) { AFF.fileQ.push(u.search); a = { ok: true, url: base + '/img/logo.png' }; }
-      else if (u.pathname === '/api/admin/affiliates' && rq.method() === 'GET') a = { ok: true, rows: AFF.rows, settings: AFF.settings };
-      else if (u.pathname === '/api/admin/affiliates') { AFF.posts.push(post); if (post.op === 'decide' && post.dec === 'reject' && !post.reason) a = { ok: false, code: 'REASON_REQUIRED', __s: 400 }; else { if (post.op === 'decide') { const r = AFF.rows.find(x => x.id === post.id); r.status = post.dec === 'approve' ? 'approved' : 'rejected'; if (post.dec === 'approve') r.code = 'ABC2345'; } if (post.op === 'settings') AFF.settings = { rate: +post.rate, minPayout: +post.minPayout }; a = { ok: true }; } }
+      else if (u.pathname === '/api/admin/affiliates' && rq.method() === 'GET') a = { ok: true, rows: AFF.rows, settings: AFF.settings, payouts: AFF.pays, owed: { earned: 650, paid: 0, waiting: 500, available: 150 } };
+      else if (u.pathname === '/api/admin/affiliates') { AFF.posts.push(post); if (post.op === 'decide' && post.dec === 'reject' && !post.reason) a = { ok: false, code: 'REASON_REQUIRED', __s: 400 }; else { if (post.op === 'decide') { const r = AFF.rows.find(x => x.id === post.id); r.status = post.dec === 'approve' ? 'approved' : 'rejected'; if (post.dec === 'approve') r.code = 'ABC2345'; } if (post.op === 'payout' && !post.text) { a = { ok: false, code: 'REF_REQUIRED', __s: 400 }; return rt.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify(a) }); } if (post.op === 'payout') { const p = AFF.pays.find(x => x.id === post.id); p.status = post.dec === 'paid' ? 'paid' : 'rejected'; p.ref = post.text; p.decidedAt = '2027-01-04T10:00:00Z'; } if (post.op === 'settings') AFF.settings = { rate: +post.rate, minPayout: +post.minPayout, payDays: +post.payDays }; a = { ok: true }; } }
       else if (u.pathname === '/api/teacher' && post.op === 'demoget') a = { ok: true, settings: ST.settings, max: 10, bookings: BK };
       else if (u.pathname === '/api/teacher' && post.op === 'demosave') { ST.saved.push(post.data); ST.settings = post.data; a = { ok: true, settings: post.data }; }
       else if (u.pathname === '/api/teacher' && post.op === 'democancel') { a = { ok: true, booking: BK[0] }; ST.cancelled = post.id; }
@@ -126,6 +127,12 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
     ok('partner page: the QR code is drawn', await pg.locator('canvas[data-af-qr][data-ready]').count() === 1 && await pg.evaluate(() => document.querySelector('canvas[data-af-qr]').width > 100));
     const [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 5000 }).catch(() => null), pg.click('[data-af-qrdl]')]);
     ok('partner page: the QR code downloads as a picture', !!dl && /chaatro-affiliate-ABC2345\.png/.test(dl.suggestedFilename()));
+    ok('partner page: the withdrawal card shows the balance and where the money goes', /Available now/.test(tx) && /bKash · 01711111111/.test(tx) && await pg.locator('[data-af-amt]').inputValue() === '150');
+    await pg.fill('[data-af-amt]', '900'); await pg.click('[data-af-wd]'); await pg.waitForTimeout(600);
+    ok('partner page: asking for more than the balance shows the reason', /more than your balance/i.test(await pg.locator('[data-af-werr]').innerText()) && !AFF.asked);
+    await pg.fill('[data-af-amt]', '150'); await pg.click('[data-af-wd]'); await pg.waitForTimeout(1500);
+    const t2 = await pg.locator('#aff-root').innerText();
+    ok('partner page: a withdrawal is asked and then shown as waiting, with no second button', AFF.wd.join() === '900,150' && /withdrawal request waiting/i.test(t2) && /Waiting/.test(t2) && await pg.locator('[data-af-wd]').count() === 0, t2.slice(0, 200));
     if (process.env.SHOT2) await pg.screenshot({ path: process.env.SHOT2, fullPage: true }); }
   ok('the partner\'s home is the partner page', await pg.evaluate(() => CHAUTH.home()) === '#affiliate');
   await pg.evaluate(() => { location.hash = '#s-home'; }); await pg.waitForTimeout(1500);
@@ -157,6 +164,13 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   let at = await pg.locator('#app').innerText();
   ok('admin: the page lists the waiting applicant with the NID number and settings', /Karim Uddin/.test(at) && /1234567890/.test(at) && /Default commission/.test(at) && await pg.locator('[data-aff=srate]').inputValue() === '5' && await pg.locator('[data-aff=smin]').inputValue() === '200', at.slice(0, 300));
   ok('admin: the menu has Affiliate partners', await pg.locator('a[href="#a-affiliates"]').count() >= 1);
+  ok('admin: the waiting withdrawal request is listed with where to send the money', /Withdrawal requests \(1\)/.test(at) && /DBBL 123/.test(at) && /500/.test(at), at.slice(0, 400));
+  await pg.click('[data-afa=payask][data-dec=paid]'); await pg.waitForTimeout(300);
+  await pg.click('[data-afa=paydo]'); await pg.waitForTimeout(600);
+  ok('admin: marking paid without a reference is refused', /transfer reference/i.test(await pg.locator('#app').innerText()) && AFF.pays[0].status === 'pending');
+  await pg.fill('[data-aff=ptext]', 'DBBL ref 7788'); await pg.click('[data-afa=paydo]'); await pg.waitForTimeout(1200);
+  at = await pg.locator('#app').innerText();
+  ok('admin: with the reference it is marked paid and moves to earlier requests', AFF.pays[0].status === 'paid' && AFF.posts.some(p => p.op === 'payout' && p.dec === 'paid' && p.text === 'DBBL ref 7788') && /Earlier requests/.test(at) && /DBBL ref 7788/.test(at), at.slice(0, 300));
   await pg.click('[data-afa=file][data-key=nidFront]'); await pg.waitForTimeout(600);
   ok('admin: the NID picture button asks the server for a short link', AFF.fileQ.length === 1 && /id=u1/.test(AFF.fileQ[0]) && /file=nidFront/.test(AFF.fileQ[0]), AFF.fileQ);
   await pg.click('[data-afa=rejask][data-id=u1]'); await pg.waitForTimeout(300);
@@ -178,8 +192,8 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   await pg.selectOption('[data-aff=pick]', ''); await pg.waitForTimeout(400);
   await pg.fill('[data-aff=rate][data-id=u2]', '8'); await pg.click('[data-afa=rate][data-id=u2]'); await pg.waitForTimeout(900);
   ok('admin: one partner\'s own commission is sent', AFF.posts.some(p => p.op === 'rate' && p.id === 'u2' && String(p.rate) === '8'), AFF.posts);
-  await pg.fill('[data-aff=srate]', '6'); await pg.fill('[data-aff=smin]', '300'); await pg.click('[data-afa=settings]'); await pg.waitForTimeout(900);
-  ok('admin: the default commission and smallest withdrawal are saved', AFF.posts.some(p => p.op === 'settings' && String(p.rate) === '6' && String(p.minPayout) === '300'), AFF.posts);
+  await pg.fill('[data-aff=srate]', '6'); await pg.fill('[data-aff=smin]', '300'); await pg.fill('[data-aff=sdays]', '10'); await pg.click('[data-afa=settings]'); await pg.waitForTimeout(900);
+  ok('admin: the default commission, smallest withdrawal and the window are saved', AFF.posts.some(p => p.op === 'settings' && String(p.rate) === '6' && String(p.minPayout) === '300' && String(p.payDays) === '10'), AFF.posts);
   if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT, fullPage: true });
   ok('no page errors (admin)', !errs.length, [...new Set(errs)].slice(0, 3)); await ctx.close();
   ({ pg, errs, ctx } = await open('admin', 'academic', '#a-affiliates', true)); await pg.waitForTimeout(800);
