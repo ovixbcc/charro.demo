@@ -1,0 +1,114 @@
+<div style="position: relative; width: 1080px; height: 1350px; overflow: hidden; box-sizing: border-box; background-color: #FFFFFF; background-image: radial-gradient(rgba(140,82,255,0.20) 1.5px, transparent 1.7px), radial-gradient(circle at 108% 22%, rgba(140,82,255,0.30), rgba(140,82,255,0) 52%), radial-gradient(circle at 100% 88%, rgba(92,225,230,0.20), rgba(92,225,230,0) 38%), radial-gradient(circle at -6% 62%, rgba(140,82,255,0.12), rgba(140,82,255,0) 34%), linear-gradient(105deg, #FFFFFF 38%, #F3ECFF 72%, #E9DCFF 100%); background-size: 26px 26px, 100% 100%, 100% 100%, 100% 100%, 100% 100%; font-family: 'Anek Bangla', 'Plus Jakarta Sans', sans-serif; color: #0E0B16">
+
+  <svg aria-hidden="true" width="620" height="620" viewBox="0 0 620 620" style="position: absolute; top: -250px; right: -230px">
+    <circle cx="310" cy="310" r="190" fill="none" stroke="#8C52FF" stroke-opacity="0.22" stroke-width="2"></circle>
+    <circle cx="310" cy="310" r="245" fill="none" stroke="#8C52FF" stroke-opacity="0.15" stroke-width="2"></circle>
+    <circle cx="310" cy="310" r="300" fill="none" stroke="#8C52FF" stroke-opacity="0.09" stroke-width="2"></circle>
+  </svg>
+  <svg aria-hidden="true" width="460" height="460" viewBox="0 0 460 460" style="position: absolute; top: 640px; left: -280px">
+    <circle cx="230" cy="230" r="170" fill="none" stroke="#8C52FF" stroke-opacity="0.16" stroke-width="2"></circle>
+    <circle cx="230" cy="230" r="220" fill="none" stroke="#8C52FF" stroke-opacity="0.09" stroke-width="2"></circle>
+  </svg>
+  <svg aria-hidden="true" width="1080" height="1350" viewBox="0 0 1080 1350" style="position: absolute; inset: 0">
+    <path d="M948 300l7 19 19 7-19 7-7 19-7-19-19-7 19-7z" fill="#8C52FF" fill-opacity="0.55"></path>
+    <path d="M1000 420l4 11 11 4-11 4-4 11-4-11-11-4 11-4z" fill="#8C52FF" fill-opacity="0.40"></path>
+    <path d="M118 170l5 14 14 5-14 5-5 14-5-14-14-5 14-5z" fill="#8C52FF" fill-opacity="0.40"></path>
+    <path d="M70 560l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#5CE1E6" fill-opacity="0.80"></path>
+    <path d="M990 760l5 13 13 5-13 5-5 13-5-13-13-5 13-5z" fill="#5CE1E6" fill-opacity="0.75"></path>
+  </svg>
+
+  <div style="position: relative; box-sizing: border-box; padding: 46px 72px 0; display: flex; flex-direction: column; align-items: center; text-align: center">
+
+    <div data-bn-logo="1" role="img" aria-label="ছাত্র.com" style="height: 92px; width: 307px; display: block"></div>
+
+    <h1 style="margin: 20px 0 0; font-size: 70px; line-height: 1.16; font-weight: 800; letter-spacing: -0.5px; color: #0E0B16">দেশসেরা মেন্টরদের সাথে<br/><span style="color: #8C52FF">ঘরে বসেই সর্বোচ্চ প্রস্তুতি</span></h1>
+
+    <p style="margin: 10px 0 0; max-width: 840px; font-size: 25px; line-height: 1.45; font-weight: 400; color: #4F4868">দেশের সেরা মেন্টরদের সাথে কানেক্টেড হন, পড়ুন যেকোনো জায়গা থেকে। ঘরে বসে সেরা শিক্ষকের হাত ধরে নিন জীবনের সেরা প্রস্তুতি।</p>
+
+    <div style="margin-top: 12px; max-width: 860px; font-size: 24px; line-height: 1.4; font-weight: 600; color: #4F4868; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">পার্টনার, <span data-bn-name="1" style="color: #0E0B16"></span></div>
+
+    <div style="margin-top: 8px; width: 340px; height: 340px; box-sizing: border-box; padding: 18px; background: #FFFFFF; border: 2px solid #CDB6FF; border-radius: 28px; box-shadow: 0 20px 44px rgba(106,51,219,0.16)">
+      <div data-bn-qr="1" role="img" aria-label="QR code" style="width: 100%; height: 100%; background: #FFFFFF"></div>
+    </div>
+
+    <div style="margin-top: 14px; display: inline-flex; align-items: center; gap: 12px; color: #8C52FF; font-size: 29px; font-weight: 700">
+      <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#8C52FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a2 2 0 0 1 2-2h3"></path><path d="M16 3h3a2 2 0 0 1 2 2v3"></path><path d="M21 16v3a2 2 0 0 1-2 2h-3"></path><path d="M8 21H5a2 2 0 0 1-2-2v-3"></path><path d="M7 12h10"></path></svg>
+      QR কোড স্ক্যান করে বিস্তারিত জানুন
+    </div>
+
+    <div style="margin-top: 18px; width: 100%; box-sizing: border-box; padding: 20px 12px; border-radius: 24px; background: linear-gradient(120deg, #7B45F0, #5A2BC4); box-shadow: 0 16px 36px rgba(90,43,196,0.25); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: left">
+      <div style="display: flex; align-items: center; gap: 12px; padding: 0 14px">
+        <div style="flex: none; width: 52px; height: 52px; border-radius: 16px; background: rgba(255,255,255,0.16); display: flex; align-items: center; justify-content: center">
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2.5"></rect><path d="M16 10.5l5-3v9l-5-3"></path></svg>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <div style="font-size: 26px; line-height: 1.2; font-weight: 700; color: #FFFFFF">সম্পূর্ণ লাইভ ক্লাস</div>
+          <div style="font-size: 16px; line-height: 1.35; font-weight: 400; color: #F1EAFF; white-space: nowrap">সরাসরি মেন্টরের সাথে</div>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; padding: 0 14px; border-left: 1.5px solid rgba(255,255,255,0.28)">
+        <div style="flex: none; width: 52px; height: 52px; border-radius: 16px; background: rgba(255,255,255,0.16); display: flex; align-items: center; justify-content: center">
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3"></circle><circle cx="16.5" cy="9" r="2.5"></circle><path d="M2.5 20c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5"></path><path d="M14.5 14.6c3.4-.6 6.5 1.5 6.5 5.4"></path></svg>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <div style="font-size: 26px; line-height: 1.2; font-weight: 700; color: #FFFFFF">১-টু-১ ক্লাস</div>
+          <div style="font-size: 16px; line-height: 1.35; font-weight: 400; color: #F1EAFF; white-space: nowrap">একজন মেন্টর, একজন শিক্ষার্থী</div>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; padding: 0 14px; border-left: 1.5px solid rgba(255,255,255,0.28)">
+        <div style="flex: none; width: 52px; height: 52px; border-radius: 16px; background: rgba(255,255,255,0.16); display: flex; align-items: center; justify-content: center">
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="2.6"></circle><circle cx="5" cy="9.5" r="2"></circle><circle cx="19" cy="9.5" r="2"></circle><path d="M7.5 19c0-2.8 2-4.6 4.5-4.6s4.5 1.8 4.5 4.6"></path><path d="M1.8 18c0-2 1.4-3.6 3.4-3.6"></path><path d="M22.2 18c0-2-1.4-3.6-3.4-3.6"></path></svg>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <div style="font-size: 26px; line-height: 1.2; font-weight: 700; color: #FFFFFF">১-টু-৭ গ্রুপ</div>
+          <div style="font-size: 16px; line-height: 1.35; font-weight: 400; color: #F1EAFF; white-space: nowrap">৭ জনের ছোট ব্যাচে পড়া</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top: 18px; display: flex; align-items: center; gap: 16px; width: 100%">
+      <div style="flex: 1; height: 1.5px; background: #DCD0F5"></div>
+      <div style="font-size: 23px; font-weight: 600; color: #4F4868">যেসব প্রস্তুতি নেওয়া যায়</div>
+      <div style="flex: 1; height: 1.5px; background: #DCD0F5"></div>
+    </div>
+
+    <div style="margin-top: 14px; width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; text-align: left">
+      <div style="box-sizing: border-box; padding: 14px 14px 15px; background: #FFFFFF; border: 1.5px solid #E6DFF4; border-radius: 20px; display: flex; flex-direction: column; gap: 5px; box-shadow: 0 8px 20px rgba(106,51,219,0.06)">
+        <div style="width: 38px; height: 38px; border-radius: 12px; background: #F0E8FF; display: flex; align-items: center; justify-content: center">
+          <svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#8C52FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"></path><path d="M12 8.5l1.1 2.2 2.4.3-1.7 1.7.4 2.4-2.2-1.1-2.2 1.1.4-2.4-1.7-1.7 2.4-.3z"></path></svg>
+        </div>
+        <div style="font-size: 22px; line-height: 1.25; font-weight: 700; color: #0E0B16">ক্যাডেট কলেজ ভর্তি</div>
+        <div style="font-size: 16px; line-height: 1.35; font-weight: 400; color: #5F5878">লিখিত পরীক্ষা ও মডেল টেস্ট</div>
+      </div>
+      <div style="box-sizing: border-box; padding: 14px 14px 15px; background: #FFFFFF; border: 1.5px solid #E6DFF4; border-radius: 20px; display: flex; flex-direction: column; gap: 5px; box-shadow: 0 8px 20px rgba(106,51,219,0.06)">
+        <div style="width: 38px; height: 38px; border-radius: 12px; background: #F0E8FF; display: flex; align-items: center; justify-content: center">
+          <svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#8C52FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"></path><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20"></path><path d="M9 8h7"></path><path d="M9 12h5"></path></svg>
+        </div>
+        <div style="font-size: 22px; line-height: 1.25; font-weight: 700; color: #0E0B16">এসএসসি</div>
+        <div style="font-size: 16px; line-height: 1.35; font-weight: 400; color: #5F5878">সব বিষয়, ফাইনাল রিভিশন ব্যাচ</div>
+      </div>
+      <div style="box-sizing: border-box; padding: 14px 14px 15px; background: #FFFFFF; border: 1.5px solid #E6DFF4; border-radius: 20px; display: flex; flex-direction: column; gap: 5px; box-shadow: 0 8px 20px rgba(106,51,219,0.06)">
+        <div style="width: 38px; height: 38px; border-radius: 12px; background: #F0E8FF; display: flex; align-items: center; justify-content: center">
+          <svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#8C52FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"></path><path d="M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"></path><path d="M7.5 15h9"></path></svg>
+        </div>
+        <div style="font-size: 22px; line-height: 1.25; font-weight: 700; color: #0E0B16">এইচএসসি</div>
+        <div style="font-size: 16px; line-height: 1.35; font-weight: 400; color: #5F5878">বোর্ড পরীক্ষার পূর্ণ প্রস্তুতি</div>
+      </div>
+      <div style="box-sizing: border-box; padding: 14px 14px 15px; background: #FFFFFF; border: 1.5px solid #E6DFF4; border-radius: 20px; display: flex; flex-direction: column; gap: 5px; box-shadow: 0 8px 20px rgba(106,51,219,0.06)">
+        <div style="width: 38px; height: 38px; border-radius: 12px; background: #F0E8FF; display: flex; align-items: center; justify-content: center">
+          <svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#8C52FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5z"></path><path d="M6 11v5c2 2 10 2 12 0v-5"></path><path d="M22 9v6"></path></svg>
+        </div>
+        <div style="font-size: 22px; line-height: 1.25; font-weight: 700; color: #0E0B16">বিশ্ববিদ্যালয় ভর্তি</div>
+        <div style="font-size: 16px; line-height: 1.35; font-weight: 400; color: #5F5878">বুয়েট, মেডিকেল, ঢাবি ও গুচ্ছ</div>
+      </div>
+    </div>
+
+    <div style="margin-top: 10px; font-size: 19px; font-weight: 400; color: #4F4868">এছাড়াও <span style="font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 600; color: #0E0B16">IELTS</span>, প্রোগ্রামিং ও স্কিল ডেভেলপমেন্ট কোর্স</div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 74px; box-sizing: border-box; padding: 0 72px; background: rgba(240,232,255,0.92); border-top: 1.5px solid #DCD0F5; display: flex; align-items: center; justify-content: center; gap: 18px">
+    <div style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 27px; font-weight: 700; color: #6A33DB">www.chaatro.com</div>
+    <svg aria-hidden="true" width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="#8C52FF"></circle></svg>
+    <div style="font-size: 24px; font-weight: 500; color: #2E2843">সেরা শিক্ষকের সাথে লাইভ ক্লাস, দেশজুড়ে</div>
+  </div>
+</div>

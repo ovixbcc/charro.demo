@@ -19,6 +19,7 @@
     ['students', 'স্টুডেন্ট CRM', 'Students CRM', 'user', 'students'],
     ['payments', 'পেমেন্ট', 'Payments', 'award', 'payments'],
     ['payouts', 'পেআউট ও আয়', 'Payouts & earnings', 'award', 'payouts'],
+    ['affiliates', 'অ্যাফিলিয়েট পার্টনার', 'Affiliate partners', 'users', 'payouts'],
     ['subs', 'সাবস্ক্রিপশন', 'Subscriptions', 'repeat', 'subs'],
     ['holidays', 'ছুটির দিন', 'Holidays', 'calendar', 'schedule'],
     ['demo', 'ডেমো ক্লাস', 'Demo classes', 'calendar', 'schedule'],

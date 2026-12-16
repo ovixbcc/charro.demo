@@ -1494,3 +1494,71 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .intro-band .ib-btn:hover { background: #F3EDFF; }
 .intro-band .ib-btn svg { width: 1.1em; height: 1.1em; margin-right: .45rem; vertical-align: -.15em; stroke: #6C3BE0; }
 @media (max-width: 600px) { .intro-band { padding: .95rem; } .intro-band .ib-btn { width: 100%; justify-content: center; text-align: center; } }
+
+/* affiliate partners: application page and partner page */
+.ft-aff { margin: .9rem 0 0; font-size: .8rem; opacity: .75; }
+.ft-aff a { color: inherit; text-decoration: underline; }
+.af-page { max-width: 720px; margin: 0 auto; padding: 2rem 0 3rem; }
+.af-page h1 { margin: 0 0 .6rem; }
+.af-lead { color: var(--mute); margin: 0 0 1.2rem; }
+.af-card { border: 1.5px solid var(--line); border-radius: 18px; padding: 1.3rem; background: #fff; box-shadow: var(--sh); margin: 0 0 1rem; }
+.af-card h2 { margin: 0 0 .5rem; font-size: 1.2rem; }
+.af-card.af-ok { border-color: #BDE5CB; background: #F3FBF6; }
+.af-card.af-bad { border-color: #F3C4C4; background: #FFF6F6; }
+.af-form { display: grid; gap: .95rem; }
+.af-f { display: grid; gap: .3rem; }
+.af-f > span { font-weight: 600; font-size: .95rem; }
+.af-f input:not([type=file]), .af-f select { width: 100%; padding: .7rem .8rem; border: 1.5px solid var(--line); border-radius: 12px; font: inherit; background: #fff; box-sizing: border-box; }
+.af-f small, .af-note { color: var(--mute); font-size: .85rem; margin: 0; }
+.af-agree { display: flex; gap: .55rem; align-items: flex-start; font-size: .92rem; }
+.af-agree input { margin-top: .25rem; }
+.af-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.af-code { font-size: 1.15rem; letter-spacing: .08em; }
+.af-form .err { color: #C62828; margin: 0; min-height: 1em; }
+/* admin: affiliate partners */
+.af-set { display: flex; gap: .7rem; flex-wrap: wrap; align-items: end; margin: 0 0 .6rem; }
+.af-tabs { display: flex; gap: .5rem; flex-wrap: wrap; margin: 0 0 .9rem; }
+.af-row { display: grid; grid-template-columns: minmax(240px, 2fr) repeat(3, minmax(150px, 1fr)); gap: .9rem 1.2rem; padding: 1rem 0; border-bottom: 1px solid var(--line); align-items: start; }
+.af-row:last-child { border-bottom: 0; }
+.af-row small { display: block; color: var(--mute); font-size: .8rem; }
+.af-who { display: flex; gap: .7rem; align-items: flex-start; }
+.af-who img, .af-ph { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; }
+.af-ph { display: grid; place-items: center; background: #EFE7FF; color: #6C3BE0; font-weight: 700; }
+.af-kyc > div, .af-rate > div { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .35rem; }
+.af-pay span { display: block; word-break: break-word; }
+.af-rate input { width: 84px; padding: .4rem .5rem; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; }
+.af-acts, .af-rej { grid-column: 1 / -1; display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.af-rej input { flex: 1 1 260px; padding: .5rem .7rem; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; }
+@media (max-width: 900px) { .af-row { grid-template-columns: 1fr 1fr; } .af-who { grid-column: 1 / -1; } }
+/* affiliate partner dashboard */
+.af-page:has(.af-kpis) { max-width: 980px; }
+.af-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .8rem; margin: 1rem 0; }
+.af-kpi { border: 1.5px solid var(--line); border-radius: 16px; padding: .9rem 1rem; background: #fff; display: grid; gap: .15rem; }
+.af-kpi small { color: var(--mute); } .af-kpi b { font-size: 1.45rem; } .af-kpi span { color: var(--mute); font-size: .85rem; }
+.af-share { display: flex; gap: 1.2rem; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.af-share > div { flex: 1 1 320px; }
+.af-share canvas { width: 190px; height: 190px; border: 1px solid var(--line); border-radius: 12px; image-rendering: pixelated; }
+.af-link { display: flex; gap: .5rem; margin: .6rem 0; }
+.af-link input { flex: 1 1 auto; min-width: 0; padding: .6rem .7rem; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; background: #FAF8FF; }
+.af-stu { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: .5rem; }
+.af-stu li { border: 1px solid var(--line); border-radius: 12px; padding: .55rem .7rem; display: grid; }
+.af-stu small { color: var(--mute); }
+.af-det { grid-column: 1 / -1; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: .9rem; }
+.af-det h4 { margin: .8rem 0 .4rem; }
+.af-figs { display: flex; gap: .4rem 1.2rem; flex-wrap: wrap; font-size: .9rem; }
+.af-st { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: .8rem; font-weight: 600; background: #EEE; }
+.af-st.ok { background: #E3F6EA; color: #1B7A3E; } .af-st.bad { background: #FDE7E7; color: #B3261E; } .af-st.warn { background: #FFF3D6; color: #8A5A00; }
+.af-link input[type=number] { max-width: 180px; }
+.af-terms h3 { font-size: 1.02rem; margin: 1rem 0 .35rem; } .af-terms h3:first-child { margin-top: 0; }
+.af-terms ul { margin: 0 0 .4rem; padding-left: 1.2rem; display: grid; gap: .3rem; } .af-terms li { font-size: .93rem; line-height: 1.55; }
+.af-det2 { border: 1.5px solid var(--line); border-radius: 12px; padding: .7rem .9rem; background: #FAF8FF; }
+.af-det2 summary { cursor: pointer; font-weight: 600; color: #6C3BE0; } .af-det2[open] summary { margin-bottom: .7rem; }
+/* affiliate partner banner: scaled preview of the 1080 x 1350 design */
+.af-banner { display: flex; gap: 1.4rem; flex-wrap: wrap; align-items: flex-start; }
+.af-banner-t { flex: 1 1 280px; }
+.af-banner-p { flex: 0 1 340px; width: 100%; max-width: 340px; }
+.bn-fit { width: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 26px rgba(60,30,140,.12); background: #fff; }
+.bn-art { width: 1080px; height: 1350px; transform-origin: 0 0; }
+.bn-art h1, .bn-art p, .bn-p h1, .bn-p p { font-family: inherit; text-wrap: wrap; }
+.bn-art svg, .bn-art img, .bn-p svg { max-width: none; }
+.af-banner-b { margin: .9rem 0 .2rem; text-align: center; } .af-banner-b .btn { width: 100%; justify-content: center; } .af-banner-p .af-note { text-align: center; }

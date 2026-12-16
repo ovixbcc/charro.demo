@@ -140,9 +140,13 @@ const recordPending = async (txn, d) => {
 /* called from eps/return when a payment SUCCEEDS: credit the referrer, and debit the buyer's wallet if they used it. Idempotent. */
 const settle = async txn => {
   const key = String(txn || '').slice(0, 80); if (!key) return;
+  /* affiliate partners (server/affiliate.js): count the commission for a partner's student. A problem there never stops the rest of the settlement. */
+  let aff = false; try { aff = await require('./affiliate').onPaid(key); } catch (e) { console.error('affiliate commission failed', key, String(e.message || e)); }
   const r = await SB.rest('admin_records?collection=eq.referral_pending&id=eq.' + encodeURIComponent(key) + '&deleted_at=is.null&select=data&limit=1');
   if (r === null || !r.length) return;
   const p = r[0].data || {};
+  /* an affiliate partner's student: the partner's commission is the only reward for this sale, so no referral bonus is paid on it */
+  if (aff) p.bonus = 0;
   if (p.bonus > 0 && p.ownerUid) await addLedger('earn_' + key, p.ownerUid, p.ownerRole || 's', 'earn', p.bonus, p.order, 'referral', p.buyer);
   if (p.wallet > 0 && p.buyer) { const bal = await balanceOf(p.buyer); const spend = Math.min(Math.round(p.wallet), Math.round(bal)); if (spend > 0) await addLedger('spend_' + key, p.buyer, 's', 'spend', spend, p.order, 'wallet used', p.buyer); }
   /* count one use of the coupon this paid order used (once per order), so the coupon's max-uses limit works */

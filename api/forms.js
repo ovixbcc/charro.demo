@@ -86,6 +86,25 @@ module.exports = async (req, res) => {
     return res.status(200).json({ ok: true });
   }
 
+  /* a partner's link or QR code was opened: count the visit. No login; throttled; says nothing about whether the code exists. */
+  if (type === 'affvisit') {
+    if (!TH.check(req, 'affvisit', { per: 12, all: 600, every: 600000 })) { try { await require('../server/affiliate').visit(d.code); } catch (e) { /* ignore */ } }
+    return res.status(200).json({ ok: true });
+  }
+
+  /* An affiliate partner's application. It is kept in the admin store (server/affiliate.js), not in a form table, and it always
+     belongs to a signed-in plain account. The answer has the one-time upload addresses for the NID pictures. */
+  if (type === 'affiliate') {
+    if (d.website) return res.status(200).json({ ok: true, ref: 'CHT-X-00000', uploads: [] });
+    const wa = await identify(req);
+    if (!wa.ok) return res.status(wa.status === 503 ? 503 : 401).json({ ok: false, error: wa.status === 503 ? 'ROLE_LOOKUP_FAILED' : 'LOGIN_REQUIRED' });
+    if (wa.viewAs) return res.status(403).json({ ok: false, code: 'VIEW_ONLY' });
+    const ta = TH.check(req, 'affiliate', { per: 6, all: 200, every: 3600000 });
+    if (ta) return bad(res, 429, 'TOO_MANY');
+    try { const out = await require('../server/affiliate').apply(wa.user, wa.role, d, b.files); return res.status(200).json({ ok: true, ref: out.ref, uploads: out.uploads }); }
+    catch (e) { return bad(res, e.status || 503, e.code || 'SAVE_FAILED'); }
+  }
+
   if (!FILE_RULES[type]) return bad(res, 400, 'BAD_TYPE');
   if (d.website) return res.status(200).json({ ok: true, ref: 'CHT-X-00000', uploads: [] }); /* honeypot: bots fill the hidden field; pretend success, save nothing */
 
@@ -113,6 +132,9 @@ module.exports = async (req, res) => {
     const wf = await identify(req);
     if (!wf.ok) return bad(res, 503, 'ROLE_LOOKUP_FAILED');   /* never accept an application when the role could not be read */
     if (wf.role === 'admin') return bad(res, 403, 'ADMIN_CANNOT_APPLY');
+    /* an affiliate partner (or someone who has applied to be one) is never a mentor: the owner keeps the two kinds of account apart */
+    if (wf.role === 'affiliate') return bad(res, 403, 'AFFILIATE_CANNOT_APPLY');
+    try { if (await require('../server/affiliate').isPartner(u.id)) return bad(res, 403, 'AFFILIATE_CANNOT_APPLY'); } catch (e) { return bad(res, 503, 'ROLE_LOOKUP_FAILED'); }
     ref = code('CHT-T-');
     const exp = d.experience_years === '' || d.experience_years == null ? null : Number(d.experience_years);
     row = { ref, full_name: str(d.fullName, 120), phone: str(d.phone, 20), email: str(u.email || '', 160), district: str(d.district, 60), institution: str(d.institution, 160), institution2: str(d.institution2, 160), dept: str(d.dept, 120), status: str(d.status, 20), year: str(d.year, 40),

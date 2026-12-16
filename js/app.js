@@ -440,6 +440,7 @@
         <img src="img/pay-eps-dark-m.png" alt="${lang === 'bn' ? 'ভিসা, মাস্টারকার্ড, বিকাশ-সহ সব মাধ্যমে পেমেন্ট করুন — EPS দ্বারা যাচাইকৃত' : 'Pay with Visa, Mastercard, mobile wallets and more. Verified by EPS.'}" width="1100" height="190" loading="lazy" decoding="async">
       </picture></div>
       <nav class="ft-eps" aria-label="payment policies">${(window.EPS_POLICIES || []).map(s => `<a href="/policies/${s}">${esc(polTitle(s))}</a>`).join('')}${lk('faq', 'nav_faq')}${lk('contact', 'nav_contact')}</nav>
+      <p class="ft-aff"><a href="#become-affiliate">${lang === 'bn' ? 'অ্যাফিলিয়েট পার্টনার হোন' : 'Become an affiliate partner'}</a></p>
       <div class="ft-bot"><span>${BR().copyright ? esc(BR().copyright) : `© ${num(2026)} ${esc(sname())} · ${t('ft_rights')}`}</span>${footSocial()}</div>
     </div>`;
   }
@@ -1083,6 +1084,11 @@
       </div></div><div class="rhead" aria-live="polite"><b id="tcount"></b></div><div class="grid grid-t" id="tresults"></div>`));
   }
 
+  /* affiliate partners: the application page (#become-affiliate) and the partner's page (#affiliate); filled by js/affiliate.js */
+  function viewAff(kind) {
+    setTimeout(() => { if (window.CHAFF) CHAFF.mount(kind); }, 0);
+    return `<section class="sec"><div class="wrap" id="aff-root" data-kind="${kind}"><p class="mute">${lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'}</p></div></section>`;
+  }
   /* free introductory class pages (#demo, #demo-<id>): the page is filled by js/demo-book.js */
   function viewDemo(id) {
     setTimeout(() => { if (window.CHDEMO) CHDEMO.mount(id || ''); }, 0);
@@ -1563,6 +1569,7 @@
   function buyBlock(c) {
     if (c && !Array.isArray(c) && secFull(c.id)) return fullMsg();
     const A = window.CHAUTH; if (!A || !A.user || !A.roleLoaded) return '';
+    if (A.role === 'affiliate') return lang === 'bn' ? 'অ্যাফিলিয়েট পার্টনার অ্যাকাউন্ট দিয়ে কোর্স কেনা যায় না। স্টুডেন্ট অ্যাকাউন্ট ব্যবহার করুন।' : 'An affiliate partner account cannot buy a course. Please use a student account.';
     if (A.role === 'admin') return lang === 'bn' ? 'অ্যাডমিন অ্যাকাউন্ট দিয়ে কোর্স কেনা যায় না। স্টুডেন্ট অ্যাকাউন্ট ব্যবহার করুন।' : 'An admin account cannot buy a course. Please use a student account.';
 /* a verified mentor may buy any course but their own (checked just below and again on the server) */
     const mine = x => !!(x && x.teacher && A.user.id === x.teacher);
@@ -2003,6 +2010,7 @@
       home: viewHome, blog: viewBlog, post: () => viewPost(r.id), checkout: () => viewCheckout(r.id), epsres: () => viewEpsRes(r.id), bundles: viewBundles, bundle: () => viewBundle(r.id), bpay: () => viewBundlePay(r.id), courses: viewCourses, course: () => viewCourse(r.id), teachers: viewTeachers, teacher: () => viewTeacher(r.id),
       'become-teacher': viewBecome, 'institution-onboard': viewInstOnboard, 'how-it-works': viewHow, about: viewAbout, cadet: viewCadet, faq: viewFaq, contact: viewContact,
       demo: () => viewDemo(r.id),
+      'become-affiliate': () => viewAff('apply'), affiliate: () => viewAff('dash'), 'affiliate-terms': () => viewAff('terms'),
       login: () => viewAuth('login'), signup: () => viewAuth('signup'), authcb: viewAuthCb, policy: () => viewPolicy(r.id),
     };
     const fn = V[r.name] || view404;

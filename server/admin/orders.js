@@ -66,6 +66,8 @@ module.exports = async (req, res) => {
       const total = Math.round((already + give) * 100) / 100, full = total >= paid - 0.005;
       const done = await SB.patchRows('orders?txn=eq.' + encodeURIComponent(txn) + '&status=eq.SUCCESS', Object.assign({ refunded_amount: total, refunded_at: new Date().toISOString(), refund_reason: reason, refund_ref: ref || null, refund_note: note || null, refunded_by: who.user && who.user.id ? who.user.id : null }, full ? { status: 'REFUNDED' } : {}));
       if (done !== true) return res.status(503).json({ ok: false, code: 'NEEDS_SQL' });
+      /* an affiliate partner's commission on this order shrinks with the refund (server/affiliate.js); never fails the refund itself */
+      try { await require('../affiliate').onRefund(txn, total); } catch (e) { console.error('affiliate refund failed', txn, String(e.message || e)); }
       return res.status(200).json({ ok: true, txn, refunded: give, total, full });
     }
     const r = await ORD.reconcilePending(null, 50);
