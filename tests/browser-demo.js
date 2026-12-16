@@ -9,7 +9,7 @@ const UID = '11111111-1111-4111-8111-111111111111';
 const tid = 't1';
 const mkCourse = (i, o) => Object.assign({ id: 'c' + i, teacher: tid, state: 'live', subject: 'math', program: 'ssc', kind: 'regular', medium: 'em', formats: ['group', 'one'], base: 3000, months: 3, cpw: 2, weeks: 12, start: '2027-01-10', seats: 7, days: ['sat', 'mon', 'wed'], time: { bn: '৭টা', en: '7:00 PM' },
   title: { bn: 'এইচএসসি আইসিটি সম্পূর্ণ কোর্স ' + i, en: "What's new on AI — a very long course title for testing " + i }, short: { bn: 'বিবরণ বিবরণ', en: 'A longer course summary that goes on for a while so we can see wrapping.' },
-  rating: 4.6, reviews: 3, enrolled: 7, featured: i < 3, thumb: '', topics: ['Topic one', 'Topic two'],
+  rating: 4.6, reviews: 3, enrolled: 7, featured: i < 3, thumb: '', video: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', topics: ['Topic one', 'Topic two'],
   plans: { group: [{ key: 'full', m: 0, actual: 3000, disc: 2700 }, { key: 'month', m: 1, actual: 1000, disc: 900 }], one: [{ key: 'full', m: 0, actual: 6000, disc: 5400 }] } }, o || {});
 const SECS = [{ id: 'c1', no: 1, days: ['sat', 'mon'], time: { bn: '৭টা', en: '7:00 PM' }, slots: null, start: '2027-01-10', cap: 7, left: 5, full: false }, { id: 'c1_s2', no: 2, days: ['tue', 'thu'], time: { bn: '৮টা', en: '8:30 PM' }, slots: null, start: '2027-01-12', cap: 7, left: 0, full: true }, { id: 'c1_s3', no: 3, days: ['fri'], time: { bn: '৯টা', en: '9:00 AM' }, slots: null, start: '2027-01-15', cap: 7, left: 7, full: false }];
 const CAT = { ok: true, sections: [mkCourse(1, { id: 'c1_s2', parent: 'c1', secNo: 2, days: ['tue', 'thu'] })], courses: [1, 2, 3, 4].map(i => mkCourse(i, i === 1 ? { secs: SECS } : {})), teachers: [{ id: tid, demo: true, n: { bn: 'মাহমুদুল হাসান', en: 'Mahmudul Hasan' }, inst: { bn: 'ঢাকা বিশ্ববিদ্যালয়', en: 'University of Dhaka' }, inst2: { bn: 'রাজশাহী কলেজ', en: 'Rajshahi College' }, dept: { bn: 'হিসাববিজ্ঞান', en: 'Accounting and Information Systems' }, yr: { bn: '', en: '' }, subs: ['math'], exp: 9, bio: { bn: 'মাহমুদুল হাসান University of Dhaka-এ Accounting and Information Systems বিভাগে পড়ছেন এবং ৯ বছর ধরে পড়াচ্ছেন।', en: 'bio' }, rating: 4.6, reviews: 3, students: 7, badges: ['id', 'edu', 'cv'], feat: {}, certs: [], co: [], web: { tagline: 'Tagline', edu: [{ t: 'BSc', o: 'Dhaka University', y: '2014', d: 'CGPA' }], special: ['A', 'B'], interests: ['x'], hobbies: ['y'] } }], bundles: [], programs: [], ctypes: [], subjects: [], coupons: [], mine: { courses: [], teachers: [] } };
@@ -77,6 +77,23 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   ({ pg, errs, ctx } = await open('student', null, '#s-home', true)); await pg.waitForTimeout(2000);
   { const t = await pg.locator('#app').innerText(); ok('student portal: intro class still to come with a Join button to the mentor link', /Math course|গণিত/.test(t) && await pg.locator('a[href="https://meet.google.com/abc-defg-hij"]').count() >= 1, t.slice(0, 200)); }
   await ctx.close();
+  ({ pg, errs, ctx } = await open('visitor', null, '#course-c1', false)); await pg.waitForTimeout(900);
+  { const has = await pg.locator('.cd-hero-v .vp[data-act="ytplay"]').count();
+    ok('course page has a playable video', has === 1);
+    if (has) {
+      await pg.click('.cd-hero-v .vp[data-act="ytplay"]'); await pg.waitForTimeout(300);
+      ok('playing video is not floating while in view', await pg.locator('.vp-mini').count() === 0);
+      await pg.evaluate(() => window.scrollTo(0, 1400)); await pg.waitForTimeout(600);
+      const m = await pg.evaluate(() => { const v = document.querySelector('.vp-mini'); if (!v) return null; const r = v.getBoundingClientRect(); return { left: Math.round(r.left), bottom: Math.round(innerHeight - r.bottom), w: Math.round(r.width) }; });
+      ok('scrolled past: the video floats small in the bottom-left corner', !!m && m.left < 40 && m.bottom < 40 && m.w < 340, JSON.stringify(m));
+      if (process.env.SHOT2) await pg.screenshot({ path: process.env.SHOT2 });
+      await pg.evaluate(() => window.scrollTo(0, 0)); await pg.waitForTimeout(600);
+      ok('back at the top: the video returns to its place', await pg.locator('.vp-mini').count() === 0 && await pg.locator('.vp-slot iframe').count() === 1);
+      await pg.evaluate(() => window.scrollTo(0, 1400)); await pg.waitForTimeout(500);
+      await pg.click('.vp-mini .vp-x'); await pg.waitForTimeout(300);
+      ok('the x closes the video', await pg.locator('iframe').count() === 0);
+    } }
+  await ctx.close();
   /* ---- the course page has the same button, right after the batch and schedule, with that course already chosen ---- */
   ({ pg, errs, ctx } = await open('student', null, '#course-c1', true));
   ok('the course page has a Book intro class button inside the batch and schedule', await pg.locator('[data-cdp=sched] button[data-demo][data-demo-course="c1"]').count() === 1 && /Book intro class/.test(await pg.locator('[data-cdp=sched] button[data-demo]').innerText()));
@@ -103,7 +120,7 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   ok('#demo lists my demo classes', /Mr T/.test(await pg.locator('#demo-root').innerText()));
   await pg.evaluate(() => { location.hash = '#demo-dm1'; }); await pg.waitForTimeout(1500);
   const one = await pg.locator('#demo-root').innerText();
-  ok('one class: details, the mentor link and a Join button that opens it', /Mr T/.test(one) && await pg.locator('a[data-dm-join][href="https://meet.google.com/abc-defg-hij"]').count() === 1 && await pg.locator('[data-dm-cancel]').count() === 1, one);
+  ok('one class: details and a Join button', /Mr T/.test(one) && await pg.locator('button[data-dm-join]').count() === 1 && await pg.locator('[data-dm-cancel]').count() === 1, one);
   ok('no page errors (student)', !errs.length, [...new Set(errs)].slice(0, 3)); await ctx.close();
 
   /* ---- the mentor's page ---- */

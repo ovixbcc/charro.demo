@@ -1469,3 +1469,11 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .dm-row2 { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
 .dm-row2:last-child { border-bottom: 0; }
 .dm-row2 > div { flex: 1 1 220px; display: grid; gap: .15rem; }
+
+/* playing video: stays in its place (the slot keeps the space) and floats small in the bottom-left corner (the right side holds the Enroll box) when scrolled past */
+.vp-slot { width: 100%; aspect-ratio: 16/9; }
+.vp-slot > .vp-on { width: 100%; }
+.vp-x { display: none; position: absolute; top: 4px; right: 4px; z-index: 3; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(0,0,0,.7); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
+.vp.vp-mini { position: fixed; bottom: 18px; left: 18px; width: min(300px, 58vw); z-index: 70; border-radius: 12px; box-shadow: 0 10px 30px rgba(20,10,50,.35); }
+.vp.vp-mini .vp-x { display: block; }
+@media (max-width: 700px) { .vp.vp-mini { left: auto; bottom: 14px; right: 12px; width: 52vw; } }

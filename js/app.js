@@ -135,6 +135,17 @@
     if (!id) return thumb ? `<div class="vp vp-img"><img src="${thumb}" alt="${esc(title || '')}"></div>` : '';
     return `<div class="vp" data-act="ytplay" data-yt="${id}" role="button" tabindex="0" aria-label="${esc(title || 'Play video')}"><img src="${thumb || 'https://img.youtube.com/vi/' + id + '/hqdefault.jpg'}" alt="" loading="lazy" onerror="this.style.display='none'"><span class="vp-b">${ic('play')}</span>${title ? `<span class="vp-t">${esc(title)}</span>` : ''}</div>`;
   };
+  /* a video that is playing shrinks into a small player in the bottom-left corner while the page is scrolled past it (× closes it); back in view it returns to its place */
+  function miniVideo(slot) {
+    const vp = slot.querySelector('.vp-on'); if (!vp || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(es => {
+      if (!slot.isConnected) { io.disconnect(); return; }
+      const e = es[es.length - 1], gone = !e.isIntersecting && e.boundingClientRect.top < 0;
+      vp.classList.toggle('vp-mini', gone);
+    }, { threshold: 0.15 });
+    io.observe(slot);
+    vp.querySelector('.vp-x').addEventListener('click', ev => { ev.stopPropagation(); io.disconnect(); vp.remove(); slot.style.display = 'none'; });
+  }
   /* পেমেন্ট রিসিট: চেকআউটের পরে ডাউনলোড (প্রিন্ট → Save as PDF) */
   let LASTRC = null;
   const fv = (f, n) => (f && f.elements && f.elements[n] ? f.elements[n].value.trim() : '');
@@ -2154,7 +2165,7 @@
     else if (act === 'terms') { e.preventDefault(); openTerms(); }
     else if (act === 'termsok') { closeModal(true); const tb = $('#ck_terms'); if (tb) { tb.checked = true; const er = $('#e-pay'); if (er) er.textContent = ''; } }
     else if (act === 'wallet') { CO.wallet = a.checked ? 1e9 : 0; render(true); }
-    else if (act === 'ytplay') { const id = a.dataset.yt; if (id) { a.outerHTML = `<div class="vp vp-on"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`; } }
+    else if (act === 'ytplay') { const id = a.dataset.yt; if (id) { const slot = document.createElement('div'); slot.className = 'vp-slot'; a.parentNode.insertBefore(slot, a); slot.appendChild(a); a.outerHTML = `<div class="vp vp-on"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe><button type="button" class="vp-x" aria-label="${lang === 'bn' ? 'ভিডিও বন্ধ করুন' : 'Close video'}">×</button></div>`; miniVideo(slot); } }
     else if (act === 'receipt') { if (LASTRC && window.XL) XL.receipt(LASTRC); }
     else if (act === 'enroll' && /^pv-/.test(String(CO && CO.id))) { alert(lang === 'bn' ? 'এটি শুধু প্রিভিউ। কোর্সটি এখনো লাইভ হয়নি, তাই কেনা যাবে না।' : 'This is only a preview. The course is not live yet, so it cannot be bought.'); }
     else if (act === 'enroll') { const sid = secPick(byId(COURSES, CO.id) || {}) || CO.id, r = buyBlock(byId(COURSES, sid)); if (r) { if (!portalBounce()) alert(r); return; } location.hash = '#checkout-' + sid; }

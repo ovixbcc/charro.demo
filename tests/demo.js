@@ -116,7 +116,7 @@ const err = async f => { try { await f(); return ''; } catch (e) { return e.code
   const after = MAILS.length;
   await DM.tick();
   ok('a second run sends nothing more', MAILS.length === after);
-  ok('the reminder has the Join button with the class link', MAILS.slice(before).every(m => /meet\.google\.com|zoom\.us/.test(m.html) && /Join demo class/.test(m.html)));
+  ok('the reminder has a Join button to the Chaatro page and also the class link', MAILS.slice(before).every(m => /#demo-|#t-demo/.test(m.html) && /Join demo class/.test(m.html) && /meet\.google\.com/.test(m.html)));
 
   /* ----- done / cancelled by who came ----- */
   NOW = Date.parse('2026-12-16T11:30:00+06:00');
@@ -125,10 +125,10 @@ const err = async f => { try { await f(); return ''; } catch (e) { return e.code
   const done = await DM.mine(U1, 's');
   ok('both joined -> done', done[0].status === 'done', done[0]);
   const other = (await DM.mine(U2, 's'))[0];
-  ok('a class nobody cancelled counts as held once its time has passed', other.status === 'done', other);
+  ok('the student who never joined -> cancelled, nobody joined', other.status === 'cancelled' && other.why === 'nobody joined' && other.by === 'system', other);
   const adm = await DM.adminList({});
-  ok('the admin list has both', adm.length === 2 && adm.every(r => r.status === 'done'));
-  ok('the admin can filter by status', (await DM.adminList({ status: 'done' })).length === 2 && (await DM.adminList({ status: 'cancelled' })).length === 0);
+  ok('the admin list has both', adm.length === 2 && adm.some(r => r.status === 'done') && adm.some(r => r.status === 'cancelled'));
+  ok('the admin can filter by status', (await DM.adminList({ status: 'done' })).length === 1 && (await DM.adminList({ status: 'cancelled' })).length === 1);
   ok('the admin can search by name, phone or mentor', (await DM.adminList({ q: 'student two' })).length === 1 && (await DM.adminList({ q: '+88018' })).length === 1 && (await DM.adminList({ q: 'rahim' })).length === 2);
   ok('the admin can filter by dates', (await DM.adminList({ from: '2026-12-17' })).length === 0);
   ok('a class that is over cannot be cancelled', await err(() => DM.cancel(T, b1.id)) === 'NOT_ACTIVE');
@@ -141,7 +141,7 @@ const err = async f => { try { await f(); return ''; } catch (e) { return e.code
   await DM.join(T, b3.id);
   NOW = Date.parse('2026-12-17T09:50:00+06:00');
   const only = (await DM.mine(T, 't')).find(x => x.id === b3.id);
-  ok('past class that was not cancelled -> done', only.status === 'done', only);
+  ok('only the mentor joined -> cancelled, the student did not join', only.status === 'cancelled' && only.why === 'student did not join', only);
 
 
   /* ----- cancel ----- */

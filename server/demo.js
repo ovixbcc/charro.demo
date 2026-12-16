@@ -9,7 +9,8 @@
      demo_bookings   id = 'dm'+random   { id, tid, tname, sid, sname, semail, temail, phone, cid, ctitle, date, time, mins,
                                            status 'booked'|'cancelled', by, why, tj, sj (when the mentor / student pressed Join), rem (reminder sent), created }
    A booking is never moved to "done" by a job: its state is worked out when it is read (see effective()):
-     booked, class over                      -> done
+     booked, class over, both pressed Join   -> done
+     booked, class over, someone never came  -> cancelled (why: mentor / student / nobody came)
    All times are Bangladesh time (UTC+6). The mentor's class link goes to the student in the e-mails and on the student's page, and to the mentor in their e-mails; the mentor never gets the student's phone or e-mail. */
 const crypto = require('crypto');
 const SB = require('../api/_sb');
@@ -95,8 +96,11 @@ const occurrences = (s, now) => {
 /* what a booking is right now (see the top of this file) */
 const effective = (b, now) => {
   if (b.status === 'cancelled') return { status: 'cancelled', why: b.why || '', by: b.by || '' };
-  /* the class link is in both e-mails and on the student's page, so a class that was not cancelled counts as held once its time has passed */
-  if (now > endMs(b) + AFTER_MIN * 60000) return { status: 'done', why: '', by: '' };
+  /* a class is held when both people pressed Join (on Chaatro: the page button, or the Join button in the 15-minute e-mail, which opens the same page) */
+  if (now > endMs(b) + AFTER_MIN * 60000) {
+    if (b.tj && b.sj) return { status: 'done', why: '', by: '' };
+    return { status: 'cancelled', why: b.sj ? 'mentor did not join' : b.tj ? 'student did not join' : 'nobody joined', by: 'system' };
+  }
   return { status: 'booked', why: '', by: '' };
 };
 const view = (b, now) => {
