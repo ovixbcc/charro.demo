@@ -26,10 +26,10 @@ union all select 'mentors (kept)',                      count(*) from public.pro
 union all select 'applicants kept (student + application)', count(*) from public.profiles p
           where p.role = 'student' and exists (select 1 from public.teacher_applications a where a.user_id = p.id)
 union all select 'orders that will go',                 count(*) from public.orders where user_id in (select id from s)
-union all select 'orders that stay (mentors/others)',   count(*) from public.orders where user_id is null or user_id not in (select id from s)
+union all select 'orders that stay (mentors/others)',   count(*) from public.orders where user_id is null or user_id not in (select id from s);
 
 -- Who will be DELETED (check this list before STEP 2):
-select p.short_id, p.full_name, p.email, p.phone, u.created_at as joined
+select p.full_name, u.email, u.created_at as joined
   from public.profiles p join auth.users u on u.id = p.id
  where p.role = 'student'
    and not exists (select 1 from public.teacher_applications a where a.user_id = p.id)
