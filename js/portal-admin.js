@@ -117,6 +117,7 @@
     location.hash = '#course-pv-' + c.id; window.scrollTo(0, 0); };
   /* back on the Courses page the list is read from the server again: wait for this request to be there, then decide it */
   const pvDecide = (id, dec, reason, title) => { window.CHPREVIEW = null; location.hash = '#a-courses'; let n = 0;
+    if (dec === 'approve') PX.toast(T('অনুমোদন করা হচ্ছে…', 'Approving…'));
     const go = () => { const c = DB.newCourses.find(x => x.id === id);
       if (c && c.status === 'review' && /^#a-courses/.test(location.hash)) {
         /* a real form inside a titled box: the panel's usual "are you sure" step (js/portal-confirm.js) reads the title from it,

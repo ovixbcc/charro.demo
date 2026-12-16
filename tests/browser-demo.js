@@ -32,7 +32,7 @@ const answer = u => {
 
 
 const ST = { settings: { on: false, link: '', slots: [] }, saved: [], booked: [], adminQ: [] };
-const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Student', semail: '', phone: '', link: 'https://meet.google.com/abc-defg-hij', cid: 'c1', ctitle: { bn: 'গণিত', en: 'Math course' }, date: '2027-01-05', time: '17:00', mins: 15, status: 'booked', why: '', by: '', tj: false, sj: false, open: false, upcoming: true },
+const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Student', semail: '', phone: '', cid: 'c1', ctitle: { bn: 'গণিত', en: 'Math course' }, date: '2027-01-05', time: '17:00', mins: 15, status: 'booked', why: '', by: '', tj: false, sj: false, open: false, upcoming: true },
   { id: 'dm2', tid: UID, tname: 'Mr T', sid: 's2', sname: 'Old Student', semail: '', phone: '', cid: 'c1', ctitle: { bn: 'গণিত', en: 'Math course' }, date: '2026-12-01', time: '10:00', mins: 30, status: 'done', why: '', by: '', tj: true, sj: true, open: false, upcoming: false }];
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port;
@@ -75,7 +75,20 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT });
   await ctx.close();
   ({ pg, errs, ctx } = await open('student', null, '#s-home', true)); await pg.waitForTimeout(2000);
-  { const t = await pg.locator('#app').innerText(); ok('student portal: intro class still to come with a Join button to the mentor link', /Math course|গণিত/.test(t) && await pg.locator('a[href="https://meet.google.com/abc-defg-hij"]').count() >= 1, t.slice(0, 200)); }
+  { const t = await pg.locator('#app').innerText(); ok('student portal: intro class still to come with a Join now button', /Math course|গণিত/.test(t) && /Join now/.test(t) && await pg.locator('.dm-row2 button[data-dm-join]').count() >= 1, t.slice(0, 200)); }
+  { ok('student dashboard: summary boxes are links (courses, payments, next payment)', await pg.locator('.kpis a.kpi-l[href="#s-courses"]').count() === 1 && await pg.locator('.kpis a.kpi-l[href="#s-pay"]').count() >= 1, await pg.locator('.kpis').first().innerText().catch(() => 'none'));
+    ok('student dashboard: course files shortcut', await pg.locator('[data-scfiles]').count() >= 1);
+    await pg.click('.kpis a.kpi-l[href="#s-courses"]'); await pg.waitForTimeout(700);
+    ok('student dashboard: the courses box opens My courses', (await pg.evaluate(() => location.hash)) === '#s-courses');
+    ok('no page errors (student dashboard)', !errs.length, [...new Set(errs)].slice(0, 3)); }
+  await ctx.close();
+  ({ pg, errs, ctx } = await open('teacher', null, '#t-home', true)); await pg.waitForTimeout(2000);
+  { const t = await pg.locator('#app').innerText();
+    ok('mentor dashboard: Create course on top and linked boxes', /Create course/.test(t) && await pg.locator('.kpis a.kpi-l[href="#t-courses"]').count() >= 2 && await pg.locator('.kpis a.kpi-l[href="#t-earnings"]').count() >= 1 && await pg.locator('.kpis a.kpi-l[href="#t-students"]').count() === 1, t.slice(0, 300));
+    ok('mentor with a course: no "Launch your first course"', !/Launch your first course/.test(t), t.slice(0, 200));
+    await pg.click('.kpis a.kpi-l[href="#t-earnings"]'); await pg.waitForTimeout(700);
+    ok('mentor dashboard: the earnings box opens the payout page', (await pg.evaluate(() => location.hash)) === '#t-earnings');
+    ok('no page errors (mentor dashboard)', !errs.length, [...new Set(errs)].slice(0, 3)); }
   await ctx.close();
   ({ pg, errs, ctx } = await open('visitor', null, '#course-c1', false)); await pg.waitForTimeout(900);
   { const has = await pg.locator('.cd-hero-v .vp[data-act="ytplay"]').count();
@@ -157,8 +170,20 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   ok('#teacher- (no id) does not say Page not found', !/not found/i.test(nt) && /Mr T|mentor/i.test(nt), nt.slice(0, 100));
   await ctx.close();
 
-  /* ---- a mentor or an admin who tries to buy is sent to their own dashboard, with a box that says so ---- */
-  for (const [role, level, home, lbl] of [['teacher', null, 't-home', /Back to your mentor dashboard/], ['admin', 'super', 'a-home', /Back to your admin dashboard/]]) {
+  /* ---- a verified mentor may buy another mentor's course: the checkout opens, with a Switch entry in the profile menu ---- */
+  ({ pg, errs, ctx } = await open('teacher', null, '#checkout-c1', true)); await pg.waitForTimeout(1200);
+  { const hh = await pg.evaluate(() => location.hash), own = await pg.evaluate(() => { try { return !!(window.CHAUTH && CHAUTH.user); } catch (e) { return false; } });
+    ok('mentor: stays on the checkout (not bounced)', hh === '#checkout-c1' && own && await pg.locator('.okp').count() === 0, hh);
+    ok('mentor: can switch sides', await pg.evaluate(() => CHAUTH.canSwitch()) === true);
+    await pg.click('.um-btn'); await pg.waitForTimeout(200);
+    ok('mentor: the profile menu offers "Switch as a student"', /Switch as a student/.test(await pg.locator('.um-pop').innerText()));
+    await pg.click('.um-pop [data-act="switchacct"]'); await pg.waitForTimeout(1200);
+    ok('mentor: switching opens the student portal', (await pg.evaluate(() => location.hash)) === '#s-home' && await pg.evaluate(() => CHAUTH.letter()) === 's', await pg.evaluate(() => location.hash));
+    ok('no page errors (mentor switching)', !errs.length, [...new Set(errs)].slice(0, 3)); }
+  await ctx.close();
+
+  /* ---- an admin who tries to buy is sent to their own dashboard, with a box that says so ---- */
+  for (const [role, level, home, lbl] of [['admin', 'super', 'a-home', /Back to your admin dashboard/]]) {
     ({ pg, errs, ctx } = await open(role, level, '#checkout-c1', true)); await pg.waitForTimeout(1200);
     const hh = await pg.evaluate(() => location.hash), bx = await pg.locator('.okp').innerText().catch(() => '');
     ok(role + ': taken straight to the own dashboard', hh === '#' + home, hh);

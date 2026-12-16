@@ -109,8 +109,8 @@
       btn.disabled = false;
       if (r.status === 200 && r.j && r.j.ok) {
         var bk = r.j.booking;
-        if (window.CHOK) CHOK(T('আপনার ডেমো ক্লাস ' + dt(bk.date) + ', ' + tm(bk.time) + ' (বাংলাদেশ সময়) এ বুক হয়েছে। দুজনের কাছেই ক্লাসের লিংকসহ ইমেইল গেছে।',
-          'Your demo class is booked for ' + dt(bk.date) + ' at ' + tm(bk.time) + ' (Bangladesh time). Both of you got an e-mail with the class link.'),
+        if (window.CHOK) CHOK(T('আপনার ডেমো ক্লাস ' + dt(bk.date) + ', ' + tm(bk.time) + ' (বাংলাদেশ সময়) এ বুক হয়েছে। দুজনের কাছেই ইমেইল গেছে। ক্লাসের ১৫ মিনিট আগে আপনার ড্যাশবোর্ড থেকে “এখনই যোগ দিন” চাপুন।',
+          'Your demo class is booked for ' + dt(bk.date) + ' at ' + tm(bk.time) + ' (Bangladesh time). Both of you got an e-mail. From 15 minutes before the class, press Join now on your dashboard.'),
           { title: T('ডেমো ক্লাস বুক হয়েছে', 'Demo class has been booked'), home: '#home', homeLabel: T('হোমে ফিরে যান', 'Return to home'), extra: '<p><a href="#demo-' + esc(bk.id) + '" data-act="close">' + T('আমার ডেমো ক্লাস দেখুন', 'View my demo class') + '</a></p>' });
         else close();
         return;
@@ -134,8 +134,8 @@
 
   function drawOne(b) {
     var r = root(); if (!r) return;
-    var info = b.status === 'booked' && b.link
-      ? '<p>' + T('ক্লাসের ১৫ মিনিট আগে থেকে “ক্লাসে যোগ দিন” বাটন চালু হবে। বাটনে চাপলে ক্লাস খুলবে ও আপনার যোগদান গোনা হবে। মেন্টর ও স্টুডেন্ট দুজন চাপলে ক্লাস সম্পন্ন ধরা হবে।', 'The Join button turns on 15 minutes before the class. Pressing it opens the class and notes that you came. The class counts as held when both the mentor and the student have pressed Join.') + '</p><p class="mute"><small>' + esc(b.link) + '</small></p>'
+    var info = b.status === 'booked'
+      ? '<p>' + T('ক্লাসের ১৫ মিনিট আগে থেকে “এখনই যোগ দিন” বাটন চালু হবে। বাটনে চাপলে ক্লাস খুলবে ও আপনার যোগদান গোনা হবে। মেন্টর ও স্টুডেন্ট দুজন চাপলে ক্লাস সম্পন্ন ধরা হবে।', 'The Join now button turns on 15 minutes before the class. Pressing it opens the class and notes that you came. The class counts as completed when both the mentor and the student have pressed Join now.') + '</p>'
       : '';
     r.innerHTML = '<div class="dm-page"><p><a href="#demo">← ' + T('সব ডেমো ক্লাস', 'All demo classes') + '</a></p><h1>' + T('ইন্ট্রোডাক্টরি ক্লাস', 'Introductory class') + '</h1>'
       + '<div class="dm-card"><dl>'
@@ -143,7 +143,7 @@
       + '<dt>' + T('কোর্স', 'Course') + '</dt><dd>' + esc(L(b.ctitle)) + '</dd>'
       + '<dt>' + T('সময়', 'When') + '</dt><dd>' + esc(dt(b.date)) + ', ' + tm(b.time) + ' (' + num(b.mins) + ' ' + T('মিনিট', 'min') + ', ' + T('বাংলাদেশ সময়', 'Bangladesh time') + ')</dd>'
       + '<dt>' + T('অবস্থা', 'Status') + '</dt><dd>' + chip(b.status, b.why) + '</dd></dl>' + info
-      + '<div class="btns">' + (b.status === 'booked' ? '<button type="button" class="btn btn-p" data-dm-join="' + esc(b.id) + '"' + (b.open ? '' : ' disabled') + '>' + T('ক্লাসে যোগ দিন', 'Join demo class') + '</button>'
+      + '<div class="btns">' + (b.status === 'booked' ? '<button type="button" class="btn btn-p" data-dm-join="' + esc(b.id) + '"' + (b.open ? '' : ' disabled') + '>' + T('এখনই যোগ দিন', 'Join now') + '</button>'
         + (b.side === 's' ? '<button type="button" class="btn btn-o" data-dm-cancel="' + esc(b.id) + '">' + T('বাতিল করুন', 'Cancel booking') + '</button>' : '') : '')
       + '</div><small class="err" data-dm-perr role="alert"></small></div></div>';
   }
@@ -177,7 +177,7 @@
       call('/api/me', { op: 'demojoin', id: j.getAttribute('data-dm-join') }).then(function (r) {
         j.disabled = false;
         if (r.status === 200 && r.j && r.j.link) { if (w) w.location = r.j.link; else location.href = r.j.link; return; }
-        if (w) w.close(); var er = document.querySelector('[data-dm-perr]'); if (er) er.textContent = errText(r.j && r.j.code);
+        if (w) w.close(); var er = (j.closest('.dm-row2') || document).querySelector('[data-dm-perr]') || document.querySelector('[data-dm-perr]'); if (er) er.textContent = errText(r.j && r.j.code);
       });
     }
     if (c) {

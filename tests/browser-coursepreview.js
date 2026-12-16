@@ -65,9 +65,8 @@ const adminData = (u, method, post) => {
   ok('it cannot be bought from the preview', /-pv-nA$/.test(await where()), await where());
   const before = Object.keys(STORE.courses || {}).length;
   await pg.click('.pv-bar [data-pa="pvok"]');
-  try { await pg.waitForSelector('#pconfirm [data-cf="ok"]', { timeout: 15000 }); } catch (e) {}
-  ok('Approve goes back to the Courses page and asks the usual confirmation', (await where()) === '#a-courses' && !!(await pg.$('#pconfirm [data-cf="ok"]')) && STORE.course_requests.nA.data.status === 'review', await where());
-  await pg.fill('#pconfirm textarea', 'Looks good'); await pg.click('#pconfirm [data-cf="ok"]'); await pg.waitForTimeout(3000);
+  await pg.waitForTimeout(6000);
+  ok('Approve & go live approves in one click: back on the Courses page, no confirmation box', (await where()) === '#a-courses' && !(await pg.$('#pconfirm')), await where());
   const liveA = Object.values(STORE.courses || {}).filter(x => x.data && x.data.title && /Waiting Course Alpha/.test(x.data.title.en || ''));
   ok('approving returns to the Courses page', (await where()) === '#a-courses', await where());
   ok('approving saves the course as live on the server, once', liveA.length === 1 && !/^pv-/.test(liveA[0].data.id) && !liveA[0].data.preview, Object.keys(STORE.courses || {}));

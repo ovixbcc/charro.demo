@@ -84,7 +84,7 @@ const err = async f => { try { await f(); return ''; } catch (e) { return e.code
   ok('booked', b1.status === 'booked' && b1.mins === 30 && b1.sname === 'Student One' && b1.ctitle.en === 'Physics', b1);
   ok('the number is kept on an account that had none', PHONE[S1] === '01712345678');
   ok('both people got an e-mail at once', MAILS.length === 2 && MAILS.some(m => m.to === 's1@x.com') && MAILS.some(m => m.to === 'rahim@x.com'), MAILS.map(m => m.to));
-  ok('both mails carry the same mentor class link', MAILS.every(m => m.html.includes('https://meet.google.com/abc-defg-hij') && /Join demo class/.test(m.html)));
+  ok('the mails send both people to their dashboard and never carry the class link', MAILS.every(m => /Go to dashboard/.test(m.html) && /#s-home|#t-demo/.test(m.html) && !/meet\.google\.com|zoom\.us/.test(m.html)));
   ok('the mentor mail has no phone or student e-mail', MAILS.filter(m => m.to === 'rahim@x.com').every(m => !/01712345678|s1@x\.com|Phone/.test(m.html)));
   ok('the mails say the time in Bangladesh time', /11:00 AM \(Bangladesh time\)/.test(MAILS[0].html), MAILS[0].html.slice(0, 80));
   ok('the same student cannot book the same mentor twice', await err(() => DM.book(U1, { tid: TID, date: '2026-12-17', time: '09:00', cid: 'c1', phone: '01712345678' }, K)) === 'ALREADY_BOOKED');
@@ -106,7 +106,7 @@ const err = async f => { try { await f(); return ''; } catch (e) { return e.code
   const j1 = await DM.join(U1, b1.id);
   ok('the student gets the link', /meet\.google\.com|zoom\.us/.test(j1.link), j1);
   ok('the class is still booked before its time', (await DM.mine(U1, 's'))[0].status === 'booked');
-  ok('the student page carries the mentor class link', (await DM.mine(U1, 's'))[0].link === 'https://meet.google.com/abc-defg-hij' && (await DM.one(U1, b1.id)).link === 'https://meet.google.com/abc-defg-hij');
+  ok('the link is given only by Join (not in the list or the booking)', !(await DM.mine(U1, 's'))[0].link && !(await DM.one(U1, b1.id)).link);
   ok('the mentor copy has no student phone or e-mail', (await DM.mine(T, 't')).every(x => !x.phone && !x.semail));
   await DM.join(T, b1.id);
   /* ----- reminder ----- */
@@ -116,7 +116,7 @@ const err = async f => { try { await f(); return ''; } catch (e) { return e.code
   const after = MAILS.length;
   await DM.tick();
   ok('a second run sends nothing more', MAILS.length === after);
-  ok('the reminder has a Join button to the Chaatro page and also the class link', MAILS.slice(before).every(m => /#demo-|#t-demo/.test(m.html) && /Join demo class/.test(m.html) && /meet\.google\.com/.test(m.html)));
+  ok('the reminder sends both to the dashboard to press Join now, without the raw link', MAILS.slice(before).every(m => /#s-home|#t-demo/.test(m.html) && /Join now/.test(m.html) && !/meet\.google\.com|zoom\.us/.test(m.html)));
 
   /* ----- done / cancelled by who came ----- */
   NOW = Date.parse('2026-12-16T11:30:00+06:00');

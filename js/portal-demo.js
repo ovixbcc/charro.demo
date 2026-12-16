@@ -74,7 +74,7 @@
       <div class="btns"><button type="button" class="btn btn-o btn-sm" data-dm="add"${slots.length >= M.max ? ' disabled' : ''}>+ ${T('সময় যোগ করুন', 'Add a time')}</button>
         <button type="button" class="btn btn-p" data-dm="save"${M.saving ? ' disabled' : ''}>${T('সংরক্ষণ করুন', 'Save')}</button></div><small class="err" data-dm-err role="alert"></small>`);
     const up = M.bookings.filter(b => b.status === 'booked'), past = M.bookings.filter(b => b.status !== 'booked');
-    const acts = b => `<div class="dm-acts">${b.open ? `<button type="button" class="btn btn-p btn-sm" data-dm="join" data-id="${esc(b.id)}">${T('জয়েন', 'Join')}</button>` : ''}
+    const acts = b => `<div class="dm-acts">${b.open ? `<button type="button" class="btn btn-p btn-sm" data-dm="join" data-id="${esc(b.id)}">${T('এখনই যোগ দিন', 'Join now')}</button>` : ''}
       <button type="button" class="btn btn-o btn-sm" data-dm="move" data-id="${esc(b.id)}">${T('সময় বদলান', 'Move')}</button>
       <button type="button" class="btn btn-o btn-sm" data-dm="cancel" data-id="${esc(b.id)}">${T('বাতিল', 'Cancel')}</button></div>`
       + (M.moving === b.id ? `<div class="dm-move"><input type="date" data-dmf="mdate" value="${esc(b.date)}"><input type="time" data-dmf="mtime" value="${esc(b.time)}"><button type="button" class="btn btn-p btn-sm" data-dm="moveok" data-id="${esc(b.id)}">${T('নিশ্চিত', 'Confirm')}</button></div>` : '');

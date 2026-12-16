@@ -191,15 +191,34 @@
   /* intro (demo) classes still to come: the course, the time and a Join button that opens the mentor's class link */
   const INTRO = { d: null, l: false };
   const introCard = () => {
-    if (!INTRO.d && !INTRO.l && window.CHDEMO) { INTRO.l = true; CHDEMO.upcoming(d => { INTRO.d = d; INTRO.l = false; if (d.length) PX.refresh(); }); }
+    if (!INTRO.d && !INTRO.l && window.CHDEMO) { INTRO.l = true; CHDEMO.upcoming(d => { const ch = JSON.stringify(d) !== JSON.stringify(INTRO.d || []); INTRO.d = d; INTRO.l = false; if (ch) PX.refresh(); }); if (!INTRO.t) INTRO.t = setInterval(() => { INTRO.d && CHDEMO.upcoming(d => { if (JSON.stringify(d) !== JSON.stringify(INTRO.d)) { INTRO.d = d; if (/^#s-(home|courses)/.test(location.hash)) PX.refresh(); } }); }, 60000); }
     const d = INTRO.d || []; if (!d.length) return '';
-    return UI.card(T('ইন্ট্রো ক্লাস (বাকি আছে)', 'Intro classes still to come'), d.map(b => `<div class="dm-row2"><div><b>${L(b.ctitle)}</b><small>${esc(b.tname)} · ${esc(CHDEMO.fmt(b))}</small></div>${b.link ? `<a class="btn btn-p btn-sm" href="${esc(b.link)}" target="_blank" rel="noopener noreferrer">${T('ইন্ট্রো ক্লাসে যোগ দিন', 'Join intro class')}</a>` : ''}<a class="lnk" href="#demo-${esc(b.id)}">${T('বিস্তারিত', 'Details')}</a></div>`).join(''));
+    return UI.card(T('ইন্ট্রো ক্লাস (বাকি আছে)', 'Intro classes still to come'), d.map(b => `<div class="dm-row2"><div><b>${L(b.ctitle)}</b><small>${esc(b.tname)} · ${esc(CHDEMO.fmt(b))}</small></div><button type="button" class="btn btn-p btn-sm" data-dm-join="${esc(b.id)}" ${b.open ? '' : 'disabled'}>${T('এখনই যোগ দিন', 'Join now')}</button><a class="lnk" href="#demo-${esc(b.id)}">${T('বিস্তারিত', 'Details')}</a>${b.open ? '' : `<small class="mute dm-hint">${T('ক্লাসের ১৫ মিনিট আগে বাটনটি চালু হবে।', 'The button turns on 15 minutes before the class.')}</small>`}<small class="err" data-dm-perr role="alert"></small></div>`).join(''));
   };
+  /* dashboard summary: each box is a link to its own page */
+  const kl = (href, html) => `<a class="kpi-l" href="${href}">${html}</a>`;
+  const dashCards = () => {
+    const cs = SV.courses.d; if (!cs) return '';
+    const px = SV.payments; if (!px.d && !px.e && !px.l) setTimeout(() => svLoad('payments'), 0);
+    const paid = (px.d || []).filter(x => x.status === 'SUCCESS'), total = paid.reduce((a, x) => a + (Number(x.amount) || 0), 0);
+    const dues = subsOf().filter(c => c.sub.nextDue).sort((a, b) => String(a.sub.nextDue).localeCompare(String(b.sub.nextDue))), nx = dues[0];
+    const late = subsOf().some(c => c.sub.overdue || c.sub.locked), intro = (INTRO.d || []).length;
+    return `<div class="kpis">`
+      + kl('#s-courses', UI.kpi(T('এনরোল করা কোর্স', 'Courses enrolled'), n(cs.length), T('আমার কোর্স দেখুন →', 'See my courses →')))
+      + kl('#s-pay', UI.kpi(T('মোট পরিশোধ', 'Total paid'), px.d ? mny(total) : '…', px.d ? T(n(paid.length) + 'টি পেমেন্ট →', n(paid.length) + ' payment(s) →') : ''))
+      + kl(nx ? '#s-paysub-' + esc(nx.cid) : '#s-pay', UI.kpi(T('পরের পেমেন্ট', 'Next payment'), nx ? fd(nx.sub.nextDue) : T('বাকি নেই', 'Nothing due'), nx ? esc(myTitle(nx)) : '', late ? 'bad' : nx ? 'warn' : 'ok'))
+      + (intro ? kl('#demo', UI.kpi(T('ইন্ট্রো ক্লাস বাকি', 'Intro classes to come'), n(intro), T('দেখুন →', 'See them →'))) : '')
+      + `</div>`;
+  };
+  const filesShortcut = () => { const cs = SV.courses.d || []; if (!cs.length) return '';
+    return UI.card(T('কোর্সের ফাইল', 'Course files'), cs.slice(0, 5).map(c => `<div class="srow"><div class="srow-m"><b>${esc(myTitle(c))}</b><small>${T('মেন্টরের শেয়ার করা ফাইল', 'Files shared by the mentor')}</small></div><div class="srow-a"><a class="btn btn-o btn-sm" href="#s-course-${esc(c.cid)}" data-scfiles="${esc(c.cid)}">${T('ফাইল খুলুন', 'Open files')}</a></div></div>`).join('')); };
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('[data-scfiles]'); if (a) { PX.S.tab = PX.S.tab || {}; PX.S.tab['sc' + a.dataset.scfiles] = 'files'; } }, true);
   const liveHome = () => {
-    const parts = [subBanner(), introCard(), upcomingCard()];
+    const parts = [subBanner(), dashCards(), introCard(), upcomingCard()];
     const w = svNeed('courses', T('আমার কোর্স', 'My courses'));
     if (w) parts.push(w);
     else { const cs = SV.courses.d || []; parts.push(UI.card(T('আমার কোর্স', 'My courses') + (cs.length ? ' (' + n(cs.length) + ')' : ''), cs.length ? `<div class="mc-g">${cs.map(courseCardMini).join('')}</div>` : UI.empty(T('আপনি এখনো কোনো কোর্সে এনরোল করেননি।', 'You have not enrolled in any course yet.')), cs.length ? `<a class="lnk" href="#s-courses">${T('সব দেখুন', 'View all')}</a>` : '')); }
+    parts.push(filesShortcut());
     return parts.join('');
   };
   const coursesView = () => { const w = svNeed('courses', T('আমার কোর্স', 'My courses')); if (w) return w; const cs = SV.courses.d || []; return subBanner() + introCard() + UI.card(T('আমার কোর্স', 'My courses'), cs.length ? `<div class="mc-g">${cs.map(courseCardMini).join('')}</div>` : UI.empty(T('আপনি এখনো কোনো কোর্সে এনরোল করেননি। ', 'You have not enrolled in any course yet. ') + `<a href="#courses">${T('কোর্স দেখুন', 'Browse courses')}</a>`)); };

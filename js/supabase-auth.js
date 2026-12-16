@@ -16,7 +16,9 @@
      Default side: a teacher, or an applicant still under review, opens the teacher portal; everyone else the student one. */
   const SW = 'chaatro_view:';
   const teacherSide = () => !!(A.role === 'teacher' || (A.role === 'student' && !!A.teacherStatus));
-  A.canSwitch = () => !!(A.user && A.roleLoaded && teacherSide() && A.bought);
+  /* every verified (approved) mentor may switch to a student side, to buy and attend other mentors' courses; an applicant only when they have bought something */
+  A.canSwitch = () => !!(A.user && A.roleLoaded && (A.role === 'teacher' || (teacherSide() && A.bought)));
+  A.useSide = l => { if (!A.canSwitch() || (l !== 's' && l !== 't') || A.letter() === l) return false; try { localStorage.setItem(SW + A.user.id, l); } catch (e) {} return true; };
   A.letter = () => {
     if (!A.roleLoaded) return null;
     const base = (A.role === 'student' && A.teacherPending && A.teacherStatus !== 'rejected') ? 't' : (RL[A.role] || 's');

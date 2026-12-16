@@ -83,7 +83,10 @@ const P = require(path.join(ROOT, 'api/_price.js'));
   let g = await call(); ok('an admin cannot start a purchase', g.code === 403 && g.body.code === 'ROLE_CANNOT_BUY', g);
 
   WHO = { ok: true, user: { id: TCH, email: 't@x.com' }, role: 'teacher' };
-  g = await call(); ok('a mentor cannot start a purchase', g.code === 403 && g.body.code === 'ROLE_CANNOT_BUY', g);
+  g = await call(); ok('a mentor is refused on their own course (OWN_COURSE)', g.code === 403 && g.body.code === 'OWN_COURSE', g);
+
+  WHO = { ok: true, user: { id: STU, email: 'm2@x.com' }, role: 'teacher' };
+  g = await call(); ok('a verified mentor may buy another mentor\'s course', g.code !== 403 && (!g.body.code || !['ROLE_CANNOT_BUY', 'OWN_COURSE'].includes(g.body.code)), g);
 
   WHO = { ok: false, status: 503, code: 'ROLE_LOOKUP_FAILED' };
   g = await call(); ok('an unreadable role sells nothing (fails closed)', g.code === 503 && g.body.code === 'ROLE_LOOKUP_FAILED', g);

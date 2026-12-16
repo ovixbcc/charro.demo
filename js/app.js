@@ -297,6 +297,7 @@
       out.push(['#' + L + '-courses', lang === 'bn' ? 'আমার কোর্স' : 'My courses', 'book']);
     }
     out.push([homeHash(), lang === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard', 'home']);
+    if (window.CHAUTH && CHAUTH.canSwitch && CHAUTH.canSwitch()) out.push(['@switch', L === 't' ? (lang === 'bn' ? 'স্টুডেন্ট হিসেবে সুইচ করুন' : 'Switch as a student') : (lang === 'bn' ? 'মেন্টর প্রোফাইলে ফিরুন' : 'Switch to mentor'), 'users']);
     return out;
   };
   window.CHUM = {
@@ -312,7 +313,7 @@
         <button type="button" class="um-btn" data-act="umenu" aria-haspopup="true" aria-expanded="${userMenu}" title="${esc(email || '')}">${face}<span class="um-id"><b>${esc(first)}</b>${role ? `<small class="um-role">${esc(role)}</small>` : ''}</span></button>
         ${userMenu ? `<div class="um-pop" role="menu">
           <div class="um-head"><b>${esc(full)}</b>${email ? `<small>${esc(email)}</small>` : ''}</div>
-          ${umLinks().map(([h, l, i]) => `<a href="${h}" role="menuitem">${ic(i)}<span>${l}</span></a>`).join('')}
+          ${umLinks().map(([h, l, i]) => h === '@switch' ? `<button type="button" role="menuitem" data-act="switchacct">${ic(i)}<span>${l}</span></button>` : `<a href="${h}" role="menuitem">${ic(i)}<span>${l}</span></a>`).join('')}
           <button type="button" role="menuitem" data-act="logout">${ic('right')}<span>${lang === 'bn' ? 'লগআউট' : 'Log out'}</span></button>
         </div>` : ''}
       </div>`;
@@ -1560,7 +1561,7 @@
     if (c && !Array.isArray(c) && secFull(c.id)) return fullMsg();
     const A = window.CHAUTH; if (!A || !A.user || !A.roleLoaded) return '';
     if (A.role === 'admin') return lang === 'bn' ? 'অ্যাডমিন অ্যাকাউন্ট দিয়ে কোর্স কেনা যায় না। স্টুডেন্ট অ্যাকাউন্ট ব্যবহার করুন।' : 'An admin account cannot buy a course. Please use a student account.';
-    if (A.role === 'teacher') return lang === 'bn' ? 'মেন্টর অ্যাকাউন্ট দিয়ে কোর্স কেনা যায় না। স্টুডেন্ট অ্যাকাউন্ট ব্যবহার করুন।' : 'A mentor account cannot buy a course. Please use a student account.';
+/* a verified mentor may buy any course but their own (checked just below and again on the server) */
     const mine = x => !!(x && x.teacher && A.user.id === x.teacher);
     if (Array.isArray(c) ? c.some(mine) : mine(c)) return lang === 'bn'
       ? (Array.isArray(c) ? 'এই বান্ডলে আপনার নিজের কোর্স আছে, তাই এটি কেনা যাবে না।' : 'এটি আপনার নিজের কোর্স, নিজের কোর্সে ভর্তি হওয়া যায় না।')
@@ -1570,7 +1571,7 @@
   /* A mentor or an admin can never buy. Once the sign-in has shown who they are, they are taken straight to their own dashboard
      and told so in a box with one button back to that dashboard (the server refuses the purchase too). */
   function portalBounce() {
-    const A = window.CHAUTH; if (!A || !A.user || !A.roleLoaded || (A.role !== 'admin' && A.role !== 'teacher')) return false;
+    const A = window.CHAUTH; if (!A || !A.user || !A.roleLoaded || A.role !== 'admin') return false;
     const adm = A.role === 'admin', dash = homeHash(), bnL = lang === 'bn';
     location.replace(dash);
     setTimeout(() => {

@@ -141,24 +141,28 @@
     const r = need(); if (r.html) return r.html; const d = r.d, rows = reqs(d);
     const live = (d.courses || []).filter(c => c.state !== 'off').length, off = (d.courses || []).length - live;
     const review = byStatus(rows, 'review').length, draft = byStatus(rows, 'draft').length, rej = byStatus(rows, 'rejected').length;
-    const kpis = `<div class="kpis">${UI.kpi(T('লাইভ কোর্স', 'Live courses'), n(live))}${UI.kpi(T('রিভিউয়ে', 'In review'), n(review), '', review ? 'warn' : '')}${UI.kpi(T('খসড়া', 'Drafts'), n(draft))}${UI.kpi(T('বাতিল', 'Rejected'), n(rej), '', rej ? 'bad' : '')}</div>`;
+    const kl = (href, html) => `<a class="kpi-l" href="${href}">${html}</a>`;
+    const hasCourse = (d.courses || []).length + rows.length > 0;
+    const kpis = `<div class="kpis">${kl('#t-courses', UI.kpi(T('লাইভ কোর্স', 'Live courses'), n(live)))}${kl('#t-courses', UI.kpi(T('খসড়া', 'Drafts'), n(draft)))}${kl('#t-courses', UI.kpi(T('রিভিউয়ে', 'In review'), n(review), '', review ? 'warn' : ''))}${rej ? kl('#t-courses', UI.kpi(T('বাতিল', 'Rejected'), n(rej), '', 'bad')) : ''}</div>`;
     const alerts = (review ? `<div class="alert warn">${PX.ic('clock')}<div><b>${T('অ্যাডমিন রিভিউয়ের অপেক্ষায়', 'Awaiting admin review')}</b><p>${T(n(review) + 'টি কোর্স অনুমোদনের অপেক্ষায় আছে।', n(review) + ' course request(s) pending approval.')}</p></div><a class="btn btn-o btn-sm" href="#t-courses">${T('দেখুন', 'View')}</a></div>` : '')
       + (rej ? `<div class="alert bad">${PX.ic('close')}<div><b>${T('বাতিল হওয়া কোর্স', 'Rejected course requests')}</b><p>${T(n(rej) + 'টি কোর্স বাতিল হয়েছে — কারণ দেখে সম্পাদনা করে আবার জমা দিন।', n(rej) + ' request(s) were rejected — see the reason, edit and resubmit.')}</p></div><a class="btn btn-o btn-sm" href="#t-courses">${T('দেখুন', 'View')}</a></div>` : '');
     /* the teacher's own numbers (server-computed from real payments and payouts) */
     const st = d.stats;
     const money = !st ? '' : `<div class="kpis">`
-      + UI.kpi(T('মোট এনরোলড স্টুডেন্ট', 'Students enrolled'), n(st.students), T(n(st.liveCourses) + 'টি চলমান কোর্স/ব্যাচে', 'across ' + n(st.liveCourses) + ' running course(s) / batch(es)'))
+      + kl('#t-students', UI.kpi(T('মোট এনরোলড স্টুডেন্ট', 'Students enrolled'), n(st.students), T(n(st.liveCourses) + 'টি চলমান কোর্স/ব্যাচে', 'across ' + n(st.liveCourses) + ' running course(s) / batch(es)')))
       + UI.kpi(T('মোট কোর্স বিক্রি', 'Total course sales'), mny(st.sales), T(n(st.orders) + 'টি পেমেন্ট', n(st.orders) + ' payment(s)'))
       + UI.kpi(T('এ মাসের বিক্রি', 'Sales this month'), mny(st.salesMonth))
-      + (st.earned != null ? UI.kpi(T('আপনার আয় (শেয়ার ' + n(100 - st.sharePct) + '%)', 'Your earnings (' + n(100 - st.sharePct) + '% share)'), mny(st.earned),
-        st.shareFrom === 'teacher' ? T('আপনার জন্য নির্ধারিত হার', 'rate set for you') : '', 'ok') : '')
-      + UI.kpi(T('পরিশোধ পেয়েছেন', 'Paid out to you'), mny(st.paid))
-      + (st.due != null ? UI.kpi(T('বাকি পাওনা', 'Still due to you'), mny(st.due), st.requested ? T('রিকোয়েস্ট করা: ', 'requested: ') + mny(st.requested) : '', st.due > 0 ? 'warn' : '') : '')
+      + (st.earned != null ? kl('#t-earnings', UI.kpi(T('আপনার আয় (শেয়ার ' + n(100 - st.sharePct) + '%)', 'Your earnings (' + n(100 - st.sharePct) + '% share)'), mny(st.earned),
+        T('পেআউট পেজ →', 'Go to payouts →'), 'ok')) : '')
+      + kl('#t-earnings', UI.kpi(T('পরিশোধ পেয়েছেন', 'Paid out to you'), mny(st.paid)))
+      + (st.due != null ? kl('#t-earnings', UI.kpi(T('বাকি পাওনা', 'Still due to you'), mny(st.due), st.requested ? T('রিকোয়েস্ট করা: ', 'requested: ') + mny(st.requested) : '', st.due > 0 ? 'warn' : '')) : '')
       + `</div>` + (st.earned == null ? `<p class="soft">${T('আপনার আয়ের শেয়ার হার এখনো ঠিক করা হয়নি, তাই শুধু মোট বিক্রি দেখানো হচ্ছে।', 'Your earnings share has not been set yet, so only total sales are shown.')}</p>` : '');
     const per = !st || !st.perCourse.length ? '' : UI.card(T('কোর্স অনুযায়ী', 'By course'),
       UI.tbl([T('কোর্স', 'Course'), T('অবস্থা', 'Status'), T('স্টুডেন্ট', 'Students'), T('বিক্রি', 'Sales')], st.perCourse.map(x => [`<b>${L(x.title)}</b>`, UI.stChip(x.state === 'off' ? 'off' : 'live'), n(x.students), mny(x.sales)])),
       `<a class="btn btn-o btn-sm" href="#t-earnings">${T('আয় ও পেআউট', 'Earnings & payouts')}</a>`);
-    return `<div class="onb-corner"><a class="btn btn-p btn-sm" href="#t-onboard">${T('প্রথম কোর্স লঞ্চ করুন ↗', 'Launch your first course ↗')}</a></div>` + kpis + money + alerts + per;
+    /* top of the dashboard: Create course; the first-course journey is shown only until the mentor has made a course */
+    const top = `<div class="onb-corner">${hasCourse ? '' : `<a class="btn btn-o btn-sm" href="#t-onboard">${T('প্রথম কোর্স লঞ্চ করুন ↗', 'Launch your first course ↗')}</a> `}<a class="btn btn-p btn-sm" href="${obLocked() ? '#t-onboard' : '#t-new'}">${PX.ic('plus')} ${T('কোর্স তৈরি করুন', 'Create course')}</a></div>`;
+    return top + kpis + money + alerts + per;
   };
 
   const reqRow = c => {
@@ -856,7 +860,7 @@
 
   const NAV = () => [
     { k: 'home', l: T('ড্যাশবোর্ড', 'Dashboard'), i: 'home' },
-    ...(isPending() ? [] : [{ k: 'onboard', l: T('প্রথম কোর্স লঞ্চ করুন', 'Launch your first course'), i: 'award' }]),
+    ...(isPending() || (S.data && ((S.data.courses || []).length + (S.data.requests || []).length > 0)) ? [] : [{ k: 'onboard', l: T('প্রথম কোর্স লঞ্চ করুন', 'Launch your first course'), i: 'award' }]),
     { k: 'courses', l: T('কোর্স', 'Courses'), i: 'book', also: ['edit', 'new', 'requests', 'course'] },
     { k: 'students', l: T('স্টুডেন্ট', 'Students'), i: 'users' },
     { k: 'schedule', l: T('শিডিউল', 'Schedule'), i: 'calendar' },

@@ -11,7 +11,7 @@
    A booking is never moved to "done" by a job: its state is worked out when it is read (see effective()):
      booked, class over, both pressed Join   -> done
      booked, class over, someone never came  -> cancelled (why: mentor / student / nobody came)
-   All times are Bangladesh time (UTC+6). The mentor's class link goes to the student in the e-mails and on the student's page, and to the mentor in their e-mails; the mentor never gets the student's phone or e-mail. */
+   All times are Bangladesh time (UTC+6). The class link is only ever given out by join() ("Join now" on the dashboard), from 15 minutes before the class, so every join is counted; the mentor never gets the student's phone or e-mail. */
 const crypto = require('crypto');
 const SB = require('../api/_sb');
 const MAIL = require('./mail');
@@ -110,7 +110,6 @@ const view = (b, now) => {
     open: e.status === 'booked' && now >= st - OPEN_MIN * 60000 && now <= endMs(b) + AFTER_MIN * 60000, upcoming: e.status === 'booked' };
 };
 /* the student's contact details stay with the student and the admin: a mentor's copy of a booking has none */
-const withLink = async b => { try { return Object.assign({}, b, { link: (await getSettings(b.tid)).link || '' }); } catch (e) { return b; } };
 const noContact = v => Object.assign({}, v, { semail: '', phone: '' });
 const readBookings = async filter => {
   const r = await SB.rest('admin_records?collection=eq.' + BK + '&deleted_at=is.null' + filter + '&select=data,version&order=created_at.desc&limit=1000');
@@ -164,7 +163,7 @@ const book = async (user, b, K) => {
   await save(row, user.id);
   /* a number is kept on the account only when it has none (a number already there is never replaced from here) */
   try { if (sp && !sp.phone) await SB.patchRows('profiles?id=eq.' + enc(user.id), { phone }); } catch (e) { /* the booking holds the number anyway */ }
-  await MAIL.demoMail('booked', await withLink(row));
+  await MAIL.demoMail('booked', row);
   return view(row, now);
 };
 
@@ -192,7 +191,7 @@ const resched = async (user, id, date, time) => {
   if (!(st >= now + 30 * 60000) || st > now + 60 * 86400000) throw fail(400, 'BAD_TIME');
   b.before = { date: b.date, time: b.time }; b.date = date; b.time = time; b.rem = false; b.tj = null; b.sj = null;
   await save(b, user.id);
-  await MAIL.demoMail('moved', await withLink(b));
+  await MAIL.demoMail('moved', b);
   return view(b, now);
 };
 
@@ -216,14 +215,12 @@ const mine = async (user, role) => {
   const rows = await readBookings('&data->>' + (role === 't' ? 'tid' : 'sid') + '=eq.' + enc(user.id));
   const out = rows.map(b => view(b, now)).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
   if (role === 't') return out.map(noContact);
-  const links = {}; await Promise.all([...new Set(out.map(b => b.tid))].map(async t => { try { links[t] = (await getSettings(t)).link || ''; } catch (e) { links[t] = ''; } }));
-  return out.map(b => Object.assign(b, { link: b.status === 'booked' ? links[b.tid] : '' }));   /* the student's own page shows the mentor's class link */   /* a mentor never sees the student's phone number or e-mail */
+  return out;
 };
 const one = async (user, id) => {
   const b = await oneBooking(id); if (!side(user, b)) throw fail(403, 'FORBIDDEN');
   const sd = side(user, b), v = view(b, Date.now());
-  let link = ''; if (v.status === 'booked') { try { link = (await getSettings(b.tid)).link || ''; } catch (e) { link = ''; } }
-  return Object.assign(sd === 't' ? noContact(v) : v, { side: sd, link });
+  return Object.assign(sd === 't' ? noContact(v) : v, { side: sd });
 };
 
 /* the admin's list: every booking, newest class first; filters are applied here (q = name, e-mail, phone, mentor) */
@@ -246,7 +243,7 @@ const tick = async () => {
     if (b.rem) continue;
     const st = startMs(b.date, b.time);
     if (st - now > OPEN_MIN * 60000 || now > st) continue;
-    const ok = await MAIL.demoMail('reminder', await withLink(b));
+    const ok = await MAIL.demoMail('reminder', b);
     if (ok) { b.rem = true; try { await save(b, null); } catch (e) { /* the mail key stops a second one */ } sent++; }
   }
   return { checked: rows.length, sent };
