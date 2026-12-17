@@ -266,14 +266,31 @@ ${same.length ? `<section><h2>${esc(x('এই শিক্ষকের আরও
     const rows = (list, h) => list && list.length ? `<section><h2>${esc(h)}</h2><ul>${list.map(r => `<li>${esc([r.t, r.o, r.y].filter(Boolean).join(' – '))}</li>`).join('')}</ul></section>` : '';
     const inst = [L(m.inst), L(m.dept), L(m.yr)].filter(Boolean).join(', ');
     const bio = plain(L(m.bio));
-    const body = `${w.tagline ? `<p>${esc(w.tagline)}</p>` : ''}${bio ? `<section><h2>${esc(t('about_teacher'))}</h2><p>${esc(bio)}</p></section>` : ''}
+    /* the mentor's picture: a file of ours, a Google account picture, or the picture this site serves for a mentor */
+    const pic = ownImg(m.photo) || ((typeof m.photo === 'string' && /^\/api\/public\?(?:tphoto|avatar)=[A-Za-z0-9_.\-]+$/.test(m.photo)) ? ORIGIN + m.photo : '');
+    const role = x('মেন্টর', 'Mentor');
+    const alt = name + ' – ' + (subs[0] ? subs[0] + ' ' : '') + x('মেন্টর', 'mentor') + ', ' + SITE;
+    const photoHtml = pic ? `<p><img src="${esc(pic)}" alt="${esc(alt)}" width="240" height="240"></p>` : '';
+    /* the page title: name, the first one or two subjects, the institution, the site; kept under 60 characters by dropping parts */
+    const len = v => Array.from(v).length, instT = L(m.inst);
+    const mk = (n, withInst, withSite) => name + ' – ' + (n && subs.length ? subs.slice(0, n).join(', ') + ' ' : '') + role + (withInst && instT ? ' (' + instT + ')' : '') + (withSite ? ' | ' + SITE : '');
+    /* when everything does not fit, the site name goes before the institution does: a search for "<subject> mentor <university>" needs the institution */
+    const title = [mk(2, 1, 1), mk(1, 1, 1), mk(2, 1, 0), mk(1, 1, 0), mk(2, 0, 1), mk(1, 0, 1), mk(0, 0, 1), mk(0, 0, 0)].find(v => len(v) < 60) || mk(0, 0, 0);
+    /* the schools named in the mentor's own education list, each once */
+    const schools = [...new Set((w.edu || []).map(r => String((r && r.o) || '').trim()).filter(Boolean))];
+    const social = Object.values(w.social || {}).filter(u => typeof u === 'string' && /^https:\/\//.test(u));
+    const body = `${photoHtml}${w.tagline ? `<p>${esc(w.tagline)}</p>` : ''}${bio ? `<section><h2>${esc(t('about_teacher'))}</h2><p>${esc(bio)}</p></section>` : ''}
 ${subs.length ? `<section><h2>${esc(x('বিষয়', 'Subjects'))}</h2><p>${esc(subs.join(', '))}</p></section>` : ''}
 ${m.exp ? `<p><b>${esc(x('অভিজ্ঞতা', 'Experience'))}:</b> ${m.exp} ${esc(t('yrs_exp'))}</p>` : ''}
 ${rows(w.edu, x('শিক্ষা', 'Education'))}${rows(w.work, x('কর্মজীবন', 'Work'))}${rows(w.certs, x('সনদ', 'Certificates'))}
 <section><h2>${esc(t('t_courses'))}</h2><ul>${mine.map(c => `<li>${cLink(c)}${c.fromPrice ? ' – ' + esc(x('শুরু ', 'from ')) + taka(c.fromPrice) : ''}</li>`).join('')}</ul></section>
 <p><a href="/mentors">${esc(t('nav_teachers'))}</a> · <a href="/courses">${esc(t('nav_courses'))}</a></p>`;
-    const person = { '@context': 'https://schema.org', '@type': 'Person', name, url: ORIGIN + path, jobTitle: x('শিক্ষক', 'Teacher'), description: bio || undefined, affiliation: L(m.inst) ? { '@type': 'Organization', name: L(m.inst) } : undefined, knowsAbout: subs.length ? subs : undefined, image: ownImg(m.photo) || undefined };
-    return { path, image: ogImg(m.photo), title: name + ' – ' + x('শিক্ষক', 'Teacher') + ' – ' + SITE, desc: shorten(bio || (name + (inst ? ', ' + inst : '') + '. ' + x('ছাত্র.com-এ লাইভ অনলাইন ক্লাস।', 'Live online classes on ছাত্র.com.')), 155),
+    const person = { '@context': 'https://schema.org', '@type': 'Person', name, url: ORIGIN + path, jobTitle: role, description: bio || undefined,
+      worksFor: { '@type': 'Organization', name: SITE, url: ORIGIN + '/' },
+      affiliation: L(m.inst) ? { '@type': 'Organization', name: L(m.inst) } : undefined,
+      alumniOf: schools.length ? schools.map(o => ({ '@type': 'EducationalOrganization', name: o })) : undefined,
+      knowsAbout: subs.length ? subs : undefined, image: pic || undefined, sameAs: social.length ? social : undefined };
+    return { path, image: ogImg(m.photo), title, desc: shorten(bio || (name + (inst ? ', ' + inst : '') + '. ' + x('ছাত্র.com-এ লাইভ অনলাইন ক্লাস।', 'Live online classes on ছাত্র.com.')), 155),
       html: wrap(`${bc([[t('nav_teachers'), '/mentors'], [name, null]])}<h1>${esc(name)}</h1>${inst ? `<p>${esc(inst)}</p>` : ''}`, body),
       ld: [crumbs([[t('nav_home'), '/'], [t('nav_teachers'), '/mentors'], [name, path]]), person] };
   }

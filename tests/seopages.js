@@ -83,6 +83,54 @@ const call = (query) => new Promise(resolve => {
   ok(mp.code === 200 && /<h1>Mahmudul Hasan<\/h1>/.test(mp.body) && /href="\/course\/ssc-math-course-1-c1"/.test(mp.body), 'a mentor page lists the mentor and their courses');
   const pj = [...mp.body.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1])).find(o => o['@type'] === 'Person');
   ok(pj && pj.name === 'Mahmudul Hasan' && !/phone|email|district/i.test(JSON.stringify(pj)), 'Person data, nothing private');
+  /* ---- mentor page: title, picture, Person data ---- */
+  {
+    const person = b => [...b.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1])).find(o => o['@type'] === 'Person');
+    const titleOf = b => (b.match(/<title>([\s\S]*?)<\/title>/) || [])[1].replace(/&amp;/g, '&');
+    const mainOf = b => (b.match(/<main id="app">([\s\S]*?)<\/main>/) || [])[1] || '';
+    const slug = 'mahmudul-hasan-' + tid, keep = JSON.stringify(MT[0]);
+    ok(titleOf(mp.body) === 'Mahmudul Hasan – Math Mentor (University of Dhaka)', 'mentor title: name, subject, institution (62 characters with the site name, so the site name is left out): ' + titleOf(mp.body));
+    ok(Array.from(titleOf(mp.body)).length < 60, 'mentor title is under 60 characters');
+    ok(!/<img/.test(mainOf(mp.body)) && pj.image === undefined, 'a mentor with no picture gets no picture tag and no image in the data');
+    ok(pj.jobTitle === 'Mentor' && pj.worksFor && pj.worksFor['@type'] === 'Organization' && pj.worksFor.name === 'ছাত্র.com', 'Person: jobTitle Mentor, worksFor ছাত্র.com');
+    ok(Array.isArray(pj.alumniOf) && pj.alumniOf.length === 1 && pj.alumniOf[0].name === 'Dhaka University' && pj.alumniOf[0]['@type'] === 'EducationalOrganization', 'Person: alumniOf from the education list');
+    ok(pj.sameAs === undefined, 'Person: no sameAs when no social link is filled in');
+    const bnp = await call({ page: 'mentor', slug, lang: 'bn' });
+    ok(titleOf(bnp.body) === 'মাহমুদুল হাসান – গণিত মেন্টর (ঢাকা বিশ্ববিদ্যালয়)' && Array.from(titleOf(bnp.body)).length < 60, 'Bangla mentor title: ' + titleOf(bnp.body));
+    ok(person(bnp.body).jobTitle === 'মেন্টর' && !/শিক্ষক|Teacher/.test(titleOf(bnp.body) + titleOf(mp.body)), 'the mentor page title never says Teacher');
+    /* a picture this site serves, two subjects, social links, a repeated school */
+    CAT.subjects.push({ id: 'phy', bn: 'পদার্থবিজ্ঞান', en: 'Physics' }, { id: 'chem', bn: 'রসায়ন', en: 'Chemistry' });
+    Object.assign(MT[0], { photo: '/api/public?tphoto=' + tid, subs: ['math', 'phy', 'chem'] });
+    MT[0].web.social = { facebook: 'https://www.facebook.com/mahmudul', linkedin: 'https://www.linkedin.com/in/mahmudul', youtube: 'javascript:alert(1)' };
+    MT[0].web.edu = [{ t: 'BBA', o: 'Dhaka University', y: '2022' }, { t: 'MBA', o: 'Dhaka University', y: '2024' }, { t: 'HSC', o: 'Notre Dame College', y: '2017' }, { t: 'Short course', o: '', y: '' }];
+    const p2 = await call({ page: 'mentor', slug }), j2 = person(p2.body), m2 = mainOf(p2.body);
+    const img = (m2.match(/<img [^>]*>/) || [''])[0];
+    ok(/src="https:\/\/www\.chaatro\.com\/api\/public\?tphoto=/.test(img), 'the mentor picture is inside <main>: ' + img);
+    ok(/alt="Mahmudul Hasan – Math mentor, ছাত্র\.com"/.test(img), 'picture alt text: name, main subject, site: ' + img);
+    ok(j2.image === 'https://www.chaatro.com/api/public?tphoto=' + tid, 'Person: image is the same picture');
+    ok(titleOf(p2.body) === 'Mahmudul Hasan – Math, Physics Mentor (University of Dhaka)' && Array.from(titleOf(p2.body)).length < 60, 'the first two subjects only, never the third: ' + titleOf(p2.body));
+    ok(JSON.stringify(j2.sameAs) === JSON.stringify(['https://www.facebook.com/mahmudul', 'https://www.linkedin.com/in/mahmudul']), 'Person: sameAs holds the real https social links only: ' + JSON.stringify(j2.sameAs));
+    ok(j2.alumniOf.map(o => o.name).join('|') === 'Dhaka University|Notre Dame College', 'Person: each school once, rows with no school left out');
+    const bn2 = await call({ page: 'mentor', slug, lang: 'bn' });
+    ok(/alt="মাহমুদুল হাসান – গণিত মেন্টর, ছাত্র\.com"/.test(mainOf(bn2.body)), 'Bangla picture alt text');
+    /* short institution: both subjects fit */
+    MT[0].inst = { bn: 'বুয়েট', en: 'BUET' };
+    ok(titleOf((await call({ page: 'mentor', slug })).body) === 'Mahmudul Hasan – Math, Physics Mentor (BUET) | ছাত্র.com', 'two subjects when they fit');
+    /* a very long institution is dropped, then the subjects, and the title still stays under 60 */
+    MT[0].inst = { bn: 'x', en: 'Bangabandhu Sheikh Mujibur Rahman Science and Technology University' };
+    const t3 = titleOf((await call({ page: 'mentor', slug })).body);
+    ok(t3 === 'Mahmudul Hasan – Math, Physics Mentor | ছাত্র.com' && Array.from(t3).length < 60, 'a long institution is left out: ' + t3);
+    MT[0].n = { bn: 'x', en: 'Mohammad Abdullah Al Mahmudul Hasan Chowdhury Khan' };
+    const t4 = titleOf((await call({ page: 'mentor', slug: 'mohammad-abdullah-al-mahmudul-hasan-chowdhury-khan-' + tid })).body);
+    ok(Array.from(t4).length < 60 && /Mentor/.test(t4) && !/Math/.test(t4), 'a very long name keeps only "Mentor" and the site: ' + t4);
+    MT[0].subs = []; MT[0].n = { bn: 'মাহমুদুল হাসান', en: 'Mahmudul Hasan' }; MT[0].inst = { bn: '', en: '' };
+    const p5 = await call({ page: 'mentor', slug });
+    ok(titleOf(p5.body) === 'Mahmudul Hasan – Mentor | ছাত্র.com' && /alt="Mahmudul Hasan – mentor, ছাত্র\.com"/.test(mainOf(p5.body)), 'no subject and no institution: a plain title and alt text: ' + titleOf(p5.body) + ' / ' + (mainOf(p5.body).match(/<img [^>]*>/) || [''])[0] + ' / ' + p5.code);
+    MT[0].photo = 'https://evil.example.com/x.jpg';
+    const p6 = await call({ page: 'mentor', slug });
+    ok(!/<img/.test(mainOf(p6.body)) && person(p6.body).image === undefined, 'a picture from an unknown address is never published');
+    Object.keys(MT[0]).forEach(k => delete MT[0][k]); Object.assign(MT[0], JSON.parse(keep)); CAT.subjects.length = 1;
+  }
   const ml = await call({ page: 'mentors' }), cl = await call({ page: 'courses' });
   ok(ml.code === 200 && /href="\/mentor\//.test(ml.body) && cl.code === 200 && /href="\/course\/ssc-math-course-1-c1"/.test(cl.body), 'the lists link to every page');
 
