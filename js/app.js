@@ -1302,8 +1302,30 @@
     cv: { accept: '.pdf,.doc,.docx', ext: /\.(pdf|docx?)$/i, max: 5, multiple: false },
     idDoc: { accept: '.pdf,.jpg,.jpeg,.png', ext: /\.(pdf|jpe?g|png)$/i, max: 5, multiple: false },
     certs: { accept: '.pdf,.jpg,.jpeg,.png', ext: /\.(pdf|jpe?g|png)$/i, max: 5, multiple: true },
-    photo: { accept: '.jpg,.jpeg,.png', ext: /\.(jpe?g|png)$/i, max: 3, multiple: false },
+    /* a phone-camera picture is often 3-8 MB: it is made small in the browser before it is sent (shrinkPhoto), so a large one is welcome */
+    photo: { accept: '.jpg,.jpeg,.png', ext: /\.(jpe?g|png)$/i, max: 20, multiple: false, shrink: true },
   };
+  /* Make a picture small enough to upload in a few seconds on a slow phone connection: longest side 1200px, JPEG.
+     Gives back a File, or null when the browser could not read the picture (the caller then keeps the original). */
+  async function shrinkPhoto(file) {
+    try {
+      let src, w, h;
+      if (window.createImageBitmap) { try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { src = null; } }
+      if (!src) {
+        const url = URL.createObjectURL(file);
+        try { src = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = url; }); } finally { setTimeout(() => URL.revokeObjectURL(url), 4000); }
+      }
+      w = src.width || src.naturalWidth; h = src.height || src.naturalHeight; if (!w || !h) return null;
+      const k = Math.min(1, 1200 / Math.max(w, h)), cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
+      const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+      const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cw, ch); cx.drawImage(src, 0, 0, cw, ch);
+      if (src.close) src.close();
+      const blob = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.85));
+      if (!blob || !blob.size) return null;
+      if (blob.size >= file.size && file.size <= 5 * 1048576) return null;   /* already small: keep the original as it is */
+      return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+    } catch (e) { return null; }
+  }
   const fsize = b => b > 1048576 ? num((b / 1048576).toFixed(1)) + ' MB' : num(Math.max(1, Math.round(b / 1024))) + ' KB';
   function fileList(k) {
     return UP[k].map((f, i) => `<li>${ic('file')}<span><b>${esc(f.name)}</b><small>${fsize(f.size)}</small></span><button type="button" data-act="rmfile" data-k="${k}" data-i="${i}" aria-label="${t('remove')}">${ic('trash')}</button></li>`).join('');
@@ -1315,13 +1337,18 @@
         <label for="u-${k}" class="dz-box">${ic('upload')}<span><b>${t('dz_pick')}</b><small>${hint}</small></span></label>
         <ul class="fl" id="fl-${k}">${fileList(k)}</ul></div><small class="err" id="e-${k}" role="alert"></small></div>`;
   }
-  function addFiles(k, files) {
+  async function addFiles(k, files) {
     const c = UCFG[k], err = $('#e-' + k); let msg = '';
-    Array.from(files).forEach(f => {
-      if (!c.ext.test(f.name)) msg = t('err_type') + ' (' + c.accept.replace(/\./g, '').replace(/,/g, ', ').toUpperCase() + ')';
-      else if (f.size > c.max * 1048576) msg = t('err_size') + ' ' + num(c.max) + ' MB';
-      else { if (!c.multiple) UP[k] = []; if (UP[k].length < 6) UP[k].push({ name: f.name, size: f.size, file: f }); }
-    });
+    for (let f of Array.from(files)) {
+      if (!c.ext.test(f.name)) { msg = t('err_type') + ' (' + c.accept.replace(/\./g, '').replace(/,/g, ', ').toUpperCase() + ')'; continue; }
+      if (f.size > c.max * 1048576) { msg = t('err_size') + ' ' + num(c.max) + ' MB'; continue; }
+      if (c.shrink) {
+        const small = await shrinkPhoto(f); if (small) f = small;
+        /* the picture could not be made smaller here: the store takes at most 5 MB */
+        else if (f.size > 5 * 1048576) { msg = t('err_size') + ' ' + num(5) + ' MB'; continue; }
+      }
+      if (!c.multiple) UP[k] = []; if (UP[k].length < 6) UP[k].push({ name: f.name, size: f.size, file: f });
+    }
     if (err) err.textContent = msg;
     const ul = $('#fl-' + k); if (ul) ul.innerHTML = fileList(k);
   }
@@ -1424,6 +1451,23 @@
   };
   /* where this visitor came from (js/tracking.js); an empty object when unknown. Never throws. */
   const attrOf = () => { try { return window.MP && MP.attribution ? MP.attribution() : {}; } catch (e) { return {}; } };
+  /* Send one file to its signed upload address. The file goes with the type the server named (some phones report none, and the
+     store refuses a file with no type), and a try that fails on the network or on the store's side is made again, up to 3 times. */
+  async function putFile(url, file, mime) {
+    for (let n = 0; n < 3; n++) {
+      if (n) await new Promise(ok => setTimeout(ok, 900 * n));
+      try {
+        const fd = new FormData(); fd.append('cacheControl', '3600');
+        fd.append('', mime && file.type !== mime ? new Blob([file], { type: mime }) : file, file.name);
+        const pr = await fetch(url, { method: 'PUT', body: fd });
+        if (pr.ok) return true;
+        const tx = await pr.text().catch(() => '');
+        if (n && /exist|duplicate/i.test(tx)) return true;   /* an earlier try did arrive; only its answer was lost */
+        if (pr.status >= 400 && pr.status < 500 && pr.status !== 408 && pr.status !== 429) return false;   /* refused: trying again changes nothing */
+      } catch (e) { /* the connection dropped: try again */ }
+    }
+    return false;
+  }
   async function sendForm(type, data, files, keep) {
     const bn = lang === 'bn', fail = bn ? 'জমা হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন, না হলে hello@chaatro.com-এ ইমেইল করুন।' : 'Not submitted. Please check your internet and try again, or email hello@chaatro.com.';
     subBusy.show(bn ? 'আপনার আবেদন পাঠানো হচ্ছে…' : 'Submitting your application…');
@@ -1447,7 +1491,7 @@
         const u = (j.uploads || []).find(x => x.key === files[i].key && !x._used); if (u) u._used = true;
         subBusy.show(bn ? 'ফাইল আপলোড হচ্ছে (' + num(i + 1) + '/' + num(files.length) + ')…' : 'Uploading files (' + (i + 1) + ' of ' + files.length + ')…');
         if (!u || !u.url) { upFail++; continue; }
-        try { const fd = new FormData(); fd.append('cacheControl', '3600'); fd.append('', files[i].file); const pr = await fetch(u.url, { method: 'PUT', body: fd }); if (!pr.ok) upFail++; } catch (e) { upFail++; }
+        if (!(await putFile(u.url, files[i].file, u.mime))) upFail++;
       }
       /* the form is saved: count it as a lead (never for the bots' pretend answer, and a tracking problem never touches the form) */
       try { if (window.MP && j.ref !== 'CHT-X-00000') MP.lead(type === 'teacher' ? 'mentor' : type, j.ref); } catch (e) { /* ignore */ }
@@ -1476,7 +1520,8 @@
     if (Object.keys(errs).length) return;
     const btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.innerHTML = '<span class="ch-spin ch-spin-s" aria-hidden="true"></span> ' + esc(lang === 'bn' ? 'জমা হচ্ছে…' : 'Submitting…'); const btnHtml = t('submit_app') + ic('arrow');
     const vals = n => $$('input[name=' + n + ']:checked', form).map(x => x.value);
-    const files = ['cv', 'idDoc', 'certs', 'photo'].reduce((a, k) => a.concat(UP[k].filter(f => f.file).map(f => ({ key: k, file: f.file }))), []);
+    /* the picture goes first: it is small, and it is the file the admin and the public profile need most */
+    const files = ['photo', 'cv', 'idDoc', 'certs'].reduce((a, k) => a.concat(UP[k].filter(f => f.file).map(f => ({ key: k, file: f.file }))), []);
     const sent = await sendForm('teacher', { fullName: v('fullName'), phone: readPhone(form, 'phone').value || v('phone'), email: v('email'), district: v('district'), institution: v('institution'), dept: v('dept'), status: v('status'), year: v('year'), subjects: vals('subjects'), programs: vals('programs'), formats: vals('formats'), versions: vals('versions'), subjectsOther: v('subjectsOther'), experience_years: v('exp'), bio: v('bio'), referral: v('referral'), website: v('website') }, files, true);
     if (!sent.ok) { subBusy.hide(); btn.disabled = false; btn.innerHTML = btnHtml; const e = $('#e-agree'); if (e) { e.textContent = sent.msg; e.scrollIntoView({ block: 'center' }); } return; }
     const id = sent.ref;
