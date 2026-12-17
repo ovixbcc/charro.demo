@@ -157,6 +157,9 @@
       chaatroTawkH = Math.max(chaatroTawkH, window.innerHeight - r.top);
     });
     var x = chaatroTawkW, y = window.innerHeight - chaatroTawkH;   /* the chat corner is now the bottom-left */
+    /* a portal's side menu standing in that corner (desktop, or the menu opened on a phone): the chat button would cover its last items */
+    var sd = document.querySelector('.pt-side');
+    if (sd) { var sr = sd.getBoundingClientRect(); if (sr.width > 0 && sr.right > 0 && sr.left < x && sr.bottom > y && sr.top < window.innerHeight) return true; }
     return [].some.call(document.querySelectorAll('#ck-wrap button[type="submit"], [data-pa="paynow"]'), function (el) {
       var r = el.getBoundingClientRect();
       return r.width > 0 && r.left < x && r.bottom > y && r.top < window.innerHeight;

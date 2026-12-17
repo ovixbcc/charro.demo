@@ -169,6 +169,9 @@
   if (window.CHCAT) CHCAT.hooks.push(() => { MAXP = calcMax(); F0.max = MAXP; F.max = MAXP; });
   let TF = { q: '', inst: 'all', subject: 'all' };
 
+  /* #courses-intro: the course list showing only courses whose mentor offers a free intro class (linked from the student portal) */
+  const hasIntro = c => !!((teacherOf(c) || {}).demo);
+  const introOnly = () => { const r = route(); return r.name === 'courses' && !!r.intro; };
   function matchesQ(c, q) {
     if (!q) return true; q = q.toLowerCase().trim();
     const tc = teacherOf(c), p = progOf(c), s = byId(SUBJECTS, c.subject);
@@ -183,6 +186,7 @@
       (F.kind === 'all' || c.kind === F.kind) &&
       (F.format === 'all' || c.formats.includes(F.format)) &&
       (F.teacher === 'all' || c.teacher === F.teacher) &&
+      (!introOnly() || hasIntro(c)) &&
       startPrice(c, F.format) <= F.max);
     const s = F.sort, PR = progRankMap(), pr = c => (c.program in PR ? PR[c.program] : 999);
     l.sort((a, b) => {
@@ -493,7 +497,7 @@
         <label class="rng" for="f-max"><span>${t('f_price')} <b id="maxv">${money(F.max)}</b></span><input id="f-max" data-f="max" type="range" min="1500" max="${MAXP}" step="50" value="${F.max}"></label>
       </div>
     </div>
-    <div class="rhead" aria-live="polite"><b id="rcount"></b></div>`; }
+    <div class="rhead" aria-live="polite"><b id="rcount"></b><span id="rintro"></span></div>`; }
     return `<div class="fb" id="filter" role="search">
       <div class="fb-top">
         <label class="srch" for="f-q">${ic('search')}<input id="f-q" data-f="q" type="search" value="${esc(F.q)}" placeholder="${t('f_ph')}" autocomplete="off"></label>
@@ -510,7 +514,7 @@
         <label class="rng" for="f-max"><span>${t('f_price')} <b id="maxv">${money(F.max)}</b></span><input id="f-max" data-f="max" type="range" min="1500" max="${MAXP}" step="50" value="${F.max}"></label>
       </div>
     </div>
-    <div class="rhead" aria-live="polite"><b id="rcount"></b></div>`;
+    <div class="rhead" aria-live="polite"><b id="rcount"></b><span id="rintro"></span></div>`;
   }
   /* The home page shows at most HOME_ROWS rows of courses, whatever the screen fits in a row: on a phone that
      is one card a row, so about six courses; on a laptop three or four a row, so eighteen to twenty-four. The
@@ -528,6 +532,7 @@
   function results() {
     const list = filtered();
     const rc = $('#rcount'); if (rc) rc.textContent = num(list.length) + ' ' + t('found');
+    const ri = $('#rintro'); if (ri) ri.innerHTML = introOnly() ? `<button class="chip" type="button" aria-pressed="true" data-act="nointro" title="${lang === 'bn' ? 'সব কোর্স দেখুন' : 'Show all courses'}">${ic('video')}${lang === 'bn' ? 'শুধু ফ্রি ইন্ট্রো ক্লাস আছে এমন কোর্স' : 'Only courses with a free intro class'} ✕</button>` : '';
     const box = $('#results'); if (!box) return;
     const home = route().name === 'home';
     const cap = home ? HOME_ROWS * gridCols(box) : list.length;
@@ -2015,6 +2020,7 @@
     /* an address cut off after the dash (no id): show the list instead of 'Page not found' */
     if (h === 'teacher-') return { name: 'teachers' };
     if (h === 'course-') return { name: 'courses' };
+    if (h === 'courses-intro') return { name: 'courses', intro: true };
     const m = h.match(/^(course|teacher|policy|checkout|post|bundle|bpay|demo)-(.+)$/);
     if (m) return { name: m[1], id: m[2] };
     return { name: h };
@@ -2198,6 +2204,8 @@
     }
     else if (act === 'umenu') { userMenu = !userMenu; CHUM.paint(a); }
     else if (act === 'switchacct') { e.preventDefault(); if (window.CHAUTH && CHAUTH.switchView) { CHAUTH.switchView(); const to = CHAUTH.home(); if (location.hash === to) render(false); else location.hash = to; } }
+    else if (act === 'nointro') { location.hash = '#courses'; }
+    else if (act === 'reset' && introOnly()) { F = Object.assign({}, F0); location.hash = '#courses'; }
     else if (act === 'reset') { F = Object.assign({}, F0); const keepScroll = window.scrollY; render(true); window.scrollTo(0, keepScroll); }
     else if (act === 'next') { showSlide(slide + 1); stopSlides(); }
     else if (act === 'prev') { showSlide(slide - 1); stopSlides(); }
@@ -2322,7 +2330,7 @@
     if (ev === 'drop' && e.dataTransfer) addFiles(z.dataset.dz, e.dataTransfer.files);
   }));
 
-  window.CH = { openModal, closeModal, routeHash, rich, plain, SLIDES: SLIDES_ALL, ytId, player, lang: () => lang, num, money, esc, L, fdate, byId, ic, avatar, rate, PCOLOR, planOptions, planLabel, firstOf, cyc, couponFor, rerender: () => render(true), t };
+  window.CH = { anyIntro: () => liveCourses().some(hasIntro), openModal, closeModal, routeHash, rich, plain, SLIDES: SLIDES_ALL, ytId, player, lang: () => lang, num, money, esc, L, fdate, byId, ic, avatar, rate, PCOLOR, planOptions, planLabel, firstOf, cyc, couponFor, rerender: () => render(true), t };
   /* the ছাত্র logo loading animation, shown while a new website page is drawn (same look as the first-load splash).
      It covers the moment the new page is being rendered, then fades out once the page has painted. Website pages only. */
   function bootSplashShow() {
