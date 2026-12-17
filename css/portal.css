@@ -69,6 +69,8 @@ hr { border: 0; border-top: 1.5px solid var(--line); margin: .3rem 0; }
 .pchip { display: inline-flex; align-items: center; padding: .12rem .7rem; border-radius: 99px; font: 600 .8rem var(--f-d); background: #EEE; color: #444; white-space: nowrap; }
 .pchip.ok { background: #E3F6EA; color: #11733B; } .pchip.warn { background: #FFF1D6; color: #8A5A00; } .pchip.bad { background: #FDE4E4; color: #A02323; } .pchip.info { background: var(--pl); color: var(--pd); }
 .pempty { color: var(--mute); text-align: center; padding: 1rem; margin: 0; }
+.pempty-b { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; padding: 0 1rem 1rem; }
+@media (max-width: 520px) { .pempty-b .btn { flex: 1 1 100%; justify-content: center; } }
 .tbl-w { overflow-x: auto; }
 .ptbl { width: 100%; border-collapse: collapse; font-size: .93rem; }
 .ptbl th { text-align: left; font: 600 .78rem var(--f-d); text-transform: uppercase; letter-spacing: .03em; color: var(--mute); padding: .5rem .7rem; border-bottom: 1.5px solid var(--line); white-space: nowrap; }

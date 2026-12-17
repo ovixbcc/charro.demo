@@ -54,6 +54,7 @@ const SUITES = [
   ['browser-demo.js', 'free introductory classes in a real browser: the profile button, login prompt, booking window and confirmation, the mentor Intro class page, the admin Demo classes list'],
   ['affiliate.js', 'affiliate partners, step 1: who may apply, the form and NID pictures, what the applicant sees, approve / reject, the role, own commission, settings'],
   ['browser-affiliate.js', 'affiliate partners in a real browser: footer link, application page and its states, the admin page'],
+  ['browser-nocourse.js', 'a student with no course: two next-step buttons, the intro-class course list, and the chat button never on top of the side menu'],
   ['browser-upload.js', 'mentor application files in a real browser: large photo made small, photo first, right file type, failed uploads tried again'],
   ['browser-mentorgroup.js', 'mentor profile in the Mentors CRM: group drop-down above the company share, moves the mentor between payment-term groups'],
   ['ogimage.js', 'shared links: own preview picture for course, mentor, post and the new /become-a-mentor page'],

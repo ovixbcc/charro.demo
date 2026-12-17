@@ -217,11 +217,15 @@
     const parts = [subBanner(), dashCards(), introCard(), upcomingCard()];
     const w = svNeed('courses', T('আমার কোর্স', 'My courses'));
     if (w) parts.push(w);
-    else { const cs = SV.courses.d || []; parts.push(UI.card(T('আমার কোর্স', 'My courses') + (cs.length ? ' (' + n(cs.length) + ')' : ''), cs.length ? `<div class="mc-g">${cs.map(courseCardMini).join('')}</div>` : UI.empty(T('আপনি এখনো কোনো কোর্সে এনরোল করেননি।', 'You have not enrolled in any course yet.')), cs.length ? `<a class="lnk" href="#s-courses">${T('সব দেখুন', 'View all')}</a>` : '')); }
+    else { const cs = SV.courses.d || []; parts.push(UI.card(T('আমার কোর্স', 'My courses') + (cs.length ? ' (' + n(cs.length) + ')' : ''), cs.length ? `<div class="mc-g">${cs.map(courseCardMini).join('')}</div>` : noCourse(), cs.length ? `<a class="lnk" href="#s-courses">${T('সব দেখুন', 'View all')}</a>` : '')); }
     parts.push(filesShortcut());
     return parts.join('');
   };
-  const coursesView = () => { const w = svNeed('courses', T('আমার কোর্স', 'My courses')); if (w) return w; const cs = SV.courses.d || []; return subBanner() + introCard() + UI.card(T('আমার কোর্স', 'My courses'), cs.length ? `<div class="mc-g">${cs.map(courseCardMini).join('')}</div>` : UI.empty(T('আপনি এখনো কোনো কোর্সে এনরোল করেননি। ', 'You have not enrolled in any course yet. ') + `<a href="#courses">${T('কোর্স দেখুন', 'Browse courses')}</a>`)); };
+  /* a student with no course yet: say so, and give the two next steps (the intro button only when some mentor offers intro classes) */
+  const noCourse = () => UI.empty(T('আপনি এখনো কোনো কোর্সে এনরোল করেননি।', 'You have not enrolled in any course yet.')) +
+    `<div class="pempty-b"><a class="btn btn-p" href="/courses">${T('কোর্স দেখুন', 'Explore courses')}</a>` +
+    (window.CH && CH.anyIntro && CH.anyIntro() ? `<a class="btn btn-o" href="#courses-intro">${T('ফ্রি ইন্ট্রো ক্লাস বুক করুন', 'Book a free intro class')}</a>` : '') + `</div>`;
+  const coursesView = () => { const w = svNeed('courses', T('আমার কোর্স', 'My courses')); if (w) return w; const cs = SV.courses.d || []; return subBanner() + introCard() + UI.card(T('আমার কোর্স', 'My courses'), cs.length ? `<div class="mc-g">${cs.map(courseCardMini).join('')}</div>` : noCourse()); };
   const courseDetail = cid => {
     if (!SC.loaded && !SC.err && !SC.loading) setTimeout(loadSched, 0);
     const c = (SV.courses.d || []).find(x => x.cid === cid);
