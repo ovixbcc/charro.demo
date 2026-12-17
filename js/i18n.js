@@ -413,7 +413,7 @@ add('u_id_h', 'PDF, JPG বা PNG, সর্বোচ্চ ৫ MB', 'PDF, JPG 
 add('u_cert', 'একাডেমিক সনদ', 'Academic certificates');
 add('u_cert_h', 'একাধিক ফাইল দেওয়া যাবে, ঐচ্ছিক', 'You can add several files, optional');
 add('u_photo', 'প্রোফাইল ছবি', 'Profile photo');
-add('u_photo_h', 'JPG বা PNG, সর্বোচ্চ ৩ MB', 'JPG or PNG, max 3 MB');
+add('u_photo_h', 'JPG বা PNG। বড় ছবি নিজে থেকেই ছোট হয়ে যাবে', 'JPG or PNG. A large photo is made smaller automatically');
 add('f_pay', 'পেমেন্ট অ্যাকাউন্ট (বিকাশ/নগদ)', 'Payment account (bKash / Nagad)');
 add('f_pay_h', 'আয়ের টাকা এই নম্বরে পাঠানো হবে (ঐচ্ছিক, পরে দেওয়া যাবে)', 'Earnings are sent to this number (optional, can be added later)');
 add('fs_ref', 'রেফারেল', 'Referral');
