@@ -17,7 +17,7 @@
       "includeFiles": "js/data.js"
     },
     "api/public.js": {
-      "includeFiles": "{index.html,js/data.js,js/i18n.js,js/policies.js}"
+      "includeFiles": "{index.html,js/data.js,js/i18n.js,js/policies.js,js/cadet-page.js}"
     },
     "api/me.js": {
       "maxDuration": 30

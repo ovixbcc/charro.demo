@@ -11,16 +11,22 @@ const vm = require('vm');
 const ORIGIN = 'https://www.chaatro.com';
 const ROOT = path.join(__dirname, '..');
 
+/* Every file this module reads from disk. Vercel only ships a file with the function when vercel.json lists it under
+   functions -> api/public.js -> includeFiles; a file missing there makes every search-engine page fall back to the home page
+   and the sitemap fail. tests/vercelfiles.js checks the two lists against each other. */
+const SCRIPTS = ['js/data.js', 'js/i18n.js', 'js/policies.js', 'js/cadet-page.js'];
+const SHELL_FILE = 'index.html';
+const FILES = [SHELL_FILE].concat(SCRIPTS);
 let CONTENT = null, SHELL = null;
 function content() {
   if (CONTENT) return CONTENT;
   const win = {};
   const ctx = vm.createContext({ window: win, console: { log() {}, warn() {}, error() {} }, localStorage: { getItem() { return null; }, setItem() {} }, document: {}, navigator: {} });
-  ['js/data.js', 'js/i18n.js', 'js/policies.js', 'js/cadet-page.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }));
+  SCRIPTS.forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }));
   CONTENT = vm.runInContext('({ I: I, DAYS: DAYS, slug: chSlug, coursePath: chCoursePath, mentorPath: chMentorPath, find: chFind, FAQS: FAQS, POLICIES: window.POLICIES || {}, ORDER: window.POLICY_ORDER || Object.keys(window.POLICIES || {}), CADET: window.CHCADET })', ctx);
   return CONTENT;
 }
-function shell() { return SHELL || (SHELL = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')); }
+function shell() { return SHELL || (SHELL = fs.readFileSync(path.join(ROOT, SHELL_FILE), 'utf8')); }
 
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const jsonLd = o => JSON.stringify(o).replace(/</g, '\\u003c');
@@ -309,4 +315,4 @@ async function sitemap() {
   return { xml: '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' + out.join('\n') + '\n</urlset>\n', full, count: out.length };
 }
 
-module.exports = { render, renderData, build, content, notFound, sitemap };
+module.exports = { render, renderData, build, content, notFound, sitemap, FILES };
