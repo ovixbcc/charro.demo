@@ -47,10 +47,25 @@
   const chip = s => (s === 'approved' ? UI.chip(T('অনুমোদিত', 'Approved'), 'ok') : s === 'rejected' ? UI.chip(T('বাতিল', 'Rejected'), 'bad') : UI.chip(T('অপেক্ষায়', 'Waiting'), 'warn'));
   const day = iso => (iso ? new Date(iso).toLocaleDateString(T('bn-BD', 'en-GB'), { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
+  /* QR and poster of an approved partner, drawn with the partner page's own code (window.CHAFF) so both always match.
+     The QR library and the poster code are fetched only when a panel is opened. */
+  const kit = r => { const link = window.CHAFF ? CHAFF.linkOf(r.code) : '';
+    return `<div class="af-det af-kit" data-afkit="${esc(r.id)}"><div class="af-kit-l"><small>${T('পার্টনারের লিংক', "Partner's link")}</small><div class="af-kit-link"><input readonly value="${esc(link)}" data-afk="link" aria-label="${T('পার্টনারের লিংক', "Partner's link")}"><button type="button" class="btn btn-o btn-sm" data-afa="kcopy">${T('কপি', 'Copy')}</button></div>
+        <canvas data-afk="qr" data-code="${esc(r.code)}" aria-label="QR ${esc(r.code)}"></canvas>
+        <button type="button" class="btn btn-o btn-sm" data-afa="kqr" data-code="${esc(r.code)}">${T('QR ডাউনলোড (PNG)', 'Download QR (PNG)')}</button></div>
+      <div class="af-kit-r"><div data-afk="bn" data-name="${esc(r.name)}" data-code="${esc(r.code)}" aria-label="${T('পোস্টারের প্রিভিউ', 'Poster preview')}"><p class="mute">${T('প্রিভিউ লোড হচ্ছে…', 'Loading the preview…')}</p></div>
+        <button type="button" class="btn btn-p btn-sm" data-afa="kpdf" data-id="${esc(r.id)}">${T('পোস্টার ডাউনলোড (PDF)', 'Download poster (PDF)')}</button><small data-afk="msg" role="status"></small></div></div>`; };
+  const fillKit = () => {
+    if (!window.CHAFF) return;
+    const cv = document.querySelector('canvas[data-afk=qr]:not([data-ready])'); if (cv) CHAFF.drawQr(cv, cv.getAttribute('data-code'));
+    const box = document.querySelector('[data-afk=bn]:not([data-done])'); if (!box) return; box.setAttribute('data-done', '1');
+    const no = () => { box.innerHTML = `<p class="mute">${T('প্রিভিউ দেখানো গেল না।', 'The preview could not be shown.')}</p>`; };
+    CHAFF.bnLib().then(ok => { if (!box.isConnected) return; if (!ok) return no(); return window.CHBANNER.preview(box, box.getAttribute('data-name'), CHAFF.linkOf(box.getAttribute('data-code'))); }).catch(no);
+  };
   const row = r => {
     const fileBtn = (k, l) => (r.files.includes(k) ? `<button type="button" class="btn btn-o btn-sm" data-afa="file" data-id="${esc(r.id)}" data-key="${k}">${l}</button>` : '');
     const acts = r.status === 'approved'
-      ? `<button type="button" class="btn btn-o btn-sm" data-afa="rejask" data-id="${esc(r.id)}">${T('পার্টনারশিপ বাতিল', 'End partnership')}</button>`
+      ? `${r.code ? `<button type="button" class="btn btn-p btn-sm" data-afa="kit" data-id="${esc(r.id)}" aria-expanded="${D.kit === r.id}">${D.kit === r.id ? T('QR ও পোস্টার বন্ধ করুন', 'Hide QR & poster') : T('QR ও পোস্টার', 'QR & poster')}</button> ` : ''}<button type="button" class="btn btn-o btn-sm" data-afa="rejask" data-id="${esc(r.id)}">${T('পার্টনারশিপ বাতিল', 'End partnership')}</button>`
       : `<button type="button" class="btn btn-p btn-sm" data-afa="approve" data-id="${esc(r.id)}">${T('অনুমোদন', 'Approve')}</button> <button type="button" class="btn btn-o btn-sm" data-afa="rejask" data-id="${esc(r.id)}">${T('বাতিল', 'Reject')}</button>`;
     const rejBox = D.rej === r.id ? `<div class="af-rej"><input data-aff="reason" maxlength="300" placeholder="${T('বাতিলের কারণ (আবেদনকারী দেখবেন)', 'Reason (the applicant will see it)')}"><button type="button" class="btn btn-p btn-sm" data-afa="reject" data-id="${esc(r.id)}">${T('নিশ্চিত করুন', 'Confirm')}</button><button type="button" class="btn btn-o btn-sm" data-afa="rejno">${T('থাক', 'Cancel')}</button></div>` : '';
     return `<div class="af-row" data-afrow="${esc(r.id)}">
@@ -61,7 +76,7 @@
       <div class="af-rate"><small>${T('কমিশন %', 'Commission %')}</small><div><input type="number" min="0" max="50" step="0.5" data-aff="rate" data-id="${esc(r.id)}" value="${r.rate == null ? '' : esc(r.rate)}" placeholder="${esc(D.settings.rate)}"><button type="button" class="btn btn-o btn-sm" data-afa="rate" data-id="${esc(r.id)}">${T('সেভ', 'Save')}</button></div><small>${r.rate == null ? T('ডিফল্ট হার চলছে', 'Using the default') : T('নিজস্ব হার', 'Own rate')}</small></div>
       ${r.status === 'approved' || r.students ? `<div class="af-det"><div class="af-figs"><span>${T('লিংক খোলা', 'Link opened')}: <b>${n(r.visits || 0)}</b></span><span>${T('রেজিস্ট্রেশন', 'Sign-ups')}: <b>${n(r.students || 0)}</b></span><span>${T('কোর্স কিনেছে', 'Buyers')}: <b>${n(r.buyers || 0)}</b></span><span>${T('মোট বিক্রি', 'Total sales')}: <b>${money(r.sales)}</b></span><span>${T('কমিশন', 'Commission')}: <b>${money(r.commission)}</b></span>${r.balance ? `<span>${T('পরিশোধিত', 'Paid out')}: <b>${money(r.balance.paid)}</b></span><span>${T('বাকি', 'Still owed')}: <b>${money(r.balance.available + r.balance.waiting)}</b></span>` : ''}
         <button type="button" class="btn btn-o btn-sm" data-afa="detail" data-id="${esc(r.id)}">${D.open === r.id ? T('বিস্তারিত বন্ধ করুন', 'Hide details') : T('শিক্ষার্থী ও পেমেন্ট দেখুন', 'See students and payments')}</button></div>${D.open === r.id ? detail() : ''}</div>` : ''}
-      <div class="af-acts">${acts}</div>${rejBox}</div>`;
+      <div class="af-acts">${acts}</div>${rejBox}${r.status === 'approved' && r.code && D.kit === r.id ? kit(r) : ''}</div>`;
   };
 
   const detail = () => {
@@ -96,6 +111,7 @@
       + `<p class="soft">${T('সাইট নিজে টাকা পাঠায় না। আপনি bKash/ব্যাংকে টাকা পাঠিয়ে এখানে রেফারেন্সসহ “পরিশোধিত” চিহ্ন দিন।', 'The site sends no money itself. Send it by bKash / bank, then mark the request Paid here with the reference.')}</p>`);
   };
   PX.affAdmin = () => {
+    if (D.kit) setTimeout(fillKit, 0);   /* the panel is drawn again on every refresh: fill its QR and poster each time */
     if (!D.loaded && !D.err) { setTimeout(load, 0); return `<div class="card adm-msg">${T('লোড হচ্ছে…', 'Loading…')}</div>`; }
     if (!D.loaded) return `<div class="card adm-msg">${esc(D.err)}</div>`;
     const c = { pending: D.rows.filter(r => r.status === 'pending').length, approved: D.rows.filter(r => r.status === 'approved').length, rejected: D.rows.filter(r => r.status === 'rejected').length };
@@ -124,6 +140,16 @@
     const b = e.target.closest && e.target.closest('[data-afa]'); if (!b || !here()) return;
     const a = b.getAttribute('data-afa'), id = b.getAttribute('data-id') || '';
     if (a === 'tab') { D.tab = b.getAttribute('data-tab'); D.msg = ''; D.rej = ''; PX.refresh(); return; }
+    if (a === 'kit') { D.kit = D.kit === id ? '' : id; PX.refresh(); return; }
+    if (a === 'kcopy') { const inp = b.parentElement.querySelector('input'), done = () => { b.textContent = T('কপি হয়েছে', 'Copied'); setTimeout(() => { if (b.isConnected) b.textContent = T('কপি', 'Copy'); }, 1600); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(inp.value).then(done, () => { inp.select(); try { document.execCommand('copy'); done(); } catch (x) { } });
+      else { inp.select(); try { document.execCommand('copy'); done(); } catch (x) { } } return; }
+    if (a === 'kqr') { const cv = b.parentElement.querySelector('canvas[data-ready]'); if (cv && window.CHAFF) CHAFF.savePng(cv, 'chaatro-qr-' + b.getAttribute('data-code') + '.png'); return; }
+    if (a === 'kpdf') { const r = D.rows.find(x => x.id === id), ms = b.parentElement.querySelector('[data-afk=msg]'), lb = b.textContent; if (!r || !window.CHAFF) return;
+      b.disabled = true; b.textContent = T('তৈরি হচ্ছে…', 'Preparing…'); if (ms) ms.textContent = '';
+      try { const ok = await CHAFF.bnLib(); if (!ok) throw new Error('lib'); const how = await window.CHBANNER.pdf(r.name, CHAFF.linkOf(r.code), 'chaatro-poster-' + r.code + '.pdf'); if (ms && how === 'print') ms.textContent = T('প্রিন্টের জানালা থেকে "Save as PDF" বেছে নিন।', 'Choose "Save as PDF" in the print window.'); }
+      catch (x) { if (ms) ms.textContent = T('পোস্টার তৈরি করা গেল না। আবার চেষ্টা করুন।', 'The poster could not be made. Please try again.'); }
+      if (b.isConnected) { b.disabled = false; b.textContent = lb; } return; }
     if (a === 'rejask') { D.rej = id; D.msg = ''; PX.refresh(); return; }
     if (a === 'rejno') { D.rej = ''; PX.refresh(); return; }
     if (a === 'payask') { D.pact = id + ':' + b.getAttribute('data-dec'); D.msg = ''; PX.refresh(); return; }

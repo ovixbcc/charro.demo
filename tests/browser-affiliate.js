@@ -177,6 +177,7 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   ({ pg, errs, ctx } = await open('admin', 'super', '#a-affiliates', true)); await pg.waitForTimeout(1200);
   let at = await pg.locator('#app').innerText();
   ok('admin: the page lists the waiting applicant with the NID number and settings', /Karim Uddin/.test(at) && /1234567890/.test(at) && /Default commission/.test(at) && await pg.locator('[data-aff=srate]').inputValue() === '5' && await pg.locator('[data-aff=smin]').inputValue() === '200', at.slice(0, 300));
+  ok('admin: a waiting applicant has no "QR & poster" button', await pg.locator('[data-afa=kit]').count() === 0);
   ok('admin: the menu has Affiliate partners', await pg.locator('a[href="#a-affiliates"]').count() >= 1);
   ok('admin: the waiting withdrawal request is listed with where to send the money', /Withdrawal requests \(1\)/.test(at) && /DBBL 123/.test(at) && /500/.test(at), at.slice(0, 400));
   await pg.click('[data-afa=payask][data-dec=paid]'); await pg.waitForTimeout(300);
@@ -209,6 +210,42 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   await pg.fill('[data-aff=srate]', '6'); await pg.fill('[data-aff=smin]', '300'); await pg.fill('[data-aff=sdays]', '10'); await pg.click('[data-afa=settings]'); await pg.waitForTimeout(900);
   ok('admin: the default commission, smallest withdrawal and the window are saved', AFF.posts.some(p => p.op === 'settings' && String(p.rate) === '6' && String(p.minPayout) === '300' && String(p.payDays) === '10'), AFF.posts);
   if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT, fullPage: true });
+  /* ---- admin: an approved partner's QR and poster, the very ones the partner sees ---- */
+  ({ pg, errs, ctx } = await open('admin', 'super', '#a-affiliates', true)); await pg.waitForTimeout(1200);
+  const libs = []; pg.on('request', r => { const u = r.url(); if (/qrcode\.js|affiliate-banner/.test(u)) libs.push(u.split('/').pop()); });
+  await pg.click('[data-afa=tab][data-tab=approved]'); await pg.waitForTimeout(400);
+  ok('admin: every approved partner has a "QR & poster" button', await pg.locator('[data-afa=kit]').count() === AFF.rows.filter(r => r.status === 'approved').length && /QR & poster/.test(await pg.locator('[data-afa=kit]').first().innerText()));
+  ok('admin: the QR and poster code is not fetched before a panel is opened', libs.length === 0, libs);
+  const kitOf = async id => {
+    await pg.click(`[data-afa=kit][data-id=${id}]`); await pg.waitForSelector('canvas[data-afk=qr][data-ready]', { timeout: 15000 }); await pg.waitForSelector('[data-afk=bn] .bn-art', { timeout: 20000 }); await pg.waitForTimeout(500);
+    return pg.evaluate(() => { const box = document.querySelector('[data-afkit]'), cv = box.querySelector('canvas'), link = box.querySelector('[data-afk=link]').value;
+      /* read the canvas back module by module and compare it with a QR made from the link */
+      const q = window.qrcode(0, 'M'); q.addData(link); q.make(); const nm = q.getModuleCount(), cell = 8, pad = 32, c = cv.getContext('2d'); let same = cv.width === nm * cell + pad * 2;
+      for (let r = 0; r < nm && same; r++) for (let k = 0; k < nm; k++) { const d = c.getImageData(pad + k * cell + 4, pad + r * cell + 4, 1, 1).data; if ((d[0] < 128) !== q.isDark(r, k)) { same = false; break; } }
+      const art = box.querySelector('[data-afk=bn] .bn-art'); return { link, same, panels: document.querySelectorAll('[data-afkit]').length, fitW: Math.round(box.querySelector('.bn-fit').getBoundingClientRect().width), artW: Math.round(art.getBoundingClientRect().width), posterName: (art.querySelector('[data-bn-name]') || {}).textContent || '', posterQr: !!art.querySelector('[data-bn-qr] svg, [data-bn-qr] img, [data-bn-qr] canvas') || (art.querySelector('[data-bn-qr]') || { innerHTML: '' }).innerHTML.length > 50, own: window.CHAFF.linkOf(box.querySelector('canvas').getAttribute('data-code')) }; });
+  };
+  let k2 = await kitOf('u2');
+  ok('admin: the panel shows the partner\'s own link (site address + ?a=code)', k2.link === base + '/?a=XYZ2345' && k2.link === k2.own, k2.link);
+  ok('admin: the QR on screen is the QR of exactly that link', k2.same);
+  ok('admin: the poster preview carries the partner\'s name and a QR', /Old Partner/.test(k2.posterName) && k2.posterQr, k2);
+  ok('admin: the poster preview is scaled to fit its box (not spilling over the page)', k2.fitW <= 302 && k2.fitW >= 200 && Math.abs(k2.artW - k2.fitW) <= 3, [k2.fitW, k2.artW]);
+  ok('admin: both helper scripts were fetched once the panel opened', libs.includes('qrcode.js') && libs.some(x => /affiliate-banner\.js/.test(x)), libs);
+  let [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 30000 }), pg.click('[data-afa=kpdf]')]);
+  const pdfPath = await dl.path(), pdfHead = fs.readFileSync(pdfPath).slice(0, 5).toString();
+  if (process.env.KEEP) fs.copyFileSync(pdfPath, process.env.KEEP + '/poster-XYZ2345.pdf');
+  ok('admin: "Download poster (PDF)" saves chaatro-poster-<code>.pdf, a real PDF', dl.suggestedFilename() === 'chaatro-poster-XYZ2345.pdf' && pdfHead === '%PDF-' && fs.statSync(pdfPath).size > 50000, [dl.suggestedFilename(), pdfHead]);
+  [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 15000 }), pg.click('[data-afa=kqr]')]);
+  if (process.env.KEEP) fs.copyFileSync(await dl.path(), process.env.KEEP + '/qr-XYZ2345.png');
+  ok('admin: "Download QR (PNG)" saves a PNG named after the code', dl.suggestedFilename() === 'chaatro-qr-XYZ2345.png' && fs.readFileSync(await dl.path()).slice(1, 4).toString() === 'PNG', dl.suggestedFilename());
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
+  await pg.click('[data-afa=kcopy]'); await pg.waitForTimeout(300);
+  ok('admin: Copy says "Copied"', /Copied/.test(await pg.locator('[data-afa=kcopy]').innerText()));
+  /* the second approved partner: its own link, QR and name; only one panel open at a time */
+  await pg.click('[data-afa=kit][data-id=u2]'); await pg.waitForTimeout(300);
+  ok('admin: the button closes the panel again', await pg.locator('[data-afkit]').count() === 0);
+  k2 = await kitOf('u1');
+  ok('admin: the other partner gets their own link, QR and name on the poster', k2.link === base + '/?a=ABC2345' && k2.same && /Karim Uddin/.test(k2.posterName) && k2.panels === 1, k2);
+  ok('admin: opening a panel sends nothing to the server', !AFF.posts.some(p => /kit|qr|poster/i.test(JSON.stringify(p))));
   ok('no page errors (admin)', !errs.length, [...new Set(errs)].slice(0, 3)); await ctx.close();
   ({ pg, errs, ctx } = await open('admin', 'academic', '#a-affiliates', true)); await pg.waitForTimeout(800);
   ok('admin (academic level): no access to affiliate partners', !/Karim Uddin/.test(await pg.locator('#app').innerText())); await ctx.close();

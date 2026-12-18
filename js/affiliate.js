@@ -124,16 +124,19 @@
   function qrLib() { return QRL || (QRL = new Promise(function (res) { if (window.qrcode) return res(true); var sc = document.createElement('script'); sc.src = 'js/vendor/qrcode.js'; sc.onload = function () { res(true); }; sc.onerror = function () { res(false); }; document.head.appendChild(sc); })); }
   var BN = null, BNL = null;
   function bnLib() { return BNL || (BNL = qrLib().then(function (ok) { if (!ok) return false; if (window.CHBANNER) return true; return new Promise(function (res) { var sc = document.createElement('script'); sc.src = 'js/affiliate-banner.js'; sc.onload = function () { res(!!window.CHBANNER); }; sc.onerror = function () { res(false); }; document.head.appendChild(sc); }); })); }
-  function drawQr(code) {
-    qrLib().then(function (ok) {
-      var cv = document.querySelector('canvas[data-af-qr]'); if (!cv || !ok || !window.qrcode) return;
+  /* draws a partner's QR on the given canvas; the admin panel uses this very function, so its QR is the partner's own */
+  function drawQrOn(cv, code) {
+    return qrLib().then(function (ok) {
+      if (!cv || !ok || !window.qrcode) return false;
       var q = window.qrcode(0, 'M'); q.addData(linkOf(code)); q.make();
       var nm = q.getModuleCount(), cell = 8, pad = 4 * cell, size = nm * cell + pad * 2; cv.width = cv.height = size;
       var c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, size, size); c.fillStyle = '#111';
       for (var r = 0; r < nm; r++) for (var k = 0; k < nm; k++) if (q.isDark(r, k)) c.fillRect(pad + k * cell, pad + r * cell, cell, cell);
-      cv.setAttribute('data-ready', '1');
+      cv.setAttribute('data-ready', '1'); return true;
     });
   }
+  function drawQr(code) { return drawQrOn(document.querySelector('canvas[data-af-qr]'), code); }
+  function savePng(cv, file) { var a2 = document.createElement('a'); a2.download = file; a2.href = cv.toDataURL('image/png'); document.body.appendChild(a2); a2.click(); a2.remove(); }
   var PAYN = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket', bank: 'Bank' };
   /* the withdrawal card: balance, the request button (or why it is closed now) and the earlier requests */
   function wcard(d) {
@@ -206,7 +209,7 @@
         if (er) er.textContent = WERR(r.j && r.j.code); });
       return; }
     var q = e.target.closest && e.target.closest('[data-af-qrdl]');
-    if (q) { var cv = document.querySelector('canvas[data-af-qr][data-ready]'); if (!cv) return; var a2 = document.createElement('a'); a2.download = 'chaatro-affiliate-' + q.getAttribute('data-af-qrdl') + '.png'; a2.href = cv.toDataURL('image/png'); document.body.appendChild(a2); a2.click(); a2.remove(); }
+    if (q) { var cv = document.querySelector('canvas[data-af-qr][data-ready]'); if (!cv) return; savePng(cv, 'chaatro-affiliate-' + q.getAttribute('data-af-qrdl') + '.png'); }
   });
 
   function mount(kind) {
@@ -283,5 +286,6 @@
   }
   window.addEventListener('chauth', tagNow); setTimeout(tagNow, 1500);
 
-  window.CHAFF = { mount: mount, code: function () { return get(KEY) || MEM; } };
+  /* linkOf, the two loaders and the QR drawing are shared with the admin's Affiliate partners page (js/portal-affiliate.js) */
+  window.CHAFF = { mount: mount, code: function () { return get(KEY) || MEM; }, linkOf: linkOf, qrLib: qrLib, bnLib: bnLib, drawQr: drawQrOn, savePng: savePng };
 })();
