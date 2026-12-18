@@ -151,12 +151,12 @@
     if (!D.loaded) return `<div class="card adm-msg">${esc(D.err)}</div>`;
     const c = D.counts, sel = (v, l) => `<option value="${v}"${D.status === v ? ' selected' : ''}>${l}</option>`;
     const kp = `<div class="kpis">${UI.kpi(T('সব ডেমো', 'All demos'), n(c.all))}${UI.kpi(T('আসন্ন', 'Upcoming'), n(c.upcoming), '', 'warn')}${UI.kpi(T('সম্পন্ন', 'Done'), n(c.done), '', 'ok')}${UI.kpi(T('বাতিল', 'Cancelled'), n(c.cancelled), '', 'bad')}</div>`;
-    const filters = `<div class="tfl-row" style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:end;margin:0 0 .8rem">
+    const filters = `<div class="tfl-row" data-dqbox>
       <label class="tfl"><small>${T('খুঁজুন', 'Search')}</small><input data-dmf="aq" value="${esc(D.q)}" placeholder="${T('নাম, ফোন, ইমেইল, মেন্টর', 'Name, phone, e-mail, mentor')}"></label>
       <label class="tfl"><small>${T('অবস্থা', 'Status')}</small><select data-dmf="astatus">${sel('', T('সব', 'All'))}${sel('upcoming', T('আসন্ন', 'Upcoming'))}${sel('done', T('সম্পন্ন', 'Done'))}${sel('cancelled', T('বাতিল', 'Cancelled'))}</select></label>
       <label class="tfl"><small>${T('থেকে', 'From')}</small><input type="date" data-dmf="afrom" value="${esc(D.from)}"></label>
       <label class="tfl"><small>${T('পর্যন্ত', 'To')}</small><input type="date" data-dmf="ato" value="${esc(D.to)}"></label>
-      <button type="button" class="btn btn-p btn-sm" data-dma="go">${T('খুঁজুন', 'Search')}</button><button type="button" class="btn btn-o btn-sm" data-dma="clear">${T('সব দেখান', 'Clear')}</button></div>`;
+      ${UI.dateQuick()}<button type="button" class="btn btn-p btn-sm" data-dma="go" data-dqgo>${T('খুঁজুন', 'Search')}</button><button type="button" class="btn btn-o btn-sm" data-dma="clear">${T('সব দেখান', 'Clear')}</button></div>`;
     const who = r => `<small>${r.sj ? '✓' : '–'} ${T('স্টুডেন্ট', 'Student')} · ${r.tj ? '✓' : '–'} ${T('মেন্টর', 'Mentor')}</small>`;
     const tbl = D.rows.length ? UI.tbl([T('স্টুডেন্ট', 'Student'), T('ফোন', 'Phone'), T('মেন্টর', 'Mentor'), T('কোর্স', 'Course'), T('তারিখ ও সময়', 'Date & time'), T('অবস্থা', 'Status'), T('জয়েন', 'Joined')],
       D.rows.map(r => [`<b>${esc(r.sname)}</b><br><small>${esc(r.semail)}</small>`, esc(r.phone), esc(r.tname), L(r.ctitle), `${esc(dt(r.date))}<br>${tm(r.time)} · ${n(r.mins)} ${T('মিনিট', 'min')}`, status(r.status, r.why), who(r)]))

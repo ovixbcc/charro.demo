@@ -563,11 +563,7 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .dslots .dslot:not(:has(input:checked)) select{opacity:.4}
 
 /* every section card in the admin, teacher and student portals gets its own pale tint, so the sections are easy to tell apart */
-.pt-main .pc:nth-of-type(4n+1) { background: #F6F2FF; border-color: #E4DAF7; }
-.pt-main .pc:nth-of-type(4n+2) { background: #EEF6FF; border-color: #D3E4F7; }
-.pt-main .pc:nth-of-type(4n+3) { background: #EFF9F3; border-color: #D2EBDC; }
-.pt-main .pc:nth-of-type(4n+4) { background: #FFF5EA; border-color: #F3DFC8; }
-.pt-main .pc > header { border-bottom-color: rgba(120, 100, 170, .15); }
+/* (the tints now live in the block at the end of this file) */
 .pt-main .pc input, .pt-main .pc select, .pt-main .pc textarea { background-color: #fff; }
 .rf-pct[hidden], .rf-mode + .rf-pct[hidden] { display: none !important; } .rf-mode { display: grid; gap: .4rem; } .rf-amt { margin: 0; padding: .5rem .8rem; background: #FFF5EA; border-radius: 10px; }
 
@@ -673,3 +669,79 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .cdr-b { display: block; border: 1px solid var(--line); border-radius: 12px; padding: .7rem .8rem; background: #fff; }
 .cdr-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: .4rem; }
 .cdr-b .fld { margin-bottom: .5rem; }
+
+/* =====================================================================================================================
+   One look for the portals (admin, mentor, student): form controls, labels, filters, quick dates, section cards, tables.
+   Kept at the end of the file on purpose: these rules replace the many page-by-page control styles above.
+   ===================================================================================================================== */
+.pt-main :is(input:not([type=checkbox], [type=radio], [type=file], [type=color], [type=range], [type=hidden], [type=submit], [type=button], [type=image]), select:not([multiple]), textarea) {
+  font: inherit; font-size: .93rem; line-height: 1.3; color: var(--ink); background-color: #fff;
+  border: 1.5px solid #D9D0EC; border-radius: 10px; padding: .5rem .7rem; min-height: 40px; box-sizing: border-box;
+  max-width: 100%; outline: 0; box-shadow: none; transition: border-color .15s, box-shadow .15s;
+}
+.pt-main :is(input:not([type=checkbox], [type=radio], [type=file], [type=color], [type=range]), select, textarea):hover { border-color: #B9A6E6; }
+.pt-main :is(input:not([type=checkbox], [type=radio], [type=file], [type=color], [type=range]), select, textarea):focus { border-color: var(--p); box-shadow: 0 0 0 3px rgba(140, 82, 255, .16); }
+.pt-main :is(input, select, textarea):disabled, .pt-main :is(input, textarea)[readonly] { background-color: #F5F2FB; color: var(--mute); }
+.pt-main select:not([multiple]) {
+  -webkit-appearance: none; appearance: none; padding-right: 2rem; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%235F5878' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right .7rem center;
+}
+.pt-main textarea { min-height: 84px; resize: vertical; }
+.pt-main ::placeholder { color: #A39BBB; opacity: 1; }
+/* inside a table the boxes are a little lower so a row stays compact */
+.pt-main .ptbl :is(input:not([type=checkbox], [type=radio]), select) { min-height: 34px; padding: .3rem .55rem; font-size: .88rem; }
+.pt-main .ptbl select:not([multiple]) { padding-right: 1.7rem; background-position: right .5rem center; }
+
+/* a label always sits right above its box, small and quiet */
+.pt-main label.tfl, .pt-main .tfl > label, .pt-main .fbar label, .pt-main .an-custom label {
+  display: grid; gap: .28rem; margin: 0; min-width: 0; font-size: .78rem; font-weight: 600; color: var(--mute); line-height: 1.25;
+}
+.pt-main label.tfl { flex: 0 1 220px; }
+.pt-main label.tfl > small, .pt-main .fbar label > span { font-size: inherit; color: inherit; font-weight: inherit; }
+.pt-main label.tfl > :is(input, select), .pt-main .tfl > label > :is(input, select) { width: 100%; }
+/* a row of boxes with its button: everything stands on one bottom line */
+.pt-main :is(.af-set, .tfl-row, .tfl, .fbar, .adm-bar, .an-ctrl, .an-custom) { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .7rem .8rem; }
+.pt-main :is(.tfl-row, .tfl) { margin: 0 0 .9rem; }
+.pt-main :is(.af-set, .tfl-row, .tfl, .fbar, .adm-bar, .an-custom) > .btn { min-height: 40px; }
+.pt-main .af-set label.tfl { flex: 0 1 200px; }
+.pt-main .fbar .adm-count { align-self: center; }
+.pt-main .an-ctrl { align-items: center; }
+
+/* quick date buttons: one joined group, the same on every page */
+.dq { display: inline-flex; align-self: flex-end; border: 1.5px solid #D9D0EC; border-radius: 10px; overflow: hidden; background: #fff; min-height: 40px; flex: none; }
+.dq-b { border: 0; background: transparent; padding: 0 .75rem; font: 600 .82rem var(--f-d, inherit); color: var(--p); cursor: pointer; white-space: nowrap; }
+.dq-b + .dq-b { border-left: 1.5px solid #E6DFF4; }
+.dq-b:hover, .dq-b:focus-visible { background: #F3EEFF; outline: 0; }
+@media (max-width: 560px) { .dq { flex: 1 1 100%; } .dq-b { flex: 1 1 0; padding: 0 .3rem; } .pt-main label.tfl { flex: 1 1 100%; } }
+
+/* section cards: a coloured edge and a tinted heading strip, so one section is never mistaken for the next */
+.pt-main .pc { --c-edge: #8C52FF; --c-head: #ECE4FF; --c-bg: #F8F5FF; --c-line: #E1D6F8; --c-zebra: #F1EBFF;
+  background: var(--c-bg); border: 1.5px solid var(--c-line); border-left: 5px solid var(--c-edge); }
+.pt-main .pc:nth-of-type(4n+2) { --c-edge: #3B82F6; --c-head: #DFECFF; --c-bg: #F3F8FF; --c-line: #CFE0F7; --c-zebra: #E8F1FF; }
+.pt-main .pc:nth-of-type(4n+3) { --c-edge: #1FA971; --c-head: #DDF3E7; --c-bg: #F2FAF5; --c-line: #CBE7D7; --c-zebra: #E5F5EC; }
+.pt-main .pc:nth-of-type(4n+4) { --c-edge: #F08C2E; --c-head: #FFE9D2; --c-bg: #FFF8F0; --c-line: #F2DCC3; --c-zebra: #FFEFDD; }
+/* what a card holds decides its colour before its place does */
+.pt-main .pc.pc-k-set   { --c-edge: #3B82F6; --c-head: #DFECFF; --c-bg: #F3F8FF; --c-line: #CFE0F7; --c-zebra: #E8F1FF; }
+.pt-main .pc.pc-k-money { --c-edge: #1FA971; --c-head: #DDF3E7; --c-bg: #F2FAF5; --c-line: #CBE7D7; --c-zebra: #E5F5EC; }
+.pt-main .pc.pc-k-wait  { --c-edge: #E0A100; --c-head: #FFF0C2; --c-bg: #FFFBEC; --c-line: #F0E0A6; --c-zebra: #FFF5D6; }
+.pt-main .pc.pc-k-bad   { --c-edge: #DC3F4D; --c-head: #FFE0E3; --c-bg: #FFF5F6; --c-line: #F3CDD1; --c-zebra: #FFE9EB; }
+.pt-main .pc > header { background: var(--c-head); border-bottom: 1.5px solid var(--c-line); border-radius: 12px 16px 0 0; padding: .75rem 1.1rem; }
+.pt-main .pc > header h3 { font-size: 1.02rem; }
+.pt-main .pc + .pc, .pt-main .kpis + .pc, .pt-main .pc + .kpis { margin-top: 1.1rem; }
+
+/* tables: every second row shaded, the row under the pointer marked, the button column in the card's own colour */
+.pt-main .pc .ptbl th { border-bottom-color: var(--c-line); }
+.pt-main .pc .ptbl tbody tr:nth-child(even) > td { background: var(--c-zebra); }
+.pt-main .pc .ptbl tbody tr:hover > td { background: #fff; }
+.pt-main .pc .tbl-w .ptbl th.act, .pt-main .pc .tbl-w .ptbl td.act { background: var(--c-bg); }
+.pt-main .pc .tbl-w .ptbl tbody tr:nth-child(even) > td.act { background: var(--c-zebra); }
+.pt-main .pc .tbl-w .ptbl tbody tr:hover > td.act { background: #fff; }
+.pt-main .pc .ptbl td { border-bottom-color: var(--c-line); }
+
+/* the search box keeps a readable width beside the dates and quick dates */
+.pt-main .fbar input[type=search], .pt-main .adm-bar input[type=search] { flex: 1 1 280px; min-width: 220px; }
+/* folded sections look like the cards around them, and their buttons never sit on the heading text */
+.pt-main .mstrip, .pt-main .mstrip > details { border-radius: 14px; }
+@media (min-width: 761px) { .pt-main .mstrip > details > summary { padding-right: 21rem; } }
+@media (max-width: 560px) { .pt-main .af-set label.tfl { flex: 1 1 100%; } .pt-main .af-set > .btn { flex: 1 1 100%; justify-content: center; } }
