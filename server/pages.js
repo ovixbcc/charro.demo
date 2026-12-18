@@ -275,7 +275,7 @@ ${same.length ? `<section><h2>${esc(x('এই শিক্ষকের আরও
     const len = v => Array.from(v).length, instT = L(m.inst);
     const mk = (n, withInst, withSite) => name + ' – ' + (n && subs.length ? subs.slice(0, n).join(', ') + ' ' : '') + role + (withInst && instT ? ' (' + instT + ')' : '') + (withSite ? ' | ' + SITE : '');
     /* when everything does not fit, the site name goes before the institution does: a search for "<subject> mentor <university>" needs the institution */
-    const title = [mk(2, 1, 1), mk(1, 1, 1), mk(2, 1, 0), mk(1, 1, 0), mk(2, 0, 1), mk(1, 0, 1), mk(0, 0, 1), mk(0, 0, 0)].find(v => len(v) < 60) || mk(0, 0, 0);
+    const title = [mk(2, 1, 1), mk(1, 1, 1), mk(2, 1, 0), mk(1, 1, 0), mk(2, 0, 1), mk(1, 0, 1), mk(2, 0, 0), mk(1, 0, 0), mk(0, 0, 1), mk(0, 0, 0)].find(v => len(v) < 60) || mk(0, 0, 0);
     /* the schools named in the mentor's own education list, each once */
     const schools = [...new Set((w.edu || []).map(r => String((r && r.o) || '').trim()).filter(Boolean))];
     const social = Object.values(w.social || {}).filter(u => typeof u === 'string' && /^https:\/\//.test(u));
