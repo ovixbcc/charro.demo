@@ -131,7 +131,14 @@
 
   /* ============ ইউআই হেল্পার ============ */
   const UI = PX.ui = {};
-  UI.card = (title, body, extra = '', cls = '') => `<section class="pc ${cls}">${title || extra ? `<header><h3>${title || ''}</h3>${extra}</header>` : ''}<div class="pc-b">${body}</div></section>`;
+  /* a card's colour says what it holds: settings blue, money green, waiting work amber, problems red; anything else keeps its place colour */
+  UI.cardKind = title => { const x = String(title || '').replace(/<[^>]*>/g, ' ').toLowerCase();
+    if (/error|problem|failed|সমস্যা|ত্রুটি|ব্যর্থ/.test(x)) return 'pc-k-bad';
+    if (/pending|waiting|request|to do|review|অপেক্ষ|অনুরোধ|রিভিউ|বাকি কাজ/.test(x)) return 'pc-k-wait';
+    if (/setting|সেটিংস|নিয়ম/.test(x)) return 'pc-k-set';
+    if (/payment|payout|earning|revenue|income|commission|sales|withdraw|পেমেন্ট|পেআউট|আয়|কমিশন|বিক্রি|উত্তোলন|টাকা/.test(x)) return 'pc-k-money';
+    return ''; };
+  UI.card = (title, body, extra = '', cls = '') => `<section class="pc ${cls} ${UI.cardKind(title)}">${title || extra ? `<header><h3>${title || ''}</h3>${extra}</header>` : ''}<div class="pc-b">${body}</div></section>`;
   UI.kpi = (label, val, sub = '', tone = '') => `<div class="kpi ${tone}"><small>${label}</small><b>${val}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
   UI.chip = (txt, kind = '') => `<span class="pchip ${kind}">${txt}</span>`;
   UI.empty = m => `<p class="pempty">${m}</p>`;
@@ -140,6 +147,29 @@
      It only draws; who refetches and who filters in place is up to the page that uses it. */
   UI.SIZES = [10, 50, 100, 500, 1000, 2000];
   UI.findOf = k => { const f = PX.S.find[k] || (PX.S.find[k] = { q: '', from: '', to: '', size: 10, page: 1 }); return f; };
+  /* quick date ranges for any From / To pair: the buttons fill the two date boxes of the group they stand in, then run that
+     group's own search (its form, its Search button, or the boxes' own change handling). One look and one behaviour on every page. */
+  UI.dateQuick = () => `<span class="dq" role="group" aria-label="${T('দ্রুত তারিখ', 'Quick dates')}">${[['today', T('আজ', 'Today')], ['7', T('৭ দিন', '7 days')], ['30', T('৩০ দিন', '30 days')], ['month', T('এই মাস', 'This month')]].map(r => `<button type="button" class="dq-b" data-dq="${r[0]}">${r[1]}</button>`).join('')}</span>`;
+  UI.dateRange = k => {
+    const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const now = new Date(), from = new Date(now);
+    if (k === 'month') from.setDate(1); else if (k !== 'today') from.setDate(now.getDate() - (+k - 1));
+    return { from: iso(from), to: iso(now) };
+  };
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-dq]'); if (!b) return;
+    const box = b.closest('[data-dqbox], form'); if (!box) return;
+    const ins = box.querySelectorAll('input[type=date]'); if (ins.length < 2) return;
+    const r = UI.dateRange(b.getAttribute('data-dq')), fire = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+    const go = box.querySelector('[data-dqgo]');
+    if (box.tagName === 'FORM') { ins[0].value = r.from; ins[1].value = r.to; if (box.requestSubmit) box.requestSubmit(); else box.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); }
+    else if (go) { [[ins[0], r.from], [ins[1], r.to]].forEach(x => { x[0].value = x[1]; x[0].dispatchEvent(new Event('input', { bubbles: true })); }); go.click(); }   /* typed in, then the group's own Search */
+    else {
+      /* each box reports its own change, and the page may redraw after the first: find the second box again before filling it */
+      const key = el => ['data-adsrc', 'data-dmf', 'name'].map(a => el.getAttribute(a) ? `input[${a}="${el.getAttribute(a)}"]` : '').find(Boolean), k2 = key(ins[1]);
+      fire(ins[0], r.from); const again = (k2 && document.querySelector('[data-dqbox] ' + k2)) || ins[1]; fire(again, r.to);
+    }
+  });
   UI.filterBar = o => {
     const f = o.f || {}, act = o.act || 'cfind';
     const dates = o.dates === false ? '' : `<label class="fb-d"><span>${T('তারিখ থেকে', 'From')}</span><input type="date" name="from" value="${esc(f.from || '')}" max="${esc(o.max || '')}"></label><label class="fb-d"><span>${T('পর্যন্ত', 'To')}</span><input type="date" name="to" value="${esc(f.to || '')}" max="${esc(o.max || '')}"></label>`;
@@ -147,7 +177,7 @@
     const dirty = !!(f.q || f.from || f.to);
     return `<form class="adm-bar fbar" data-ad="${act}" data-k="${esc(o.k)}" role="search">
       <input type="search" name="q" value="${esc(f.q || '')}" placeholder="${esc(o.ph || T('খুঁজুন', 'Search'))}" maxlength="80" aria-label="${esc(o.ph || T('খুঁজুন', 'Search'))}">
-      ${dates}${sizes}<button class="btn btn-p btn-sm" type="submit">${T('খুঁজুন', 'Search')}</button>
+      ${dates}${o.dates === false ? '' : UI.dateQuick()}${sizes}<button class="btn btn-p btn-sm" type="submit">${T('খুঁজুন', 'Search')}</button>
       ${dirty ? `<button class="btn btn-o btn-sm" type="button" data-ad="${act}clr" data-k="${esc(o.k)}">${T('মুছুন', 'Clear')}</button>` : ''}
       ${o.count != null ? `<span class="adm-count">${esc(o.countLabel || T('মোট', 'Total'))}: <b>${n(o.count)}</b></span>` : ''}</form>`;
   };

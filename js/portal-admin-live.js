@@ -429,7 +429,7 @@
     const cols = [T('সাইন-আপ', 'Sign-ups'), T('মেন্টর আবেদন', 'Mentor applications'), T('অনুমোদিত মেন্টর', 'Approved mentors')].concat(!d || d.money ? [T('পেইড অর্ডার', 'Paid orders'), T('আয় (BDT)', 'Revenue (BDT)')] : []);
     const rowsOf = list => list.map(x => `<tr><td><b>${esc(x.label)}</b></td><td>${num(x.signups)}</td><td>${num(x.applied)}</td><td>${num(x.approved)}</td>${d.money ? `<td>${num(x.paid)}</td><td>${money(x.revenue)}</td>` : ''}</tr>`).join('');
     const tbl = (name, list) => `<h4>${name}</h4>` + (list.length ? `<div class="tbl-w"><table class="ptbl"><thead><tr><th>${name}</th>${th(cols)}</tr></thead><tbody>${rowsOf(list)}</tbody></table></div>` : `<p class="mute">${T('এই সময়ে কিছু নেই', 'Nothing in this period')}</p>`);
-    const dates = `<div class="tfl"><label>${T('শুরু', 'From')}<input type="date" data-adsrc="from" value="${esc(SS.from)}"></label><label>${T('শেষ', 'To')}<input type="date" data-adsrc="to" value="${esc(SS.to)}"></label></div>`;
+    const dates = `<div class="tfl" data-dqbox><label>${T('শুরু', 'From')}<input type="date" data-adsrc="from" value="${esc(SS.from)}"></label><label>${T('শেষ', 'To')}<input type="date" data-adsrc="to" value="${esc(SS.to)}"></label>${PX.ui.dateQuick()}</div>`;
     const body = SS.err ? `<p>${SS.err === 'forbidden' ? T('আপনার লেভেলে এটা দেখার অনুমতি নেই।', 'Your level cannot see this.') : T('লোড করা যায়নি।', 'Could not load.')}</p>`
       : !d ? `<p class="mute">${T('লোড হচ্ছে…', 'Loading…')}</p>`
       : `<p class="mute">${T('প্রতিটি মানুষ বা অর্ডার তার সর্বশেষ সোর্স (last touch) অনুযায়ী গোনা হয়।', 'Each person or order is counted under its last source (last touch).')}${d.partial ? ' ' + T('(খুব বড় সময়, প্রথম অংশ গোনা হয়েছে)', '(very large range: only the first part was counted)') : ''}</p>` + tbl(T('সোর্স', 'Source'), d.sources || []) + tbl(T('ক্যাম্পেইন', 'Campaign'), d.campaigns || []);
@@ -444,7 +444,7 @@
     const work = [d.applications != null && [T('মেন্টর আবেদন', 'Mentor applications'), d.applications, 'applications'], m && [T('অপেক্ষমাণ পেমেন্ট', 'Pending payments'), m.pending, 'payments']].filter(Boolean);
     const workCard = work.length ? card(T('অপেক্ষমাণ কাজ', 'Pending work'), work.map(w => `<div class="adm-work"><b>${w[0]}</b>${chip(num(w[1]), w[1] ? 'warn' : 'ok')}<a class="btn btn-o btn-sm" href="#a-${w[2]}">${T('খুলুন', 'Open')}</a></div>`).join('')) : '';
     const recent = m ? card(T('সাম্প্রতিক পেমেন্ট', 'Recent payments'), m.recent.length ? payTbl(m.recent) : `<p class="mute">${T('কিছু নেই', 'Nothing yet')}</p>`) : '';
-    const share = m ? card(T('মেন্টরভিত্তিক আয় (কোম্পানি বনাম মেন্টর)', 'Teacher-wise earnings (company vs mentor)'), `<p class="mute">${T('এখনো চালু হয়নি।', 'Not active yet.')}</p>`) : '';
+    const share = m ? card(T('মেন্টরভিত্তিক আয় (কোম্পানি বনাম মেন্টর)', 'Mentor-wise earnings (company vs mentor)'), `<p class="mute">${T('এখনো চালু হয়নি।', 'Not active yet.')}</p>`) : '';
     return `<div class="kpis">${kpis}</div>${workCard}${sourcesCard()}${recent}${share}`;
   };
   const profileView = lv => PX.ui.card(T('আমার প্রোফাইল', 'My profile'), `<dl class="adm-kv">${kv(T('নাম', 'Name'), esc(A.user.name))}${kv(T('ইমেইল', 'Email'), esc(A.user.email))}${kv(T('অ্যাডমিন স্তর', 'Admin level'), esc(lv))}</dl><p class="mute">${T('নাম ও ইমেইল আপনার Google অ্যাকাউন্ট থেকে আসে।', 'Name and e-mail come from your Google account.')}</p>`);
