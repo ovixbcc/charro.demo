@@ -120,6 +120,11 @@ const call = (query) => new Promise(resolve => {
     MT[0].inst = { bn: 'x', en: 'Bangabandhu Sheikh Mujibur Rahman Science and Technology University' };
     const t3 = titleOf((await call({ page: 'mentor', slug })).body);
     ok(t3 === 'Mahmudul Hasan – Math, Physics Mentor | ছাত্র.com' && Array.from(t3).length < 60, 'a long institution is left out: ' + t3);
+    /* seen on the live site: name + subject + site name is 61 characters; the subject must stay and the site name go */
+    MT[0].n = { bn: 'x', en: 'Sabuj K Mandal (Ovi)' }; CAT.subjects.push({ id: 'bm', bn: 'ব্যবসা ব্যবস্থাপনা', en: 'Business Management' }); MT[0].subs = ['bm'];
+    const t3b = titleOf((await call({ page: 'mentor', slug: 'sabuj-k-mandal-ovi-' + tid })).body);
+    ok(t3b === 'Sabuj K Mandal (Ovi) – Business Management Mentor', 'the subject is kept when only the site name does not fit: ' + t3b);
+    MT[0].subs = ['math', 'phy', 'chem'];
     MT[0].n = { bn: 'x', en: 'Mohammad Abdullah Al Mahmudul Hasan Chowdhury Khan' };
     const t4 = titleOf((await call({ page: 'mentor', slug: 'mohammad-abdullah-al-mahmudul-hasan-chowdhury-khan-' + tid })).body);
     ok(Array.from(t4).length < 60 && /Mentor/.test(t4) && !/Math/.test(t4), 'a very long name keeps only "Mentor" and the site: ' + t4);
