@@ -271,7 +271,7 @@
       + `<div class="fld full"><label>${T('সোশ্যাল মিডিয়া লিংক (সব ঐচ্ছিক)', 'Social media links (all optional)')}</label><p class="soft" style="margin:.1rem 0 .5rem">${T('যেগুলোর লিংক দেবেন শুধু সেগুলোই আপনার পাবলিক প্রোফাইলের শেষে আইকন হিসেবে দেখাবে।', 'Only the networks you fill in appear, as icons, at the end of your public profile.')}</p><div class="soc-f">`
       + SOC.map(x => `<label class="soc-r"><span>${x[1]}</span><input type="url" inputmode="url" name="soc_${x[0]}" maxlength="300" value="${esc((w.social || {})[x[0]] || '')}" placeholder="${x[2]}" autocomplete="off"></label>`).join('') + '</div></div>'
       + WORDS.map(x => `<div class="fld full"><label for="pf-${x[0]}">${x[1]}</label><textarea id="pf-${x[0]}" name="${x[0]}" rows="3" placeholder="${esc(x[2])}">${esc((Array.isArray(w[x[0]]) ? w[x[0]] : []).join('\n'))}</textarea></div>`).join('')
-      + `<div class="fld full"><small class="err" data-tlwebe role="alert"></small><button class="btn btn-p btn-sm" type="submit">${T('সংরক্ষণ করুন', 'Save')}</button></div></form>`);
+      + `<div class="fld full"><small class="err" data-tlwebe role="alert">${esc(NOTE.web)}</small><p class="web-unsaved" data-tlwebu hidden>${T('আপনার লেখা এখনো সেভ হয়নি। নিচের “সংরক্ষণ করুন” চাপুন।', 'What you typed is not saved yet. Press Save below.')}</p><button class="btn btn-p btn-sm" type="submit">${T('সংরক্ষণ করুন', 'Save')}</button></div></form>`);
   };
 
   /* ---------- onboarding state, the "Mentor's Content" (private Drive links) tab and the Submit step ---------- */
@@ -284,13 +284,19 @@
     ['edu', T('অন্তত একটি শিক্ষাগত যোগ্যতা', 'At least one educational qualification')],
     ['drive', T('মেন্টর্স কন্টেন্টে ইন্ট্রো ভিডিওর গুগল ড্রাইভ লিংক', 'Google Drive link of your intro video (Mentor’s Content)')],
   ];
+  /* where each item is filled in: the profile tab and the box to jump to */
+  /* messages that must still be there after the page is drawn again (a save reloads the data first) */
+  const NOTE = { web: '', ob: '' };
+  const OB_AT = { video: ['web', '[name=video]'], bio: ['web', '[name=bio]'], headline: ['web', '[name=tagline]'], edu: ['web', '.wb[data-wb=edu] .wb-t, .wb[data-wb=edu]'], drive: ['content', '[name=intro]'] };
+  const obMissing = o => obRows().filter(([k]) => !(o && o.checks && o.checks[k]));
   const obCard = () => {
     const o = OB(); if (!o) return '';
-    const li = obRows().map(([k, t]) => `<li class="obc-i ${o.checks && o.checks[k] ? 'ok' : ''}"><span aria-hidden="true">${o.checks && o.checks[k] ? '✓' : ''}</span><span>${t}</span></li>`).join('');
+    const li = obRows().map(([k, t]) => { const done = !!(o.checks && o.checks[k]);
+      return `<li class="obc-i ${done ? 'ok' : 'no'}" data-obk="${k}"><span aria-hidden="true">${done ? '✓' : '✕'}</span><span>${t}${done ? '' : ` <em class="obc-m">${T('বাকি আছে', 'Missing')}</em>`}</span>${done ? '' : `<button type="button" class="btn btn-o btn-sm obc-fix" data-tl="obfix" data-k="${k}">${T('এটি ঠিক করুন', 'Fix this')}</button>`}</li>`; }).join('');
     const status = o.ready ? UI.chip(T('প্রস্তুত', 'Ready'), 'ok') : o.submitted ? UI.chip(T('জমা দেওয়া আছে, তথ্য অসম্পূর্ণ', 'Submitted, details incomplete'), 'warn') : UI.chip(T('জমা দেওয়া হয়নি', 'Not submitted'), 'warn');
     return UI.card(T('কোর্স লঞ্চের জন্য প্রস্তুতি', 'Ready to launch courses') + ' ' + status,
       `<p class="soft">${T('সব ঘর পূরণ করে “জমা দিন” চাপলে নতুন কোর্স ও নতুন সেকশন যোগ করার অপশন খুলবে।', 'Complete every item and press Submit to unlock creating new courses and adding new sections.')}</p><ul class="obc">${li}</ul>`
-      + `<small class="err" data-tlobe role="alert"></small><p><button class="btn btn-p btn-sm" type="button" data-tl="onsubmit">${o.ready ? T('আবার জমা দিন', 'Submit again') : T('জমা দিন', 'Submit')}</button> <a class="btn btn-o btn-sm" href="#t-onboard">${T('অনবোর্ডিং গাইড', 'Onboarding guide')}</a></p>`);
+      + `<small class="err" data-tlobe role="alert">${esc(NOTE.ob)}</small><p><button class="btn btn-p btn-sm" type="button" data-tl="onsubmit">${o.ready ? T('আবার জমা দিন', 'Submit again') : T('জমা দিন', 'Submit')}</button> <a class="btn btn-o btn-sm" href="#t-onboard">${T('অনবোর্ডিং গাইড', 'Onboarding guide')}</a></p>`);
   };
   const contentView = d => {
     const ct = d.content || { intro: '', courses: [] }, byC = {}; (ct.courses || []).forEach(x => { byC[x.cid] = x.url; });
@@ -1102,12 +1108,17 @@
     const f = e.target.closest && e.target.closest('form[data-tlweb]'); if (!f) return;
     e.preventDefault();
     const er = f.querySelector('[data-tlwebe]'), btn = f.querySelector('button[type=submit]');
-    if (er) er.textContent = '';
+    if (er) er.textContent = ''; NOTE.web = '';
     const rowsOf = k => { const box = f.querySelector('.wb[data-wb="' + k + '"]'); if (!box) return [];
       return Array.prototype.map.call(box.querySelectorAll('.wb-row'), x => ({
         t: (x.querySelector('.wb-t') || {}).value || '', o: (x.querySelector('.wb-o') || {}).value || '',
         y: (x.querySelector('.wb-y') || {}).value || '', d: (x.querySelector('.wb-d') || {}).value || '',
       })).filter(x => String(x.t).trim()); };
+    /* a row with something typed but an empty first box would be dropped without a word: stop and say which one */
+    const WBN = { edu: T('শিক্ষাগত যোগ্যতা', 'Educational qualifications'), teach: T('পড়ানোর অভিজ্ঞতা', 'Teaching experience'), work: T('কাজের অভিজ্ঞতা', 'Work experience'), certs: T('সার্টিফিকেট ও অর্জন', 'Certifications & achievements') };
+    for (const k of Object.keys(WBN)) { const box = f.querySelector('.wb[data-wb="' + k + '"]'); if (!box) continue;
+      const bad = Array.prototype.find.call(box.querySelectorAll('.wb-row'), x => !String((x.querySelector('.wb-t') || {}).value || '').trim() && ['.wb-o', '.wb-y', '.wb-d'].some(q => String((x.querySelector(q) || {}).value || '').trim()));
+      if (bad) { if (er) er.textContent = T('“' + WBN[k] + '” অংশের একটি সারিতে প্রথম ঘরটি খালি। সেটি লিখুন, অথবা সারিটি মুছে দিন।', 'In “' + WBN[k] + '”, one row has an empty first box. Fill it in, or remove that row.'); const t1 = bad.querySelector('.wb-t'); if (t1) { t1.scrollIntoView({ block: 'center' }); t1.focus(); } return; } }
     const linesOf = k => String((f.elements[k] && f.elements[k].value) || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 30);
     const g = k => String((f.elements[k] && f.elements[k].value) || '').trim();
     const ye = PX.ytCheck ? PX.ytCheck(g('video')) : ''; if (ye) { if (er) er.textContent = ye; return; }
@@ -1126,7 +1137,12 @@
     if (rw.status === 200 && rw.j && rw.j.ok) {
       S.data = null;
       OK(T('আপনার ওয়েব প্রোফাইল সেভ হয়েছে — এখনই পাবলিক প্রোফাইলে দেখাবে।', 'Your web profile is saved — it shows on your public profile now.'), { title: T('প্রোফাইল সেভ হয়েছে', 'Profile saved') });
-      if (!(rp.status === 200 && rp.j && rp.j.ok) && er) er.textContent = T('বাকি সব সেভ হয়েছে, কিন্তু ভিডিও ও বায়ো সেভ করা যায়নি।', 'Everything else was saved, but the video and bio could not be.');
+      const pOk = rp.status === 200 && rp.j && rp.j.ok, pc = rp.j && rp.j.code;
+      /* the page is drawn again right after a save, so this message is kept in NOTE and drawn with the form */
+      const pMsg = pOk ? '' : pc === 'BAD_VIDEO' ? T('বাকি সব সেভ হয়েছে, কিন্তু ইন্ট্রো ভিডিওর লিংকটি নেওয়া যায়নি। youtube.com বা youtu.be-র পুরো লিংক দিন।', 'Everything else was saved, but the intro video link was not accepted. Paste the full youtube.com or youtu.be link.')
+        : pc === 'BAD_BIO' ? T('বাকি সব সেভ হয়েছে, কিন্তু বায়ো সেভ হয়নি: অন্তত ১০ অক্ষর লিখুন।', 'Everything else was saved, but the bio was not: write at least 10 characters.')
+        : T('বাকি সব সেভ হয়েছে, কিন্তু ভিডিও ও বায়ো সেভ করা যায়নি। আবার “সংরক্ষণ করুন” চাপুন।', 'Everything else was saved, but the video and bio could not be. Press Save again.');
+      NOTE.web = pMsg; NOTE.ob = '';
       if (PX.refresh) PX.refresh();
     } else { const c = rw.j && rw.j.code; if (er) er.textContent = c === 'BAD_SOCIAL' ? T('একটি সোশ্যাল লিংক ঠিক নয়। সেই সাইটেরই পুরো লিংক দিন।', 'A social link is not valid. Paste the full link from that site.') : c === 'BAD_DATA' ? T('তথ্য ঠিকভাবে পূরণ করুন (HTML বা বিশেষ চিহ্ন বাদ দিন)।', 'Please check the fields (no HTML or odd characters).') : c === 'CONFLICT' ? T('এটি এর মধ্যে বদলে গেছে। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।', 'This changed in the meantime. Refresh and try again.') : T('সেভ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'); }
   });
@@ -1142,19 +1158,40 @@
     if (btn) btn.disabled = true;
     const r = await api('/api/teacher', { op: 'content', data: { intro: g('intro'), courses } });
     if (btn) btn.disabled = false;
-    if (r.status === 200 && r.j && r.j.ok) { OK(T('মেন্টর্স কন্টেন্ট সংরক্ষিত হয়েছে।', 'Mentor’s Content saved.')); S.data = null; if (PX.refresh) PX.refresh(); }
+    if (r.status === 200 && r.j && r.j.ok) { OK(T('মেন্টর্স কন্টেন্ট সংরক্ষিত হয়েছে।', 'Mentor’s Content saved.')); NOTE.ob = ''; S.data = null; if (PX.refresh) PX.refresh(); }
     else if (er) { const c = r.j && r.j.code; er.textContent = c === 'BAD_LINK' ? T('শুধু গুগল ড্রাইভের লিংক দিন (https://drive.google.com/… বা https://docs.google.com/…)।', 'Please paste a Google Drive link only (https://drive.google.com/… or https://docs.google.com/…).') : c === 'CONFLICT' ? T('এটি এর মধ্যে বদলে গেছে। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।', 'This changed in the meantime. Refresh and try again.') : T('সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Please try again.'); }
   });
   /* a link in the guide that opens a particular profile tab */
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('[data-onb-tab]'); if (!a) return; PX.S.tab = PX.S.tab || {}; PX.S.tab.tprof = a.dataset.onbTab; }, true);
+  /* typing in the Web profile: until Save is pressed nothing is stored, so say so beside the Save button */
+  const webDirty = () => { const f = document.querySelector('form[data-tlweb]'); return !!(f && f.__dirty); };
+  const markWeb = e => { const f = e.target.closest && e.target.closest('form[data-tlweb]'); if (!f) return; f.__dirty = true; const u = f.querySelector('[data-tlwebu]'); if (u) u.hidden = false; };
+  document.addEventListener('input', markWeb, true); document.addEventListener('change', markWeb, true);
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('form[data-tlweb] [data-tl=wbadd], form[data-tlweb] [data-tl=wbdel]')) markWeb(e); }, true);
+  /* "Fix this" beside a missing item: open the right tab and put the cursor in the box */
+  const obGo = k => { const at = OB_AT[k]; if (!at) return; PX.S.tab = PX.S.tab || {};
+    const jump = () => { const el = document.querySelector('.tprof ' + at[1].split(', ').join(', .tprof ')); if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); try { el.focus({ preventScroll: true }); } catch (x) {} const box = el.closest('.fld, .wb') || el; box.classList.add('ob-need'); setTimeout(() => box.classList.remove('ob-need'), 4000); };
+    if ((PX.S.tab.tprof || 'web') !== at[0]) { if (webDirty() && !confirmLeave()) return; PX.S.tab.tprof = at[0]; if (PX.refresh) PX.refresh(); setTimeout(jump, 80); } else jump(); };
+  /* leaving the Web profile tab with unsaved typing would lose it: the note by the Save button is shown and the mentor stays */
+  const confirmLeave = () => { const f = document.querySelector('form[data-tlweb]'), u = f && f.querySelector('[data-tlwebu]'); if (u) { u.hidden = false; u.scrollIntoView({ block: 'center', behavior: 'smooth' }); u.classList.add('ob-flash'); setTimeout(() => u.classList.remove('ob-flash'), 2500); } return false; };
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-tl="obfix"]'); if (!b) return; e.preventDefault(); obGo(b.dataset.k); });
   /* the Submit step: the server checks that everything is really there */
   document.addEventListener('click', async e => {
     const b = e.target.closest && e.target.closest('[data-tl="onsubmit"]'); if (!b || !(A.user && A.role === 'teacher')) return;
-    e.preventDefault(); const er = document.querySelector('[data-tlobe]'); if (er) er.textContent = ''; b.disabled = true;
+    e.preventDefault(); const er = document.querySelector('[data-tlobe]'); if (er) er.textContent = ''; NOTE.ob = '';
+    if (webDirty()) { if (er) er.textContent = T('আপনি ওয়েব প্রোফাইলে যা লিখেছেন তা এখনো সেভ হয়নি। আগে ওপরের “সংরক্ষণ করুন” চাপুন, তারপর “জমা দিন”।', 'What you typed in the Web profile is not saved yet. Press Save above first, then Submit.'); confirmLeave(); return; }
+    b.disabled = true;
     const r = await api('/api/teacher', { op: 'onsubmit' });
     b.disabled = false;
-    if (r.status === 200 && r.j && r.j.ok) { OK(T('জমা হয়েছে। এখন নতুন কোর্স ও সেকশন যোগ করতে পারবেন।', 'Submitted. You can now create courses and add sections.'), { title: T('প্রস্তুত', 'Ready') }); S.data = null; if (PX.refresh) PX.refresh(); }
-    else if (er) er.textContent = r.j && r.j.code === 'INCOMPLETE' ? T('ওপরের তালিকার সবকিছু পূরণ করে আবার চেষ্টা করুন।', 'Please complete every item above, then try again.') : T('জমা দেওয়া যায়নি। আবার চেষ্টা করুন।', 'Could not submit. Please try again.');
+    if (r.status === 200 && r.j && r.j.ok) { OK(T('জমা হয়েছে। এখন নতুন কোর্স ও সেকশন যোগ করতে পারবেন।', 'Submitted. You can now create courses and add sections.'), { title: T('প্রস্তুত', 'Ready') }); NOTE.ob = ''; S.data = null; if (PX.refresh) PX.refresh(); }
+    else if (r.j && r.j.code === 'INCOMPLETE') {
+      /* show the server's own list: tick what is there, mark what is not, and name the missing items */
+      const ch = r.j.checks || (OB() || {}).checks || {}; if (S.data && S.data.onboard) S.data.onboard.checks = ch;
+      const miss = obMissing({ checks: ch }).map(x => x[1]);
+      const msg = T('এখনো বাকি: ', 'Still missing: ') + miss.join(' · ') + T('। প্রতিটির পাশের “এটি ঠিক করুন” চাপুন। ঘরে লেখা থাকলেও সেই অংশের “সংরক্ষণ করুন” না চাপলে তা জমা হয় না।', '. Press “Fix this” beside each one. Even if a box looks filled, it does not count until you press Save in that section.');
+      NOTE.ob = msg; if (PX.refresh) PX.refresh();
+    }
+    else if (er) er.textContent = T('জমা দেওয়া যায়নি। আবার চেষ্টা করুন।', 'Could not submit. Please try again.');
   });
 
   /* publish a course notice (teacher's own course) */
