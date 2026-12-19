@@ -136,6 +136,16 @@ const TH = (method, post) => {
   ok('everything is ticked now and no "Fix this" button is left', r0.length === 5 && r0.every(x => x.ok && !x.fix), r0);
   await pg.evaluate(() => document.querySelector('[data-tl=onsubmit]').click()); await pg.waitForTimeout(900);
   ok('Submit goes through', DB.submitted === true);
+  /* ---- the course form: a second and a third subject ---- */
+  await pg.keyboard.press('Escape'); await pg.evaluate(() => { const b = document.querySelector('.okp button'); if (b) b.click(); location.hash = '#t-new'; }); await pg.waitForTimeout(1500);
+  const sf = await pg.evaluate(() => { const g = n => document.querySelector('form select[name=' + n + ']'), a = g('subject'), b = g('subject2'), c = g('subject3'); if (!a || !b || !c) return { missing: [!!a, !!b, !!c] };
+    const opts = e => Array.from(e.options).map(o => o.value); const r = e => e.getBoundingClientRect();
+    return { first2: b.options[0].textContent, noOther: !opts(b).includes('other') && !opts(c).includes('other'), many: opts(b).length > 5, empty: b.value === '' && c.value === '', order: r(a).top <= r(b).top && r(b).top <= r(c).top, label2: document.querySelector('label[for=' + b.id + ']').textContent, label3: document.querySelector('label[for=' + c.id + ']').textContent,
+      clean: JSON.stringify([PX.moreSubs('math', ['physics', 'math', '', 'physics', 'other', 'chemistry', 'biology']), PX.moreSubs('math', ['', '']), PX.moreSubs('math', undefined)]) }; });
+  ok('the course form has "Second subject" and "Third subject", both optional and empty at first', sf.empty && /Second subject \(optional\)/.test(sf.label2) && /Third subject \(optional\)/.test(sf.label3) && /None/.test(sf.first2), sf);
+  ok('they list the real subjects (no "Other") and sit after the main Subject', sf.noOther && sf.many && sf.order, sf);
+  ok('what is sent: the main subject again, blanks, repeats and "other" are dropped, at most two kept', sf.clean === '[["physics","chemistry"],[],[]]', sf.clean);
+  if (process.env.SHOT) { await pg.locator('form select[name=subject3]').scrollIntoViewIfNeeded(); await pg.screenshot({ path: process.env.SHOT, type: 'png' }); }
   ok('no page error', !errs.length, errs.slice(0, 3));
   await ctx.close(); await br.close(); srv.close();
   console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

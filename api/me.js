@@ -195,7 +195,7 @@ module.exports = async (req, res) => {
       const courses = cids.map(cid => { const c = cmap[cid] || {}, o = meta[cid] || {}; const tt = c.title && typeof c.title === 'object' ? c.title : null;
         return { cid, title: titleOf(c.title) || o.product || cid, titleBn: (tt && tt.bn) || '', titleEn: (tt && tt.en) || '', teacher: tmap[c.teacher] || '', teacherInst: imap[c.teacher] || '', fmt: o.fmt || '', plan: o.plan || '', kind: o.kind || '', days: c.days || [], time: c.time || '', at: o.created_at,
           /* what the public course card shows, so "My courses" can look the same */
-          thumb: typeof c.thumb === 'string' ? c.thumb : '', medium: c.medium || '', subject: c.subject || '', subjectOther: c.subjectOther || '', program: c.program || '', programOther: c.programOther || '', courseKind: c.kind || '', weeks: c.weeks || null, cpw: c.cpw || null, off: c.state === 'off',
+          thumb: typeof c.thumb === 'string' ? c.thumb : '', medium: c.medium || '', subject: c.subject || '', subjectsMore: Array.isArray(c.subjectsMore) ? c.subjectsMore.slice(0, 2) : [], subjectOther: c.subjectOther || '', program: c.program || '', programOther: c.programOther || '', courseKind: c.kind || '', weeks: c.weeks || null, cpw: c.cpw || null, off: c.state === 'off',
           /* null for a course paid once and in full */
           sub: subOf[cid] ? { m: subOf[cid].m, total: subOf[cid].total, paid: subOf[cid].paid, amount: subOf[cid].amount,
             nextDue: subOf[cid].nextDue, graceTo: subOf[cid].graceTo, daysLate: subOf[cid].daysLate,

@@ -178,7 +178,7 @@
   const DAYN = { sat: ['শনি', 'Sat'], sun: ['রবি', 'Sun'], mon: ['সোম', 'Mon'], tue: ['মঙ্গল', 'Tue'], wed: ['বুধ', 'Wed'], thu: ['বৃহঃ', 'Thu'], fri: ['শুক্র', 'Fri'] };
   const nameIn = (arr, id) => { try { const x = (arr || []).find(y => y.id === id); return x ? (bnL() ? x.bn : x.en) : ''; } catch (e) { return ''; } };
   const fmtName = f => (typeof CTYPES !== 'undefined' && nameIn(CTYPES, f)) || (f === 'one' ? T('১-টু-১', '1-to-1') : f || '');
-  const subjName = c => (c.subject === 'other' && c.subjectOther) ? c.subjectOther : (typeof SUBJECTS !== 'undefined' ? nameIn(SUBJECTS, c.subject) : '');
+  const subjName = c => [(c.subject === 'other' && c.subjectOther) ? c.subjectOther : (typeof SUBJECTS !== 'undefined' ? nameIn(SUBJECTS, c.subject) : '')].concat(typeof SUBJECTS !== 'undefined' ? (Array.isArray(c.subjectsMore) ? c.subjectsMore : []).filter(x => x && x !== c.subject).slice(0, 2).map(x => nameIn(SUBJECTS, x)) : []).filter(Boolean).join(', ');
   const progName = c => (c.program === 'other' && c.programOther) ? c.programOther : (typeof PROGRAMS !== 'undefined' ? nameIn(PROGRAMS, c.program) : '');
   const timeTxt = c => { const tm = c.time && typeof c.time === 'object' ? (bnL() ? c.time.bn : c.time.en) || c.time.en || c.time.bn : c.time; return tm || ''; };
   const whenTxt = c => PX.dayTimes(c) || [(c.days || []).map(d => (DAYN[d] ? T(DAYN[d][0], DAYN[d][1]) : d)).join(', '), timeTxt(c)].filter(Boolean).join(' · ');

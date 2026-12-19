@@ -14,8 +14,8 @@ const mkCourse = (i, o) => Object.assign({ id: 'c' + i, teacher: tid, state: 'li
 const SECS = [{ id: 'c1', no: 1, days: ['sat', 'mon'], time: { bn: '৭টা', en: '7:00 PM' }, slots: null, start: '2027-01-10', cap: 7, left: 5, full: false }, { id: 'c1_s2', no: 2, days: ['tue', 'thu'], time: { bn: '৮টা', en: '8:30 PM' }, slots: null, start: '2027-01-12', cap: 7, left: 0, full: true }, { id: 'c1_s3', no: 3, days: ['fri'], time: { bn: '৯টা', en: '9:00 AM' }, slots: null, start: '2027-01-15', cap: 7, left: 7, full: false }];
 const CAT = { ok: true, sections: [mkCourse(1, { id: 'c1_s2', parent: 'c1', secNo: 2, days: ['tue', 'thu'] })], courses: [1, 2, 3, 4].map(i => mkCourse(i, i === 1 ? { secs: SECS } : {})), teachers: [{ id: tid, demo: true, n: { bn: 'মাহমুদুল হাসান', en: 'Mahmudul Hasan' }, inst: { bn: 'ঢাকা বিশ্ববিদ্যালয়', en: 'University of Dhaka' }, inst2: { bn: 'রাজশাহী কলেজ', en: 'Rajshahi College' }, dept: { bn: 'হিসাববিজ্ঞান', en: 'Accounting and Information Systems' }, yr: { bn: '', en: '' }, subs: ['math'], exp: 9, bio: { bn: 'মাহমুদুল হাসান University of Dhaka-এ Accounting and Information Systems বিভাগে পড়ছেন এবং ৯ বছর ধরে পড়াচ্ছেন।', en: 'bio' }, rating: 4.6, reviews: 3, students: 7, badges: ['id', 'edu', 'cv'], feat: {}, certs: [], co: [], web: { tagline: 'Tagline', edu: [{ t: 'BSc', o: 'Dhaka University', y: '2014', d: 'CGPA' }], special: ['A', 'B'], interests: ['x'], hobbies: ['y'] } }], bundles: [], programs: [], ctypes: [], subjects: [], coupons: [], mine: { courses: [], teachers: [] } };
 const T2 = Object.assign({}, CAT.teachers[0], { id: 't2', demo: false, n: { bn: 'অন্য মেন্টর', en: 'Other Mentor' } });
-let DEMO = true;
-const cat = () => Object.assign({}, CAT, { sections: [], courses: [mkCourse(1), mkCourse(2), mkCourse(3, { teacher: 't2' }), mkCourse(4, { teacher: 't2' })], teachers: [Object.assign({}, CAT.teachers[0], { demo: DEMO }), T2] });
+let DEMO = true, MORE = [];
+const cat = () => Object.assign({}, CAT, { sections: [], courses: [mkCourse(1), mkCourse(2), mkCourse(3, { teacher: 't2', subjectsMore: MORE }), mkCourse(4, { teacher: 't2' })], teachers: [Object.assign({}, CAT.teachers[0], { demo: DEMO }), T2] });
 const answer = u => {
   if (/^\/api\/catalog\?coupon/.test(u)) return { ok: true, valid: false };
   if (/^\/api\/catalog/.test(u)) return cat();
@@ -78,6 +78,23 @@ const answer = u => {
     await pg.click('#results .empty [data-act=reset]'); await pg.waitForTimeout(1200);
     ok('"reset" from the empty intro list shows every course', (await cards(pg)) === 4, await cards(pg));
     DEMO = true; await ctx.close();
+  }
+  /* ---- a course with two or three subjects: every name shows and the subject filter finds it by any of them ---- */
+  {
+    MORE = ['physics', 'chemistry', 'math', 'nosuch'];   /* the main subject again and an unknown id must not show */
+    const { pg, errs, ctx } = await open('#courses');
+    const tags = await pg.evaluate(() => Array.from(document.querySelectorAll('#results > *')).map(c => Array.from(c.querySelectorAll('.tags .tag')).pop().textContent.trim()));
+    ok('the course card names all its subjects, main one first', tags.filter(x => x === 'Mathematics, Physics, Chemistry').length === 1 && tags.filter(x => x === 'Mathematics').length === 3, tags);
+    await pg.selectOption('select[data-f=subject]', 'physics'); await pg.waitForTimeout(700);
+    ok('filtering by the second subject finds that course only', (await cards(pg)) === 1 && /Mathematics, Physics, Chemistry/.test(await pg.locator('#results').innerText()), await cards(pg));
+    await pg.selectOption('select[data-f=subject]', 'chemistry'); await pg.waitForTimeout(700);
+    ok('filtering by the third subject finds it too', (await cards(pg)) === 1);
+    await pg.selectOption('select[data-f=subject]', 'math'); await pg.waitForTimeout(700);
+    ok('filtering by the main subject still shows all four', (await cards(pg)) === 4, await cards(pg));
+    await pg.selectOption('select[data-f=subject]', 'all'); await pg.fill('input[data-f=q], #f-q, input[type=search]', 'chemistry').catch(() => {}); await pg.waitForTimeout(900);
+    ok('searching the word "chemistry" finds the course', (await cards(pg)) === 1, await cards(pg));
+    ok('no page error', !errs.length, errs);
+    MORE = []; await ctx.close();
   }
   /* ---- the chat button and the side menu ---- */
   const chat = async pg => pg.evaluate(() => { const A = window.Tawk_API; A.showWidget = () => { window.__tw = 'shown'; }; A.hideWidget = () => { window.__tw = 'hidden'; }; A.isChatMaximized = () => false; window.chaatroTawkToggle(); return window.__tw; });

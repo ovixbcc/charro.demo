@@ -175,13 +175,13 @@
   function matchesQ(c, q) {
     if (!q) return true; q = q.toLowerCase().trim();
     const tc = teacherOf(c), p = progOf(c), s = byId(SUBJECTS, c.subject);
-    return [c.title.bn, c.title.en, tc.n.bn, tc.n.en, p.bn, p.en, p.s.bn, p.s.en, s.bn, s.en].join(' ').toLowerCase().includes(q);
+    return [c.title.bn, c.title.en, tc.n.bn, tc.n.en, p.bn, p.en, p.s.bn, p.s.en, s.bn, s.en].concat(subsOf(c).slice(1).map(x => { const e = byId(SUBJECTS, x) || {}; return (e.bn || '') + ' ' + (e.en || ''); })).join(' ').toLowerCase().includes(q);
   }
   function filtered() {
     let l = liveCourses().filter(c =>
       matchesQ(c, F.q) &&
       (F.program === 'all' || c.program === F.program) &&
-      (F.subject === 'all' || c.subject === F.subject) &&
+      (F.subject === 'all' || subsOf(c).includes(F.subject)) &&
       (F.medium === 'all' || (c.medium || 'bangla') === F.medium) &&
       (F.kind === 'all' || c.kind === F.kind) &&
       (F.format === 'all' || c.formats.includes(F.format)) &&
@@ -208,7 +208,9 @@
   const mediumTag = c => `<span class="tag tag-med">${esc(mediumLabel(c))}</span>`;
   /* program/subject display name: a teacher's custom "Other" text when they chose Others, else the catalog name */
   const progName = c => (c.program === 'other' && c.programOther) ? c.programOther : L(progOf(c));
-  const subName = c => (c.subject === 'other' && c.subjectOther) ? c.subjectOther : L(byId(SUBJECTS, c.subject) || { bn: '', en: '' });
+  /* a course has one main subject and may name up to two more (subjectsMore): every one is shown and every one is found by the filter */
+  const subsOf = c => [c.subject].concat((Array.isArray(c.subjectsMore) ? c.subjectsMore : []).filter(x => x && x !== c.subject && byId(SUBJECTS, x))).filter((x, i, a) => a.indexOf(x) === i).slice(0, 3);
+  const subName = c => [(c.subject === 'other' && c.subjectOther) ? c.subjectOther : L(byId(SUBJECTS, c.subject) || { bn: '', en: '' })].concat(subsOf(c).slice(1).map(x => L(byId(SUBJECTS, x)))).filter(Boolean).join(', ');
   const schedule = c => {
     const sl = c.slots || {}, s2 = c.slots2 || {}, f12 = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); const h = m ? +m[1] : 0; return m ? ((h % 12) || 12) + ':' + m[2] + ' ' + (h < 12 ? 'AM' : 'PM') : ''; };
     if (c.days.some(d => sl[d])) return c.days.map(d => L(DAYS[d]) + (sl[d] ? ' ' + f12(sl[d]) : '') + (s2[d] ? ' & ' + f12(s2[d]) : '')).join(' · ');

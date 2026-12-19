@@ -170,6 +170,8 @@
       fire(ins[0], r.from); const again = (k2 && document.querySelector('[data-dqbox] ' + k2)) || ins[1]; fire(again, r.to);
     }
   });
+  /* a course's extra subjects (beside the main one): real ids only, no repeats, at most two */
+  PX.moreSubs = (main, list) => (Array.isArray(list) ? list : []).map(x => String(x || '').trim()).filter((x, i, a) => x && x !== 'other' && x !== main && a.indexOf(x) === i && /^[a-z0-9_-]{1,40}$/i.test(x)).slice(0, 2);
   UI.filterBar = o => {
     const f = o.f || {}, act = o.act || 'cfind';
     const dates = o.dates === false ? '' : `<label class="fb-d"><span>${T('তারিখ থেকে', 'From')}</span><input type="date" name="from" value="${esc(f.from || '')}" max="${esc(o.max || '')}"></label><label class="fb-d"><span>${T('পর্যন্ত', 'To')}</span><input type="date" name="to" value="${esc(f.to || '')}" max="${esc(o.max || '')}"></label>`;

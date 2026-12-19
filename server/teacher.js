@@ -52,13 +52,16 @@ const needAll = raw => {
   if (!Array.isArray(r.topics) || !r.topics.some(x => x && String(x.t || '').trim())) throw fail(400, 'NEEDS_TOPICS');
   descOk(r, 'review');
 };
+/* a course's extra subjects (beside the main one): ids only, never 'other', no repeats, at most two */
+const moreSubs = raw => { const main = String((raw && raw.subject) || '');
+  return (Array.isArray(raw && raw.subjectsMore) ? raw.subjectsMore : []).map(x => String(x || '').trim()).filter((x, i, a2) => x && x !== 'other' && x !== main && a2.indexOf(x) === i).slice(0, 2); };
 const createOne = async (userId, raw, status) => {
   if (!OWN_STATUS.includes(status)) throw fail(400, 'BAD_STATUS');
   await requireReady(userId);   /* a new course needs the teacher onboarding finished */
   descOk(raw, status);
   needAll(raw);
   if (status === 'review') throw fail(400, 'NEEDS_DRAFT_FIRST');   /* the course's Drive link is added to Mentor's Content after the draft exists */
-  const data = Object.assign({}, raw, { tid: userId, status, date: K.todayDhaka(), liveId: undefined, reason: undefined });
+  const data = Object.assign({}, raw, { subjectsMore: moreSubs(raw), tid: userId, status, date: K.todayDhaka(), liveId: undefined, reason: undefined });
   const v = check('course_requests', data);
   if (!v.ok) throw fail(400, 'BAD_DATA');
   const r = await SB.write('POST', 'admin_records?select=version', Object.assign({ collection: 'course_requests', id: v.data.id, data: v.data }, stamp(userId)));
@@ -84,7 +87,7 @@ const updateOne = async (userId, id, version, raw, status) => {
      onto the same live course (its liveId is preserved from the database, never taken from the browser). The live
      course keeps showing its current content until the admin approves the change. */
   const date = status === 'review' && old.data.status !== 'review' ? K.todayDhaka() : old.data.date;
-  const data = Object.assign({}, raw, { id, tid: userId, status, date, liveId: old.data.liveId, reason: undefined });
+  const data = Object.assign({}, raw, { subjectsMore: moreSubs(raw), id, tid: userId, status, date, liveId: old.data.liveId, reason: undefined });
   const v = check('course_requests', data);
   if (!v.ok) throw fail(400, 'BAD_DATA');
   const r = await SB.write('PATCH', key(id) + '&version=eq.' + version + '&deleted_at=is.null&select=version', Object.assign({ data: v.data, version: version + 1 }, stamp(userId)));
