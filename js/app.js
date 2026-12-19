@@ -142,6 +142,10 @@
       if (!slot.isConnected) { io.disconnect(); return; }
       const e = es[es.length - 1], gone = !e.isIntersecting && e.boundingClientRect.top < 0;
       vp.classList.toggle('vp-mini', gone);
+      /* right under the sticky header, whatever its height on this screen */
+      if (gone) { /* under the header and under the page's own sticky tab bar when that is stuck to the top */
+        const hd = document.querySelector('.hd'), tb = document.querySelector('.sticky-tabs'); let top = hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0; if (tb && tb.offsetHeight) top = Math.max(top, (parseFloat(getComputedStyle(tb).top) || 0) + tb.offsetHeight);   /* where the tab bar ends once it is stuck */
+        vp.style.setProperty('--mini-top', (Math.round(top) + 10) + 'px'); } else vp.style.removeProperty('--mini-top');
     }, { threshold: 0.15 });
     io.observe(slot);
     vp.querySelector('.vp-x').addEventListener('click', ev => { ev.stopPropagation(); io.disconnect(); vp.remove(); slot.style.display = 'none'; });

@@ -1474,9 +1474,12 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .vp-slot { width: 100%; aspect-ratio: 16/9; }
 .vp-slot > .vp-on { width: 100%; }
 .vp-x { display: none; position: absolute; top: 4px; right: 4px; z-index: 3; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(0,0,0,.7); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
+/* a playing video scrolled out of view floats small in a corner.
+   Wide screens: bottom-left, where nothing is covered (the Enroll box stands top-right).
+   Phones and tablets (where the price bar is fixed to the bottom): top-right, just under the header; its exact top is set in miniVideo. */
 .vp.vp-mini { position: fixed; bottom: 18px; left: 18px; width: min(300px, 58vw); z-index: 70; border-radius: 12px; box-shadow: 0 10px 30px rgba(20,10,50,.35); }
 .vp.vp-mini .vp-x { display: block; }
-@media (max-width: 700px) { .vp.vp-mini { left: auto; bottom: 14px; right: 12px; width: 52vw; } }
+@media (max-width: 1020px) { .vp.vp-mini { top: var(--mini-top, 80px); right: 14px; bottom: auto; left: auto; width: min(260px, 46vw); z-index: 45; } }
 .dm-row2 .dm-hint, .dm-row2 .err { flex: 1 1 100%; }
 /* dashboard summary boxes that are links */
 .kpis > a.kpi-l { display: block; text-decoration: none; color: inherit; border-radius: 16px; }

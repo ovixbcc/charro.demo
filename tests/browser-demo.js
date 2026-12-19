@@ -97,14 +97,24 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
       await pg.click('.cd-hero-v .vp[data-act="ytplay"]'); await pg.waitForTimeout(300);
       ok('playing video is not floating while in view', await pg.locator('.vp-mini').count() === 0);
       await pg.evaluate(() => window.scrollTo(0, 1400)); await pg.waitForTimeout(600);
-      const m = await pg.evaluate(() => { const v = document.querySelector('.vp-mini'); if (!v) return null; const r = v.getBoundingClientRect(); return { left: Math.round(r.left), bottom: Math.round(innerHeight - r.bottom), w: Math.round(r.width) }; });
-      ok('scrolled past: the video floats small in the bottom-left corner', !!m && m.left < 40 && m.bottom < 40 && m.w < 340, JSON.stringify(m));
+      const mini = () => pg.evaluate(() => { const v = document.querySelector('.vp-mini'); if (!v) return null; const r = v.getBoundingClientRect(), h = { bottom: Math.max.apply(null, Array.from(document.querySelectorAll('.hd, .sticky-tabs')).map(e => e.getBoundingClientRect()).filter(q => q.height && q.top < 140).map(q => q.bottom)) }, x = v.querySelector('.vp-x').getBoundingClientRect(), topEl = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2), bar = document.querySelector('.mbar'), br = bar && getComputedStyle(bar).display !== 'none' ? bar.getBoundingClientRect() : null;
+        return { right: Math.round(innerWidth - r.right), underHeader: Math.round(r.top - h.bottom), w: Math.round(r.width), xFree: !!topEl && !!topEl.closest('.vp-x'), bottom: Math.round(r.bottom), barTop: br ? Math.round(br.top) : null, vw: innerWidth }; });
+      const m = await mini(); const mleft = await pg.evaluate(() => { const v = document.querySelector('.vp-mini'); if (!v) return null; const r = v.getBoundingClientRect(); return { left: Math.round(r.left), bottom: Math.round(innerHeight - r.bottom) }; });
+      ok('wide screen: the video floats small in the bottom-left corner (the Enroll box keeps the top-right)', !!m && !!mleft && mleft.left < 40 && mleft.bottom < 40 && m.w < 340, JSON.stringify([m, mleft]));
       if (process.env.SHOT2) await pg.screenshot({ path: process.env.SHOT2 });
       await pg.evaluate(() => window.scrollTo(0, 0)); await pg.waitForTimeout(600);
       ok('back at the top: the video returns to its place', await pg.locator('.vp-mini').count() === 0 && await pg.locator('.vp-slot iframe').count() === 1);
       await pg.evaluate(() => window.scrollTo(0, 1400)); await pg.waitForTimeout(500);
       await pg.click('.vp-mini .vp-x'); await pg.waitForTimeout(300);
       ok('the x closes the video', await pg.locator('iframe').count() === 0);
+      /* on a phone the price bar sits at the bottom: the floating video must stay clear of it */
+      await pg.setViewportSize({ width: 390, height: 780 }); await pg.goto(base + '/#home'); await pg.waitForTimeout(500); await pg.evaluate(() => { location.hash = '#course-c1'; }); await pg.waitForTimeout(1800);
+      await pg.click('.cd-hero-v .vp[data-act="ytplay"]'); await pg.waitForTimeout(300);
+      await pg.evaluate(() => window.scrollTo(0, 1600)); await pg.waitForTimeout(700);
+      const mm = await mini();
+      ok('phone: the floating video is in the top-right corner, under the header and the tab bar', !!mm && mm.xFree && mm.right >= 0 && mm.right < 20 && mm.underHeader >= 0 && mm.underHeader < 30 && mm.w < mm.vw * 0.55, JSON.stringify(mm));
+      ok('phone: it never touches the price bar at the bottom', !!mm && mm.barTop !== null && mm.bottom < mm.barTop - 100, JSON.stringify(mm));
+      if (process.env.SHOTM) await pg.screenshot({ path: process.env.SHOTM, type: 'png' });
     } }
   await ctx.close();
   ({ pg, errs, ctx } = await open('visitor', null, '#course-c1', false)); await pg.waitForTimeout(900);
