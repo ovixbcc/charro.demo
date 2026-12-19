@@ -14,12 +14,12 @@ const mkCourse = (i, o) => Object.assign({ id: 'c' + i, teacher: tid, state: 'li
 const SECS = [{ id: 'c1', no: 1, days: ['sat', 'mon'], time: { bn: '৭টা', en: '7:00 PM' }, slots: null, start: '2027-01-10', cap: 7, left: 5, full: false }, { id: 'c1_s2', no: 2, days: ['tue', 'thu'], time: { bn: '৮টা', en: '8:30 PM' }, slots: null, start: '2027-01-12', cap: 7, left: 0, full: true }, { id: 'c1_s3', no: 3, days: ['fri'], time: { bn: '৯টা', en: '9:00 AM' }, slots: null, start: '2027-01-15', cap: 7, left: 7, full: false }];
 const CAT = { ok: true, sections: [mkCourse(1, { id: 'c1_s2', parent: 'c1', secNo: 2, days: ['tue', 'thu'] })], courses: [1, 2, 3, 4].map(i => mkCourse(i, i === 1 ? { secs: SECS } : {})), teachers: [{ id: tid, demo: true, n: { bn: 'মাহমুদুল হাসান', en: 'Mahmudul Hasan' }, inst: { bn: 'ঢাকা বিশ্ববিদ্যালয়', en: 'University of Dhaka' }, inst2: { bn: 'রাজশাহী কলেজ', en: 'Rajshahi College' }, dept: { bn: 'হিসাববিজ্ঞান', en: 'Accounting and Information Systems' }, yr: { bn: '', en: '' }, subs: ['math'], exp: 9, bio: { bn: 'মাহমুদুল হাসান University of Dhaka-এ Accounting and Information Systems বিভাগে পড়ছেন এবং ৯ বছর ধরে পড়াচ্ছেন।', en: 'bio' }, rating: 4.6, reviews: 3, students: 7, badges: ['id', 'edu', 'cv'], feat: {}, certs: [], co: [], web: { tagline: 'Tagline', edu: [{ t: 'BSc', o: 'Dhaka University', y: '2014', d: 'CGPA' }], special: ['A', 'B'], interests: ['x'], hobbies: ['y'] } }], bundles: [], programs: [], ctypes: [], subjects: [], coupons: [], mine: { courses: [], teachers: [] } };
 const T2 = Object.assign({}, CAT.teachers[0], { id: 't2', demo: false, n: { bn: 'অন্য মেন্টর', en: 'Other Mentor' } });
-let DEMO = true, MORE = [];
+let DEMO = true, MORE = [], ROLE = 'student', CAT_WAIT = 0, CAT_FAILS = 0, CAT_CALLS = 0, CAT_PUBLIC_ONLY = false;
 const cat = () => Object.assign({}, CAT, { sections: [], courses: [mkCourse(1), mkCourse(2), mkCourse(3, { teacher: 't2', subjectsMore: MORE }), mkCourse(4, { teacher: 't2' })], teachers: [Object.assign({}, CAT.teachers[0], { demo: DEMO }), T2] });
 const answer = u => {
   if (/^\/api\/catalog\?coupon/.test(u)) return { ok: true, valid: false };
   if (/^\/api\/catalog/.test(u)) return cat();
-  if (/^\/api\/me\??$/.test(u)) return { ok: true, id: UID, email: 'stu@example.com', role: 'student', level: null, name: 'Test Student', phone: '01711111111', joined: '2026-11-30T00:00:00Z', photo: '', guardianName: '', guardianPhone: '' };
+  if (/^\/api\/me\??$/.test(u)) return { ok: true, id: UID, email: 'stu@example.com', role: ROLE, level: ROLE === 'admin' ? 'super' : null, name: 'Test Student', phone: '01711111111', joined: '2026-11-30T00:00:00Z', photo: '', guardianName: '', guardianPhone: '' };
   if (/^\/api\/me\?view=courses/.test(u)) return { ok: true, courses: [] };
   if (/^\/api\/me\?sessions/.test(u)) return { ok: true, sessions: [] };
   if (/^\/api\/me\?demomine/.test(u)) return { ok: true, bookings: [] };
@@ -32,7 +32,8 @@ const answer = u => {
   let bad = 0; const ok = (name, cond, extra) => { if (cond) console.log('PASS', name); else { bad++; console.log('FAIL', name, extra === undefined ? '' : JSON.stringify(extra)); } };
   const open = async (hash, w, h) => {
     const ctx = await br.newContext({ viewport: { width: w || 1280, height: h || 900 } });
-    await ctx.route('**/*', async rt => { const rq = rt.request(), u = new URL(rq.url()); if (u.hostname !== '127.0.0.1') return rt.abort(); if (u.pathname.startsWith('/api/')) return rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer(u.pathname + u.search)) }); return rt.continue(); });
+    await ctx.route('**/*', async rt => { const rq = rt.request(), u = new URL(rq.url()); if (u.hostname !== '127.0.0.1') return rt.abort(); if (u.pathname === '/api/catalog' && !u.search) { CAT_CALLS++; if (CAT_WAIT) await new Promise(r => setTimeout(r, CAT_WAIT)); if (CAT_PUBLIC_ONLY && rq.headers().authorization) return rt.fulfill({ status: 500, contentType: 'application/json', body: '{"ok":false}' }); if (CAT_FAILS > 0) { CAT_FAILS--; return rt.fulfill({ status: 500, contentType: 'application/json', body: '{"ok":false}' }); } }
+      if (u.pathname.startsWith('/api/')) return rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer(u.pathname + u.search)) }); return rt.continue(); });
     const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.goto(base + '/#home'); await pg.waitForTimeout(600);
     await pg.evaluate(async uid => { const A = window.CHAUTH; A.token = async () => 'tok'; A.settled = true; A.provisional = false; A.user = { id: uid, email: 'stu@example.com', name: 'Student', phone: '01711111111', avatar: '' }; A._rid = null; A.orders = async () => []; await A.loadRole(); window.dispatchEvent(new Event('chauth')); }, UID);
@@ -95,6 +96,25 @@ const answer = u => {
     ok('searching the word "chemistry" finds the course', (await cards(pg)) === 1, await cards(pg));
     ok('no page error', !errs.length, errs);
     MORE = []; await ctx.close();
+  }
+  /* ---- an admin opening the home page directly: the login is known before the catalog arrives ---- */
+  {
+    ROLE = 'admin'; CAT_WAIT = 1500;
+    const { pg, errs, ctx } = await open('#home'); await pg.waitForTimeout(1500);
+    const home = await pg.evaluate(() => ({ soon: /Courses coming soon|কোর্স শিগগিরই আসছে/.test(document.body.innerText), cards: document.querySelectorAll('#app a[href*="course"], #app .ccard, #app [data-cid]').length, text: document.body.innerText.includes('What') }));
+    ok('admin on the home page sees the live courses, not "Courses coming soon"', !home.soon && home.cards > 0, home);
+    await pg.evaluate(() => { location.hash = '#courses'; }); await pg.waitForTimeout(900);
+    ok('admin on the course list sees all four courses', (await cards(pg)) === 4, await cards(pg));
+    ok('no page error', !errs.length, errs);
+    ROLE = 'student'; CAT_WAIT = 0; await ctx.close();
+  }
+  /* ---- the catalog fails twice, then answers: the site recovers by itself ---- */
+  {
+    CAT_FAILS = 2; CAT_CALLS = 0; CAT_PUBLIC_ONLY = true;   /* the signed-in request keeps failing: only the public retry can bring the courses */
+    const { pg, ctx } = await open('#courses');
+    await pg.waitForTimeout(7000);
+    ok('after two failed tries the courses appear without a reload', (await cards(pg)) === 4 && CAT_CALLS >= 3, [await cards(pg), CAT_CALLS]);
+    CAT_FAILS = 0; CAT_PUBLIC_ONLY = false; await ctx.close();
   }
   /* ---- the chat button and the side menu ---- */
   const chat = async pg => pg.evaluate(() => { const A = window.Tawk_API; A.showWidget = () => { window.__tw = 'shown'; }; A.hideWidget = () => { window.__tw = 'hidden'; }; A.isChatMaximized = () => false; window.chaatroTawkToggle(); return window.__tw; });

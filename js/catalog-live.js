@@ -13,7 +13,10 @@
   /* quiet = called by the admin panel when it leaves: put the public lists back without drawing the page again */
   const apply = quiet => {
     if (!pub) return;
-    if (!quiet && window.CHAUTH && CHAUTH.role === 'admin') return;   /* the admin panel is using these lists for its own data */
+    /* inside the admin panel (#a-...) these lists hold the panel's own data, so the public catalog is not laid over them there.
+       On a public page an admin sees the saved catalog like everyone else. (This used to be skipped for an admin on every page:
+       when the login was recognised before the catalog arrived, the home page stayed on "Courses coming soon".) */
+    if (!quiet && window.CHAUTH && CHAUTH.role === 'admin' && /^#a(-|$)/.test(location.hash)) return;
     overlay(PROGRAMS, pub.programs); for (let i = PROGRAMS.length - 1; i >= 0; i--) if (!(PROGRAMS[i].en || PROGRAMS[i].bn)) PROGRAMS.splice(i, 1); overlay(CTYPES, pub.ctypes); if (typeof SUBJECTS !== 'undefined') overlay(SUBJECTS, pub.subjects);
     const have = new Set(pub.courses.concat(pub.sections || []).map(c => c.id)), extraC = mine.courses.filter(c => !have.has(c.id));
     const seen = new Set(pub.teachers.map(t => t.id)), extraT = mine.teachers.filter(t => !seen.has(t.id)).map(t => Object.assign({}, t, { off: true }));
@@ -31,9 +34,13 @@
   };
   const loadPublic = async () => {
     try { const j = await get(); pub = { courses: j.courses || [], sections: j.sections || [], teachers: j.teachers || [], bundles: j.bundles || [], programs: j.programs || [], ctypes: j.ctypes || [], subjects: j.subjects || [], coupons: j.coupons || [] }; apply(); }
-    catch (e) { /* stay empty */ }
+    catch (e) {
+      /* one bad answer or a dropped connection must not leave the site saying "Courses coming soon" until a reload: try again a few times */
+      tries++; if (tries <= 3) setTimeout(loadPublic, tries * 2000);
+    }
     resolveReady();
   };
+  let tries = 0;
   /* the student's own paid courses (needs the login token) */
   let mineKey = '';
   const loadMine = async () => {
