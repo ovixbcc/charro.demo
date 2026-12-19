@@ -92,6 +92,18 @@ module.exports = async (req, res) => {
     return res.status(200).json({ ok: true });
   }
 
+  /* A professional's application (doctor, engineer, psychologist …). Kept in the admin store (server/pro.js); it always belongs to a
+     signed-in plain account. The answer has the one-time upload addresses for the ID document, the certificates and the photo. */
+  if (type === 'professional') {
+    if (d.website) return res.status(200).json({ ok: true, ref: 'CHT-X-00000', uploads: [] });
+    const wp = await identify(req);
+    if (!wp.ok) return res.status(wp.status === 503 ? 503 : 401).json({ ok: false, error: wp.status === 503 ? 'ROLE_LOOKUP_FAILED' : 'LOGIN_REQUIRED' });
+    if (wp.viewAs) return res.status(403).json({ ok: false, code: 'VIEW_ONLY' });
+    if (TH.check(req, 'professional', { per: 6, all: 200, every: 3600000 })) return bad(res, 429, 'TOO_MANY');
+    try { const out = await require('../server/pro').apply(wp.user, wp.role, d, b.files); return res.status(200).json({ ok: true, ref: out.ref, uploads: out.uploads }); }
+    catch (e) { return bad(res, e.status || 503, e.code || 'SAVE_FAILED'); }
+  }
+
   /* An affiliate partner's application. It is kept in the admin store (server/affiliate.js), not in a form table, and it always
      belongs to a signed-in plain account. The answer has the one-time upload addresses for the NID pictures. */
   if (type === 'affiliate') {
@@ -135,6 +147,9 @@ module.exports = async (req, res) => {
     /* an affiliate partner (or someone who has applied to be one) is never a mentor: the owner keeps the two kinds of account apart */
     if (wf.role === 'affiliate') return bad(res, 403, 'AFFILIATE_CANNOT_APPLY');
     try { if (await require('../server/affiliate').isPartner(u.id)) return bad(res, 403, 'AFFILIATE_CANNOT_APPLY'); } catch (e) { return bad(res, 503, 'ROLE_LOOKUP_FAILED'); }
+    /* the same for a professional (or an applicant): a professional's account is never a mentor's */
+    if (wf.role === 'professional') return bad(res, 403, 'PROFESSIONAL_CANNOT_APPLY');
+    try { if (await require('../server/pro').isPro(u.id)) return bad(res, 403, 'PROFESSIONAL_CANNOT_APPLY'); } catch (e) { return bad(res, 503, 'ROLE_LOOKUP_FAILED'); }
     ref = code('CHT-T-');
     const exp = d.experience_years === '' || d.experience_years == null ? null : Number(d.experience_years);
     row = { ref, full_name: str(d.fullName, 120), phone: str(d.phone, 20), email: str(u.email || '', 160), district: str(d.district, 60), institution: str(d.institution, 160), institution2: str(d.institution2, 160), dept: str(d.dept, 120), status: str(d.status, 20), year: str(d.year, 40),

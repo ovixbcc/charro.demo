@@ -20,6 +20,7 @@
     ['payments', 'পেমেন্ট', 'Payments', 'award', 'payments'],
     ['payouts', 'পেআউট ও আয়', 'Payouts & earnings', 'award', 'payouts'],
     ['affiliates', 'অ্যাফিলিয়েট পার্টনার', 'Affiliate partners', 'users', 'payouts'],
+    ['professionals', 'প্রফেশনাল সার্ভিস', 'Professional services', 'award', 'applications'],
     ['subs', 'সাবস্ক্রিপশন', 'Subscriptions', 'repeat', 'subs'],
     ['holidays', 'ছুটির দিন', 'Holidays', 'calendar', 'schedule'],
     ['demo', 'ডেমো ক্লাস', 'Demo classes', 'calendar', 'schedule'],

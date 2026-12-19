@@ -247,6 +247,11 @@
       "source": "/become-affiliate",
       "destination": "/#become-affiliate",
       "permanent": false
+    },
+    {
+      "source": "/become-professional",
+      "destination": "/#become-professional",
+      "permanent": false
     }
   ]
 }
