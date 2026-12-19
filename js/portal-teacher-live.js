@@ -188,7 +188,7 @@
     /* the same card a course has on the website and in the student portal: thumbnail, tags, name, class time */
     const bnL = CH.lang() === 'bn', nameIn = (arr, id) => { const x = (arr || []).find(y => y.id === id); return x ? (bnL ? x.bn : x.en) : ''; };
     const MED = { bangla: ['বাংলা ভার্সন', 'Bangla version'], english: ['ইংলিশ ভার্সন', 'English version'], em: ['ইংলিশ মিডিয়াম', 'English medium'] };
-    const subj = c => (c.subject === 'other' && c.subjectOther) ? c.subjectOther : (typeof SUBJECTS !== 'undefined' ? nameIn(SUBJECTS, c.subject) : '');
+    const subj = c => [(c.subject === 'other' && c.subjectOther) ? c.subjectOther : (typeof SUBJECTS !== 'undefined' ? nameIn(SUBJECTS, c.subject) : '')].concat(typeof SUBJECTS !== 'undefined' ? PX.moreSubs(c.subject, c.subjectsMore).map(x => nameIn(SUBJECTS, x)) : []).filter(Boolean).join(', ');
     const prog = c => (c.program === 'other' && c.programOther) ? c.programOther : (typeof PROGRAMS !== 'undefined' ? nameIn(PROGRAMS, c.program) : '');
     const tags = c => [typeof CTYPES !== 'undefined' && nameIn(CTYPES, (c.formats || [])[0]), c.kind === 'crash' && T('ক্র্যাশ কোর্স', 'Crash course'), c.medium && MED[c.medium] && T(MED[c.medium][0], MED[c.medium][1]), prog(c), subj(c)].filter(Boolean).map(x => `<span class="tag">${esc(x)}</span>`).join('');
     const art = c => (typeof c.thumb === 'string' && /^(data:image\/|https:\/\/|\/api\/public\?thumb=)/.test(c.thumb)) ? `<img src="${esc(c.thumb)}" alt="" loading="lazy">` : `<span class="myc-ph">${esc((subj(c) || CH.L(c.title) || 'C').trim().charAt(0).toUpperCase())}</span>`;
@@ -572,7 +572,7 @@
     if (!c) return back + msg(T('কোর্স পাওয়া যায়নি', 'Course not found'), T('এটি আপনার কোনো লাইভ কোর্স নয়। হয়তো এখনো অনুমোদনের অপেক্ষায় আছে।', 'This is not one of your live courses. It may still be waiting for approval.'));
     const bnL = CH.lang() === 'bn', nameIn = (arr, id) => { const x = (arr || []).find(y => y.id === id); return x ? (bnL ? x.bn : x.en) : ''; };
     const MED = { bangla: ['বাংলা ভার্সন', 'Bangla version'], english: ['ইংলিশ ভার্সন', 'English version'], em: ['ইংলিশ মিডিয়াম', 'English medium'] };
-    const subj = (c.subject === 'other' && c.subjectOther) ? c.subjectOther : (typeof SUBJECTS !== 'undefined' ? nameIn(SUBJECTS, c.subject) : '');
+    const subj = [(c.subject === 'other' && c.subjectOther) ? c.subjectOther : (typeof SUBJECTS !== 'undefined' ? nameIn(SUBJECTS, c.subject) : '')].concat(typeof SUBJECTS !== 'undefined' ? PX.moreSubs(c.subject, c.subjectsMore).map(x => nameIn(SUBJECTS, x)) : []).filter(Boolean).join(', ');
     const prog = (c.program === 'other' && c.programOther) ? c.programOther : (typeof PROGRAMS !== 'undefined' ? nameIn(PROGRAMS, c.program) : '');
     const tags = [typeof CTYPES !== 'undefined' && nameIn(CTYPES, (c.formats || [])[0]), c.kind === 'crash' && T('ক্র্যাশ কোর্স', 'Crash course'), c.medium && MED[c.medium] && T(MED[c.medium][0], MED[c.medium][1]), prog, subj].filter(Boolean).map(x => `<span class="tag">${esc(x)}</span>`).join('');
     const art = (typeof c.thumb === 'string' && /^(data:image\/|https:\/\/|\/api\/public\?thumb=)/.test(c.thumb)) ? `<img src="${esc(c.thumb)}" alt="" loading="lazy">` : `<span class="myc-ph">${esc((subj || CH.L(c.title) || 'C').trim().charAt(0).toUpperCase())}</span>`;
@@ -960,7 +960,7 @@
     const id = (f.dataset.id || '').trim();
     const version = id && editVer.id === id ? editVer.version : undefined;
     const op = d.status === 'review' ? 'submit' : 'save';
-    const data = { title: d.title, program: d.program, subject: d.subject, programOther: d.program === 'other' ? (d.program_other || '').trim().slice(0, 80) : '', subjectOther: d.subject === 'other' ? (d.subject_other || '').trim().slice(0, 80) : '', kind: d.kind, medium: d.medium || 'bangla', weeks: +d.weeks, cpw: +d.cpw, days: SL.days, slots: SL.slots, slots2: SL.slots2, dur: SL.dur, time: SL.time, formats: d.formats, desc: d.desc || '', video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.ccTopics(d.topics_raw), start: (d.start || '').trim() };
+    const data = { title: d.title, program: d.program, subject: d.subject, subjectsMore: PX.moreSubs(d.subject, [d.subject2, d.subject3]), programOther: d.program === 'other' ? (d.program_other || '').trim().slice(0, 80) : '', subjectOther: d.subject === 'other' ? (d.subject_other || '').trim().slice(0, 80) : '', kind: d.kind, medium: d.medium || 'bangla', weeks: +d.weeks, cpw: +d.cpw, days: SL.days, slots: SL.slots, slots2: SL.slots2, dur: SL.dur, time: SL.time, formats: d.formats, desc: d.desc || '', video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.ccTopics(d.topics_raw), start: (d.start || '').trim() };
     if (id) data.id = id;
 
     const btn = f.querySelector('button[type=submit],button:not([type])');

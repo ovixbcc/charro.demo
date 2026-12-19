@@ -74,6 +74,18 @@ const course = { title: 'My course', program: 'ssc', subject: 'math', kind: 'reg
   ok('the public payload holds no Drive link', pub.indexOf('drive.google') < 0 && pub.indexOf('teacher_content') < 0 && !/^ERR/.test(pub), pub.slice(0, 80));
   const src = require('fs').readFileSync(path.join(ROOT, 'server/catalog.js'), 'utf8') + require('fs').readFileSync(path.join(ROOT, 'api/public.js'), 'utf8') + require('fs').readFileSync(path.join(ROOT, 'api/catalog.js'), 'utf8');
   ok('no public code reads the teacher_content collection', src.indexOf('teacher_content') < 0, 0);
+  /* ---- a course may name up to two more subjects beside its main one ---- */
+  {
+    DB.find(r => r.collection === 'teacher_content').data.submitted = true;   /* onboarding done, as a mentor creating a course has */
+    const saved = id => (DB.find(r => r.collection === 'course_requests' && r.id === id) || { data: {} }).data;
+    ok('a course with two more subjects is saved with them', (await code(() => SRV.createOne(TID, Object.assign({ id: 'cm1' }, course, { subjectsMore: ['physics', 'chemistry'] }), 'draft'))) === 'ok' && JSON.stringify(saved('cm1').subjectsMore) === '["physics","chemistry"]', saved('cm1').subjectsMore);
+    ok('the main subject again, "other", blanks and repeats are dropped; at most two are kept', (await code(() => SRV.createOne(TID, Object.assign({ id: 'cm2' }, course, { subjectsMore: ['math', 'other', '', 'physics', 'physics', 'chemistry', 'biology'] }), 'draft'))) === 'ok' && JSON.stringify(saved('cm2').subjectsMore) === '["physics","chemistry"]', saved('cm2').subjectsMore);
+    ok('a course with one subject still saves, with an empty list', (await code(() => SRV.createOne(TID, Object.assign({ id: 'cm3' }, course), 'draft'))) === 'ok' && JSON.stringify(saved('cm3').subjectsMore) === '[]' && saved('cm3').subject === 'math', saved('cm3').subjectsMore);
+    ok('something that is not a subject id is refused', (await code(() => SRV.createOne(TID, Object.assign({ id: 'cm4' }, course, { subjectsMore: ['<b>x</b>'] }), 'draft'))) === 'BAD_DATA', 0);
+    /* the live course and the request must both allow the list, or an approved course would lose its extra subjects */
+    const shapes = require('fs').readFileSync(path.join(ROOT, 'api/admin/_collections.js'), 'utf8').split('\n').filter(l => /^\s*(courses|course_requests): /.test(l) && l.indexOf('subject: id') > 0);
+    ok('both the course and the course request allow up to two more subjects', shapes.length === 2 && shapes.every(l => l.indexOf('subjectsMore: opt(arr(id, 0, 2))') > 0), shapes.length);
+  }
   /* a course stores its owner in "teacher" (the public catalog reads it too): the lookups that find a mentor's courses must filter on that same field */
   const fsx = require('fs'); const owners = ['server/teacher.js', 'server/admin/orders.js', 'server/admin/sessions.js'].map(f => fsx.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
   ok('a mentor\'s courses are looked up by the "teacher" field, never "mentor"', owners.indexOf('data->>teacher=eq.') >= 0 && owners.indexOf('data->>mentor') < 0, 0);
