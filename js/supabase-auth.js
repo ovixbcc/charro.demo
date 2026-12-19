@@ -7,7 +7,7 @@
   const MI = 'chaatro_mentor_intent';        // set when that sign-in started on the teacher-application page; cleared once the server has noted it
   const GOFORM = 'chaatro_goform';             // set when that sign-in started on the teacher-application page
   const A = window.CHAUTH = { user: null, provisional: false, error: '', ready: null, callback: false, settled: false, role: null, level: null, roleLoaded: false, roleError: false, needProfile: false, teacherPending: false, teacherStatus: null, mentorIntent: false, bought: false };
-  const RL = { student: 's', teacher: 't', admin: 'a', institution: 'i', affiliate: 'f' };   /* 'f': an affiliate partner has no portal of the s/t/a/i kind; their page is #affiliate */
+  const RL = { student: 's', teacher: 't', admin: 'a', institution: 'i', affiliate: 'f', professional: 'p' };   /* 'f': an affiliate partner has no portal of the s/t/a/i kind; their page is #affiliate */
   /* portal letter: a teacher-applicant who is not yet approved is sent to the teacher portal (pending mode), not the student one */
   /* A teacher, and anyone whose teacher application is on file, belongs in the teacher portal. They get a student
      side ONLY if they have actually paid for a course at some point (A.bought, from /api/me) — so a teacher who was
@@ -29,7 +29,7 @@
   /* Where this person lands after logging in. Someone who signed in from the "Become a mentor" page and has not sent the application yet
      goes back to that page (with the form in view) instead of the student portal; a student who has bought a course keeps the student side. */
   A.wantsApply = () => !!(A.user && A.roleLoaded && A.role === 'student' && A.mentorIntent && !A.teacherStatus && !A.bought);
-  A.home = (land) => { if (A.roleLoaded && A.role === 'affiliate') return '#affiliate'; if (A.wantsApply()) { if (land) { try { localStorage.setItem(GOFORM, '1'); } catch (e) {} } return '#become-teacher'; } return '#' + (A.letter() || 's') + '-home'; };
+  A.home = (land) => { if (A.roleLoaded && A.role === 'affiliate') return '#affiliate'; if (A.roleLoaded && A.role === 'professional') return '#professional';   /* like a partner, a professional has a page of their own, not an s/t/a/i portal */ if (A.wantsApply()) { if (land) { try { localStorage.setItem(GOFORM, '1'); } catch (e) {} } return '#become-teacher'; } return '#' + (A.letter() || 's') + '-home'; };
   const bn = () => { try { return window.CH && CH.lang() === 'bn'; } catch (e) { return false; } };
   const tx = (b, e) => (bn() ? b : e);
   const emit = () => { try { window.dispatchEvent(new CustomEvent('chauth')); } catch (e) {} };
@@ -259,7 +259,7 @@
     try {
       let h = location.hash || (window.CH && CH.routeHash ? CH.routeHash() : '');   /* a clean address (/course/…) counts as its #-form */
       if (/^#(login|signup)/.test(h)) { try { h = sessionStorage.getItem('chaatro_prev') || ''; } catch (e2) { h = ''; } }   /* "Log in" from the top menu: go back to the page the person was reading */
-      if (/^#(course|checkout|bpay|bundle|become|teacher|courses|teachers|blog|post|demo|affiliate)/.test(h)) localStorage.setItem(RET, h); else localStorage.removeItem(RET);
+      if (/^#(course|checkout|bpay|bundle|become|teacher|courses|teachers|blog|post|demo|affiliate|professional)/.test(h)) localStorage.setItem(RET, h); else localStorage.removeItem(RET);
       /* signing in from the "Become a mentor" page means they came to apply: once back, take them to the form
          itself rather than the top of the page. Read and cleared once, by js/app.js. */
       if (/^#become/.test(h)) { localStorage.setItem(GOFORM, '1'); localStorage.setItem(MI, '1'); } else localStorage.removeItem(GOFORM);

@@ -78,6 +78,10 @@ const blocked = async (uid, role) => {
   if (apps === null || orders === null) throw fail(503, 'DB_ERROR');
   if (apps.some(a => a.review_status === 'pending' || a.review_status === 'approved')) return 'MENTOR_CANNOT_APPLY';
   if (orders.length) return 'STUDENT_CANNOT_APPLY';
+  /* someone who has applied to be a professional (server/pro.js) is not a plain account either */
+  const pro = await SB.rest(keyOf('professionals', uid) + '&deleted_at=is.null&select=data&limit=1');
+  if (pro === null) throw fail(503, 'DB_ERROR');
+  if (pro[0] && pro[0].data && (pro[0].data.status === 'pending' || pro[0].data.status === 'approved')) return 'ROLE_CANNOT_APPLY';
   return '';
 };
 /* is this account an affiliate applicant or partner? (used to keep such an account away from the mentor form) */

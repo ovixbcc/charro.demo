@@ -1548,6 +1548,14 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .af-stu small { color: var(--mute); }
 .af-det { grid-column: 1 / -1; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: .9rem; }
 .af-det h4 { margin: .8rem 0 .4rem; }
+/* admin: professional services */
+.pro-on { display: grid; gap: .25rem; padding: .8rem 1rem; border: 1.5px solid #F0E0A6; background: #FFFBEC; border-radius: 12px; margin: 0 0 1rem; }
+.pro-on.is-on { border-color: #BDE5CB; background: #F3FBF6; }
+.pro-sw { display: flex; gap: .55rem; align-items: center; cursor: pointer; } .pro-sw input { width: 20px; height: 20px; }
+.pro-list { display: grid !important; flex: 1 1 100% !important; } .pro-list textarea { width: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; line-height: 1.6; white-space: pre; overflow-x: auto; }
+.pro-files { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .25rem; }
+.pro-row .pro-bio { grid-column: 1 / -1; } .pro-bio summary { cursor: pointer; color: var(--p); font-weight: 600; font-size: .9rem; } .pro-bio p { margin: .4rem 0 0; white-space: pre-wrap; }
+.af-form textarea { width: 100%; padding: .7rem .8rem; border: 1.5px solid var(--line); border-radius: 12px; font: inherit; background: #fff; resize: vertical; }
 /* admin: a partner's QR and poster, side by side */
 .af-kit { display: flex; flex-wrap: wrap; gap: 1.2rem 2rem; align-items: flex-start; }
 .af-kit-l { flex: 1 1 260px; display: grid; gap: .6rem; justify-items: start; min-width: 0; }

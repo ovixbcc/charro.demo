@@ -253,4 +253,24 @@ const affiliateMail = async (kind, d) => {
   } catch (e) { console.error('affiliate mail', String(e.message || e)); return false; }
 };
 
-module.exports = { affiliateMail, demoMail, samples, on, send, custom, bodyOf, receipt, dueSoon, teacherApproved, teacherRejected, courseLive, newApplication, adminList, frame, plain };
+/* Professional services (server/pro.js): the applicant hears when the application arrives and when it is decided; the admins hear of a new one. */
+const proMail = async (kind, d) => {
+  try {
+    if (!on() || !d) return false;
+    const nm = esc(first(d.name) || 'there'), pageUrl = SITE + '/#professional', adminUrl = SITE + '/#a-professionals';
+    const U = {
+      applied: { sub: 'We received your professional application', head: 'Application received',
+        html: p(`Hi ${nm}, thank you for applying to offer your services on Chaatro.com.`) + p(`Your reference is <b>${esc(d.ref)}</b>. We are checking your details and documents and will write to you when it is decided.`) + btn(pageUrl, 'See my application') },
+      approved: { sub: 'Your professional account is approved', head: 'You are approved',
+        html: p(`Hi ${nm}, your application was approved. Your Chaatro.com account is now a professional account.`) + p('Log in to see the next steps for setting up your services.') + btn(pageUrl, 'Open my professional page') },
+      rejected: { sub: 'About your professional application', head: 'Application not accepted',
+        html: p(`Hi ${nm}, we could not accept your professional application.`) + p(`Reason: ${esc(d.reason)}`) + p('You may correct it and apply again.') + btn(SITE + '/#become-professional', 'Apply again') },
+    }[kind];
+    if (!U) return false;
+    const jobs = [d.email ? send({ to: d.email, subject: U.sub, html: frame(U.head, U.html), key: 'pro-' + kind + '-' + String(d.id || d.ref || '') }) : Promise.resolve(false)];
+    if (kind === 'applied') for (const a of adminList()) jobs.push(send({ to: a, subject: 'New professional application: ' + String(d.name || '').slice(0, 80),
+      html: frame('New professional application', p(`<b>${esc(d.name)}</b> applied as <b>${esc(d.profession || '')}</b>. Reference ${esc(d.ref)}.`) + btn(adminUrl, 'Review it')), key: 'pro-admin-' + String(d.ref || '') + '-' + a }));
+    const r = await Promise.all(jobs); return r.some(Boolean);
+  } catch (e) { return false; }
+};
+module.exports = { proMail, affiliateMail, demoMail, samples, on, send, custom, bodyOf, receipt, dueSoon, teacherApproved, teacherRejected, courseLive, newApplication, adminList, frame, plain };

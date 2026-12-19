@@ -41,6 +41,11 @@ module.exports = async (req, res) => {
   if (!w.ok) return res.status(w.status).json({ ok: false, code: w.code });
   const fail = (st, code) => res.status(st).json({ ok: false, code });
 
+  if (req.method === 'GET' && req.query && req.query.pro) {   /* the caller's own professional application: its state, and the professions on offer (server/pro.js) */
+    try { const PR = require('../server/pro'); const [st, info] = await Promise.all([PR.mine(w.user.id), PR.publicInfo()]); let why = ''; if (st.status === 'none' || st.status === 'rejected') why = await PR.blocked(w.user.id, w.role);
+      return res.status(200).json({ ok: true, pro: st, blocked: why, open: info.on, professions: info.professions, hasPhoto: !!w.user.avatar, name: w.name || '', phone: w.phone || '' }); }
+    catch (e) { return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
+  }
   if (req.method === 'GET' && req.query && req.query.affdash) {   /* an affiliate partner's own figures */
     if (w.role !== 'affiliate') return res.status(403).json({ ok: false, code: 'NOT_PARTNER' });
     try { return res.status(200).json(Object.assign({ ok: true }, await require('../server/affiliate').dash(w.user.id))); }
