@@ -55,6 +55,7 @@ const SUITES = [
   ['browser-affiliate.js', 'affiliate partners in a real browser: footer link, application page and its states, the admin page'],
   ['browser-nocourse.js', 'a student with no course: two next-step buttons, the intro-class course list, and the chat button never on top of the side menu'],
   ['browser-adminui.js', 'the admin panel shared look: one style for form controls, labels above boxes, cards coloured by meaning, quick dates on every From/To'],
+  ['browser-onboard.js', 'mentor launch checklist in a real browser: missing items named and marked, Fix this buttons, unsaved Web profile warned, silent save failures reported'],
   ['browser-upload.js', 'mentor application files in a real browser: large photo made small, photo first, right file type, failed uploads tried again'],
   ['browser-mentorgroup.js', 'mentor profile in the Mentors CRM: group drop-down above the company share, moves the mentor between payment-term groups'],
   ['ogimage.js', 'shared links: own preview picture for course, mentor, post and the new /become-a-mentor page'],

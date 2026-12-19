@@ -124,7 +124,7 @@ const deleteOne = async (userId, id, version) => {
    no rate for the teacher. A teacher therefore keeps 100 - DEFAULT_SHARE. Having a default here is what stops
    a payout request from failing with NO_SHARE on a fresh install. */
 const DEFAULT_SHARE = 35;
-const YT = /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i;
+const YT = /^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i;   /* m.youtube.com is what a phone's Share button gives */
 const myProfile = async userId => {
   const COLS = 'video_url,bio,created_at,institution,dept,year,district,status,subjects,programs,formats,experience_years,ref,files';
   const COLS2 = COLS + ',institution2';

@@ -42,7 +42,10 @@ module.exports = async (req, res) => {
       if (op === 'demojoin') return res.status(200).json(Object.assign({ ok: true }, await DM.join(who.user, b.id)));
     }
     if (op === 'content') { const r = await SRV.saveContent(who.user.id, (b && b.data) || {}); return res.status(200).json(Object.assign({ ok: true }, r)); }
-    if (op === 'onsubmit') { const r = await SRV.submitOnboarding(who.user.id); return res.status(200).json(Object.assign({ ok: true }, r)); }
+    if (op === 'onsubmit') {
+      let r;   /* an incomplete profile: say exactly which items are missing, so the page can point at them */
+      try { r = await SRV.submitOnboarding(who.user.id); } catch (e) { if (e.code === 'INCOMPLETE') return res.status(400).json({ ok: false, code: 'INCOMPLETE', checks: e.checks || {} }); throw e; }
+       return res.status(200).json(Object.assign({ ok: true }, r)); }
     if (op === 'addsection') {   /* one more batch of a live course of this teacher: live at once, no admin approval */
       await SRV.requireReady(who.user.id);   /* a new section needs the teacher onboarding finished */
       const r = await SEC.add(b.parent, b.data, { tid: who.user.id });

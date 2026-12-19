@@ -745,3 +745,15 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .pt-main .mstrip, .pt-main .mstrip > details { border-radius: 14px; }
 @media (min-width: 761px) { .pt-main .mstrip > details > summary { padding-right: 21rem; } }
 @media (max-width: 560px) { .pt-main .af-set label.tfl { flex: 1 1 100%; } .pt-main .af-set > .btn { flex: 1 1 100%; justify-content: center; } }
+
+/* onboarding checklist: a missing item is marked in red and carries its own "Fix this" button */
+.obc-i > span:nth-child(2) { flex: 1 1 auto; min-width: 0; }
+.obc-i.no { border-color: #F1B9BF; background: #FFF6F7; }
+.obc-i.no > span:first-child { background: #DC3F4D; border-color: #DC3F4D; }
+.obc-m { font-style: normal; font-weight: 700; font-size: .74rem; color: #B4232F; background: #FFE0E3; border-radius: 999px; padding: .1rem .5rem; margin-left: .35rem; white-space: nowrap; }
+.obc-fix { flex: none; }
+@media (max-width: 520px) { .obc-i { flex-wrap: wrap; } .obc-fix { margin-left: 2.1rem; } }
+.web-unsaved { margin: 0 0 .5rem; padding: .5rem .8rem; border-radius: 10px; background: #FFF0C2; border: 1px solid #E8CF7A; color: #6B4E00; font-weight: 600; font-size: .9rem; }
+.ob-flash { animation: obflash .5s 4 alternate; } @keyframes obflash { to { background: #FFD766; } }
+.ob-need { outline: 3px solid #DC3F4D; outline-offset: 4px; border-radius: 12px; transition: outline-color .3s; }
+@media (prefers-reduced-motion: reduce) { .ob-flash { animation: none; } }
