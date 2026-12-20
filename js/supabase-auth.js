@@ -224,13 +224,13 @@
   };
 
   /* super admin: start / stop viewing one account */
-  A.startViewAs = async uid => {
+  A.startViewAs = async (uid, edit) => {   /* edit: the pass may also change that account (super admin, logged) */
     const tk = await A.realToken(); if (!tk) return { ok: false, code: 'NOAUTH' };
     try {
-      const r = await fetch('/api/admin/viewas', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: JSON.stringify({ uid }) });
+      const r = await fetch('/api/admin/viewas', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: JSON.stringify(edit ? { uid, edit: true } : { uid }) });
       const j = await r.json().catch(() => null);
       if (!r.ok || !j || !j.ok) return { ok: false, code: (j && j.code) || 'ERR' };
-      sessionStorage.setItem(VKEY, JSON.stringify({ token: j.token, exp: j.exp, user: j.user, by: (A.user && (A.user.name || A.user.email)) || '' }));
+      sessionStorage.setItem(VKEY, JSON.stringify({ token: j.token, exp: j.exp, user: j.user, edit: j.edit === true, by: (A.user && (A.user.name || A.user.email)) || '' }));
       location.hash = j.user.role === 'teacher' ? '#t-home' : '#s-home';
       location.reload();
       return { ok: true };

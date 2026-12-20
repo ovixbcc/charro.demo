@@ -117,7 +117,7 @@
   /* super admin only: open this account the way its owner sees it (read-only, 30 minutes) */
   const viewBtn = (uid, who) => (A.level === 'super' && uid ? `<button class="btn btn-p btn-sm" type="button" data-ad="viewas" data-uid="${esc(uid)}">👁 ${who === 'teacher' ? T('মেন্টর হিসেবে দেখুন', 'View as this mentor') : T('স্টুডেন্ট হিসেবে দেখুন', 'View as this student')}</button><small class="adm-sm">${T('শুধু দেখা যাবে, কিছু বদলানো যাবে না। ৩০ মিনিট পর নিজে বের হবে।', 'Read-only. Ends by itself after 30 minutes.')}</small>` : '');
   /* the short version for table rows (Mentors CRM, Students CRM): the same button, no explanation line */
-  PX.viewAsBtn = (uid, who) => (A.level === 'super' && uid ? `<button class="btn btn-p btn-sm" type="button" data-ad="viewas" data-uid="${esc(uid)}" title="${T('শুধু দেখা, ৩০ মিনিট', 'Read-only, 30 minutes')}">👁 ${who === 'teacher' ? T('মেন্টর হিসেবে দেখুন', 'View as mentor') : T('স্টুডেন্ট হিসেবে দেখুন', 'View as student')}</button>` : '');
+  PX.viewAsBtn = (uid, who) => (A.level === 'super' && uid ? `<button class="btn btn-p btn-sm" type="button" data-ad="viewas" data-uid="${esc(uid)}" title="${T('শুধু দেখা, ৩০ মিনিট', 'Read-only, 30 minutes')}">👁 ${who === 'teacher' ? T('মেন্টর হিসেবে দেখুন', 'View as mentor') : T('স্টুডেন্ট হিসেবে দেখুন', 'View as student')}</button> <button class="btn btn-o btn-sm va-edit" type="button" data-ad="viewas" data-edit="1" data-uid="${esc(uid)}" title="${T('এই অ্যাকাউন্টের হয়ে পরিবর্তন করা যাবে, ৩০ মিনিট। প্রতিটি পরিবর্তন লগে লেখা থাকে।', 'You can change things in this account for 30 minutes. Every change is logged.')}">✎ ${who === 'teacher' ? T('মেন্টর হিসেবে এডিট করুন', 'Edit as mentor') : T('স্টুডেন্ট হিসেবে এডিট করুন', 'Edit as student')}</button>` : '');
   const kv = (k, v) => `<div><dt>${k}</dt><dd>${v == null || v === '' ? '—' : v}</dd></div>`;
 
   /* ---------- an account's phone number and picture, corrected by an admin ----------
@@ -650,8 +650,12 @@
     }
     else if (a === 'stuview') { stuProfile(b.dataset.id); }
     else if (a === 'viewas') {
-      if (b.disabled) return; b.disabled = true;
-      const r = await A.startViewAs(b.dataset.uid);
+      if (b.disabled) return;
+      /* edit mode changes a real account: the first press only arms the button, the second one within 6 seconds starts it */
+      if (b.dataset.edit && !b.dataset.armed) { const old = b.innerHTML; b.dataset.armed = '1'; b.classList.add('is-armed'); b.textContent = T('নিশ্চিত? পরিবর্তনগুলো আসল হবে। আবার চাপুন', 'Sure? The changes will be real. Press again');
+        setTimeout(() => { if (b.isConnected && b.dataset.armed) { delete b.dataset.armed; b.classList.remove('is-armed'); b.innerHTML = old; } }, 6000); return; }
+      b.disabled = true;
+      const r = await A.startViewAs(b.dataset.uid, !!b.dataset.edit);
       if (!r.ok) { b.disabled = false; A.notify(r.code === 'FORBIDDEN' ? T('শুধু সুপার অ্যাডমিন এটা করতে পারেন।', 'Only a super admin can do this.') : r.code === 'NOT_VIEWABLE' ? T('এই অ্যাকাউন্ট দেখা যায় না।', 'This account cannot be viewed.') : T('অ্যাকাউন্টটি খোলা যায়নি। আবার চেষ্টা করুন।', 'Could not open the account. Please try again.'), true); }
     }
     else if (a === 'ask') askDecision(b.dataset.id, b.dataset.d);

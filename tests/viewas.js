@@ -82,6 +82,59 @@ const rq = (tk, method, url, body) => ({ method, url, headers: { authorization: 
   const plain = await A.identify(rq('real-' + TCH, 'POST', '/api/teacher', { op: 'payoutreq', data: {} }));
   ok('the mentor themselves is not affected', plain.ok && !plain.viewAs, plain);
 
+  /* ---- "Edit as": the pass that may also change the account ---- */
+  {
+    ok('a plain pass is not an edit pass', o.viewAs.edit === false);
+    r = await call(EP, rq('real-' + ACC, 'POST', '/api/admin/viewas', { uid: TCH, edit: true }));
+    ok('an accounts admin cannot get an edit pass', r.code === 403, r);
+    const n0 = LOG.length;
+    r = await call(EP, rq('real-' + SUPER, 'POST', '/api/admin/viewas', { uid: TCH, edit: true }));
+    ok('a super admin gets an edit pass for a mentor', r.code === 200 && r.body.edit === true && VA.open(r.body.token).viewAs.edit === true, r.body);
+    ok('starting edit mode is logged as such', LOG.length === n0 + 1 && LOG[n0].row.data.event === 'start-edit' && /Editing as Tina Mentor/.test(LOG[n0].row.reason), LOG[n0]);
+    r = await call(EP, rq('real-' + SUPER, 'POST', '/api/admin/viewas', { uid: ADM2, edit: true }));
+    ok('another admin can never be edited', r.code === 403 && r.body.code === 'NOT_VIEWABLE', r);
+    const et = VA.mint(SUPER, { id: TCH, email: 't@x.com', name: 'Tina Mentor' }, undefined, true), es = VA.mint(SUPER, { id: STU, email: 's@x.com', name: 'Sam Student' }, undefined, true);
+    ok('turning a read-only pass into an edit pass by hand is refused', (() => { const parts = t.split('.'); const body = JSON.parse(Buffer.from(parts[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString()); body.edit = 1; return VA.open('va1.' + Buffer.from(JSON.stringify(body)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') + '.' + parts[2]) === null; })());
+    const e = async (tk, m, url, body) => (await A.identify(rq(tk, m, url, body)));
+    const last = () => LOG[LOG.length - 1].row;
+    let n = LOG.length, x = await e(et, 'POST', '/api/teacher', { op: 'web', data: { tagline: 'x' } });
+    ok('edit pass: saving the mentor web profile is allowed, as the mentor', x.ok && x.user.id === TCH && x.role === 'teacher' && x.viewAs.edit === true, x);
+    ok('…and the change is logged first: which admin, whose account, what', LOG.length === n + 1 && last().data.event === 'edit' && last().data.by === SUPER && last().data.target === TCH && last().data.what === 'teacher:web' && last().by_user === SUPER && /Edited as Tina Mentor: teacher:web/.test(last().reason), last());
+    n = LOG.length; x = await e(et, 'POST', '/api/teacher', { op: 'submit', data: { id: 'cr12', title: 'x' } });
+    ok('creating or editing a course is allowed and the log names the course', x.ok && LOG.length === n + 1 && last().data.what === 'teacher:submit' && last().data.id === 'cr12', last());
+    ok('profile, sections, Mentor\'s Content, intro-class settings, notices and coupons are allowed', (await Promise.all(['profile', 'content', 'onsubmit', 'addsection', 'editsection', 'demosave', 'democancel', 'demoresched', 'notice', 'noticedel', 'coupon', 'withdraw', 'delete', 'ticket', 'ticketreply'].map(op => e(et, 'POST', '/api/teacher', { op })))).every(y => y.ok));
+    n = LOG.length; x = await e(es, 'POST', '/api/me', { op: 'profile', name: 'Sam', phone: '01711111111' });
+    ok('a student profile can be edited, and it is logged', x.ok && x.user.id === STU && LOG.length === n + 1 && last().data.what === 'me:profile' && last().data.target === STU, last());
+    n = LOG.length; x = await e(es, 'POST', '/api/me', { op: 'room', act: 'send', cid: 'c1', body: 'hi' });
+    ok('a course-room action is allowed and logged with its kind', x.ok && LOG.length === n + 1 && last().data.what === 'me:room:send' && last().data.id === 'c1', last());
+    ok('booking or cancelling an intro class for the student is allowed', (await e(es, 'POST', '/api/me', { op: 'demobook' })).ok && (await e(es, 'POST', '/api/me', { op: 'democancel' })).ok);
+    n = LOG.length;
+    ok('reading with an edit pass writes no log line', (await e(et, 'GET', '/api/teacher')).ok && (await e(es, 'POST', '/api/me', { op: 'room', act: 'list' })).ok && LOG.length === n, LOG.length - n);
+    const no = async (tk, m, url, body) => { const y = await e(tk, m, url, body); return !y.ok && y.status === 403 && y.code === 'VIEW_ONLY'; };
+    n = LOG.length;
+    ok('edit pass: a payment is still refused', await no(es, 'POST', '/api/eps/init', { kind: 'course' }) && await no(es, 'GET', '/api/eps/verify?txn=1'));
+    ok('edit pass: the payout account, a payout request and a referral cash-out are still refused', await no(et, 'POST', '/api/teacher', { op: 'payout', data: {} }) && await no(et, 'POST', '/api/teacher', { op: 'payoutreq', data: {} }) && await no(et, 'POST', '/api/teacher', { op: 'refpayout', data: {} }));
+    ok('edit pass: an application or any other form is still refused', await no(es, 'POST', '/api/forms', { type: 'teacher', data: {} }) && await no(es, 'POST', '/api/forms', { type: 'affiliate', data: {} }) && await no(es, 'POST', '/api/forms', { type: 'professional', data: {} }));
+    ok('edit pass: a review, joining a class, and the tracking calls are still refused', await no(es, 'POST', '/api/me', { op: 'review' }) && await no(es, 'POST', '/api/me', { op: 'demojoin' }) && await no(et, 'POST', '/api/teacher', { op: 'demojoin' }) && await no(es, 'POST', '/api/me', { op: 'afftag' }) && await no(es, 'POST', '/api/me', { op: 'affpayout' }) && await no(es, 'POST', '/api/me', { op: 'attribution' }));
+    ok('edit pass: an operation nobody listed is refused', await no(et, 'POST', '/api/teacher', { op: 'somethingnew' }) && await no(et, 'POST', '/api/teacher', {}) && await no(et, 'DELETE', '/api/teacher') && await no(et, 'POST', '/api/catalog', { op: 'profile' }));
+    ok('edit pass: it cannot reach the admin panel or mint another pass', (await call(EP, rq(et, 'POST', '/api/admin/viewas', { uid: STU, edit: true }))).code !== 200);
+    ok('a refused action writes no log line', LOG.length === n, LOG.length - n);
+    /* no line, no change */
+    const ins = SBM.insertRow; SBM.insertRow = async () => false;
+    x = await e(et, 'POST', '/api/teacher', { op: 'web', data: {} });
+    ok('when the log line cannot be written the change is refused', !x.ok && x.code === 'LOG_FAILED' && x.status === 503, x);
+    SBM.insertRow = async () => { throw new Error('down'); };
+    x = await e(et, 'POST', '/api/teacher', { op: 'web', data: {} });
+    ok('…also when the log write throws', !x.ok && x.code === 'LOG_FAILED', x);
+    SBM.insertRow = ins;
+    /* the edit pass dies like the plain one */
+    ok('an edit pass is over after 30 minutes', VA.open(et, Date.now() + 31 * 60 * 1000) === null);
+    DEMOTED = true; ok('an edit pass stops working when the admin stops being a super admin', !(await e(et, 'POST', '/api/teacher', { op: 'web', data: {} })).ok); DEMOTED = false;
+    const fsx = require('fs'), sx = f => fsx.readFileSync(path.join(ROOT, f), 'utf8');
+    ok('the money and consent endpoints still carry their own refusal', /wp\.viewAs\) return res\.status\(403\)/.test(sx('api/forms.js')) && /u && u\.viewAs\) return res\.status\(403\)/.test(sx('api/forms.js')) && (sx('api/me.js').match(/if \(w\.viewAs\) return res\.status\(403\)/g) || []).length >= 2);
+    ok('the "Edit as" button is for a super admin only and needs two presses', /data-edit="1"/.test(sx('js/portal-admin-live.js')) && /b\.dataset\.edit && !b\.dataset\.armed/.test(sx('js/portal-admin-live.js')) && /A\.level === 'super' && uid/.test(sx('js/portal-admin-live.js')));
+  }
+
   /* the pass dies with the admin's rights */
   DEMOTED = true;
   const dead = await A.identify(rq(t, 'GET', '/api/me'));
@@ -108,6 +161,17 @@ const rq = (tk, method, url, body) => ({ method, url, headers: { authorization: 
     ok('it shows the time left', bar && /Left 2\d:\d\d/.test(bar.textContent), bar && bar.textContent);
     bar.querySelector('[data-viewas-exit]').click();
     ok('Exit ends the view', stopped === 1, stopped);
+    /* the same page in edit mode */
+    const dom2 = new JSDOM('<!doctype html><body><div id="app"></div></body>', { runScripts: 'outside-only', url: 'http://localhost/#t-home' });
+    const w2 = dom2.window; const said = [];
+    w2.CHAUTH = { viewAs: { token: 'va1.x', edit: true, exp: Date.now() + 29 * 60 * 1000, user: { id: TCH, name: 'Tina Mentor', email: 't@x.com', role: 'teacher' } }, stopViewAs() {}, notify(m) { said.push(m); } };
+    w2.fetch = () => Promise.resolve({ status: 403, clone() { return this; }, json: async () => ({ ok: false, code: 'VIEW_ONLY' }) });
+    w2.eval(require('fs').readFileSync(path.join(ROOT, 'js/viewas.js'), 'utf8'));
+    await new Promise(r => setTimeout(r, 60));
+    const bar2 = w2.document.getElementById('viewas-bar');
+    ok('in edit mode the bar says EDITING, that saves are real and logged, and looks different', bar2 && /EDITING as: Tina Mentor/.test(bar2.textContent) && /really changes this account/.test(bar2.textContent) && /logged/.test(bar2.textContent) && !/read-only/.test(bar2.textContent) && bar2.className === 'is-edit', bar2 && bar2.textContent);
+    await w2.fetch('/api/eps/init'); await new Promise(r => setTimeout(r, 30));
+    ok('a refused action in edit mode explains what stays with the owner', said.length === 1 && /even in edit mode/.test(said[0]) && /payments/.test(said[0]), said);
     const plain = new JSDOM('<!doctype html><body></body>', { runScripts: 'outside-only' }).window; plain.CHAUTH = {};
     plain.eval(require('fs').readFileSync(path.join(ROOT, 'js/viewas.js'), 'utf8'));
     ok('without a pass there is no bar', !plain.document.getElementById('viewas-bar'));

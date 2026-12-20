@@ -757,3 +757,8 @@ label.ck { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .ob-flash { animation: obflash .5s 4 alternate; } @keyframes obflash { to { background: #FFD766; } }
 .ob-need { outline: 3px solid #DC3F4D; outline-offset: 4px; border-radius: 12px; transition: outline-color .3s; }
 @media (prefers-reduced-motion: reduce) { .ob-flash { animation: none; } }
+/* "Edit as": the bar is unmistakably different from the read-only one */
+#viewas-bar.is-edit{background:repeating-linear-gradient(135deg,#1B1424 0 14px,#2A1F3A 14px 28px);border-bottom:4px solid #FFC83D}
+#viewas-bar.is-edit .vab-t{color:#FFE9A8}#viewas-bar.is-edit b{color:#fff}
+#viewas-bar.is-edit .vab-x{background:#FFC83D;color:#1B1424}
+.va-edit.is-armed{background:#B3261E!important;border-color:#B3261E!important;color:#fff!important}
