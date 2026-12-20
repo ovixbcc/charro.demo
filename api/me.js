@@ -51,9 +51,16 @@ module.exports = async (req, res) => {
     try { return res.status(200).json(Object.assign({ ok: true }, await require('../server/affiliate').dash(w.user.id))); }
     catch (e) { return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
   }
+  if (req.method === 'GET' && req.query && req.query.affmgr) {   /* an affiliate manager's own page: their partners, commission and payments */
+    if (w.role !== 'affiliate') return res.status(403).json({ ok: false, code: 'NOT_MANAGER' });
+    try { return res.status(200).json(Object.assign({ ok: true }, await require('../server/affiliate').mgrDash(w.user.id))); }
+    catch (e) { return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
+  }
   if (req.method === 'GET' && req.query && req.query.aff) {   /* the caller's own affiliate application: its state only (server/affiliate.js) */
     try { const AF = require('../server/affiliate'); const st = await AF.mine(w.user.id); let why = ''; if (st.status === 'none' || st.status === 'rejected') why = await AF.blocked(w.user.id, w.role);
-      return res.status(200).json({ ok: true, aff: st, blocked: why, hasPhoto: !!w.user.avatar, name: w.name || '', phone: w.phone || '' }); }
+      /* ?m=<manager code>: is it a working code? Only the manager's name and area come back, for the line under the box on the application form. */
+      const mg = req.query.m ? await AF.managerPublic(String(req.query.m).slice(0, 12)) : undefined;
+      return res.status(200).json({ ok: true, aff: st, blocked: why, hasPhoto: !!w.user.avatar, name: w.name || '', phone: w.phone || '', mgr: mg }); }
     catch (e) { return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
   }
   if (req.method === 'GET' && req.query && (req.query.demo || req.query.demomine || req.query.demoid)) {   /* free introductory classes (server/demo.js) */

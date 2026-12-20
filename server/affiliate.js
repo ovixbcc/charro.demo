@@ -15,7 +15,8 @@ const crypto = require('crypto');
 const SB = require('../api/_sb');
 const enc = encodeURIComponent;
 const COL = 'affiliates', SET = 'affiliate_settings', BUCKET = 'form-files';
-const DEF = { rate: 5, minPayout: 200, payDays: 7 };   /* payDays: withdrawals are asked for in the first N days of a month (0 = any day) */
+const DEF = { rate: 5, minPayout: 200, payDays: 7, mrate: 2.5 };   /* mrate: an affiliate manager's default commission % (see the managers section below) */
+const MCODE = /^MG[A-HJ-NP-Z2-9]{6}$/;   /* payDays: withdrawals are asked for in the first N days of a month (0 = any day) */
 const PHONE = /^(?:\+?88)?01[3-9]\d{8}$/, NID = /^(\d{10}|\d{13}|\d{17})$/;
 const PAY = ['bkash', 'nagad', 'rocket', 'bank'];
 const FILES = { nidFront: /\.(jpe?g|png)$/i, nidBack: /\.(jpe?g|png)$/i, photo: /\.(jpe?g|png)$/i };
@@ -52,7 +53,8 @@ const settings = async () => {
   const d = (await getRow(SET, 'main')) || {};
   const rate = Number(d.rate), min = Number(d.minPayout);
   const pd = d.payDays === undefined || d.payDays === null || d.payDays === '' ? NaN : Number(d.payDays);
-  return { rate: isFinite(rate) && rate >= 0 && rate <= 50 ? rate : DEF.rate, minPayout: isFinite(min) && min >= 0 && min <= 100000 ? Math.round(min) : DEF.minPayout,
+  const mr = d.mrate === undefined || d.mrate === null || d.mrate === '' ? NaN : Number(d.mrate);
+  return { rate: isFinite(rate) && rate >= 0 && rate <= 50 ? rate : DEF.rate, mrate: isFinite(mr) && mr >= 0 && mr <= 50 ? mr : DEF.mrate, minPayout: isFinite(min) && min >= 0 && min <= 100000 ? Math.round(min) : DEF.minPayout,
     payDays: Number.isInteger(pd) && pd >= 0 && pd <= 31 ? pd : DEF.payDays };
 };
 const cleanRate = v => { const r = Math.round(Number(v) * 100) / 100; if (!isFinite(r) || r < 0 || r > 50) throw fail(400, 'BAD_RATE'); return r; };
@@ -62,9 +64,9 @@ const saveSettings = async (raw, by) => {
   const cur = await settings();
   const pd = raw && raw.payDays !== undefined && raw.payDays !== '' && raw.payDays !== null ? Number(raw.payDays) : cur.payDays;
   if (!Number.isInteger(pd) || pd < 0 || pd > 31) throw fail(400, 'BAD_DAYS');
-  const d = { id: 'main', rate: cleanRate(raw && raw.rate), minPayout: min, payDays: pd };
+  const d = { id: 'main', rate: cleanRate(raw && raw.rate), mrate: raw && raw.mrate !== undefined && raw.mrate !== '' && raw.mrate !== null ? cleanRate(raw.mrate) : cur.mrate, minPayout: min, payDays: pd };
   await putRow(SET, 'main', d, by);
-  return { rate: d.rate, minPayout: d.minPayout, payDays: d.payDays };
+  return { rate: d.rate, mrate: d.mrate, minPayout: d.minPayout, payDays: d.payDays };
 };
 
 /* ---------- who may apply ---------- */
@@ -99,6 +101,10 @@ const apply = async (user, role, d, fin) => {
   if (row.name.length < 3 || !PHONE.test(row.phone) || row.area.length < 2 || !PAY.includes(row.payMethod) || row.payNumber.length < 5) throw fail(400, 'INVALID');
   if (!NID.test(row.nid)) throw fail(400, 'BAD_NID');
   if (!(d && d.agree === true)) throw fail(400, 'MUST_AGREE');
+  /* an affiliate manager's code (typed, or carried by the manager's link): the new partner is that manager's from the start.
+     A code that is typed but wrong is refused, so the applicant can correct it instead of silently losing the manager. */
+  let mgr = null; const mc = str(d && d.mcode, 12).toUpperCase();
+  if (mc) { mgr = await managerByCode(mc); if (!mgr || mgr.id === user.id) throw fail(400, 'BAD_MGR_CODE'); }
   const ref = 'CHT-A-' + String(10000 + crypto.randomInt(90000));
   const files = [];
   for (const f of (Array.isArray(fin) ? fin : []).slice(0, 4)) {
@@ -109,7 +115,7 @@ const apply = async (user, role, d, fin) => {
   if (!files.some(f => f.key === 'nidFront') || !files.some(f => f.key === 'nidBack')) throw fail(400, 'FILES_REQUIRED');
   if (!row.avatar && !files.some(f => f.key === 'photo')) throw fail(400, 'PHOTO_REQUIRED');   /* no Google picture: the applicant's own photo is needed */
   Object.assign(row, { ref, files: files.map(f => ({ key: f.key, path: f.path, name: f.name, size: f.size })), status: 'pending', reason: '', code: '', rate: null,
-    created: new Date().toISOString(), decidedAt: '', decidedBy: '' });
+    created: new Date().toISOString(), decidedAt: '', decidedBy: '', mgr: mgr ? mgr.id : '', mgrAt: mgr ? new Date().toISOString() : '' });
   await putRow(COL, user.id, row, user.id);
   const uploads = [];
   for (const f of files) uploads.push({ key: f.key, url: (await SB.signUpload(BUCKET, f.path)) || '', mime: f.mime });
@@ -127,7 +133,8 @@ const mine = async uid => {
 /* ---------- the admin ---------- */
 const adminView = (r, def) => ({ id: r.id, ref: r.ref, name: r.name, email: r.email, phone: r.phone, area: r.area, payMethod: r.payMethod, payNumber: r.payNumber, nid: r.nid,
   avatar: r.avatar || '', files: (r.files || []).map(f => f.key), status: r.status, reason: r.reason || '', code: r.code || '',
-  rate: r.rate == null ? null : r.rate, effRate: r.rate == null ? def : r.rate, created: r.created || '', decidedAt: r.decidedAt || '' });
+  rate: r.rate == null ? null : r.rate, effRate: r.rate == null ? def : r.rate, created: r.created || '', decidedAt: r.decidedAt || '',
+  manager: r.manager === true, mcode: r.manager === true ? r.mcode || '' : '', mrate: r.mrate == null ? null : r.mrate, mgr: r.mgr || '', mgrAt: r.mgrAt || '' });
 const adminList = async () => {
   const [rows, s] = await Promise.all([SB.rest('admin_records?collection=eq.' + COL + '&deleted_at=is.null&select=data&order=updated_at.desc&limit=1000'), settings()]);
   if (rows === null) throw fail(503, 'DB_ERROR');
@@ -241,6 +248,7 @@ const onPaid = async txn => {
     amount, rate, commission: round2(amount * rate / 100), refunded: 0, at: new Date().toISOString() };
   const w = await SB.write('POST', 'admin_records?select=version', { collection: EARN, id: row.id, data: row });
   if (!w.ok && w.status !== 409) throw fail(503, 'DB_ERROR');   /* 409: this payment was already counted */
+  await managerEarn(a, ord, row);
   return true;
 };
 /* an order was refunded (total = everything refunded on it so far): the commission shrinks with it, down to nothing for a full refund */
@@ -249,6 +257,8 @@ const onRefund = async (txn, total) => {
   const back = Math.max(0, Math.min(Number(e.amount) || 0, Number(total) || 0));
   e.refunded = round2(back); e.commission = round2(((Number(e.amount) || 0) - back) * (Number(e.rate) || 0) / 100);
   await putRow(EARN, id, e);
+  const me = await getRow(MEARN, 'm' + id);   /* the manager's share shrinks the same way */
+  if (me) { me.refunded = e.refunded; me.commission = round2(((Number(me.amount) || 0) - back) * (Number(me.rate) || 0) / 100); await putRow(MEARN, me.id, me); }
   return true;
 };
 const sum = (rows, k) => round2(rows.reduce((a, r) => a + (Number(r[k]) || 0), 0));
@@ -262,7 +272,8 @@ const dash = async uid => {
   const [v, students, earns, s, pays] = await Promise.all([getRow(VIS, uid), listOf(STU, '&data->>aff=eq.' + enc(uid)), listOf(EARN, '&data->>aff=eq.' + enc(uid)), settings(), listOf('affiliate_payouts', '&data->>aff=eq.' + enc(uid))]);
   const by = k => (x, y) => String(y[k]).localeCompare(String(x[k]));
   const bal = balanceOf(earns, pays);
-  return Object.assign({ code: a.code, name: a.name, rate: a.rate == null ? s.rate : a.rate, minPayout: s.minPayout, payDays: s.payDays, payMethod: a.payMethod, payNumber: a.payNumber,
+  const mg = a.mgr ? await getRow(COL, a.mgr) : null;
+  return Object.assign({ manager: a.manager === true, myManager: isManager(mg) ? { name: mg.name || '', email: mg.email || '', phone: mg.phone || '', avatar: mg.avatar || '' } : null, code: a.code, name: a.name, rate: a.rate == null ? s.rate : a.rate, minPayout: s.minPayout, payDays: s.payDays, payMethod: a.payMethod, payNumber: a.payNumber,
     balance: bal, cannotAsk: cannotAsk(bal, pays, s), payouts: pays.sort(by('at')).map(payView) }, figures(v && v.n, students, earns),
     { students: students.sort(by('at')).map(x => ({ name: x.name, at: x.at, bought: earns.some(e => e.sid === x.id) })), earnings: earns.sort(by('at')).map(earnView) });
 };
@@ -271,13 +282,27 @@ const adminDetail = async id => {
   const a = await getRow(COL, id); if (!a) throw fail(404, 'NOT_FOUND');
   const [v, students, earns, s, pays] = await Promise.all([getRow(VIS, id), listOf(STU, '&data->>aff=eq.' + enc(id)), listOf(EARN, '&data->>aff=eq.' + enc(id)), settings(), listOf('affiliate_payouts', '&data->>aff=eq.' + enc(id))]);
   const by = k => (x, y) => String(y[k]).localeCompare(String(x[k]));
-  return Object.assign({ partner: adminView(a, s.rate), balance: balanceOf(earns, pays), payouts: pays.sort(by('at')).map(payView) }, figures(v && v.n, students, earns),
+  const mg = a.mgr ? await getRow(COL, a.mgr) : null;
+  return Object.assign({ partner: Object.assign(adminView(a, s.rate), { mgrName: mg ? mg.name || '' : '', effMrate: a.mrate == null ? s.mrate : a.mrate }), asManager: a.mcode ? await mgrData(a, s, true) : null,
+    balance: balanceOf(earns, pays), payouts: pays.sort(by('at')).map(payView) }, figures(v && v.n, students, earns),
     { students: students.sort(by('at')).map(x => ({ id: x.id, name: x.name, at: x.at, bought: earns.some(e => e.sid === x.id) })), earnings: earns.sort(by('at')).map(e => Object.assign(earnView(e), { txn: e.txn, sid: e.sid })) });
 };
 /* the admin list with each partner's figures */
 const adminListFull = async () => {
   const [base, vis, students, earns, pays] = await Promise.all([adminList(), listOf(VIS), listOf(STU), listOf(EARN), listOf('affiliate_payouts')]);
   base.rows.forEach(r => { const er = earns.filter(e => e.aff === r.id); Object.assign(r, figures((vis.find(v => v.id === r.id) || {}).n, students.filter(x => x.aff === r.id), er), { balance: balanceOf(er, pays.filter(p => p.aff === r.id)) }); });
+  /* affiliate managers: whose partner each one is, and each manager's own figures */
+  const [mearns, mpays] = await Promise.all([listOf(MEARN), listOf(MPAYO)]), nameOf = id => (base.rows.find(x => x.id === id) || {}).name || '';
+  base.rows.forEach(r => {
+    r.mgrName = r.mgr ? nameOf(r.mgr) : ''; r.effMrate = r.mrate == null ? base.settings.mrate : r.mrate;
+    if (!r.manager && !mearns.some(e => e.mgr === r.id)) return;
+    const team = base.rows.filter(x => x.mgr === r.id), ids = new Set(team.map(x => x.id)), te = earns.filter(e => ids.has(e.aff));
+    r.team = { partners: team.length, approved: team.filter(x => x.status === 'approved').length, pending: team.filter(x => x.status === 'pending').length,
+      active: new Set(te.filter(e => e.commission > 0).map(e => e.aff)).size, students: students.filter(x => ids.has(x.aff)).length, sales: round2(sum(te, 'amount') - sum(te, 'refunded')), partnerCommission: sum(te, 'commission') };
+    r.mbalance = mBalanceOf(mearns.filter(e => e.mgr === r.id), mpays.filter(p => p.mgr === r.id));
+  });
+  base.mpayouts = mpays.sort((a, b) => String(b.at).localeCompare(String(a.at))).map(p => Object.assign(mpayView(p), { mgr: p.mgr, name: p.name }));
+  base.mowed = mBalanceOf(mearns, mpays);
   base.payouts = await adminPayouts(); base.owed = balanceOf(earns, pays);
   base.totals = figures(vis.reduce((a, v) => a + (Number(v.n) || 0), 0), students, earns);
   return base;
@@ -341,5 +366,139 @@ const decidePayout = async (id, dec, text, by) => {
 };
 const adminPayouts = async () => (await listOf(PAYO)).sort((a, b) => String(b.at).localeCompare(String(a.at))).map(p => Object.assign(payView(p), { aff: p.aff, name: p.name, code: p.code, ref: p.ref || '', reason: p.reason || '' }));
 
+/* =====================================================================================================================
+   AFFILIATE MANAGERS (owner, 20 Dec 2026). A manager recruits affiliate partners and earns on what those partners sell.
+
+     - There is no separate account and no application: a manager is an APPROVED PARTNER whom an admin promoted
+       (affiliates row: manager:true, mcode, mrate). Only an admin promotes or takes it back. The person stays a partner:
+       own link, own students, own partner commission, all as before.
+     - A manager has a manager code (MG + 6 letters/digits) and a link that carries it. A new partner who applies through that link,
+       or types the code in the application, is that manager's partner (affiliates row: mgr = the manager's id, mgrAt).
+       An admin can also put any partner under a manager, move them, or take them out.
+     - One level only: a manager has no manager (promoting clears it), and a partner cannot be put under themselves.
+     - Manager commission = the manager's rate (own, or settings.mrate, default 2.5%) of what the partner's student ACTUALLY PAID,
+       on exactly the orders that earn the partner a commission (the student's first paid order). It comes out of Chaatro's own share:
+       the partner's commission and the mentor's earnings are not touched. A refund shrinks it the same way.
+       Only sales made after the partner was put under the manager count, and only while the person is still a manager.
+     - A manager's own students earn the partner commission only, never a manager commission on top.
+     - Paying: the admin sends the money himself and records it (payDirect). The site moves no money.
+         affiliate_mgr_earnings  id = 'mearn_' + txn   { id, txn, mgr, aff, affName, product, amount, rate, commission, refunded, at }
+         affiliate_mgr_payouts   id = 'mpo_' + 12 hex  { id, mgr, name, amount, payMethod, payNumber, status:'paid', at, decidedAt, decidedBy, ref }
+     - What a manager sees of their partners: name, phone, e-mail, area, status, counts, sales, earnings and withdrawals.
+       Never the NID number or pictures, never the payout number, never a student's name, phone or e-mail. */
+const MEARN = 'affiliate_mgr_earnings', MPAYO = 'affiliate_mgr_payouts';
+function isManager(r) { return !!(r && r.status === 'approved' && r.manager === true); }
+async function managerByCode(code) {
+  const c = String(code || '').trim().toUpperCase(); if (!MCODE.test(c)) return null;
+  const r = await listOf(COL, '&data->>mcode=eq.' + enc(c));
+  return r.find(isManager) || null;
+}
+/* is this a working manager code? -> the manager's first name only (shown on the application form), or null */
+const managerPublic = async code => { try { const m = await managerByCode(code); return m ? { name: str(m.name, 120), area: str(m.area, 120) } : null; } catch (e) { return null; } };
+const t = v => { const n = Date.parse(v); return isFinite(n) ? n : 0; };
+/* called from onPaid() right after the partner's own earning was written (or found already written). Idempotent: the id is the txn. */
+async function managerEarn(a, ord, earn) {
+  if (!a.mgr || a.mgr === a.id) return false;
+  if (a.mgrAt && ord.created_at && t(ord.created_at) < t(a.mgrAt)) return false;   /* sold before the partner came under this manager */
+  const m = await getRow(COL, a.mgr); if (!isManager(m)) return false;
+  const rate = m.mrate == null ? (await settings()).mrate : Number(m.mrate);
+  const row = { id: 'mearn_' + earn.txn, txn: earn.txn, mgr: m.id, aff: a.id, affName: str(a.name, 120), product: earn.product, amount: earn.amount, rate, commission: round2(earn.amount * rate / 100), refunded: 0, at: earn.at };
+  const w = await SB.write('POST', 'admin_records?select=version', { collection: MEARN, id: row.id, data: row });
+  if (!w.ok && w.status !== 409) throw fail(503, 'DB_ERROR');
+  return w.ok;
+}
+function mBalanceOf(mearns, mpays) { const earned = sum(mearns, 'commission'), paid = sum(mpays, 'amount'); return { earned, paid, waiting: 0, available: Math.max(0, round2(earned - paid)) }; }
+function mpayView(p) { return { id: p.id, amount: p.amount, status: 'paid', at: p.at, ref: p.ref || '', payMethod: p.payMethod, payNumber: p.payNumber }; }
+const mgrCodeNew = async () => {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for (let i = 0; i < 6; i++) { let s = 'MG'; const b = crypto.randomBytes(6); for (let k = 0; k < 6; k++) s += A[b[k] % A.length];
+    const r = await SB.rest('admin_records?collection=eq.' + COL + '&data->>mcode=eq.' + enc(s) + '&select=id&limit=1'); if (r === null) throw fail(503, 'DB_ERROR'); if (!r.length) return s; }
+  throw fail(503, 'DB_ERROR');
+};
+/* admin: make an approved partner a manager (on:true) or an ordinary partner again (on:false). The code is kept, so promoting again brings the same link back. */
+const promote = async (id, on, by) => {
+  const r = await getRow(COL, id); if (!r) throw fail(404, 'NOT_FOUND');
+  const fresh = on && r.manager !== true;
+  if (on) {
+    if (r.status !== 'approved') throw fail(409, 'NOT_APPROVED');
+    if (!r.manager) Object.assign(r, { manager: true, mcode: r.mcode || await mgrCodeNew(), mgr: '', mgrAt: '', promotedAt: new Date().toISOString(), promotedBy: by });
+  } else if (r.manager) Object.assign(r, { manager: false, demotedAt: new Date().toISOString() });
+  await putRow(COL, id, r, by);
+  if (fresh) await mail('promoted', { name: r.name, email: r.email, code: r.mcode, id: r.ref + '-' + r.promotedAt });
+  return adminView(r, (await settings()).rate);
+};
+/* admin: put a partner under a manager (mgrId), or under nobody (''). */
+const setManager = async (id, mgrId, by) => {
+  const r = await getRow(COL, id); if (!r) throw fail(404, 'NOT_FOUND');
+  const m = str(mgrId, 60);
+  if (m) {
+    if (m === id) throw fail(400, 'SELF');
+    if (r.manager === true) throw fail(409, 'IS_MANAGER');   /* one level only */
+    if (!isManager(await getRow(COL, m))) throw fail(400, 'NOT_MANAGER');
+  }
+  if ((r.mgr || '') !== m) Object.assign(r, { mgr: m, mgrAt: m ? new Date().toISOString() : '' });
+  await putRow(COL, id, r, by);
+  return adminView(r, (await settings()).rate);
+};
+/* one manager's own commission %; '' or null puts them back on the default */
+const setMrate = async (id, rate, by) => {
+  const r = await getRow(COL, id); if (!r) throw fail(404, 'NOT_FOUND');
+  r.mrate = rate === '' || rate == null ? null : cleanRate(rate);
+  await putRow(COL, id, r, by);
+  return adminView(r, (await settings()).rate);
+};
+/* everything about one manager's team. full = the admin's view (ids included); otherwise the manager's own view. */
+async function mgrData(a, s, full) {
+  const partners = await listOf(COL, '&data->>mgr=eq.' + enc(a.id));
+  const [mearns, mpays] = await Promise.all([listOf(MEARN, '&data->>mgr=eq.' + enc(a.id)), listOf(MPAYO, '&data->>mgr=eq.' + enc(a.id))]);
+  const by = k => (x, y) => String(y[k]).localeCompare(String(x[k]));
+  const rows = [];
+  for (const p of partners.sort(by('created'))) {
+    const [students, earns, pays] = p.code ? await Promise.all([listOf(STU, '&data->>aff=eq.' + enc(p.id)), listOf(EARN, '&data->>aff=eq.' + enc(p.id)), listOf(PAYO, '&data->>aff=eq.' + enc(p.id))]) : [[], [], []];
+    const f = figures(0, students, earns), mine = mearns.filter(e => e.aff === p.id);
+    rows.push(Object.assign(full ? { id: p.id } : {}, { ref: p.ref || '', name: p.name || '', phone: p.phone || '', email: p.email || '', area: p.area || '', status: p.status, created: p.created || '', since: p.mgrAt || '',
+      students: f.students, buyers: f.buyers, sales: f.sales, commission: f.commission, mine: sum(mine, 'commission'),
+      /* the partner's sales by course, never by student; the partner's withdrawals without the number they were sent to */
+      earnings: earns.sort(by('at')).map(e => ({ product: e.product, amount: e.amount, refunded: e.refunded || 0, commission: e.commission, at: e.at })),
+      payouts: pays.sort(by('at')).map(x => ({ amount: x.amount, status: x.status, at: x.at, decidedAt: x.decidedAt || '' })) }));
+  }
+  return { mcode: a.manager === true ? a.mcode || '' : '', mrate: a.mrate == null ? s.mrate : a.mrate, payMethod: a.payMethod, payNumber: a.payNumber, partners: rows,
+    totals: { partners: rows.length, approved: rows.filter(r => r.status === 'approved').length, pending: rows.filter(r => r.status === 'pending').length, rejected: rows.filter(r => r.status === 'rejected').length,
+      active: rows.filter(r => r.sales > 0).length, students: rows.reduce((n, r) => n + r.students, 0), buyers: rows.reduce((n, r) => n + r.buyers, 0), sales: sum(rows, 'sales'), partnerCommission: sum(rows, 'commission') },
+    balance: mBalanceOf(mearns, mpays),
+    earnings: mearns.sort(by('at')).map(e => ({ partner: e.affName, product: e.product, amount: e.amount, refunded: e.refunded || 0, rate: e.rate, commission: e.commission, at: e.at })),
+    payouts: mpays.sort(by('at')).map(mpayView) };
+}
+/* the manager's own page */
+const mgrDash = async uid => {
+  const a = await getRow(COL, uid); if (!isManager(a)) throw fail(403, 'NOT_MANAGER');
+  return Object.assign({ name: a.name }, await mgrData(a, await settings(), false));
+};
+/* admin: record a payment the admin has just sent. kind 'partner' = partner commission, 'manager' = manager commission.
+   Never more than is owed; the transfer reference is required. A partner's own waiting request is decided with decidePayout() instead. */
+const payDirect = async (kind, id, amount, ref, by) => {
+  const a = await getRow(COL, String(id || '')); if (!a) throw fail(404, 'NOT_FOUND');
+  const tx = str(ref, 200); if (tx.length < 3) throw fail(400, 'REF_REQUIRED');
+  const amt = round2(Number(amount)); if (!isFinite(amt) || amt <= 0) throw fail(400, 'BAD_AMOUNT');
+  const now = new Date().toISOString();
+  if (kind === 'manager') {
+    const [mearns, mpays] = await Promise.all([listOf(MEARN, '&data->>mgr=eq.' + enc(a.id)), listOf(MPAYO, '&data->>mgr=eq.' + enc(a.id))]);
+    if (amt > mBalanceOf(mearns, mpays).available + 0.005) throw fail(400, 'OVER_BALANCE');
+    const row = { id: 'mpo_' + crypto.randomBytes(6).toString('hex'), mgr: a.id, name: a.name, amount: amt, payMethod: a.payMethod, payNumber: a.payNumber, status: 'paid', at: now, decidedAt: now, decidedBy: by, ref: tx };
+    await putRow(MPAYO, row.id, row, by);
+    await mail('mgrPaid', { name: a.name, email: a.email, amount: amt, text: tx, payMethod: a.payMethod, payNumber: a.payNumber, id: row.id });
+    return Object.assign(mpayView(row), { kind: 'manager', mgr: a.id, name: a.name });
+  }
+  if (kind !== 'partner') throw fail(400, 'BAD_REQUEST');
+  const [earns, pays] = await Promise.all([listOf(EARN, '&data->>aff=eq.' + enc(a.id)), listOf(PAYO, '&data->>aff=eq.' + enc(a.id))]);
+  if (pays.some(p => p.status === 'pending')) throw fail(409, 'PENDING_EXISTS');   /* decide the partner's own request first, so nothing is paid twice */
+  if (amt > balanceOf(earns, pays).available + 0.005) throw fail(400, 'OVER_BALANCE');
+  /* month is left empty: a payment the admin started does not use up the partner's own once-a-month request */
+  const row = { id: 'po_' + crypto.randomBytes(6).toString('hex'), aff: a.id, name: a.name, code: a.code, amount: amt, payMethod: a.payMethod, payNumber: a.payNumber, month: '', status: 'paid', at: now, decidedAt: now, decidedBy: by, ref: tx, reason: '', byAdmin: true };
+  await putRow(PAYO, row.id, row, by);
+  await mail('payoutPaid', { name: a.name, email: a.email, amount: amt, text: tx, payMethod: a.payMethod, payNumber: a.payNumber, id: row.id });
+  return Object.assign(payView(row), { kind: 'partner', aff: a.id, name: a.name, code: a.code });
+};
+
 module.exports = { DEF, settings, saveSettings, blocked, isPartner, apply, mine, adminList, adminListFull, adminDetail, decide, setRate, fileUrl, fail, byCode, visit, tag, onPaid, onRefund, dash,
-  balanceOf, cannotAsk, requestPayout, decidePayout, adminPayouts };
+  balanceOf, cannotAsk, requestPayout, decidePayout, adminPayouts, promote, setManager, setMrate, mgrDash, managerPublic, payDirect, isManager };

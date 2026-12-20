@@ -182,11 +182,16 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
 
   /* ---- form controls, labels and card colours (Affiliate partners) ---- */
   o = await adminAt('#a-affiliates');
-  const st = await o.pg.evaluate(() => {
-    const box = document.querySelector('[data-aff=srate]'), lab = box.closest('label'), cap = lab.querySelector('small'), sel = document.querySelector('.pt-main .pc select');
+  /* the page has four sections now (Partners, Affiliate managers, Payments, Settings): the cards and the drop-down are collected from each */
+  const st = await o.pg.evaluate(async () => {
+    const go = async v => { document.querySelector('[data-afa=view][data-view=' + v + ']').click(); await new Promise(r => setTimeout(r, 250)); };
+    const cardsOf = () => Array.from(document.querySelectorAll('.pt-main .pc')).map(c => ({ t: (c.querySelector('header h3') || {}).textContent || '', k: (c.className.match(/pc-k-\w+/) || [''])[0], edge: getComputedStyle(c).borderLeftWidth, head: getComputedStyle(c.querySelector('header')).backgroundColor, bg: getComputedStyle(c).backgroundColor }));
+    const selEl = document.querySelector('.pt-main .pc select'), selLook0 = getComputedStyle(selEl).appearance || getComputedStyle(selEl).webkitAppearance, selH0 = Math.round(selEl.getBoundingClientRect().height);
+    let all = cardsOf(); await go('payments'); all = all.concat(cardsOf()); await go('settings'); all = all.concat(cardsOf());
+    const box = document.querySelector('[data-aff=srate]'), lab = box.closest('label'), cap = lab.querySelector('small'), sel = { fake: true };
     const save = lab.parentElement.querySelector('.btn'), cs = getComputedStyle(box), r = e => e.getBoundingClientRect();
-    const cards = Array.from(document.querySelectorAll('.pt-main .pc')).map(c => ({ t: (c.querySelector('header h3') || {}).textContent || '', k: (c.className.match(/pc-k-\w+/) || [''])[0], edge: getComputedStyle(c).borderLeftWidth, head: getComputedStyle(c.querySelector('header')).backgroundColor, bg: getComputedStyle(c).backgroundColor }));
-    return { radius: cs.borderTopLeftRadius, bw: cs.borderTopWidth, h: Math.round(r(box).height), capAbove: r(cap).bottom <= r(box).top + 1 && Math.abs(r(cap).left - r(box).left) < 3, saveLine: Math.abs(r(save).bottom - r(box).bottom), selLook: getComputedStyle(sel).appearance || getComputedStyle(sel).webkitAppearance, selH: Math.round(r(sel).height), cards };
+    const cards = all;
+    return { radius: cs.borderTopLeftRadius, bw: cs.borderTopWidth, h: Math.round(r(box).height), capAbove: r(cap).bottom <= r(box).top + 1 && Math.abs(r(cap).left - r(box).left) < 3, saveLine: Math.abs(r(save).bottom - r(box).bottom), selLook: selLook0, selH: selH0, cards };
   });
   ok('a number box has the shared look (rounded, thin border, 40px high)', st.radius === '10px' && /^1(\.5)?px$/.test(st.bw) && st.h === 40, st);
   ok('the label sits right above its box, on the same left edge', st.capAbove, st);

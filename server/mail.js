@@ -219,7 +219,7 @@ const demoMail = async (kind, b) => {
 };
 
 /* ---------- affiliate partners (server/affiliate.js) ----------
-   kind: applied | approved | rejected | payoutAsked | payoutPaid | payoutRejected.  d = { name, email, ref, code, reason, amount, text, payMethod, payNumber, id }.
+   kind: applied | approved | rejected | payoutAsked | payoutPaid | payoutRejected | promoted | mgrPaid (the last two: affiliate managers).  d = { name, email, ref, code, reason, amount, text, payMethod, payNumber, id }.
    The applicant / partner gets a message for every kind except payoutAsked; the reviewers (ADMIN_NOTIFY) get "applied" and "payoutAsked".
    An NID number or picture is never put in a mail. */
 const affiliateMail = async (kind, d) => {
@@ -236,6 +236,10 @@ const affiliateMail = async (kind, d) => {
         html: p(`Hi ${nm}, we could not accept your affiliate partner application.`) + p(`Reason: ${esc(d.reason)}`) + p('You may correct it and apply again.') + btn(SITE + '/#become-affiliate', 'Apply again') },
       payoutPaid: { sub: 'Your commission has been paid', head: 'Withdrawal paid',
         html: p(`Hi ${nm}, we have paid your withdrawal of <b>${taka(d.amount)}</b>.`) + p(`Sent to: ${to}<br>Transfer reference: <b>${esc(d.text)}</b>`) + btn(dashUrl, 'Open my partner dashboard') },
+      promoted: { sub: 'You are now a Chaatro.com affiliate manager', head: 'You are an affiliate manager',
+        html: p(`Hi ${nm}, you have been made an affiliate manager at Chaatro.com.`) + p(`Your manager code is <b>${esc(d.code)}</b>. Your manager link and QR code are on your dashboard, under the "Affiliate manager" tab. Anyone who applies as a partner through them, or types your code in the application, becomes your partner.`) + p('You are still a partner too: your own link and commission work as before.') + btn(dashUrl, 'Open my dashboard') },
+      mgrPaid: { sub: 'Your manager commission has been paid', head: 'Manager commission paid',
+        html: p(`Hi ${nm}, we have paid your manager commission of <b>${taka(d.amount)}</b>.`) + p(`Sent to: ${to}<br>Transfer reference: <b>${esc(d.text)}</b>`) + btn(dashUrl, 'Open my dashboard') },
       payoutRejected: { sub: 'About your withdrawal request', head: 'Withdrawal not paid',
         html: p(`Hi ${nm}, your withdrawal request of <b>${taka(d.amount)}</b> was not paid.`) + p(`Reason: ${esc(d.text)}`) + p('The amount is back in your balance.') + btn(dashUrl, 'Open my partner dashboard') },
     }[kind];
