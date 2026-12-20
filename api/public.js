@@ -103,8 +103,11 @@ module.exports = async (req, res) => {
   }
   try {
     const d = await C.publicContent();
+    /* is the professional-services section open? Only this yes/no is public: the footer shows "Become a professional" while it is.
+       A failed read counts as closed, so the link never shows by mistake. */
+    let proOpen = false; try { proOpen = (await require('../server/pro').publicInfo()).on === true; } catch (e) { proOpen = false; }
     res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
-    res.status(200).json(Object.assign({ ok: true }, d));
+    res.status(200).json(Object.assign({ ok: true, proOpen }, d));
   } catch (e) {
     res.setHeader('Cache-Control', 'no-store');
     res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' });

@@ -138,6 +138,9 @@ const SET_OK = { on: true, share: 40, refund: { fullHours: 48, fullPct: 100, mid
   ok('the admin endpoint is for super and academic admins, and view-as cannot change anything', /\['super', 'academic'\]/.test(H) && /who\.viewAs\) return res\.status\(403\)/.test(H));
   ok('it is registered with the other admin operations', /professionals: require\('\.\.\/\.\.\/server\/admin\/professionals'\)/.test(require('fs').readFileSync(path.join(ROOT, 'api/admin/[op].js'), 'utf8')));
   ok('the role SQL keeps every earlier role and adds the new one', /'student','teacher','admin','institution','affiliate','professional'/.test(require('fs').readFileSync(path.join(ROOT, 'supabase/professional-role.sql'), 'utf8')));
+  { const rd = f => require('fs').readFileSync(path.join(ROOT, f), 'utf8');
+    ok('the public answer carries only a yes/no for "is the section open", and a failed read counts as closed', /let proOpen = false; try \{ proOpen = \(await require\('\.\.\/server\/pro'\)\.publicInfo\(\)\)\.on === true; \} catch \(e\) \{ proOpen = false; \}/.test(rd('api/public.js')) && /Object\.assign\(\{ ok: true, proOpen \}, d\)/.test(rd('api/public.js')));
+    ok('the footer link shows only while the section is open', /window\.CHPROOPEN \? `[^`]*href="#become-professional"/.test(rd('js/app.js')) && /window\.CHPROOPEN = j\.proOpen === true/.test(rd('js/site-config.js'))); }
 
   console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('HARNESS FAILED', e.stack); process.exit(1); });

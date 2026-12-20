@@ -20,7 +20,7 @@ const answer = u => {
   if (/^\/api\/me$/.test(u) || /^\/api\/me\?$/.test(u)) return me();
   if (/^\/api\/public\?reviews/.test(u)) return { ok: true, reviews: [{ rating: 5, text: 'স্যার খুব সুন্দর বোঝান', name: 'Rahim', course: 'c1', teacher: tid, date: '2026-11-28' }] };
   if (/^\/api\/public\?blogs/.test(u)) return { ok: true, blogs: [{ id: 'pub1', date: '2026-11-20', title: 'Published one with a title that is rather long', topic: 'Topic', cat: 'exam', cover: '', author: 'Rahim', by: 's', blocks: [{ h: 'H', sub: '', p: 'Para one', img: '' }] }] };
-  if (/^\/api\/public/.test(u)) return { ok: true, site: [], holidays: [] };
+  if (/^\/api\/public/.test(u)) return { ok: true, site: [], holidays: [], proOpen: global.PUBOPEN === true };
   if (/^\/api\/me\?view=courses/.test(u)) return { ok: true, courses: [{ cid: 'c1', title: 'Math course', titleBn: 'গণিত কোর্স', titleEn: 'Math course', teacher: 'Mr T', teacherInst: 'Dhaka University', fmt: 'group', plan: 'full', kind: 'course', days: ['sat', 'mon'], time: { bn: '৭টা', en: '7:00 PM' }, at: '2026-11-01T00:00:00Z', thumb: '', medium: 'em', subject: 'math', program: 'ssc', courseKind: 'regular', weeks: 12, cpw: 2, off: false, sub: null }] };
   if (/^\/api\/me\?sessions/.test(u)) return { ok: true, sessions: [] };
   if (/^\/api\/teacher/.test(u)) return ROLE === 'teacher' ? { ok: true, teacher: { id: UID, name: 'T' }, stats: { courses: 1, liveCourses: 1, students: 7, enrollments: 8, sales: 31500, salesMonth: 9000, orders: 9, sharePct: 30, earned: 22050, company: 9450, paid: 10000, due: 12050, requested: 0, perCourse: [{ cid: 'c1', title: { bn: 'গণিত', en: 'Math' }, state: 'live', students: 6, sales: 27000, earned: 18900, company: 8100 }], payments: [], atRisk: [] }, requests: [], courses: [{ id: 'c1', title: { bn: 'গণিত', en: 'Math' }, state: 'live', days: ['sat'], time: '7:00 PM', start: '2026-12-01', weeks: 12, enrolled: 6 }], web: {}, profile: {}, coupons: [], payout: {}, payoutReqs: [], payouts: [], notices: [], tickets: [], refcode: 'X', refBalance: 0 } : { ok: false, code: 'FORBIDDEN', __s: 403 };
@@ -200,6 +200,17 @@ const PH = (u, method, post) => {
   /* ================= professional services, step 1 ================= */
   const txt = () => pg.evaluate(() => (document.querySelector('#pro-root') || document.body).innerText);
   /* ---- the application page ---- */
+  /* the footer link: only while the section is open */
+  global.PUBOPEN = false;
+  ({ pg, errs, ctx } = await open('visitor', null, '#home', false)); await pg.waitForTimeout(900);
+  ok('section closed: the footer has no "Become a professional" link', await pg.locator('#ft a[href="#become-professional"]').count() === 0 && await pg.locator('#ft .ft-aff a[href="#become-affiliate"]').count() === 1);
+  await ctx.close();
+  global.PUBOPEN = true;
+  ({ pg, errs, ctx } = await open('visitor', null, '#home', false)); await pg.waitForTimeout(900);
+  ok('section open: the footer shows "Become a professional" beside the affiliate link, and the top menu has none', await pg.locator('#ft .ft-aff a[href="#become-professional"]').count() === 1 && /Become a professional/.test(await pg.locator('#ft .ft-aff').innerText()) && await pg.locator('#ft .ft-aff a[href="#become-affiliate"]').count() === 1 && await pg.locator('header a[href="#become-professional"]').count() === 0, await pg.locator('#ft .ft-aff').innerText());
+  await pg.click('#ft a[href="#become-professional"]'); await pg.waitForTimeout(900);
+  ok('…and it opens the application page', await pg.evaluate(() => location.hash) === '#become-professional');
+  ok('no page errors (footer link)', !errs.length, [...new Set(errs)].slice(0, 3)); await ctx.close(); global.PUBOPEN = false;
   ({ pg, errs, ctx } = await open('visitor', null, '#become-professional', false)); await pg.waitForTimeout(900);
   ok('a visitor is asked to log in with Google', /Join Chaatro\.com as a professional/.test(await txt()) && await pg.locator('#pro-root [data-google]').count() === 1, (await txt()).slice(0, 200));
   await ctx.close();
