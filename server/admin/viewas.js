@@ -1,6 +1,6 @@
 /* POST /api/admin/viewas   (super admin only)
    { uid }            -> { ok, token, exp, user:{id,name,email,role} }   a 30-minute read-only pass for one teacher or student
-   { uid, edit:true } -> the same, but the pass may also change that person's profile, courses and the like (api/_viewas.js EDIT_OPS)
+   { uid, edit:true } -> the same, but the pass may also change things; for a MENTOR only (a student can be viewed, never edited): api/_viewas.js EDIT_OPS
    { exit:true, uid } -> { ok }                                         only writes the "stopped viewing" line in the log
    Every start and stop is written to admin_history (collection 'viewas_log') with who looked at whom. Admins cannot be viewed. */
 const SB = require('../../api/_sb');
@@ -29,6 +29,7 @@ module.exports = async (req, res) => {
   const target = { id: p.id, role: p.role, name: p.full_name || '', email: p.email || '' };
   if (b.exit === true) { try { await log(who, target, 'stop'); } catch (e) { /* the log is best-effort on exit */ } return res.status(200).json({ ok: true }); }
   const edit = b.edit === true;
+  if (edit && p.role !== 'teacher') return res.status(403).json({ ok: false, code: 'NOT_EDITABLE' });   /* edit mode is for a mentor's portal only */
   const token = VA.mint(who.user.id, target, undefined, edit);
   if (!token) return res.status(503).json({ ok: false, code: 'NOT_CONFIGURED' });
   /* no pass without a log line: if the line cannot be written, nothing is handed out */
