@@ -16,7 +16,14 @@ async function identify(req, opts) {
     if (by === null) return { ok: false, status: 503, code: 'ROLE_LOOKUP_FAILED' };
     if (!by[0] || by[0].role !== 'admin' || by[0].admin_level !== 'super') return { ok: false, status: 401, code: 'AUTH_INVALID' };
     const VA = require('./_viewas');
-    const pass = user.viewAs.edit ? VA.allowedEdit(req) : (VA.allowed(req) ? { log: '' } : null);
+    /* edit mode is for a mentor's portal only: on any other account an edit pass is worth no more than a read-only one */
+    let canEdit = !!user.viewAs.edit;
+    if (canEdit) {
+      const tg = await SB.rest('profiles?id=eq.' + encodeURIComponent(user.id) + '&select=role&limit=1');
+      if (tg === null) return { ok: false, status: 503, code: 'ROLE_LOOKUP_FAILED' };
+      if (!tg[0] || tg[0].role !== 'teacher') canEdit = false;
+    }
+    const pass = canEdit ? VA.allowedEdit(req) : (VA.allowed(req) ? { log: '' } : null);
     if (!pass) return { ok: false, status: 403, code: 'VIEW_ONLY' };
     /* a change made in someone's name is written down before it happens; no line, no change */
     if (pass.log && !(await VA.logEdit(user, pass.log, pass.id).catch(() => false))) return { ok: false, status: 503, code: 'LOG_FAILED' };

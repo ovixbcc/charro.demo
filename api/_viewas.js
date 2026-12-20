@@ -1,7 +1,8 @@
 /* "View as": a super admin looks at the site exactly as one teacher or student sees it, read-only.
-   "Edit as" (owner's decision, 20 Dec 2026): the same pass with edit:1 lets the super admin also change that person's profile, courses,
-   class notes and the like, as if the person did it. Every such change is written to the log first (who, whose account, what); money
-   and consent stay shut: no payment, no payout account or request, no application, no review in the person's name.
+   "Edit as mentor" (owner's decisions, 20 Dec 2026): the same pass with edit:1 lets the super admin also work in a MENTOR's portal as
+   the mentor would: profile, courses, class notes, and the payout account and payout requests. It is given for mentors only, never for
+   a student. Every such change is written to the log first (who, whose account, what). Still shut: paying through the gateway,
+   every application form, joining a class in the mentor's name.
    Nothing about the person's own login is touched: the server hands the admin a short-lived signed pass for that one account.
    Every endpoint that asks "who is this?" (api/_auth.js identify) understands the pass, and the same place refuses anything that
    would change data, move money or touch a password. The pass lasts 30 minutes and dies at once if the admin stops being a super admin. */
@@ -48,14 +49,16 @@ const allowed = req => {
 };
 /* What an EDIT pass may do beyond reading. A list of what is allowed, so anything added later stays shut until it is put here.
    Left out on purpose:
-     money            /api/eps/* (a payment would be charged to the admin's own card), payout, payoutreq, refpayout, affpayout
+     money            /api/eps/* (a payment would be charged to the admin's own card), affpayout
      consent          every form (/api/forms: mentor, affiliate and professional applications), review (an opinion in the person's name)
      attendance       demojoin (pressing Join counts the person as present in an intro class)
-     tracking         afftag, attribution */
+     student things   demobook (booking an intro class is a student's act), afftag, attribution
+   The mentor's payout account and payout requests ARE allowed (the owner asked for them): the money itself is still only paid out by
+   an admin from the admin panel, under the same never-more-than-earned rule. */
 const EDIT_OPS = {
-  '/api/me': ['profile', 'avatar', 'room', 'ticket', 'blog', 'blogwd', 'blogdel', 'demobook', 'democancel'],
+  '/api/me': ['profile', 'avatar', 'room', 'ticket', 'blog', 'blogwd', 'blogdel'],   /* the parts of a mentor's portal that are served from here */
   '/api/teacher': ['profile', 'web', 'content', 'onsubmit', 'submit', 'withdraw', 'delete', 'addsection', 'editsection', 'coupon', 'notice', 'noticedel',
-    'room', 'ticket', 'ticketreply', 'demoget', 'demosave', 'democancel', 'demoresched'],
+    'room', 'ticket', 'ticketreply', 'demoget', 'demosave', 'democancel', 'demoresched', 'payout', 'payoutreq', 'refpayout'],
 };
 /* -> null (refused) | { log } where log is '' for plain reading and a short label ('teacher:web') for a change that must be logged */
 const allowedEdit = req => {

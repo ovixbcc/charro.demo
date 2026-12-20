@@ -231,16 +231,17 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   o = await adminAt('#a-students');
   const ea = await o.pg.evaluate(async () => {
     const calls = []; window.CHAUTH.startViewAs = async (uid, edit) => { calls.push([uid, !!edit]); return { ok: true }; };
-    const host = document.createElement('p'); host.id = 'va-test'; host.innerHTML = window.PX.viewAsBtn('11111111-1111-4111-8111-111111111111', 'student'); document.querySelector('.pt-main').appendChild(host);
+    const host = document.createElement('p'); host.id = 'va-test'; host.innerHTML = window.PX.viewAsBtn('11111111-1111-4111-8111-111111111111', 'teacher'); document.querySelector('.pt-main').appendChild(host);
     const btns = Array.from(host.querySelectorAll('button')), labels = btns.map(b => b.textContent.trim()), ed = host.querySelector('[data-edit]');
     ed.click(); await new Promise(r => setTimeout(r, 150));
     const armed = { text: ed.textContent, cls: ed.classList.contains('is-armed'), calls: calls.length };
     ed.click(); await new Promise(r => setTimeout(r, 200));
     const after = calls.slice();
     host.querySelector('button:not([data-edit])').disabled = false; host.querySelector('button:not([data-edit])').click(); await new Promise(r => setTimeout(r, 200));
-    return { labels, armed, after, all: calls };
+    return { labels, armed, after, all: calls, stu: (() => { const d = document.createElement('p'); d.innerHTML = window.PX.viewAsBtn('22222222-2222-4222-8222-222222222222', 'student'); return Array.from(d.querySelectorAll('button')).map(b => b.textContent.trim()); })() };
   });
-  ok('a super admin sees "View as student" and "Edit as student"', ea.labels.length === 2 && /View as student/.test(ea.labels[0]) && /Edit as student/.test(ea.labels[1]), ea.labels);
+  ok('a super admin sees "View as mentor" and "Edit as mentor"', ea.labels.length === 2 && /View as mentor/.test(ea.labels[0]) && /Edit as mentor/.test(ea.labels[1]), ea.labels);
+  ok('a student has "View as student" only, no edit button', ea.stu.length === 1 && /View as student/.test(ea.stu[0]), ea.stu);
   ok('the first press on "Edit as" only asks to confirm; nothing starts', ea.armed.calls === 0 && ea.armed.cls && /Press again/.test(ea.armed.text), ea.armed);
   ok('the second press starts edit mode for that account', ea.after.length === 1 && ea.after[0][1] === true && /^1111/.test(ea.after[0][0]), ea.after);
   ok('"View as" still starts the read-only mode at once', ea.all.length === 2 && ea.all[1][1] === false, ea.all);

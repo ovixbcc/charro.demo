@@ -29,7 +29,7 @@
   const f0 = window.fetch;
   window.fetch = function () {
     return f0.apply(this, arguments).then(r => {
-      if (r.status === 403 || r.status === 503) r.clone().json().then(j => { if (j && j.code === 'VIEW_ONLY' && A.notify) A.notify(V.edit ? T('এডিট মোডেও এই কাজটি করা যায় না: পেমেন্ট, পেআউটের হিসাব বা টাকা তোলা, আবেদন জমা, রিভিউ এবং ক্লাসে Join শুধু অ্যাকাউন্টের মালিকই করতে পারেন।', 'This cannot be done even in edit mode: payments, the payout account and withdrawals, applications, reviews and joining a class are for the account owner only.') : T('শুধু-দেখার মোড: এখানে কিছু বদলানো বা পেমেন্ট করা যায় না।', 'View-only mode: nothing can be changed or paid here.'), true);
+      if (r.status === 403 || r.status === 503) r.clone().json().then(j => { if (j && j.code === 'VIEW_ONLY' && A.notify) A.notify(V.edit ? T('এডিট মোডেও এই কাজটি করা যায় না: গেটওয়ে দিয়ে পেমেন্ট, আবেদন জমা এবং ক্লাসে Join শুধু অ্যাকাউন্টের মালিকই করতে পারেন।', 'This cannot be done even in edit mode: paying through the gateway, sending an application and joining a class are for the account owner only.') : T('শুধু-দেখার মোড: এখানে কিছু বদলানো বা পেমেন্ট করা যায় না।', 'View-only mode: nothing can be changed or paid here.'), true);
         if (j && j.code === 'LOG_FAILED' && A.notify) A.notify(T('পরিবর্তনটি লগে লেখা যায়নি, তাই সেভ করা হয়নি। আবার চেষ্টা করুন।', 'The change could not be written to the log, so it was not saved. Please try again.'), true); }).catch(() => {});
       return r;
     });
