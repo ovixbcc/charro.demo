@@ -176,9 +176,13 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   /* ---- the admin ---- */
   ({ pg, errs, ctx } = await open('admin', 'super', '#a-affiliates', true)); await pg.waitForTimeout(1200);
   let at = await pg.locator('#app').innerText();
-  ok('admin: the page lists the waiting applicant with the NID number and settings', /Karim Uddin/.test(at) && /1234567890/.test(at) && /Default commission/.test(at) && await pg.locator('[data-aff=srate]').inputValue() === '5' && await pg.locator('[data-aff=smin]').inputValue() === '200', at.slice(0, 300));
+  ok('admin: the page lists the waiting applicant with the NID number and settings', /Karim Uddin/.test(at) && /1234567890/.test(at) && /Default commission/.test(at), at.slice(0, 300));
+  await pg.click('[data-afa=view][data-view=settings]'); await pg.waitForTimeout(300);
+  ok('admin: the Settings section has the default commission and the smallest withdrawal', await pg.locator('[data-aff=srate]').inputValue() === '5' && await pg.locator('[data-aff=smin]').inputValue() === '200' && await pg.locator('.af-row').count() === 0);
+  await pg.click('[data-afa=view][data-view=partners]'); await pg.waitForTimeout(300);
   ok('admin: a waiting applicant has no "QR & poster" button', await pg.locator('[data-afa=kit]').count() === 0);
   ok('admin: the menu has Affiliate partners', await pg.locator('a[href="#a-affiliates"]').count() >= 1);
+  await pg.click('[data-afa=view][data-view=payments]'); await pg.waitForTimeout(300); at = await pg.locator('#app').innerText();
   ok('admin: the waiting withdrawal request is listed with where to send the money', /Withdrawal requests \(1\)/.test(at) && /DBBL 123/.test(at) && /500/.test(at), at.slice(0, 400));
   await pg.click('[data-afa=payask][data-dec=paid]'); await pg.waitForTimeout(300);
   await pg.click('[data-afa=paydo]'); await pg.waitForTimeout(600);
@@ -186,6 +190,7 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   await pg.fill('[data-aff=ptext]', 'DBBL ref 7788'); await pg.click('[data-afa=paydo]'); await pg.waitForTimeout(1200);
   at = await pg.locator('#app').innerText();
   ok('admin: with the reference it is marked paid and moves to earlier requests', AFF.pays[0].status === 'paid' && AFF.posts.some(p => p.op === 'payout' && p.dec === 'paid' && p.text === 'DBBL ref 7788') && /Earlier requests/.test(at) && /DBBL ref 7788/.test(at), at.slice(0, 300));
+  await pg.click('[data-afa=view][data-view=partners]'); await pg.waitForTimeout(300);
   await pg.click('[data-afa=file][data-key=nidFront]'); await pg.waitForTimeout(600);
   ok('admin: the NID picture button asks the server for a short link', AFF.fileQ.length === 1 && /id=u1/.test(AFF.fileQ[0]) && /file=nidFront/.test(AFF.fileQ[0]), AFF.fileQ);
   await pg.click('[data-afa=rejask][data-id=u1]'); await pg.waitForTimeout(300);
@@ -207,6 +212,7 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   await pg.selectOption('[data-aff=pick]', ''); await pg.waitForTimeout(400);
   await pg.fill('[data-aff=rate][data-id=u2]', '8'); await pg.click('[data-afa=rate][data-id=u2]'); await pg.waitForTimeout(900);
   ok('admin: one partner\'s own commission is sent', AFF.posts.some(p => p.op === 'rate' && p.id === 'u2' && String(p.rate) === '8'), AFF.posts);
+  await pg.click('[data-afa=view][data-view=settings]'); await pg.waitForTimeout(300);
   await pg.fill('[data-aff=srate]', '6'); await pg.fill('[data-aff=smin]', '300'); await pg.fill('[data-aff=sdays]', '10'); await pg.click('[data-afa=settings]'); await pg.waitForTimeout(900);
   ok('admin: the default commission, smallest withdrawal and the window are saved', AFF.posts.some(p => p.op === 'settings' && String(p.rate) === '6' && String(p.minPayout) === '300' && String(p.payDays) === '10'), AFF.posts);
   if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT, fullPage: true });

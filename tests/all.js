@@ -54,6 +54,8 @@ const SUITES = [
   ['browser-demo.js', 'free introductory classes in a real browser: the profile button, login prompt, booking window and confirmation, the mentor Intro class page, the admin Demo classes list'],
   ['affiliate.js', 'affiliate partners, step 1: who may apply, the form and NID pictures, what the applicant sees, approve / reject, the role, own commission, settings'],
   ['browser-affiliate.js', 'affiliate partners in a real browser: footer link, application page and its states, the admin page'],
+  ['affmanager.js', 'affiliate managers: promote / take back, manager code, partners under a manager, manager commission and refunds, what a manager may see, payments'],
+  ['browser-affmanager.js', 'affiliate managers in a real browser: the two portal tabs, the manager page, "Your manager" card, manager link on the application, admin sections and payouts'],
   ['browser-nocourse.js', 'a student with no course: two next-step buttons, the intro-class course list, and the chat button never on top of the side menu'],
   ['browser-adminui.js', 'the admin panel shared look: one style for form controls, labels above boxes, cards coloured by meaning, quick dates on every From/To'],
   ['browser-onboard.js', 'mentor launch checklist in a real browser: missing items named and marked, Fix this buttons, unsaved Web profile warned, silent save failures reported'],

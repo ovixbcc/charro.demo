@@ -20,6 +20,7 @@
     PHOTO_REQUIRED: ['আপনার Google অ্যাকাউন্টে ছবি নেই। নিজের একটি ছবি দিন।', 'Your Google account has no picture. Please add a photo of yourself.'],
     BAD_FILE: ['ছবি JPG বা PNG হতে হবে এবং ৫ এমবির কম।', 'Pictures must be JPG or PNG and smaller than 5 MB.'],
     MUST_AGREE: ['শর্তে সম্মতি দিন।', 'Please accept the terms.'],
+    BAD_MGR_CODE: ['ম্যানেজার কোডটি সঠিক নয়। ঠিক করে লিখুন, অথবা ঘরটি খালি রাখুন।', 'That manager code is not right. Correct it, or leave the box empty.'],
     ALREADY_APPLIED: ['আপনার একটি আবেদন আগে থেকেই জমা আছে।', 'You already have an application with us.'],
     ALREADY_AFFILIATE: ['আপনি ইতিমধ্যে একজন অ্যাফিলিয়েট পার্টনার।', 'You are already an affiliate partner.'],
     ROLE_CANNOT_APPLY: ['এই অ্যাকাউন্ট দিয়ে অ্যাফিলিয়েট হওয়া যায় না। আলাদা একটি Google অ্যাকাউন্ট ব্যবহার করুন।', 'This account cannot become an affiliate. Please use a separate Google account.'],
@@ -101,6 +102,8 @@
       + f(T('এলাকা / শহর', 'Area / city'), '<input name="area" required maxlength="120" placeholder="' + T('যেমন: রাজশাহী সদর', 'e.g. Rajshahi Sadar') + '">', T('যেখানে আপনি শিক্ষার্থীদের সাথে কাজ করবেন।', 'Where you will work with students.'))
       + f(T('কমিশন নেওয়ার মাধ্যম', 'How you want to be paid'), '<select name="payMethod" required><option value="bkash">bKash</option><option value="nagad">Nagad</option><option value="rocket">Rocket</option><option value="bank">' + T('ব্যাংক অ্যাকাউন্ট', 'Bank account') + '</option></select>')
       + f(T('পেমেন্ট নম্বর / অ্যাকাউন্টের তথ্য', 'Payment number / account details'), '<input name="payNumber" required maxlength="40">', T('ব্যাংক হলে: ব্যাংক, শাখা ও অ্যাকাউন্ট নম্বর।', 'For a bank: bank, branch and account number.'))
+      + '<label class="af-f"><span>' + T('ম্যানেজার কোড (থাকলে)', 'Manager code (if you have one)') + '</span><input name="mcode" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="MG······" value="' + esc(st.mgr ? mgrCode() : '') + '">'
+        + '<small data-af-mgrnote>' + (st.mgr ? T('আপনার ম্যানেজার: ', 'Your manager: ') + '<b>' + esc(st.mgr.name) + '</b>' + (st.mgr.area ? ' (' + esc(st.mgr.area) + ')' : '') : T('কোনো অ্যাফিলিয়েট ম্যানেজার আপনাকে কোড দিয়ে থাকলে এখানে লিখুন। না থাকলে খালি রাখুন।', 'If an affiliate manager gave you a code, type it here. Otherwise leave it empty.')) + '</small></label>'
       + f(T('এনআইডি নম্বর', 'NID number'), '<input name="nid" required inputmode="numeric" maxlength="20">', T('১০, ১৩ বা ১৭ সংখ্যা।', '10, 13 or 17 digits.'))
       + f(T('এনআইডির সামনের ছবি', 'NID picture: front'), '<input type="file" name="nidFront" accept=".jpg,.jpeg,.png" required>', T('JPG বা PNG, ৫ এমবির কম।', 'JPG or PNG, under 5 MB.'))
       + f(T('এনআইডির পেছনের ছবি', 'NID picture: back'), '<input type="file" name="nidBack" accept=".jpg,.jpeg,.png" required>')
@@ -125,10 +128,11 @@
   var BN = null, BNL = null;
   function bnLib() { return BNL || (BNL = qrLib().then(function (ok) { if (!ok) return false; if (window.CHBANNER) return true; return new Promise(function (res) { var sc = document.createElement('script'); sc.src = 'js/affiliate-banner.js'; sc.onload = function () { res(!!window.CHBANNER); }; sc.onerror = function () { res(false); }; document.head.appendChild(sc); }); })); }
   /* draws a partner's QR on the given canvas; the admin panel uses this very function, so its QR is the partner's own */
-  function drawQrOn(cv, code) {
+  function drawQrOn(cv, code) { return drawQrText(cv, linkOf(code)); }
+  function drawQrText(cv, text) {
     return qrLib().then(function (ok) {
       if (!cv || !ok || !window.qrcode) return false;
-      var q = window.qrcode(0, 'M'); q.addData(linkOf(code)); q.make();
+      var q = window.qrcode(0, 'M'); q.addData(text); q.make();
       var nm = q.getModuleCount(), cell = 8, pad = 4 * cell, size = nm * cell + pad * 2; cv.width = cv.height = size;
       var c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, size, size); c.fillStyle = '#111';
       for (var r = 0; r < nm; r++) for (var k = 0; k < nm; k++) if (q.isDark(r, k)) c.fillRect(pad + k * cell, pad + r * cell, cell, cell);
@@ -159,18 +163,21 @@
       + '<p class="af-note">' + T('মাসে একবার, প্রথম ', 'Once a month, in the first ') + num(d.payDays) + T(' দিনে অনুরোধ করা যায়। সর্বনিম্ন ', ' days. Smallest amount ') + money(d.minPayout) + T('। অ্যাডমিন টাকা পাঠিয়ে “পরিশোধিত” চিহ্ন দেবেন।', '. The admin sends the money and marks it Paid.') + '</p>' + hist + '</div>';
   }
   function dash(a) {
+    if (TAB === 'manager') { mgrDash(); return; }
     put('<h1>' + T('অ্যাফিলিয়েট পার্টনার ড্যাশবোর্ড', 'Affiliate partner dashboard') + '</h1><p class="mute">' + T('লোড হচ্ছে…', 'Loading…') + '</p>');
     call('/api/me?affdash=1').then(function (r) {
       if (!root()) return;
       if (!(r.status === 200 && r.j && r.j.ok)) { put('<div class="af-card af-bad"><p>' + esc(errText(r.j && r.j.code)) + '</p></div>'); return; }
       var d = r.j, link = linkOf(d.code);
+      if (TAB !== 'partner') return;
       var kpi = function (l, v, s) { return '<div class="af-kpi"><small>' + l + '</small><b>' + v + '</b>' + (s ? '<span>' + s + '</span>' : '') + '</div>'; };
       var earn = d.earnings.length ? '<div class="tbl-w"><table class="ptbl"><thead><tr><th>' + T('শিক্ষার্থী', 'Student') + '</th><th>' + T('কোর্স', 'Course') + '</th><th>' + T('পরিশোধ', 'Paid') + '</th><th>' + T('আপনার কমিশন', 'Your commission') + '</th><th>' + T('তারিখ', 'Date') + '</th></tr></thead><tbody>'
         + d.earnings.map(function (e) { return '<tr><td><b>' + esc(e.name) + '</b></td><td>' + esc(e.product) + '</td><td>' + money(e.amount) + (e.refunded > 0 ? '<br><small class="err">' + T('রিফান্ড: ', 'Refunded: ') + money(e.refunded) + '</small>' : '') + '</td><td><b>' + money(e.commission) + '</b> <small class="mute">(' + num(e.rate) + '%)</small></td><td>' + esc(day(e.at)) + '</td></tr>'; }).join('') + '</tbody></table></div>'
         : '<p class="mute">' + T('এখনো কেউ কোর্স কেনেনি।', 'Nobody has bought a course yet.') + '</p>';
       var stu = d.students.length ? '<ul class="af-stu">' + d.students.map(function (x) { return '<li><b>' + esc(x.name) + '</b><small>' + esc(day(x.at)) + (x.bought ? ' · ' + T('কোর্স কিনেছে', 'bought a course') : '') + '</small></li>'; }).join('') + '</ul>'
         : '<p class="mute">' + T('আপনার লিংক দিয়ে এখনো কেউ অ্যাকাউন্ট খোলেনি।', 'Nobody has signed up through your link yet.') + '</p>';
-      put('<h1>' + T('অ্যাফিলিয়েট পার্টনার ড্যাশবোর্ড', 'Affiliate partner dashboard') + '</h1>'
+      put((d.manager ? '<h1>' + T('অ্যাফিলিয়েট ড্যাশবোর্ড', 'Affiliate dashboard') + '</h1>' + tabs('partner') : '<h1>' + T('অ্যাফিলিয়েট পার্টনার ড্যাশবোর্ড', 'Affiliate partner dashboard') + '</h1>')
+        + myMgrCard(d.myManager)
         + '<div class="af-kpis">' + kpi(T('লিংক খোলা হয়েছে', 'Link opened'), num(d.visits), T('বার', 'times')) + kpi(T('অ্যাকাউন্ট খুলেছে', 'Signed up'), num(d.students.length)) + kpi(T('কোর্স কিনেছে', 'Bought a course'), num(d.buyers))
         + kpi(T('মোট বিক্রি', 'Total sales'), money(d.sales)) + kpi(T('আপনার কমিশন', 'Your commission'), money(d.commission), num(d.rate) + '%') + '</div>'
         + '<div class="af-card af-share"><div><h2>' + T('আপনার লিংক ও কিউআর কোড', 'Your link and QR code') + '</h2><p class="mute">' + T('শিক্ষার্থী এই লিংক বা কিউআর দিয়ে ঢুকে লগইন করলে সে আপনার শিক্ষার্থী হিসেবে থেকে যাবে, পরে যখনই কোর্স কিনুক।', 'A student who opens this link or QR code and logs in stays your student, whenever they buy a course later.') + '</p>'
@@ -190,9 +197,82 @@
       bnLib().then(function (ok) { var box = document.querySelector('[data-af-bn]'); if (!box) return; if (!ok) { box.innerHTML = '<p class="mute">' + T('প্রিভিউ দেখানো গেল না।', 'The preview could not be shown.') + '</p>'; return; } window.CHBANNER.preview(box, d.name, link).catch(function () { box.innerHTML = '<p class="mute">' + T('প্রিভিউ দেখানো গেল না।', 'The preview could not be shown.') + '</p>'; }); });
     });
   }
+
+  /* ---------- affiliate managers (server/affiliate.js, "AFFILIATE MANAGERS") ----------
+     A manager is a partner whom the admin promoted. Their page has two tabs: "Affiliate partner" (everything above, unchanged)
+     and "Affiliate manager" (their manager link and code, their partners, their manager commission and what was paid to them). */
+  var TAB = 'partner', MKEY = 'chaatro_mgr';
+  var mlinkOf = function (code) { return location.origin + '/?m=' + encodeURIComponent(code) + '#become-affiliate'; };
+  function tabs(on) {
+    var b = function (k, l) { return '<button type="button" role="tab" class="af-tab' + (on === k ? ' on' : '') + '" aria-selected="' + (on === k) + '" data-af-tab="' + k + '">' + l + '</button>'; };
+    return '<div class="af-ptabs" role="tablist">' + b('partner', T('অ্যাফিলিয়েট পার্টনার', 'Affiliate partner')) + b('manager', T('অ্যাফিলিয়েট ম্যানেজার', 'Affiliate manager')) + '</div>';
+  }
+  /* the partner's own manager: picture, name, e-mail, phone */
+  function myMgrCard(m) {
+    if (!m) return '';
+    var pic = m.avatar ? '<img class="af-mgr-pic" src="' + esc(m.avatar) + '" alt="" referrerpolicy="no-referrer" width="64" height="64">' : '<span class="af-mgr-pic af-mgr-ini" aria-hidden="true">' + esc(String(m.name || '?').trim().charAt(0).toUpperCase()) + '</span>';
+    return '<div class="af-card af-mgr" data-af-mymgr>' + pic + '<div><small>' + T('আপনার ম্যানেজার', 'Your manager') + '</small><b>' + esc(m.name) + '</b>'
+      + '<span>' + (m.phone ? '<a href="tel:' + esc(m.phone) + '">' + esc(m.phone) + '</a>' : '') + (m.phone && m.email ? ' · ' : '') + (m.email ? '<a href="mailto:' + esc(m.email) + '">' + esc(m.email) + '</a>' : '') + '</span>'
+      + '<p class="af-note">' + T('কোনো প্রশ্ন বা সাহায্য লাগলে আপনার ম্যানেজারের সাথে যোগাযোগ করুন।', 'For any question or help, contact your manager.') + '</p></div></div>';
+  }
+  var PST = function (s) { return s === 'approved' ? '<span class="af-st ok">' + T('অনুমোদিত', 'Approved') + '</span>' : s === 'rejected' ? '<span class="af-st bad">' + T('বাতিল', 'Not accepted') + '</span>' : '<span class="af-st warn">' + T('যাচাই চলছে', 'Being checked') + '</span>'; };
+  function mgrDash() {
+    var head = '<h1>' + T('অ্যাফিলিয়েট ড্যাশবোর্ড', 'Affiliate dashboard') + '</h1>' + tabs('manager');
+    put(head + '<p class="mute">' + T('লোড হচ্ছে…', 'Loading…') + '</p>');
+    call('/api/me?affmgr=1').then(function (r) {
+      if (!root() || TAB !== 'manager') return;
+      if (!(r.status === 200 && r.j && r.j.ok)) { put(head + '<div class="af-card af-bad"><p>' + esc(r.j && r.j.code === 'NOT_MANAGER' ? T('এই অংশ শুধু অ্যাফিলিয়েট ম্যানেজারদের জন্য।', 'This part is for affiliate managers only.') : errText(r.j && r.j.code)) + '</p></div>'); return; }
+      var d = r.j, t = d.totals, b = d.balance, link = mlinkOf(d.mcode);
+      var kpi = function (l, v, s) { return '<div class="af-kpi"><small>' + l + '</small><b>' + v + '</b>' + (s ? '<span>' + s + '</span>' : '') + '</div>'; };
+      var th = function (a) { return '<thead><tr>' + a.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead>'; };
+      var det = function (p) {
+        var e = p.earnings.length ? '<table class="ptbl">' + th([T('তারিখ', 'Date'), T('কোর্স', 'Course'), T('পরিশোধ', 'Paid'), T('পার্টনারের কমিশন', 'Partner\'s commission')]) + '<tbody>'
+          + p.earnings.map(function (x) { return '<tr><td>' + esc(day(x.at)) + '</td><td>' + esc(x.product) + '</td><td>' + money(x.amount) + (x.refunded > 0 ? '<br><small class="err">' + T('রিফান্ড: ', 'Refunded: ') + money(x.refunded) + '</small>' : '') + '</td><td><b>' + money(x.commission) + '</b></td></tr>'; }).join('') + '</tbody></table>'
+          : '<p class="mute">' + T('এখনো কোনো বিক্রি নেই।', 'No sales yet.') + '</p>';
+        var w = p.payouts.length ? '<table class="ptbl">' + th([T('তারিখ', 'Date'), T('পরিমাণ', 'Amount'), T('অবস্থা', 'Status')]) + '<tbody>'
+          + p.payouts.map(function (x) { return '<tr><td>' + esc(day(x.at)) + '</td><td><b>' + money(x.amount) + '</b></td><td>' + (x.status === 'paid' ? '<span class="af-st ok">' + T('পরিশোধিত', 'Paid') + '</span>' : x.status === 'rejected' ? '<span class="af-st bad">' + T('বাতিল', 'Rejected') + '</span>' : '<span class="af-st warn">' + T('অপেক্ষায়', 'Waiting') + '</span>') + '</td></tr>'; }).join('') + '</tbody></table>'
+          : '<p class="mute">' + T('এখনো কোনো উত্তোলন নেই।', 'No withdrawals yet.') + '</p>';
+        return '<div class="af-pdet"><h3>' + T('আয়ের ইতিহাস', 'Earnings history') + '</h3><div class="tbl-w">' + e + '</div><h3>' + T('উত্তোলনের ইতিহাস', 'Withdrawal history') + '</h3><div class="tbl-w">' + w + '</div></div>';
+      };
+      var rows = d.partners.length ? '<div class="tbl-w"><table class="ptbl af-ptbl">' + th([T('পার্টনার', 'Partner'), T('অবস্থা', 'Status'), T('শিক্ষার্থী', 'Students'), T('বিক্রি', 'Sales'), T('পার্টনারের আয়', 'Partner\'s earnings'), T('আপনার কমিশন', 'Your commission'), '']) + '<tbody>'
+        + d.partners.map(function (p, i) { return '<tr data-af-prow><td><b>' + esc(p.name) + '</b><br><small class="mute">' + esc(p.area) + ' · ' + esc(day(p.created)) + '</small>'
+          + '<br><a href="tel:' + esc(p.phone) + '">' + esc(p.phone) + '</a><br><small><a href="mailto:' + esc(p.email) + '">' + esc(p.email) + '</a></small></td><td>' + PST(p.status) + '</td>'
+          + '<td>' + num(p.students) + '<br><small class="mute">' + num(p.buyers) + ' ' + T('জন কিনেছে', 'bought') + '</small></td><td>' + money(p.sales) + '</td><td>' + money(p.commission) + '</td><td><b>' + money(p.mine) + '</b></td>'
+          + '<td><button type="button" class="btn btn-o btn-sm" data-af-pdet="' + i + '" aria-expanded="false">' + T('বিস্তারিত', 'Details') + '</button></td></tr>'
+          + '<tr class="af-pdrow" data-af-pd="' + i + '" hidden><td colspan="7">' + det(p) + '</td></tr>'; }).join('') + '</tbody></table></div>'
+        : '<p class="mute">' + T('আপনার লিংক বা কোড দিয়ে এখনো কেউ পার্টনার হওয়ার আবেদন করেনি।', 'Nobody has applied to be a partner through your link or code yet.') + '</p>';
+      var earn = d.earnings.length ? '<div class="tbl-w"><table class="ptbl">' + th([T('তারিখ', 'Date'), T('পার্টনার', 'Partner'), T('কোর্স', 'Course'), T('পরিশোধ', 'Paid'), T('আপনার কমিশন', 'Your commission')]) + '<tbody>'
+        + d.earnings.map(function (e) { return '<tr><td>' + esc(day(e.at)) + '</td><td><b>' + esc(e.partner) + '</b></td><td>' + esc(e.product) + '</td><td>' + money(e.amount) + (e.refunded > 0 ? '<br><small class="err">' + T('রিফান্ড: ', 'Refunded: ') + money(e.refunded) + '</small>' : '') + '</td><td><b>' + money(e.commission) + '</b> <small class="mute">(' + num(e.rate) + '%)</small></td></tr>'; }).join('') + '</tbody></table></div>'
+        : '<p class="mute">' + T('এখনো কোনো ম্যানেজার কমিশন হয়নি।', 'No manager commission yet.') + '</p>';
+      var paid = d.payouts.length ? '<div class="tbl-w"><table class="ptbl" data-af-mpaid>' + th([T('তারিখ', 'Date'), T('পরিমাণ', 'Amount'), T('যেখানে পাঠানো হয়েছে', 'Sent to'), T('রেফারেন্স', 'Reference')]) + '<tbody>'
+        + d.payouts.map(function (p) { return '<tr><td>' + esc(day(p.at)) + '</td><td><b>' + money(p.amount) + '</b></td><td>' + esc((PAYN[p.payMethod] || p.payMethod || '') + ' · ' + (p.payNumber || '')) + '</td><td>' + esc(p.ref) + '</td></tr>'; }).join('') + '</tbody></table></div>'
+        : '<p class="mute">' + T('এখনো কোনো পেমেন্ট করা হয়নি।', 'No payment has been made yet.') + '</p>';
+      put(head
+        + '<div class="af-kpis">' + kpi(T('আপনার পার্টনার', 'Your partners'), num(t.partners), num(t.approved) + ' ' + T('অনুমোদিত', 'approved') + ' · ' + num(t.pending) + ' ' + T('অপেক্ষায়', 'waiting')) + kpi(T('সক্রিয় পার্টনার', 'Active partners'), num(t.active), T('অন্তত একটি বিক্রি', 'at least one sale'))
+        + kpi(T('পার্টনারদের শিক্ষার্থী', 'Partners\' students'), num(t.students), num(t.buyers) + ' ' + T('জন কিনেছে', 'bought')) + kpi(T('পার্টনারদের বিক্রি', 'Partners\' sales'), money(t.sales))
+        + kpi(T('আপনার ম্যানেজার কমিশন', 'Your manager commission'), money(b.earned), num(d.mrate) + '%') + kpi(T('পেয়েছেন', 'Paid to you'), money(b.paid)) + kpi(T('পাওনা', 'Still due'), money(b.available)) + '</div>'
+        + '<div class="af-card af-share"><div><h2>' + T('আপনার ম্যানেজার লিংক ও কোড', 'Your manager link and code') + '</h2><p class="mute">' + T('এই লিংক বা কিউআর দিয়ে কেউ পার্টনার হওয়ার আবেদন করলে, অথবা আবেদনে আপনার কোড লিখলে, তিনি নিজে থেকেই আপনার পার্টনার হয়ে যাবেন।', 'Anyone who applies to be a partner through this link or QR code, or types your code in the application, becomes your partner automatically.') + '</p>'
+        + '<div class="af-link"><input readonly value="' + esc(link) + '" data-af-mlink><button type="button" class="btn btn-p btn-sm" data-af-copy>' + T('কপি করুন', 'Copy') + '</button></div>'
+        + '<p>' + T('ম্যানেজার কোড: ', 'Manager code: ') + '<b class="af-code" data-af-mcode>' + esc(d.mcode) + '</b></p>'
+        + '<p><button type="button" class="btn btn-o btn-sm" data-af-mqrdl="' + esc(d.mcode) + '">' + T('কিউআর কোড ডাউনলোড করুন', 'Download QR code') + '</button></p></div>'
+        + '<canvas data-af-mqr width="10" height="10" aria-label="QR code"></canvas></div>'
+        + '<div class="af-card"><h2>' + T('আপনার পার্টনাররা', 'Your partners') + '</h2>' + rows
+        + '<p class="af-note">' + T('পার্টনার অনুমোদন করে ছাত্র.com। শিক্ষার্থীদের নাম বা যোগাযোগের তথ্য এখানে দেখানো হয় না।', 'Chaatro.com approves each partner. Students\' names and contact details are not shown here.') + '</p></div>'
+        + '<div class="af-card"><h2>' + T('আপনার ম্যানেজার কমিশন', 'Your manager commission') + '</h2>' + earn
+        + '<p class="af-note">' + T('আপনার পার্টনারের শিক্ষার্থীর প্রথম পেমেন্টের উপর কমিশন হিসাব হয়। রিফান্ড হলে কমিশন বাদ যায়।', 'Commission is counted on the first payment of your partners\' students. A refund takes the commission back.') + '</p></div>'
+        + '<div class="af-card"><h2>' + T('আপনাকে করা পেমেন্ট', 'Payments made to you') + '</h2><p class="mute">' + T('টাকা যাবে: ', 'Paid to: ') + '<b>' + esc(PAYN[d.payMethod] || d.payMethod || '') + ' · ' + esc(d.payNumber || '') + '</b></p>' + paid + '</div>');
+      drawQrText(document.querySelector('canvas[data-af-mqr]'), link);
+    });
+  }
   document.addEventListener('click', function (e) {
+    var tb = e.target.closest && e.target.closest('[data-af-tab]');
+    if (tb) { var k = tb.getAttribute('data-af-tab'); if (k !== TAB) { TAB = k; dash(); window.scrollTo(0, 0); } return; }
+    var pd = e.target.closest && e.target.closest('[data-af-pdet]');
+    if (pd) { var row = document.querySelector('[data-af-pd="' + pd.getAttribute('data-af-pdet') + '"]'); if (row) { row.hidden = !row.hidden; pd.setAttribute('aria-expanded', String(!row.hidden)); pd.textContent = row.hidden ? T('বিস্তারিত', 'Details') : T('বন্ধ করুন', 'Close'); } return; }
+    var mq = e.target.closest && e.target.closest('[data-af-mqrdl]');
+    if (mq) { var mcv = document.querySelector('canvas[data-af-mqr][data-ready]'); if (mcv) savePng(mcv, 'chaatro-manager-' + mq.getAttribute('data-af-mqrdl') + '.png'); return; }
     var c = e.target.closest && e.target.closest('[data-af-copy]');
-    if (c) { var inp = document.querySelector('[data-af-link]'); if (!inp) return; var done = function () { c.textContent = T('কপি হয়েছে ✓', 'Copied ✓'); };
+    if (c) { var inp = c.parentNode.querySelector('input'); if (!inp) return; var done = function () { c.textContent = T('কপি হয়েছে ✓', 'Copied ✓'); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(inp.value).then(done, function () { inp.select(); }); else { inp.select(); try { document.execCommand('copy'); done(); } catch (er) { /* the link is selected: the person can copy it by hand */ } }
       return; }
     var bd = e.target.closest && e.target.closest('[data-af-bndl]');
@@ -217,7 +297,7 @@
     if (kind === 'terms') { termsPage(); return; }
     if (!who()) { if (A && A.settled) { if (kind === 'dash') { location.replace('#become-affiliate'); return; } needLogin(); } else put('<p class="mute">' + T('লোড হচ্ছে…', 'Loading…') + '</p>'); return; }
     put('<p class="mute">' + T('লোড হচ্ছে…', 'Loading…') + '</p>');
-    call('/api/me?aff=1').then(function (r) {
+    call('/api/me?aff=1' + (mgrCode() ? '&m=' + encodeURIComponent(mgrCode()) : '')).then(function (r) {
       if (!root()) return;
       if (!(r.status === 200 && r.j && r.j.ok)) { put('<div class="af-card af-bad"><p>' + esc(errText(r.j && r.j.code)) + '</p></div>'); return; }
       var st = r.j, a = st.aff || { status: 'none' };
@@ -242,7 +322,7 @@
     });
     if (!bad && !v.agree.checked) bad = 'MUST_AGREE';
     if (bad) { er.textContent = errText(bad); return; }
-    var data = { name: v.name.value.trim(), phone: v.phone.value.trim(), area: v.area.value.trim(), payMethod: v.payMethod.value, payNumber: v.payNumber.value.trim(), nid: v.nid.value.trim(), agree: true, website: v.website.value };
+    var data = { name: v.name.value.trim(), phone: v.phone.value.trim(), area: v.area.value.trim(), payMethod: v.payMethod.value, payNumber: v.payNumber.value.trim(), nid: v.nid.value.trim(), mcode: v.mcode ? v.mcode.value.trim().toUpperCase() : '', agree: true, website: v.website.value };
     btn.disabled = true; var lbl = btn.textContent; btn.textContent = T('জমা হচ্ছে…', 'Sending…');
     call('/api/forms', { type: 'affiliate', data: data, files: files.map(function (x) { return { key: x.key, name: x.name, size: x.size }; }) }).then(function (r) {
       if (!(r.status === 200 && r.j && r.j.ok)) { btn.disabled = false; btn.textContent = lbl; er.textContent = errText(r.j && (r.j.error || r.j.code)); return; }
@@ -267,7 +347,8 @@
   var KEY = 'chaatro_aff', SEEN = 'chaatro_aff_seen', SENT = 'chaatro_aff_sent';
   var get = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   var set = function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode: the link still works for this page view */ } };
-  var MEM = '';
+  var MEM = '', MMEM = '';
+  function mgrCode() { var c = (MMEM || get(MKEY) || '').toUpperCase(); return /^MG[A-HJ-NP-Z2-9]{6}$/.test(c) ? c : ''; }
   (function capture() {
     var m = /[?&]a=([A-Za-z0-9]{7})(?:&|$)/.exec(location.search || ''); if (!m) return;
     var code = m[1].toUpperCase(); MEM = code;
@@ -276,6 +357,13 @@
       set(SEEN, (get(SEEN) ? get(SEEN) + ',' : '') + code);
       try { fetch('/api/forms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'affvisit', data: { code: code } }), keepalive: true }).catch(function () {}); } catch (e) { /* ignore */ }
     }
+  })();
+  /* a visitor who came through an affiliate MANAGER's link (/?m=MGXXXXXX#become-affiliate): the code is kept in this browser and
+     put in the "Manager code" box of the partner application. The newest manager link wins until the application is sent. */
+  (function captureMgr() {
+    var m = /[?&]m=(MG[A-Za-z0-9]{6})(?:&|$)/i.exec(location.search || ''); if (!m) return;
+    MMEM = m[1].toUpperCase(); set(MKEY, MMEM);
+    if (!location.hash || location.hash === '#' || location.hash === '#home') { try { location.hash = '#become-affiliate'; } catch (e) { /* ignore */ } }
   })();
   var BUSY = '', MEMSENT = '';
   function tagNow() {
@@ -287,5 +375,5 @@
   window.addEventListener('chauth', tagNow); setTimeout(tagNow, 1500);
 
   /* linkOf, the two loaders and the QR drawing are shared with the admin's Affiliate partners page (js/portal-affiliate.js) */
-  window.CHAFF = { mount: mount, code: function () { return get(KEY) || MEM; }, linkOf: linkOf, qrLib: qrLib, bnLib: bnLib, drawQr: drawQrOn, savePng: savePng };
+  window.CHAFF = { mount: mount, code: function () { return get(KEY) || MEM; }, linkOf: linkOf, mlinkOf: mlinkOf, drawQrText: drawQrText, qrLib: qrLib, bnLib: bnLib, drawQr: drawQrOn, savePng: savePng };
 })();

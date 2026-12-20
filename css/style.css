@@ -1567,6 +1567,26 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .af-st { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: .8rem; font-weight: 600; background: #EEE; }
 .af-st.ok { background: #E3F6EA; color: #1B7A3E; } .af-st.bad { background: #FDE7E7; color: #B3261E; } .af-st.warn { background: #FFF3D6; color: #8A5A00; }
 .af-link input[type=number] { max-width: 180px; }
+/* affiliate managers: the two tabs on a manager's page, the "Your manager" card, a partner's details row */
+.af-ptabs { display: flex; gap: .4rem; margin: .8rem 0 1rem; border-bottom: 2px solid var(--line); flex-wrap: wrap; }
+.af-tab { font: inherit; font-weight: 700; padding: .65rem 1.1rem; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; background: none; color: var(--mute); cursor: pointer; border-radius: 10px 10px 0 0; min-height: 44px; }
+.af-tab:hover { background: #F5F1FF; } .af-tab.on { color: #6C3BE0; border-bottom-color: currentColor; background: #F5F1FF; }
+.af-tab:focus-visible { outline: 3px solid #B9A6FF; outline-offset: 2px; }
+.af-mgr { display: flex; gap: 1rem; align-items: center; border-color: #CDBDFF; background: #FAF8FF; }
+.af-mgr > div { display: grid; gap: .15rem; min-width: 0; } .af-mgr small { color: var(--mute); font-weight: 600; } .af-mgr b { font-size: 1.15rem; } .af-mgr span { overflow-wrap: anywhere; } .af-mgr .af-note { margin: .2rem 0 0; }
+.af-mgr-pic { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; flex: 0 0 64px; border: 2px solid #fff; box-shadow: 0 0 0 1.5px #CDBDFF; }
+.af-mgr-ini { display: grid; place-items: center; background: #E9E1FF; color: #4A22C9; font-weight: 800; font-size: 1.5rem; }
+.af-pdrow > td { background: #FAF8FF; } .af-pdet h3 { margin: .6rem 0 .3rem; font-size: 1rem; } .af-pdet .tbl-w { margin-bottom: .4rem; }
+.af-ptbl td { vertical-align: top; } .af-ptbl td a { overflow-wrap: anywhere; } .af-ptbl .af-st { white-space: nowrap; }
+/* admin: the four sections of the Affiliate partners page, the Edit panel of a partner, a manager's details */
+.af-top { margin: 0 0 1rem; padding: .5rem; background: #F5F1FF; border: 1.5px solid #DDD2FF; border-radius: 16px; }
+.af-top button { min-height: 40px; font-weight: 600; }
+.af-edit { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; background: #FAF8FF; border: 1.5px solid #CDBDFF; border-radius: 14px; padding: 1rem; }
+.af-edit > div { display: grid; gap: .4rem; align-content: start; } .af-edit h4 { margin: 0; font-size: 1rem; } .af-edit select, .af-edit input { padding: .5rem .6rem; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; background: #fff; min-width: 0; }
+.af-edit .af-inl { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; } .af-edit .af-inl > :first-child { flex: 1 1 140px; }
+.af-badge { display: inline-block; padding: .1rem .5rem; border-radius: 999px; font-size: .75rem; font-weight: 700; background: #E9E1FF; color: #4A22C9; }
+.af-mkit { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; } .af-mkit canvas { width: 150px; height: 150px; border: 1px solid var(--line); border-radius: 10px; image-rendering: pixelated; } .af-mkit > div { flex: 1 1 280px; display: grid; gap: .4rem; }
+.af-payin { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; } .af-payin input { padding: .45rem .6rem; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; } .af-payin input[type=number] { width: 120px; } .af-payin input[type=text] { flex: 1 1 180px; min-width: 0; }
 .af-terms h3 { font-size: 1.02rem; margin: 1rem 0 .35rem; } .af-terms h3:first-child { margin-top: 0; }
 .af-terms ul { margin: 0 0 .4rem; padding-left: 1.2rem; display: grid; gap: .3rem; } .af-terms li { font-size: .93rem; line-height: 1.55; }
 .af-det2 { border: 1.5px solid var(--line); border-radius: 12px; padding: .7rem .9rem; background: #FAF8FF; }
