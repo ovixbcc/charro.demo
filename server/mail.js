@@ -277,4 +277,30 @@ const proMail = async (kind, d) => {
     const r = await Promise.all(jobs); return r.some(Boolean);
   } catch (e) { return false; }
 };
-module.exports = { proMail, affiliateMail, demoMail, samples, on, send, custom, bodyOf, receipt, dueSoon, teacherApproved, teacherRejected, courseLive, newApplication, adminList, frame, plain };
+/* Webinars (server/webinar.js).
+   kind: registered (confirmation, no link yet) | registeredLink (registered after the link went out) | link (the reminder with the
+   join link, to everyone registered) | host (the link and the head-count, to the host mentor).
+   d: { name, email, id, title, date, time, dur, mentorName, mailMin, link, regs } */
+const webinarMail = async (kind, d) => {
+  try {
+    if (!on() || !d || !d.email) return false;
+    const nm = esc(first(d.name) || 'there'), page = SITE + '/#webinars';
+    const when = (() => { const t = new Date(d.date + 'T' + d.time + ':00+06:00'); return isFinite(t) ? t.toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) + ' (Bangladesh time)' : d.date + ' ' + d.time; })();
+    const card = p(`<b>${esc(d.title)}</b><br>${esc(when)}${d.mentorName ? '<br>With ' + esc(d.mentorName) : ''}<br>About ${esc(d.dur)} minutes`);
+    const before = Number(d.mailMin) >= 120 ? Math.round(Number(d.mailMin) / 60) + ' hours' : (Number(d.mailMin) || 60) + ' minutes';
+    const join = d.link ? btn(d.link, 'Join the webinar') + p(`If the button does not open, copy this link: <br><span style="word-break:break-all">${esc(d.link)}</span>`) : '';
+    const U = {
+      registered: { sub: 'You are registered: ' + String(d.title || '').slice(0, 90), head: 'You are registered',
+        html: p(`Hi ${nm}, your place in this free webinar is confirmed.`) + card + p(`We will e-mail you the joining link about <b>${esc(before)}</b> before it starts. Please keep an eye on this inbox (and the spam folder).`) + btn(page, 'See the webinar') },
+      registeredLink: { sub: 'Your joining link: ' + String(d.title || '').slice(0, 90), head: 'You are registered',
+        html: p(`Hi ${nm}, your place in this free webinar is confirmed. It starts soon, so here is your joining link.`) + card + join },
+      link: { sub: 'Starting soon: ' + String(d.title || '').slice(0, 90), head: 'Your webinar starts soon',
+        html: p(`Hi ${nm}, the webinar you registered for starts soon. Here is your joining link.`) + card + join + p('Please join a few minutes early. The session is free.') },
+      host: { sub: 'Your webinar starts soon: ' + String(d.title || '').slice(0, 90), head: 'Your webinar starts soon',
+        html: p(`Hi ${nm}, you are hosting this webinar.`) + card + p(`Registered so far: <b>${esc(d.regs || 0)}</b>. Everyone registered has been sent the same link.`) + join + btn(SITE + '/#portal', 'Open my portal') },
+    }[kind];
+    if (!U) return false;
+    return await send({ to: d.email, subject: U.sub, html: frame(U.head, U.html), key: 'wb-' + kind + '-' + String(d.id || '') + (d.round ? '-r' + d.round : '') });
+  } catch (e) { return false; }
+};
+module.exports = { webinarMail, proMail, affiliateMail, demoMail, samples, on, send, custom, bodyOf, receipt, dueSoon, teacherApproved, teacherRejected, courseLive, newApplication, adminList, frame, plain };

@@ -97,6 +97,10 @@ module.exports = async (req, res) => {
     try { const reviews = await C.publicReviews(30);   /* the home page shows ten; a few spare so the row still fills after the one-per-student-per-course rule */ res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600'); return res.status(200).json({ ok: true, reviews }); }
     catch (e) { res.setHeader('Cache-Control', 'no-store'); return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
   }
+  if (req.query && req.query.webinars != null) {   /* the coming webinars: title, time, host and how many registered. Never the link, never who registered. */
+    try { const d = await require('../server/webinar').publicList(); res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120'); return res.status(200).json(Object.assign({ ok: true }, d)); }
+    catch (e) { res.setHeader('Cache-Control', 'no-store'); return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
+  }
   if (req.query && req.query.blogs != null) {   /* the published blog posts (asked for separately: they can carry pictures) */
     try { const blogs = await C.blogs(); res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300'); return res.status(200).json({ ok: true, blogs }); }
     catch (e) { res.setHeader('Cache-Control', 'no-store'); return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }

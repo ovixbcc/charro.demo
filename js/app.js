@@ -417,7 +417,7 @@
     return `${siteBar()}${applyBar(r)}<div class="wrap hd-in">
       ${logoH()}
       <nav class="nav ${menuOpen ? 'open' : ''}" id="nav" aria-label="main">
-        ${navOn('home') ? `<a href="#home"${act('home')}>${t('nav_home')}</a>` : ''}${navOn('courses') ? `<a href="/courses"${act('courses')}>${t('nav_courses')}</a>` : ''}${navOn('teachers') ? `<a href="/mentors"${act('teachers')}>${t('nav_teachers')}</a>` : ''}${navOn('blog') ? `<a href="/blog"${act('blog')}>${t('nav_blog')}</a>` : ''}${myCoursesLink()}
+        ${navOn('home') ? `<a href="#home"${act('home')}>${t('nav_home')}</a>` : ''}${navOn('courses') ? `<a href="/courses"${act('courses')}>${t('nav_courses')}</a>` : ''}${navOn('teachers') ? `<a href="/mentors"${act('teachers')}>${t('nav_teachers')}</a>` : ''}${navOn('blog') ? `<a href="/blog"${act('blog')}>${t('nav_blog')}</a>` : ''}${window.CHWEB && CHWEB.any() ? `<a href="#webinars"${act('webinars')}>${t('nav_webinars')}</a>` : ''}${myCoursesLink()}
         <div class="nav-end">
           ${authNav(act)}
           ${(navOn('become') && !authUser()) || applying() ? `<a class="btn btn-p btn-sm becomet" href="#become-teacher"${act('become-teacher')}>${ic('award')}${applying() ? (lang === 'bn' ? 'আবেদন সম্পূর্ণ করুন' : 'Complete application') : t('nav_become')}</a>` : ''}
@@ -435,7 +435,7 @@
     const lk = (h, k) => `<a href="${/^(about|faq|contact|how-it-works|blog)$/.test(h) ? '/' + h : '#' + h}">${t(k)}</a>`;
     return `<div class="wrap">
       <div class="ft-top"><a class="logo" href="#home" aria-label="${esc(sname())}"><img src="${BR().logoFooter || BR().logo || 'img/logo-footer.png'}" alt="${esc(sname())}" width="800" height="240"></a><p>${t('ft_short')}</p></div>
-      <nav class="ft-links" aria-label="footer"><a href="/cadet-college-admission">${t('nav_cadet')}</a>${lk('about', 'nav_about')}${lk('how-it-works', 'nav_how')}${lk('blog', 'nav_blog')}${lk('faq', 'nav_faq')}${lk('become-teacher', 'nav_become')}<a href="#institution-onboard">${lang === 'bn' ? 'ইনস্টিটিউশন হিসেবে অনবোর্ড হন' : 'Onboard as an institution'}</a>${lk('contact', 'nav_contact')}</nav>
+      <nav class="ft-links" aria-label="footer"><a href="/cadet-college-admission">${t('nav_cadet')}</a>${lk('about', 'nav_about')}${lk('how-it-works', 'nav_how')}${lk('blog', 'nav_blog')}${lk('webinars', 'nav_webinars')}${lk('faq', 'nav_faq')}${lk('become-teacher', 'nav_become')}<a href="#institution-onboard">${lang === 'bn' ? 'ইনস্টিটিউশন হিসেবে অনবোর্ড হন' : 'Onboard as an institution'}</a>${lk('contact', 'nav_contact')}</nav>
       <nav class="ft-pol" aria-label="policies">${polOrder().map(s => `<a href="/policies/${s}">${esc(polTitle(s))}</a>`).join('')}</nav>
       <div class="ft-contact">
         <h3>${t('ft_reach')}</h3>
@@ -753,6 +753,8 @@
     </div></section>
 
     ${none ? soonSec() : ''}
+
+    ${window.CHWEB ? CHWEB.homeSection() : ''}
 
     ${none ? '' : sec('sec-soft', sechead(t('prog_t'), t('prog_d')), scroller(progOrder().map(p => {
       const n = liveCourses().filter(c => c.program === p.id).length;
@@ -1095,6 +1097,11 @@
       </div></div><div class="rhead" aria-live="polite"><b id="tcount"></b></div><div class="grid grid-t" id="tresults"></div>`));
   }
 
+  /* webinars: the public page (#webinars); filled by js/webinar.js */
+  function viewWeb() {
+    setTimeout(() => { if (window.CHWEB) CHWEB.mount(); }, 0);
+    return `<section class="sec"><div class="wrap" id="web-root"><p class="mute">${lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'}</p></div></section>`;
+  }
   /* professional services: the application page (#become-professional) and the professional's own page (#professional); filled by js/pro.js */
   function viewPro(kind) {
     setTimeout(() => { if (window.CHPRO) CHPRO.mount(kind); }, 0);
@@ -2037,7 +2044,7 @@
     if (m) return { name: m[1], id: m[2] };
     return { name: h };
   }
-  const TITLES = { home: 'nav_home', courses: 'nav_courses', teachers: 'nav_teachers', 'become-teacher': 'nav_become', 'how-it-works': 'nav_how', cadet: 'nav_cadet', about: 'nav_about', faq: 'nav_faq', blog: 'nav_blog', contact: 'nav_contact', login: 'login', signup: 'signup' };
+  const TITLES = { home: 'nav_home', courses: 'nav_courses', teachers: 'nav_teachers', 'become-teacher': 'nav_become', 'how-it-works': 'nav_how', cadet: 'nav_cadet', about: 'nav_about', faq: 'nav_faq', blog: 'nav_blog', webinars: 'nav_webinars', contact: 'nav_contact', login: 'login', signup: 'signup' };
 
   function snapshot() {
     const snap = {};
@@ -2073,6 +2080,7 @@
       home: viewHome, blog: viewBlog, post: () => viewPost(r.id), checkout: () => viewCheckout(r.id), epsres: () => viewEpsRes(r.id), bundles: viewBundles, bundle: () => viewBundle(r.id), bpay: () => viewBundlePay(r.id), courses: viewCourses, course: () => viewCourse(r.id), teachers: viewTeachers, teacher: () => viewTeacher(r.id),
       'become-teacher': viewBecome, 'institution-onboard': viewInstOnboard, 'how-it-works': viewHow, about: viewAbout, cadet: viewCadet, faq: viewFaq, contact: viewContact,
       demo: () => viewDemo(r.id),
+      webinars: viewWeb,
       'become-professional': () => viewPro('apply'), professional: () => viewPro('me'),
       'become-affiliate': () => viewAff('apply'), affiliate: () => viewAff('dash'), 'affiliate-terms': () => viewAff('terms'),
       login: () => viewAuth('login'), signup: () => viewAuth('signup'), authcb: viewAuthCb, policy: () => viewPolicy(r.id),

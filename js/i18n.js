@@ -12,6 +12,7 @@ add('nav_contact', 'যোগাযোগ', 'Contact');
 add('nav_mycourses', 'আমার কোর্স', 'My Courses');
 add('nav_about', 'আমাদের কথা', 'About us');
 add('nav_become', 'বিকাম এ মেন্টর', 'Become a Mentor');
+add('nav_webinars', 'ওয়েবিনার', 'Webinars');
 add('login', 'লগইন', 'Log in');
 add('signup', 'সাইন আপ', 'Sign up');
 add('lang_label', 'ভাষা পরিবর্তন করুন', 'Change language');

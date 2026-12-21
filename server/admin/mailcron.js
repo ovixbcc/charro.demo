@@ -24,7 +24,8 @@ module.exports = async (req, res) => {
   if (pv) { if (!MAIL.on()) return res.status(200).json({ ok: true, sent: 0, note: 'MAIL_NOT_CONFIGURED' }); let sent = 0, of = 0; for (const to of pv.split(',').map(x => x.trim()).filter(Boolean).slice(0, 3)) { const r = await MAIL.samples(to); sent += r.filter(Boolean).length; of += r.length; } return res.status(200).json({ ok: true, sent, of }); }
   if (!MAIL.on()) return res.status(200).json({ ok: true, sent: 0, note: 'MAIL_NOT_CONFIGURED' });
   /* ?demo=1: the 15-minute reminders of free introductory classes (called every few minutes by .github/workflows/demo-reminders.yml) */
-  if (q.demo) { try { return res.status(200).json(Object.assign({ ok: true }, await require('../demo').tick())); } catch (e) { console.error('demo tick', String(e.message || e)); return res.status(500).json({ ok: false, code: 'ERROR' }); } }
+  if (q.demo) { try { const d = await require('../demo').tick(); let wb = {}; try { wb = await require('../webinar').tick(); } catch (e) { console.error('webinar tick', String(e.message || e)); }   /* the same run sends the webinar links that are due */
+    return res.status(200).json(Object.assign({ ok: true }, d, wb)); } catch (e) { console.error('demo tick', String(e.message || e)); return res.status(500).json({ ok: false, code: 'ERROR' }); } }
   try {
     const cat = await K.load();
     const cids = (cat.courses || []).map(c => c && c.id).filter(Boolean);

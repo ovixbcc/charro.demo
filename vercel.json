@@ -252,6 +252,11 @@
       "source": "/become-professional",
       "destination": "/#become-professional",
       "permanent": false
+    },
+    {
+      "source": "/webinars",
+      "destination": "/#webinars",
+      "permanent": false
     }
   ]
 }
