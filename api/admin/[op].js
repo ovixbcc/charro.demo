@@ -17,6 +17,7 @@ const H = {
   mailgroup: require('../../server/admin/mailgroup'),   /* one message to every mentor in a group */
   sources: require('../../server/admin/sources'),   /* where sign-ups, applications and payments came from */
   affiliates: require('../../server/admin/affiliates'),
+  webinars: require('../../server/admin/webinars'),   /* webinars: the cards, who registered, sending the link */
   professionals: require('../../server/admin/professionals'),   /* professional services: applications, settings */   /* affiliate partners: applications, commission, settings */
   demo: require('../../server/admin/demo'),   /* the admin's list of free introductory classes */
   mailcron: require('../../server/admin/mailcron'),   /* the daily instalment reminders (Vercel cron) */

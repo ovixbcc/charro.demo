@@ -872,6 +872,7 @@
     { k: 'schedule', l: T('শিডিউল', 'Schedule'), i: 'calendar' },
     { k: 'classlink', l: T('সেট ক্লাস লিংক', 'Set class link'), i: 'phone' },
     { k: 'demo', l: T('ইন্ট্রো ক্লাস (ফ্রি)', 'Intro class (free)'), i: 'calendar' },
+    { k: 'webinars', l: T('ওয়েবিনার', 'Webinars'), i: 'users' },
     { k: 'makeup', l: T('মেকআপ ক্লাস', 'Make-up class'), i: 'calendar' },
     { k: 'notices', l: T('নোটিশ ও রেজাল্ট', 'Notices & results'), i: 'file' },
     { k: 'files', l: T('কোর্সের ফাইল', 'Course files'), i: 'file' },
@@ -884,7 +885,7 @@
     { k: 'policies', l: T('পলিসি', 'Policies'), i: 'shield' },
     { k: 'profile', l: T('প্রোফাইল ও ভেরিফিকেশন', 'Profile & verification'), i: 'user' },
   ];
-  const LIVE = ['demo', 'home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings', 'notices', 'support', 'schedule', 'classlink', 'makeup', 'students', 'reviews', 'policies', 'files', 'messages', 'blog', 'course', 'onboard'];
+  const LIVE = ['webinars', 'demo', 'home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings', 'notices', 'support', 'schedule', 'classlink', 'makeup', 'students', 'reviews', 'policies', 'files', 'messages', 'blog', 'course', 'onboard'];
   const comingSoon = title => `<div class="alert warn" style="margin-bottom:1rem"><div><b>${T('এই অংশটি এখনো চালু হয়নি', 'This section is not active yet')}</b><p>${T('মেন্টর পোর্টালের টুলগুলো ধাপে ধাপে আসল ডেটার সঙ্গে যুক্ত হচ্ছে। যুক্ত হলে এখানে আসল তথ্য দেখা যাবে — ততক্ষণ নকল কিছু দেখানো হচ্ছে না।', 'The mentor tools are being connected to real data step by step. Real information will appear here once connected — no sample data is shown in the meantime.')}</p></div></div>`
     + (title === T('সাপোর্ট', 'Support') ? UI.card(T('সাপোর্ট', 'Support'), `<p>${T('কোনো সমস্যা হলে যোগাযোগ করুন:', 'For any problem, contact us:')} <b>hello@chaatro.com</b></p>`) : '');
 
@@ -920,6 +921,7 @@
     else if (sec === 'blog') body = blogView();
     else if (sec === 'schedule') body = scheduleView();
     else if (sec === 'classlink' || sec === 'makeup') body = clView(sec);
+    else if (sec === 'webinars') body = pending ? pendingView() : (PX.webMentor ? PX.webMentor() : '');   /* the mentor's webinars and the names of who registered: js/portal-webinar.js */
     else if (sec === 'demo') body = pending ? pendingView() : (PX.demoMentor ? PX.demoMentor() : '');   /* free introductory classes: js/portal-demo.js */
     else if (sec === 'students') body = studentsView();
     else if (sec === 'reviews') body = reviewsView();

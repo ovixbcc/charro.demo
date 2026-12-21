@@ -51,6 +51,15 @@ module.exports = async (req, res) => {
     try { return res.status(200).json(Object.assign({ ok: true }, await require('../server/affiliate').dash(w.user.id))); }
     catch (e) { return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
   }
+  if (req.method === 'GET' && req.query && req.query.webinars) {   /* this account's webinar registrations (the link only once it is out) */
+    try { return res.status(200).json({ ok: true, mine: await require('../server/webinar').mine(w.user.id), name: w.name || w.user.name || '', phone: w.phone || '' }); }
+    catch (e) { return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
+  }
+  if (req.method === 'GET' && req.query && req.query.webhost) {   /* a mentor's own webinars: the count and the NAMES of who registered, nothing else about them */
+    if (w.role !== 'teacher') return res.status(403).json({ ok: false, code: 'NOT_MENTOR' });
+    try { return res.status(200).json(Object.assign({ ok: true }, await require('../server/webinar').hostList(w.user.id))); }
+    catch (e) { return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
+  }
   if (req.method === 'GET' && req.query && req.query.affmgr) {   /* an affiliate manager's own page: their partners, commission and payments */
     if (w.role !== 'affiliate') return res.status(403).json({ ok: false, code: 'NOT_MANAGER' });
     try { return res.status(200).json(Object.assign({ ok: true }, await require('../server/affiliate').mgrDash(w.user.id))); }
@@ -253,6 +262,11 @@ module.exports = async (req, res) => {
   const op = b && b.op;
 
   /* a student or parent books, cancels or joins a free introductory class (server/demo.js); a mentor does the same from /api/teacher */
+  if (op === 'webreg') {   /* register for a free webinar: name (from Google, correctable), phone, district (server/webinar.js) */
+    if (w.viewAs) return res.status(403).json({ ok: false, code: 'VIEW_ONLY' });
+    try { return res.status(200).json({ ok: true, reg: await require('../server/webinar').register({ id: w.user.id, email: w.user.email, name: w.name || w.user.name, avatar: w.user.avatar }, b.wid, b) }); }
+    catch (e) { return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
+  }
   if (op === 'affpayout') {   /* an affiliate partner asks for a withdrawal (server/affiliate.js has the rules) */
     if (w.viewAs) return res.status(403).json({ ok: false, code: 'VIEW_ONLY' });
     if (w.role !== 'affiliate') return res.status(403).json({ ok: false, code: 'NOT_PARTNER' });
