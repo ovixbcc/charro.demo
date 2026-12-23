@@ -239,6 +239,26 @@
     {
       "source": "/bn/courses/:slug",
       "destination": "/api/public?page=category&slug=:slug&lang=bn"
+    },
+    {
+      "source": "/webinars",
+      "destination": "/api/public?page=webinars"
+    },
+    {
+      "source": "/webinar/:slug",
+      "destination": "/api/public?page=webinar&slug=:slug"
+    },
+    {
+      "source": "/bn/webinars",
+      "destination": "/api/public?page=webinars&lang=bn"
+    },
+    {
+      "source": "/bn/webinar/:slug",
+      "destination": "/api/public?page=webinar&slug=:slug&lang=bn"
+    },
+    {
+      "source": "/webinar-img/:id",
+      "destination": "/api/public?wimg=:id"
     }
   ],
   "trailingSlash": false,
@@ -251,11 +271,6 @@
     {
       "source": "/become-professional",
       "destination": "/#become-professional",
-      "permanent": false
-    },
-    {
-      "source": "/webinars",
-      "destination": "/#webinars",
       "permanent": false
     }
   ]

@@ -413,11 +413,11 @@
     return l === 's' || l === 't' ? `<a href="#${l}-courses">${t('nav_mycourses')}</a>` : '';
   };
   function header(r) {
-    const act = n => (r.name === n || (n === 'courses' && r.name === 'course') || (n === 'teachers' && r.name === 'teacher') || (n === 'blog' && r.name === 'post')) ? ' aria-current="page"' : '';
+    const act = n => (r.name === n || (n === 'courses' && r.name === 'course') || (n === 'teachers' && r.name === 'teacher') || (n === 'blog' && r.name === 'post') || (n === 'webinars' && r.name === 'webinar')) ? ' aria-current="page"' : '';
     return `${siteBar()}${applyBar(r)}<div class="wrap hd-in">
       ${logoH()}
       <nav class="nav ${menuOpen ? 'open' : ''}" id="nav" aria-label="main">
-        ${navOn('home') ? `<a href="#home"${act('home')}>${t('nav_home')}</a>` : ''}${navOn('courses') ? `<a href="/courses"${act('courses')}>${t('nav_courses')}</a>` : ''}${navOn('teachers') ? `<a href="/mentors"${act('teachers')}>${t('nav_teachers')}</a>` : ''}${navOn('blog') ? `<a href="/blog"${act('blog')}>${t('nav_blog')}</a>` : ''}${window.CHWEB && CHWEB.any() ? `<a href="#webinars"${act('webinars')}>${t('nav_webinars')}</a>` : ''}${myCoursesLink()}
+        ${navOn('home') ? `<a href="#home"${act('home')}>${t('nav_home')}</a>` : ''}${navOn('courses') ? `<a href="/courses"${act('courses')}>${t('nav_courses')}</a>` : ''}${navOn('teachers') ? `<a href="/mentors"${act('teachers')}>${t('nav_teachers')}</a>` : ''}${navOn('blog') ? `<a href="/blog"${act('blog')}>${t('nav_blog')}</a>` : ''}<a href="/webinars"${act('webinars')}>${t('nav_webinars')}</a>${myCoursesLink()}
         <div class="nav-end">
           ${authNav(act)}
           ${(navOn('become') && !authUser()) || applying() ? `<a class="btn btn-p btn-sm becomet" href="#become-teacher"${act('become-teacher')}>${ic('award')}${applying() ? (lang === 'bn' ? 'আবেদন সম্পূর্ণ করুন' : 'Complete application') : t('nav_become')}</a>` : ''}
@@ -432,7 +432,7 @@
 
   /* The office address and phone are shown on the Contact page only; the footer keeps just the e-mail. */
   function footer() {
-    const lk = (h, k) => `<a href="${/^(about|faq|contact|how-it-works|blog)$/.test(h) ? '/' + h : '#' + h}">${t(k)}</a>`;
+    const lk = (h, k) => `<a href="${/^(about|faq|contact|how-it-works|blog|webinars)$/.test(h) ? '/' + h : '#' + h}">${t(k)}</a>`;
     return `<div class="wrap">
       <div class="ft-top"><a class="logo" href="#home" aria-label="${esc(sname())}"><img src="${BR().logoFooter || BR().logo || 'img/logo-footer.png'}" alt="${esc(sname())}" width="800" height="240"></a><p>${t('ft_short')}</p></div>
       <nav class="ft-links" aria-label="footer"><a href="/cadet-college-admission">${t('nav_cadet')}</a>${lk('about', 'nav_about')}${lk('how-it-works', 'nav_how')}${lk('blog', 'nav_blog')}${lk('webinars', 'nav_webinars')}${lk('faq', 'nav_faq')}${lk('become-teacher', 'nav_become')}<a href="#institution-onboard">${lang === 'bn' ? 'ইনস্টিটিউশন হিসেবে অনবোর্ড হন' : 'Onboard as an institution'}</a>${lk('contact', 'nav_contact')}</nav>
@@ -1097,10 +1097,10 @@
       </div></div><div class="rhead" aria-live="polite"><b id="tcount"></b></div><div class="grid grid-t" id="tresults"></div>`));
   }
 
-  /* webinars: the public page (#webinars); filled by js/webinar.js */
-  function viewWeb() {
+  /* webinars: the list (/webinars) and one webinar's own page with its registration form (/webinar/<name>-<id>); filled by js/webinar.js */
+  function viewWeb(one) {
     setTimeout(() => { if (window.CHWEB) CHWEB.mount(); }, 0);
-    return `<section class="sec"><div class="wrap" id="web-root"><p class="mute">${lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'}</p></div></section>`;
+    return `<section class="sec"><div class="wrap" id="web-root" data-one="${esc(one || '')}"><p class="mute">${lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'}</p></div></section>`;
   }
   /* professional services: the application page (#become-professional) and the professional's own page (#professional); filled by js/pro.js */
   function viewPro(kind) {
@@ -1995,7 +1995,7 @@
     } catch (e) { /* ignore */ }
   })();
   /* clean addresses for the pages search engines index: /about /faq /contact /how-it-works /policies/<name>. A #-address, when there is one, still wins, so every old link keeps working. */
-  const PATHPAGES = { '/cadet-college-admission': 'cadet', '/about': 'about', '/faq': 'faq', '/contact': 'contact', '/how-it-works': 'how-it-works', '/become-a-mentor': 'become-teacher', '/courses': 'courses', '/mentors': 'teachers', '/blog': 'blog' };
+  const PATHPAGES = { '/cadet-college-admission': 'cadet', '/about': 'about', '/faq': 'faq', '/contact': 'contact', '/how-it-works': 'how-it-works', '/become-a-mentor': 'become-teacher', '/courses': 'courses', '/mentors': 'teachers', '/blog': 'blog', '/webinars': 'webinars' };
   const pathRoute = p => {
     p = String(p || '').replace(/\/+$/, '') || '/'; p = p.replace(BNP, '/').replace(/\/+$/, '') || '/';
     if (PATHPAGES[p]) return { name: PATHPAGES[p] };
@@ -2003,6 +2003,7 @@
     /* /course/<name>-<id> and /mentor/<name>-<id>: the id is what counts (the name may be old or shortened) */
     m = p.match(/^\/course\/([A-Za-z0-9_-]+)$/); if (m) { const f = chFind(COURSES.concat(typeof SECS !== 'undefined' ? SECS : []), m[1]); return { name: 'course', id: f ? f.id : m[1] }; }
     m = p.match(/^\/blog\/([A-Za-z0-9_-]+)$/); if (m) { const f = BLOG.find(b => m[1] === String(b.id).replace(/^bp/, '') || m[1].endsWith('-' + String(b.id).replace(/^bp/, ''))); return { name: 'post', id: f ? f.id : m[1] }; }
+    m = p.match(/^\/webinar\/([A-Za-z0-9_-]+)$/); if (m) return { name: 'webinar', id: m[1] };   /* the last ten characters are the webinar's id */
     m = p.match(/^\/courses\/([a-z0-9_-]+)$/); if (m) return { name: 'courses', prog: m[1] };
     m = p.match(/^\/mentor\/([A-Za-z0-9_-]+)$/); if (m) { const f = chFind(TEACHERS, m[1]); return { name: 'teacher', id: f ? f.id : m[1] }; }
     return null;
@@ -2011,7 +2012,8 @@
   const bnPre = () => lang === 'bn' ? '/bn' : '';
   function hashPath(h) {
     h = String(h || '').replace(/^#/, ''); let m;
-    if (/^(about|faq|contact|how-it-works|blog)$/.test(h)) return '/' + h;
+    if (/^(about|faq|contact|how-it-works|blog|webinars)$/.test(h)) return '/' + h;
+    if ((m = h.match(/^webinar-([A-Za-z0-9_-]+)$/))) return '/webinar/' + m[1];
     if (h === 'courses') return '/courses'; if (h === 'teachers') return '/mentors'; if (h === 'become-teacher') return '/become-a-mentor';
     if ((m = h.match(/^policy-([a-z0-9-]+)$/))) return POL(m[1]) ? '/policies/' + m[1] : null;
     if ((m = h.match(/^course-(.+)$/))) { let c = byId(COURSES, m[1]); if (c && c.parent) c = byId(COURSES, c.parent) || c; return c ? chCoursePath(c) : null; }
@@ -2040,7 +2042,7 @@
     if (h === 'teacher-') return { name: 'teachers' };
     if (h === 'course-') return { name: 'courses' };
     if (h === 'courses-intro') return { name: 'courses', intro: true };
-    const m = h.match(/^(course|teacher|policy|checkout|post|bundle|bpay|demo)-(.+)$/);
+    const m = h.match(/^(course|teacher|policy|checkout|post|bundle|bpay|demo|webinar)-(.+)$/);
     if (m) return { name: m[1], id: m[2] };
     return { name: h };
   }
@@ -2080,7 +2082,7 @@
       home: viewHome, blog: viewBlog, post: () => viewPost(r.id), checkout: () => viewCheckout(r.id), epsres: () => viewEpsRes(r.id), bundles: viewBundles, bundle: () => viewBundle(r.id), bpay: () => viewBundlePay(r.id), courses: viewCourses, course: () => viewCourse(r.id), teachers: viewTeachers, teacher: () => viewTeacher(r.id),
       'become-teacher': viewBecome, 'institution-onboard': viewInstOnboard, 'how-it-works': viewHow, about: viewAbout, cadet: viewCadet, faq: viewFaq, contact: viewContact,
       demo: () => viewDemo(r.id),
-      webinars: viewWeb,
+      webinars: () => viewWeb(''), webinar: () => viewWeb(r.id),
       'become-professional': () => viewPro('apply'), professional: () => viewPro('me'),
       'become-affiliate': () => viewAff('apply'), affiliate: () => viewAff('dash'), 'affiliate-terms': () => viewAff('terms'),
       login: () => viewAuth('login'), signup: () => viewAuth('signup'), authcb: viewAuthCb, policy: () => viewPolicy(r.id),

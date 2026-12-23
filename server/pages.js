@@ -163,7 +163,7 @@ const catalog = () => KAT || (KAT = require('./catalog'));
 async function buildData(kind, param, lang) {
   const C = content(), I = C.I[lang] || C.I.en, L = o => (o && (o[lang] || o.en || o.bn)) || '';
   const t = k => I[k] || '', x = (b, e) => lang === 'bn' ? b : e;
-  const v = (kind === 'blog' || kind === 'post') ? { courses: [], teachers: [], programs: [], subjects: [] } : await catalog().publicView();
+  const v = (kind === 'blog' || kind === 'post' || kind === 'webinars' || kind === 'webinar') ? { courses: [], teachers: [], programs: [], subjects: [] } : await catalog().publicView();
   const courses = v.courses, teachers = v.teachers;
   const prog = id => (v.programs || []).find(p => p.id === id) || {}, subj = id => (v.subjects || []).find(p => p.id === id) || {};
   const tById = id => teachers.find(m => m.id === id);
@@ -183,6 +183,41 @@ async function buildData(kind, param, lang) {
   const CATN = { admission: ['ভর্তি প্রস্তুতি', 'Admission prep'], study: ['পড়ার কৌশল', 'Study tips'], exam: ['পরীক্ষা গাইড', 'Exam guide'], career: ['ক্যারিয়ার', 'Career'], parent: ['অভিভাবকদের জন্য', 'For parents'], tech: ['প্রযুক্তি', 'Technology'], story: ['সাফল্যের গল্প', 'Success story'], other: ['অন্যান্য', 'Other'] };
   const catName = k => (CATN[k] || CATN.other)[lang === 'bn' ? 0 : 1];
 
+  /* ---- webinars: the list (/webinars) and one page for each webinar (/webinar/<name>-<id>) with its thumbnail as the preview picture ---- */
+  if (kind === 'webinars' || kind === 'webinar') {
+    const WB = require('./webinar');
+    const whenOf = w => { const d = new Date(w.start), o = { timeZone: 'Asia/Dhaka' }; try { return d.toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB', Object.assign({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, o)) + ', ' + d.toLocaleTimeString(lang === 'bn' ? 'bn-BD' : 'en-US', Object.assign({ hour: 'numeric', minute: '2-digit', hour12: true }, o)) + ' ' + x('(বাংলাদেশ সময়)', '(Bangladesh time)'); } catch (e) { return w.date + ' ' + w.time; } };
+    const pic = w => (w.thumb ? ORIGIN + w.thumb : '');
+    const home = [x('ওয়েবিনার', 'Webinars'), '/webinars'];
+    if (kind === 'webinars') {
+      const list = (await WB.publicList()).webinars;
+      const body = list.length ? `<ul>${list.map(w => `<li><a href="${w.path}">${esc(w.title)}</a> – ${esc(whenOf(w))}${w.mentorName ? ' – ' + esc(x('মেন্টর: ', 'Mentor: ') + w.mentorName) : ''}${w.desc ? `<br>${esc(shorten(w.desc, 160))}` : ''}</li>`).join('')}</ul>`
+        : `<p>${esc(x('এই মুহূর্তে কোনো ওয়েবিনার নেই। নতুন ওয়েবিনার এলে এখানে দেখাবে।', 'No webinar is scheduled right now. New webinars will show here.'))}</p>`;
+      return { path: '/webinars', title: x('ফ্রি ওয়েবিনার – মেন্টরদের লাইভ সেশন | ছাত্র.com', 'Free webinars: live sessions with mentors | ছাত্র.com'),
+        desc: x('ছাত্র.com-এর মেন্টরদের সাথে ফ্রি লাইভ ওয়েবিনার। Google দিয়ে লগইন করে রেজিস্ট্রেশন করুন, শুরুর আগে যোগ দেওয়ার লিংক ইমেইলে পাবেন।', 'Free live webinars with Chaatro.com mentors. Register with your Google account and get the joining link by e-mail before the start.'),
+        html: wrap(`${bc([[home[0], null]])}<h1>${esc(x('ফ্রি ওয়েবিনার', 'Free webinars'))}</h1><p>${esc(x('মেন্টরদের সাথে লাইভ সেশন, সবার জন্য উন্মুক্ত।', 'Live sessions with our mentors, open to everyone.'))}</p>`, body + `<p><a href="/courses">${esc(t('nav_courses'))}</a> · <a href="/mentors">${esc(t('nav_teachers'))}</a></p>`),
+        ld: [crumbs([[t('nav_home'), '/'], home]), { '@context': 'https://schema.org', '@type': 'ItemList', name: x('ফ্রি ওয়েবিনার', 'Free webinars'), itemListElement: list.map((w, i) => ({ '@type': 'ListItem', position: i + 1, url: ORIGIN + w.path, name: w.title })) }] };
+    }
+    const w = await WB.publicOne(param);
+    if (!w) return null;
+    const img = pic(w), len = s => Array.from(s).length, tail = x(' – ফ্রি ওয়েবিনার', ' – Free webinar');
+    const title = [w.title + tail + ' | ' + SITE, w.title + tail, w.title + ' | ' + SITE].find(s => len(s) < 60) || shorten(w.title, 58);
+    const desc = shorten((w.desc ? w.desc + ' ' : '') + x('ফ্রি লাইভ ওয়েবিনার', 'Free live webinar') + (w.mentorName ? x(', মেন্টর ', ' with ') + w.mentorName : '') + ', ' + whenOf(w) + '.', 155);
+    const state = w.status === 'cancelled' ? x('এই ওয়েবিনারটি বাতিল হয়েছে।', 'This webinar has been cancelled.') : w.over ? x('এই ওয়েবিনারটি শেষ হয়ে গেছে।', 'This webinar is over.') : '';
+    const body = `<article>${img ? `<p><img src="${esc(img)}" alt="${esc(w.title + (w.mentorName ? ' – ' + w.mentorName : '') + x(' – ফ্রি ওয়েবিনার, ', ' – free webinar, ') + SITE)}" width="960" height="540"></p>` : ''}
+<p><b>${esc(x('কখন', 'When'))}:</b> ${esc(whenOf(w))} · ${w.dur} ${esc(x('মিনিট', 'minutes'))}</p>${w.mentorName ? `<p><b>${esc(x('মেন্টর', 'Mentor'))}:</b> ${esc(w.mentorName)}</p>` : ''}
+<p><b>${esc(x('ফি', 'Fee'))}:</b> ${esc(x('ফ্রি', 'Free'))}</p>${w.desc ? `<section><h2>${esc(x('এই ওয়েবিনারে যা থাকছে', 'About this webinar'))}</h2>${paras(w.desc)}</section>` : ''}
+${state ? `<p><b>${esc(state)}</b></p>` : `<section><h2>${esc(x('রেজিস্ট্রেশন', 'Register'))}</h2><p>${esc(x('Google দিয়ে লগইন করে ফোন নম্বর ও জেলা দিলেই রেজিস্ট্রেশন হয়ে যাবে। শুরুর আগে যোগ দেওয়ার লিংক ইমেইলে পাবেন।', 'Log in with Google, add your phone number and district, and you are registered. The joining link is e-mailed to you before the start.'))}</p></section>`}</article>
+<p><a href="/webinars">${esc(x('সব ওয়েবিনার', 'All webinars'))}</a></p>`;
+    const event = { '@context': 'https://schema.org', '@type': 'Event', name: w.title, description: plain(w.desc) || undefined, startDate: w.date + 'T' + w.time + ':00+06:00', endDate: new Date(new Date(w.end).getTime() + 6 * 3600000).toISOString().slice(0, 19) + '+06:00',
+      eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode', eventStatus: 'https://schema.org/' + (w.status === 'cancelled' ? 'EventCancelled' : 'EventScheduled'),
+      location: { '@type': 'VirtualLocation', url: ORIGIN + w.path }, image: img ? [img] : undefined, isAccessibleForFree: true, inLanguage: 'bn',
+      organizer: { '@type': 'Organization', name: SITE, url: ORIGIN + '/' }, performer: w.mentorName ? { '@type': 'Person', name: w.mentorName } : undefined,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'BDT', url: ORIGIN + w.path, availability: 'https://schema.org/' + (w.status === 'open' && !w.over ? 'InStock' : 'SoldOut'), validFrom: w.start } };
+    return { path: w.path, image: img, title, desc,
+      html: wrap(`${bc([[home[0], home[1]], [w.title, null]])}<h1>${esc(w.title)}</h1><p>${esc(x('ফ্রি ওয়েবিনার', 'Free webinar'))}${w.mentorName ? ' · ' + esc(w.mentorName) : ''}</p>`, body),
+      ld: [crumbs([[t('nav_home'), '/'], home, [w.title, w.path]]), event] };
+  }
   if (kind === 'blog') {
     const posts = await loadBlogs();
     const body = posts.length ? `<ul>${posts.map(b => `<li><a href="${blogPath(b)}">${esc(b.title)}</a> – ${esc(catName(b.cat))}${b.date ? ' – ' + esc(b.date) : ''}${b.topic ? `<br>${esc(shorten(b.topic, 160))}` : ''}</li>`).join('')}</ul>` : `<p>${esc(x('এখনও কোনো লেখা প্রকাশিত হয়নি।', 'No posts have been published yet.'))}</p>`;
@@ -314,12 +349,14 @@ async function sitemap() {
   let courses = [], teachers = [], programs = [], posts = [], full = true;
   try { const v = await catalog().publicView(); courses = v.courses || []; teachers = v.teachers || []; programs = v.programs || []; } catch (e) { full = false; }
   try { posts = (await require('./content').blogs()).filter(b => b && b.id && b.title); } catch (e) { /* no posts listed */ }
-  const fixed = ['/', '/courses', '/mentors', '/blog', '/become-a-mentor', '/cadet-college-admission', '/about', '/how-it-works', '/faq', '/contact'].concat((C.ORDER || []).map(k => '/policies/' + k));
+  let webs = []; try { webs = (await require('./webinar').publicList()).webinars; } catch (e) { /* no webinars listed */ }
+  const fixed = ['/', '/courses', '/mentors', '/blog', '/webinars', '/become-a-mentor', '/cadet-college-admission', '/about', '/how-it-works', '/faq', '/contact'].concat((C.ORDER || []).map(k => '/policies/' + k));
   const items = fixed.map(u => ({ u }));
   const progs = new Set(courses.map(c => c.program));
   programs.filter(pg => pg && progs.has(pg.id) && !pg.hidden).forEach(pg => items.push({ u: '/courses/' + pg.id }));
   courses.forEach(c => items.push({ u: C.coursePath(c) }));
   teachers.forEach(m => items.push({ u: C.mentorPath(m) }));
+  webs.forEach(w => items.push({ u: w.path }));   /* the coming webinars; a finished one leaves the sitemap but its page still answers */
   posts.forEach(b => items.push({ u: '/blog/' + [C.slug({ en: b.title, bn: b.title }), b.id].filter(Boolean).join('-'), d: /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : '' }));
   const seen = new Set(), bn = u => (u === '/' ? '/bn' : '/bn' + u);
   const out = [];

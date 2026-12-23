@@ -12,18 +12,18 @@ module.exports = async (req, res) => {
      Reached through the rewrites in vercel.json; it never reads the database. Any failure sends the visitor to the old #-address so nothing breaks. */
   const pg = req.query && req.query.page;
   /* pages made from the live catalog: the course and mentor lists and one page for each course and each mentor */
-  if (req.query && /^(courses|course|mentors|mentor|blog|post|category)$/.test(String(req.query.page))) {
+  if (req.query && /^(courses|course|mentors|mentor|blog|post|category|webinars|webinar)$/.test(String(req.query.page))) {
     const bnL = req.query.lang === 'bn', kind = String(req.query.page), param = String((req.query && req.query.slug) || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 200);
     try {
       const P = require('../server/pages');
       const r = await P.renderData(kind, param, req.query.lang === 'bn' ? 'bn' : 'en');
       if (!r) { res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'public, s-maxage=60'); return res.status(404).send(P.notFound()); }
-      const want = kind === 'course' ? '/course/' + param : kind === 'mentor' ? '/mentor/' + param : kind === 'post' ? '/blog/' + param : kind === 'category' ? '/courses/' + param : r.path;
+      const want = kind === 'course' ? '/course/' + param : kind === 'mentor' ? '/mentor/' + param : kind === 'post' ? '/blog/' + param : kind === 'category' ? '/courses/' + param : kind === 'webinar' ? '/webinar/' + param : r.path;
       if (want !== r.path) { res.setHeader('Cache-Control', 'public, s-maxage=60'); res.writeHead(301, { Location: (bnL ? '/bn' : '') + r.path }); return res.end(); }   /* an old or shortened name goes to the right address */
       res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
       return res.status(200).send(r.html);
     } catch (e) {
-      res.setHeader('Cache-Control', 'no-store'); res.writeHead(302, { Location: '/#' + (kind === 'mentors' ? 'teachers' : kind === 'courses' || kind === 'category' ? 'courses' : kind === 'blog' ? 'blog' : kind === 'post' ? 'post-' : kind === 'mentor' ? 'teacher-' : 'course-') }); return res.end();
+      res.setHeader('Cache-Control', 'no-store'); res.writeHead(302, { Location: '/#' + (kind === 'mentors' ? 'teachers' : kind === 'courses' || kind === 'category' ? 'courses' : kind === 'blog' ? 'blog' : kind === 'webinars' || kind === 'webinar' ? 'webinars' : kind === 'post' ? 'post-' : kind === 'mentor' ? 'teacher-' : 'course-') }); return res.end();
     }
   }
   /* the sitemap search engines read (live host only: the staging address has no sitemap, and its robots file says "Disallow: /") */
@@ -81,6 +81,17 @@ module.exports = async (req, res) => {
       return res.status(200).end(Buffer.from(mm[2], 'base64'));
     } catch (e) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
   }
+  /* a webinar's thumbnail (/webinar-img/<id>, see vercel.json): a real picture at an address outside /api/, so link previews and search engines may fetch it */
+  const wimg = req.query && req.query.wimg;
+  if (wimg) {
+    try {
+      const f = SB.on() ? await require('../server/webinar').thumbFile(String(wimg).slice(0, 80)) : null;
+      if (!f) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
+      res.setHeader('Content-Type', f.mime); res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', String(req.query.v || '') === f.v ? 'public, max-age=31536000, s-maxage=31536000, immutable' : 'public, max-age=300');
+      return res.status(200).end(f.buf);
+    } catch (e) { res.setHeader('Cache-Control', 'no-store'); return res.status(404).end(); }
+  }
   /* teacher onboarding photo: redirect to a short-lived signed URL (the storage bucket is private) */
   const tphoto = req.query && req.query.tphoto;
   if (tphoto) {
@@ -98,7 +109,12 @@ module.exports = async (req, res) => {
     catch (e) { res.setHeader('Cache-Control', 'no-store'); return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
   }
   if (req.query && req.query.webinars != null) {   /* the coming webinars: title, time, host and how many registered. Never the link, never who registered. */
-    try { const d = await require('../server/webinar').publicList(); res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120'); return res.status(200).json(Object.assign({ ok: true }, d)); }
+    try {
+      const WB = require('../server/webinar');
+      if (req.query.one != null) {   /* one webinar's card for its own page (it still answers after it is over, so a shared link does not break) */
+        const w = await WB.publicOne(String(req.query.one).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120)); res.setHeader('Cache-Control', 'public, s-maxage=20, stale-while-revalidate=60'); return res.status(200).json({ ok: true, webinar: w });
+      }
+      const d = await WB.publicList(); res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120'); return res.status(200).json(Object.assign({ ok: true }, d)); }
     catch (e) { res.setHeader('Cache-Control', 'no-store'); return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
   }
   if (req.query && req.query.blogs != null) {   /* the published blog posts (asked for separately: they can carry pictures) */
