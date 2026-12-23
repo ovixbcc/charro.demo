@@ -39,8 +39,10 @@ const user = uid => ({ id: uid, email: PROF[uid].email, name: PROF[uid].full_nam
 /* Dhaka date and time `mins` minutes from now */
 const at = mins => { const d = new Date(Date.now() + mins * 60000 + 6 * 3600000); return { date: d.toISOString().slice(0, 10), time: d.toISOString().slice(11, 16) }; };
 const LINKV = 'https://meet.google.com/abc-defg-hij';
-const card = o => Object.assign({ title: 'SSC Physics roadmap', desc: 'How to prepare', dur: 60, mentor: MEN, link: LINKV, mailMin: 60 }, at(24 * 60), o || {});
+const PICV = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+const card = o => Object.assign({ title: 'SSC Physics roadmap', desc: 'How to prepare', dur: 60, mentor: MEN, link: LINKV, mailMin: 60, thumb: PICV }, at(24 * 60), o || {});
 const regs = () => ROWS.filter(r => r.collection === 'webinar_regs').map(r => r.data);
+const rd0 = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 (async () => {
   /* ---- the admin's card ---- */
@@ -50,6 +52,7 @@ const regs = () => ROWS.filter(r => r.collection === 'webinar_regs').map(r => r.
   ok('…a sensible length', (await code(() => WB.save(card({ dur: 5 }), ADM))) === 'BAD_DURATION');
   ok('…a Google Meet or Zoom link, https only', (await code(() => WB.save(card({ link: 'http://meet.google.com/abc' }), ADM))) === 'BAD_LINK' && (await code(() => WB.save(card({ link: 'https://evil.example/meet.google.com/x' }), ADM))) === 'BAD_LINK' && (await code(() => WB.save(card({ link: 'javascript:alert(1)' }), ADM))) === 'BAD_LINK');
   ok('…a host who is a mentor', (await code(() => WB.save(card({ mentor: S1 }), ADM))) === 'BAD_MENTOR' && (await code(() => WB.save(card({ mentor: '' }), ADM))) === 'BAD_MENTOR');
+  ok('…a thumbnail picture, and a real one', (await code(() => WB.save(card({ thumb: '' }), ADM))) === 'NEEDS_THUMB' && (await code(() => WB.save(card({ thumb: 'data:text/html;base64,PGI+' }), ADM))) === 'BAD_THUMB' && (await code(() => WB.save(card({ thumb: 'data:image/png;base64,' + 'A'.repeat(800000) }), ADM))) === 'BAD_THUMB');
   const w1 = await WB.save(card(), ADM);
   ok('a webinar is created open, with the mentor\'s name from the account', /^wb_[0-9a-f]{10}$/.test(w1.id) && w1.status === 'open' && w1.mentorName === 'Asif Hossain' && w1.regs === 0 && w1.link === LINKV, w1);
   ok('a Zoom link is accepted too', (await code(() => WB.save(card({ title: 'Zoom one', link: 'https://us02web.zoom.us/j/123456789?pwd=abc', mentor: MEN2 }, at(48 * 60)), ADM))) === 'OK');
@@ -130,16 +133,78 @@ const regs = () => ROWS.filter(r => r.collection === 'webinar_regs').map(r => r.
   await WB.remove(w1.id, ADM);
   ok('deleted: gone from every list; the registrations stay in the records', !(await WB.adminList()).rows.some(x => x.id === w1.id) && (await WB.hostList(MEN)).webinars.length === 0 && (await code(() => WB.adminRegs(w1.id))) === 'NOT_FOUND' && regs().length === 3);
 
+  /* ---- the thumbnail and the webinar's own page ---- */
+  const w2 = (await WB.adminList()).rows.find(x => x.title === 'Zoom one'), hex = w2.id.replace(/^wb_/, '');
+  ok('every webinar has its own address made of the title and the id', w2.path === '/webinar/zoom-one-' + hex && /^[0-9a-f]{10}$/.test(hex), w2.path);
+  ok('the thumbnail has a picture address outside /api/, with a fingerprint', /^\/webinar-img\/[0-9a-f]{10}\?v=[a-z0-9]+$/.test(w2.thumb) && !/data:/.test(JSON.stringify(await WB.adminList())) && !/data:/.test(JSON.stringify(await WB.publicList())), w2.thumb);
+  const tf = await WB.thumbFile(hex);
+  ok('the picture itself is served as a real image', tf && tf.mime === 'image/png' && Buffer.isBuffer(tf.buf) && tf.buf.length > 20 && tf.buf.slice(1, 4).toString() === 'PNG' && w2.thumb.endsWith('?v=' + tf.v));
+  ok('an unknown or malformed picture address gives nothing', (await WB.thumbFile('0000000000')) === null && (await WB.thumbFile('../etc')) === null && (await WB.thumbFile('')) === null);
+  const one = await WB.publicOne('any-old-words-' + hex);
+  ok('the page is found by the id whatever words come before it', one && one.id === w2.id && one.path === w2.path && one.thumb === w2.thumb && one.over === false && !!one.end && !/zoom\.us|mailMin/.test(JSON.stringify(one)), one);
+  ok('a bad address finds nothing', (await WB.publicOne('zoom-one')) === null && (await WB.publicOne('zoom-one-zzzzzzzzzz')) === null);
+  ok('a Bangla title gives an address with just the id', WB.pathOf({ id: 'wb_0123456789', title: 'পদার্থবিজ্ঞান রোডম্যাপ' }) === '/webinar/0123456789');
+  await WB.save({ id: w2.id, title: 'Zoom one', desc: 'x', dur: 60, mentor: MEN2, link: 'https://us02web.zoom.us/j/123456789?pwd=abc', date: w2.date, time: w2.time }, ADM);
+  ok('editing without choosing a new picture keeps the old one', (await WB.adminList()).rows.find(x => x.id === w2.id).thumb === w2.thumb);
+  await WB.save({ id: w2.id, title: 'Zoom one', desc: 'x', dur: 60, mentor: MEN2, link: 'https://us02web.zoom.us/j/123456789?pwd=abc', date: w2.date, time: w2.time, thumb: PICV.replace('image/png', 'image/webp') }, ADM);
+  ok('a new picture changes the fingerprint, so previews pick it up', (await WB.adminList()).rows.find(x => x.id === w2.id).thumb !== w2.thumb && (await WB.thumbFile(hex)).mime === 'image/webp');
+
+  /* ---- a mentor creates a webinar; an admin approves it ---- */
+  const hc = o => Object.assign({ title: 'HSC Chemistry in one hour', desc: 'Organic basics', dur: 45, link: LINKV, thumb: PICV }, at(72 * 60), o || {});
+  ok('a mentor\'s webinar needs the same things: title, time, link, thumbnail', (await code(() => WB.hostSave(MEN, hc({ thumb: '' })))) === 'NEEDS_THUMB' && (await code(() => WB.hostSave(MEN, hc({ link: 'https://example.com/x' })))) === 'BAD_LINK' && (await code(() => WB.hostSave(MEN, hc(at(-90))))) === 'IN_PAST');
+  ok('only a mentor account can create one', (await code(() => WB.hostSave(S1, hc()))) === 'BAD_MENTOR');
+  const ma = MAILS.length, hw = await WB.hostSave(MEN, hc({ mentor: MEN2, status: 'open' }));
+  const hrow = () => ROWS.find(r => r.collection === 'webinars' && r.id === hw.id).data;
+  ok('a mentor\'s webinar waits for approval, under their own name whatever the request says', hrow().status === 'pending' && hrow().mentor === MEN && hrow().mentorName === 'Asif Hossain' && hrow().byMentor === true && hw.status === 'pending');
+  ok('the admins are told by e-mail', MAILS.slice(ma).some(x => x.to === 'boss@chaatro.com' && /waiting for approval/i.test(x.subject) && /HSC Chemistry/.test(x.html)), MAILS.slice(ma).map(x => [x.to, x.subject]));
+  ok('while it waits it is NOT public: not in the list, no page, no registration, no reminder', !(await WB.publicList()).webinars.some(x => x.id === hw.id) && (await WB.publicOne(hw.id.replace(/^wb_/, ''))) === null && (await code(() => WB.register(user(S1), hw.id, { phone: '01712345678', district: 'Dhaka' }))) === 'NOT_FOUND' && (await code(() => WB.mailNow(hw.id))) === 'NOT_APPROVED');
+  ok('the mentor sees it as waiting; the admin sees it in the list as waiting', (await WB.hostList(MEN)).webinars.some(x => x.id === hw.id && x.status === 'pending') && (await WB.adminList()).rows.some(x => x.id === hw.id && x.status === 'pending' && x.byMentor === true));
+  ok('the mentor can correct it while it waits', (await code(() => WB.hostSave(MEN, hc({ id: hw.id, title: 'HSC Chemistry: organic in one hour' })))) === 'OK' && hrow().title === 'HSC Chemistry: organic in one hour' && hrow().status === 'pending' && !!hrow().thumbV);
+  ok('another mentor cannot touch it', (await code(() => WB.hostSave(MEN2, hc({ id: hw.id, title: 'Hijacked title' })))) === 'NOT_FOUND' && hrow().title === 'HSC Chemistry: organic in one hour');
+  ok('rejecting needs a reason', (await code(() => WB.decide(hw.id, 'reject', 'no', ADM))) === 'REASON_REQUIRED');
+  const mb = MAILS.length; await WB.decide(hw.id, 'reject', 'Please use a clearer thumbnail.', ADM);
+  ok('rejected: the mentor is told why, and it is still not public', hrow().status === 'rejected' && MAILS.slice(mb).some(x => x.to === 'asif@x.com' && /clearer thumbnail/.test(x.html)) && (await WB.publicOne(hw.id.replace(/^wb_/, ''))) === null && (await WB.hostList(MEN)).webinars.find(x => x.id === hw.id).reason === 'Please use a clearer thumbnail.');
+  await WB.hostSave(MEN, hc({ id: hw.id, title: 'HSC Chemistry: organic in one hour' }));
+  ok('corrected and sent again: waiting once more, the reason cleared', hrow().status === 'pending' && hrow().reason === '');
+  ok('the admin editing a waiting webinar does not make it public by accident', await (async () => { await WB.save(Object.assign(hc({ id: hw.id, title: 'HSC Chemistry: organic in one hour', mentor: MEN, status: 'open' })), ADM); return hrow().status === 'pending'; })());
+  const mc = MAILS.length, ap = await WB.decide(hw.id, 'approve', '', ADM);
+  ok('approved: it is live, the mentor is told with the page link', ap.status === 'open' && (await WB.publicList()).webinars.some(x => x.id === hw.id) && !!(await WB.publicOne(hw.id.replace(/^wb_/, ''))) && MAILS.slice(mc).some(x => x.to === 'asif@x.com' && /approved/i.test(x.subject) && x.html.includes('/webinar/hsc-chemistry-organic-in-one-hour-' + hw.id.replace(/^wb_/, ''))), MAILS.slice(mc).map(x => x.subject));
+  ok('it cannot be decided twice', (await code(() => WB.decide(hw.id, 'approve', '', ADM))) === 'ALREADY_DECIDED' && (await code(() => WB.decide(hw.id, 'reject', 'too late now', ADM))) === 'ALREADY_DECIDED');
+  ok('after approval the mentor cannot change it; registration works', (await code(() => WB.hostSave(MEN, hc({ id: hw.id, title: 'Changed after approval' })))) === 'LOCKED' && (await code(() => WB.register(user(S1), hw.id, { phone: '01712345678', district: 'Dhaka' }))) === 'OK');
+  ok('a waiting webinar whose time has passed cannot be approved', await (async () => { const x = await WB.hostSave(MEN2, hc({ title: 'Late one' })); Object.assign(ROWS.find(r => r.collection === 'webinars' && r.id === x.id).data, at(-300)); return (await code(() => WB.decide(x.id, 'approve', '', ADM))) === 'IN_PAST'; })());
+
+  /* ---- the pages for search engines and link previews ---- */
+  const P = require(path.join(ROOT, 'server/pages.js'));
+  const lp = await P.renderData('webinars', '', 'en');
+  ok('/webinars is a real page: title, description, a link to each live webinar', lp && lp.path === '/webinars' && /<title>Free webinars: live sessions with mentors \| ছাত্র\.com<\/title>/.test(lp.html) && lp.html.includes('href="' + ap.path + '"') && /<link rel="canonical" href="https:\/\/www\.chaatro\.com\/webinars">/.test(lp.html) && /"@type":"ItemList"/.test(lp.html) && !lp.html.includes('Late one'), lp && lp.html.slice(0, 200));
+  const sp = await P.renderData('webinar', ap.path.replace('/webinar/', ''), 'en'), sh = sp ? sp.html : '';
+  const meta = (re) => (re.exec(sh) || [])[1] || '';
+  ok('each webinar has its own page with the title in <title> and <h1>', sp && sp.path === ap.path && /<title>HSC Chemistry: organic in one hour[^<]*<\/title>/.test(sh) && /<h1>HSC Chemistry: organic in one hour<\/h1>/.test(sh) && Array.from(meta(/<title>([^<]*)<\/title>/)).length < 62, meta(/<title>([^<]*)<\/title>/));
+  ok('the preview picture is the webinar\'s thumbnail, at a full address outside /api/', /^https:\/\/www\.chaatro\.com\/webinar-img\/[0-9a-f]{10}\?v=[a-z0-9]+$/.test(meta(/<meta property="og:image" content="([^"]*)">/)) && meta(/<meta name="twitter:image" content="([^"]*)">/) === meta(/<meta property="og:image" content="([^"]*)">/) && meta(/<meta property="og:image:secure_url" content="([^"]*)">/) === meta(/<meta property="og:image" content="([^"]*)">/), meta(/<meta property="og:image" content="([^"]*)">/));
+  ok('the preview title, description and address are the webinar\'s own', /HSC Chemistry/.test(meta(/<meta property="og:title" content="([^"]*)">/)) && /Organic basics/.test(meta(/<meta property="og:description" content="([^"]*)">/)) && /Asif Hossain/.test(meta(/<meta name="description" content="([^"]*)">/)) && meta(/<meta property="og:url" content="([^"]*)">/) === 'https://www.chaatro.com' + ap.path && /summary_large_image/.test(sh));
+  ok('the thumbnail is on the page itself with a describing alt text', /<img src="https:\/\/www\.chaatro\.com\/webinar-img\/[0-9a-f]{10}\?v=[a-z0-9]+" alt="HSC Chemistry: organic in one hour – Asif Hossain – free webinar, ছাত্র\.com"/.test(sh));
+  const ev = (() => { const m = [...sh.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(x => JSON.parse(x[1])); return m.find(o => o['@type'] === 'Event'); })();
+  ok('Event data for Google: name, start and end with the Dhaka offset, online, free, the mentor, the picture', ev && ev.name === 'HSC Chemistry: organic in one hour' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00\+06:00$/.test(ev.startDate) && /\+06:00$/.test(ev.endDate) && Date.parse(ev.endDate) - Date.parse(ev.startDate) === 45 * 60000 && /OnlineEventAttendanceMode/.test(ev.eventAttendanceMode) && ev.isAccessibleForFree === true && ev.offers.price === '0' && ev.offers.priceCurrency === 'BDT' && ev.performer.name === 'Asif Hossain' && /webinar-img/.test(ev.image[0]) && ev.location.url === 'https://www.chaatro.com' + ap.path, ev);
+  ok('the joining link is NOT on the page', !/meet\.google\.com|zoom\.us/.test(sh));
+  ok('Bangla page: Bangla address in canonical, Bangla words', (h => /<html lang="bn">/.test(h) && h.includes('<link rel="canonical" href="https://www.chaatro.com/bn' + ap.path + '">') && /ফ্রি ওয়েবিনার/.test(h))((await P.renderData('webinar', ap.path.replace('/webinar/', ''), 'bn')).html));
+  ok('a webinar that waits, or an unknown one, has no page', (await P.renderData('webinar', 'late-one-' + ROWS.filter(r => r.collection === 'webinars').pop().id.replace(/^wb_/, ''), 'en')) === null && (await P.renderData('webinar', 'nothing-here', 'en')) === null);
+  const sm = await P.sitemap();
+  ok('the sitemap lists /webinars and each live webinar (English and Bangla), not the waiting one', sm.xml.includes('<loc>https://www.chaatro.com/webinars</loc>') && sm.xml.includes('<loc>https://www.chaatro.com' + ap.path + '</loc>') && sm.xml.includes('<loc>https://www.chaatro.com/bn' + ap.path + '</loc>') && !/late-one/.test(sm.xml));
+  const vj = JSON.parse(rd0('vercel.json'));
+  ok('addresses: /webinars and /webinar/<name> are served as pages, /webinar-img/<id> as the picture; no redirect to the #-page any more', ['/webinars', '/webinar/:slug', '/bn/webinars', '/bn/webinar/:slug', '/webinar-img/:id'].every(u => vj.rewrites.some(r => r.source === u)) && vj.rewrites.find(r => r.source === '/webinar-img/:id').destination === '/api/public?wimg=:id' && !vj.redirects.some(r => r.source === '/webinars'));
+  ok('the picture address is not under /api/, which robots.txt closes to crawlers', /Disallow: \/api\//.test(rd0('robots-live.txt')) && !/Disallow: \/webinar/.test(rd0('robots-live.txt')));
+
   /* ---- the wiring ---- */
   const rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
   ok('the admin endpoint: super and academic admins only, nothing changes in "View as"', /requireRole\(req, res, \['admin'\], \['super', 'academic'\]\)/.test(rd('server/admin/webinars.js')) && rd('server/admin/webinars.js').indexOf('VIEW_ONLY') < rd('server/admin/webinars.js').indexOf("b.op === 'save'") && /webinars: require\('\.\.\/\.\.\/server\/admin\/webinars'\)/.test(rd('api/admin/[op].js')));
   ok('the host list is served to mentor accounts only', /req\.query\.webhost[\s\S]{0,200}w\.role !== 'teacher'[\s\S]{0,200}hostList\(w\.user\.id\)/.test(rd('api/me.js')));
+  ok('a mentor creates a webinar only through their own login: mentor accounts only, refused in "View as"', /op === 'websave'[\s\S]{0,140}w\.viewAs[\s\S]{0,160}w\.role !== 'teacher'[\s\S]{0,200}hostSave\(w\.user\.id, b\)/.test(rd('api/me.js')) && /b\.op === 'decide'/.test(rd('server/admin/webinars.js')) && !/decide\(/.test(rd('api/me.js')));
   ok('registering needs a login, uses the verified account, and is refused in "View as"', /op === 'webreg'[\s\S]{0,160}w\.viewAs[\s\S]{0,300}register\(\{ id: w\.user\.id, email: w\.user\.email/.test(rd('api/me.js')));
-  ok('the public endpoint serves only the public list', /req\.query\.webinars != null[\s\S]{0,200}publicList\(\)/.test(rd('api/public.js')) && !/adminRegs|hostList|mine\(/.test(rd('api/public.js')));
+  ok('the public endpoint serves only the public list and one public card', /req\.query\.webinars != null[\s\S]{0,700}publicList\(\)/.test(rd('api/public.js')) && /publicOne\(/.test(rd('api/public.js')) && !/adminRegs|hostList|mine\(/.test(rd('api/public.js')));
   ok('the reminder run is part of the existing 5-minute job', /require\('\.\.\/webinar'\)\.tick\(\)/.test(rd('server/admin/mailcron.js')));
   ok('the page script and the server use the same 64 districts', (() => { const m = /var DIS = (\[\[.*?\]\]);/.exec(rd('js/webinar.js')); const l = JSON.parse(m[1]); return l.length === 64 && l.map(x => x[1]).sort().join() === WB.DISTRICTS.slice().sort().join() && l.every(x => x[0] && x[0] !== x[1]); })());
   ok('the webinar e-mails do not use the old word for a mentor', !/teacher/i.test((rd('server/mail.js').match(/const webinarMail = [\s\S]*?\n};\n/) || [''])[0]));
-  ok('/webinars opens the page, the page script is loaded, the portal script is in the on-demand list', /"source": "\/webinars",\s*"destination": "\/#webinars"/.test(rd('vercel.json')) && /<script src="js\/webinar\.js"><\/script>/.test(rd('index.html')) && /"js\/portal-webinar\.js"/.test(rd('js/portal-loader.js')));
+  ok('the page script is loaded, the portal script is in the on-demand list', /<script src="js\/webinar\.js"><\/script>/.test(rd('index.html')) && /"js\/portal-webinar\.js"/.test(rd('js/portal-loader.js')));
   ok('still at most 12 serverless functions', (() => { const walk = d => fs.readdirSync(d, { withFileTypes: true }).reduce((a, e) => a + (e.isDirectory() ? walk(path.join(d, e.name)) : (/^_/.test(e.name) || !/\.js$/.test(e.name) ? 0 : 1)), 0); return walk(path.join(ROOT, 'api')); })() <= 12);
 
   console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

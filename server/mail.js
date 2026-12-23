@@ -279,12 +279,13 @@ const proMail = async (kind, d) => {
 };
 /* Webinars (server/webinar.js).
    kind: registered (confirmation, no link yet) | registeredLink (registered after the link went out) | link (the reminder with the
-   join link, to everyone registered) | host (the link and the head-count, to the host mentor).
+   join link, to everyone registered) | host (the link and the head-count, to the host mentor) | asked (a mentor sent a webinar for
+   approval: to the admins) | approved | rejected (the decision, to the mentor).
    d: { name, email, id, title, date, time, dur, mentorName, mailMin, link, regs } */
 const webinarMail = async (kind, d) => {
   try {
-    if (!on() || !d || !d.email) return false;
-    const nm = esc(first(d.name) || 'there'), page = SITE + '/#webinars';
+    if (!on() || !d) return false;
+    const nm = esc(first(d.name) || 'there'), page = SITE + (d.path || '/webinars');
     const when = (() => { const t = new Date(d.date + 'T' + d.time + ':00+06:00'); return isFinite(t) ? t.toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) + ' (Bangladesh time)' : d.date + ' ' + d.time; })();
     const card = p(`<b>${esc(d.title)}</b><br>${esc(when)}${d.mentorName ? '<br>With ' + esc(d.mentorName) : ''}<br>About ${esc(d.dur)} minutes`);
     const before = Number(d.mailMin) >= 120 ? Math.round(Number(d.mailMin) / 60) + ' hours' : (Number(d.mailMin) || 60) + ' minutes';
@@ -299,6 +300,19 @@ const webinarMail = async (kind, d) => {
       host: { sub: 'Your webinar starts soon: ' + String(d.title || '').slice(0, 90), head: 'Your webinar starts soon',
         html: p(`Hi ${nm}, you are hosting this webinar.`) + card + p(`Registered so far: <b>${esc(d.regs || 0)}</b>. Everyone registered has been sent the same link.`) + join + btn(SITE + '/#portal', 'Open my portal') },
     }[kind];
+    if (kind === 'asked') {   /* one mail to each admin */
+      const html = frame('A webinar is waiting for approval', p(`${esc(d.name || 'A mentor')} has sent a webinar for approval.`) + card + btn(SITE + '/#a-webinars', 'Open Webinars in the admin panel'));
+      let any = false; for (const to of adminList()) { if (await send({ to, subject: 'Webinar waiting for approval: ' + String(d.title || '').slice(0, 80), html, key: 'wb-asked-' + String(d.id || '') + '-' + to })) any = true; }
+      return any;
+    }
+    if (!d.email) return false;
+    const V = {
+      approved: { sub: 'Your webinar is approved: ' + String(d.title || '').slice(0, 80), head: 'Your webinar is live',
+        html: p(`Hi ${nm}, your webinar has been approved and is now on the website. People can register from its page.`) + card + btn(page, 'Open the webinar page') + p(`Share this link: <br><span style="word-break:break-all">${esc(page)}</span>`) },
+      rejected: { sub: 'About your webinar: ' + String(d.title || '').slice(0, 80), head: 'Your webinar needs a change',
+        html: p(`Hi ${nm}, your webinar was not approved yet.`) + card + p(`<b>Reason:</b> ${esc(d.reason || '')}`) + p('You can correct it in your portal and send it again.') + btn(SITE + '/#t-webinars', 'Open my webinars') },
+    }[kind];
+    if (V) return await send({ to: d.email, subject: V.sub, html: frame(V.head, V.html), key: 'wb-' + kind + '-' + String(d.id || '') });
     if (!U) return false;
     return await send({ to: d.email, subject: U.sub, html: frame(U.head, U.html), key: 'wb-' + kind + '-' + String(d.id || '') + (d.round ? '-r' + d.round : '') });
   } catch (e) { return false; }
