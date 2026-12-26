@@ -388,6 +388,11 @@ module.exports = async (req, res) => {
       return res.status(200).json(Object.assign({ ok: true }, r));
     } catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
   }
+  /* enter the on-site video classroom of a course (server/classroom.js has the rules) */
+  if (op === 'classroom') {
+    try { return res.status(200).json(Object.assign({ ok: true }, await require('../server/classroom').enter(w, b))); }
+    catch (e) { return res.status(e.status || 503).json(Object.assign({ ok: false, code: e.code && e.status ? e.code : 'DB_ERROR' }, e.extra || {})); }
+  }
   /* the course room: files, group messages and attendance of the courses this user paid for */
   if (op === 'room') {
     try { const r = await ROOM.handle(w, b, 's', await enrolledCids(w.user.id)); return res.status(200).json(Object.assign({ ok: true }, r)); }

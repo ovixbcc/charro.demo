@@ -1,0 +1,20 @@
+/* The on-site classroom page (/classroom): a slim white bar, and the video class filling the rest of the screen. */
+:root { --p: #8C52FF; --pd: #6A33DB; --ink: #0E0B16; --mute: #5F5878; --line: #E6DFF4; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; height: 100dvh; background: #fff; color: var(--ink); font: 400 16px/1.6 "Plus Jakarta Sans", "Anek Bangla", system-ui, sans-serif; }
+.cr-top { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+.cr-logo { flex: none; display: inline-flex; }
+.cr-logo img { height: 28px; width: auto; display: block; }
+#cr-title { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#cr-tag { flex: none; font-size: 12px; font-weight: 600; background: #FDE8C4; color: #6B3D00; border-radius: 99px; padding: 2px 10px; }
+#cr-tag[hidden] { display: none; }
+#cr-main { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; }
+#cr-main iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.cr-box { max-width: 440px; padding: 24px 20px; text-align: center; }
+.cr-box h1 { font-size: 1.35rem; line-height: 1.35; margin: 0 0 8px; }
+.cr-box p { margin: 0 0 16px; color: var(--mute); }
+.cr-btns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.cr-btn { display: inline-block; min-height: 44px; padding: 9px 20px; border-radius: 12px; border: 1px solid var(--p); background: #fff; color: var(--pd); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.cr-btn.p { background: var(--pd); border-color: var(--pd); color: #fff; }
+.cr-btn:focus-visible { outline: 3px solid var(--p); outline-offset: 2px; }
