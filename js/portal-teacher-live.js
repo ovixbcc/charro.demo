@@ -72,12 +72,12 @@
     if (SCH.loading) return; SCH.loading = true; SCH.err = '';
     const [r, z] = await Promise.all([api('/api/admin/sessions'), api('/api/admin/sessions?zoom=1')]);
     SCH.loading = false;
-    if (r.status === 200 && r.j && r.j.ok) { SCH.rows = r.j.sessions || []; SCH.loaded = true; }
+    if (r.status === 200 && r.j && r.j.ok) { SCH.rows = r.j.sessions || []; SCH.video = r.j.video || {}; SCH.links = r.j.links || {}; SCH.loaded = true; }
     /* who opened the Join link of each class (extra: the schedule still shows without it) */
     if (SCH.loaded && !isPending()) api('/api/teacher', { op: 'room', act: 'attendance' }).then(q => { if (q.status === 200 && q.j && q.j.ok) { SCH.joined = q.j.joined || {}; if (/^#t-schedule/.test(location.hash) && PX.refresh && !document.querySelector('.pt-body input:focus')) PX.refresh(); } });
     else SCH.err = r.status === 403 ? 'forbidden' : r.status === 401 ? 'login' : 'load';
     SCH.zoom = (z.status === 200 && z.j && z.j.ok) ? z.j : { configured: false };
-    if (/^#t-schedule/.test(location.hash) && PX.refresh) PX.refresh();
+    if (/^#t-(schedule|home)/.test(location.hash) && PX.refresh) PX.refresh();
   };
 
   /* ---------- draft auto-save for the course form ----------
@@ -137,6 +137,23 @@
   const byStatus = (rows, st) => rows.filter(r => r.status === st);
 
   /* ---------- views ---------- */
+  /* the top of the dashboard: the next class with one big Start button, and a red note for a course whose own link is missing */
+  const nextCard = d => {
+    const NX = PX.nextClass, cs = d.courses || [];
+    if (!NX || !cs.length || isPending()) return '';
+    if (!SCH.loaded && !SCH.err && !SCH.loading) setTimeout(loadSessions, 0);
+    if (!SCH.loaded) return '';
+    const td = NX.today(), title = cid => { const c = cs.find(x => x.id === cid); return c ? L(c.title) : esc(cid); };
+    const coming = cid => SCH.rows.some(x => x.course_id === cid && x.status === 'scheduled' && x.date >= td);
+    /* a course that runs on the mentor's own link, has classes coming, and no link saved: students could not get in */
+    const todo = cs.filter(c => { const v = (SCH.video || {})[c.id]; return v && v.mode === 'link' && !((SCH.links || {})[c.id] || {}).mode && coming(c.id); })
+      .map(c => `<div class="alert bad" data-nx-nolink>${PX.ic('close')}<div><b>${T('ক্লাস লিংক দেওয়া নেই: ', 'Class link missing: ')}${title(c.id)}</b><p>${T('লিংক না দিলে স্টুডেন্টরা ক্লাসে ঢুকতে পারবে না। আপনার Google Meet লিংকটি একবার বসিয়ে দিন।', 'Students cannot join until you add it. Paste your Google Meet link once.')}</p></div><a class="btn btn-p btn-sm" href="#t-classlink">${T('লিংক দিন', 'Add the link')}</a></div>`).join('');
+    const s = NX.pick(SCH.rows);
+    if (!s) return todo + NX.none('t', T('কোর্সে শুরুর তারিখ, ক্লাসের দিন ও সময় থাকলে ক্লাসগুলো এখানে দেখাবে।', 'Your classes appear here once a course has a start date, class days and a time.'));
+    return todo + NX.card({ who: 't', title: title(s.course_id), date: s.date, time: s.start_time || '', mins: s.duration_min || 60, makeup: !!s.makeup, href: s.join_url || '',
+      open: NX.openNow(s.date, s.start_time || '', s.duration_min || 60), opensAt: s.date === td ? NX.opensAt(s.start_time || '') : '',
+      noLink: `<a class="btn btn-p" href="#t-classlink">${T('ক্লাস লিংক দিন', 'Add the class link')}</a><small class="soft">${T('এই ক্লাসের লিংক এখনো দেওয়া হয়নি', 'This class has no link yet')}</small>` });
+  };
   const homeView = () => {
     const r = need(); if (r.html) return r.html; const d = r.d, rows = reqs(d);
     const live = (d.courses || []).filter(c => c.state !== 'off').length, off = (d.courses || []).length - live;
@@ -162,7 +179,7 @@
       `<a class="btn btn-o btn-sm" href="#t-earnings">${T('আয় ও পেআউট', 'Earnings & payouts')}</a>`);
     /* top of the dashboard: Create course; the first-course journey is shown only until the mentor has made a course */
     const top = `<div class="onb-corner">${hasCourse ? '' : `<a class="btn btn-o btn-sm" href="#t-onboard">${T('প্রথম কোর্স লঞ্চ করুন ↗', 'Launch your first course ↗')}</a> `}<a class="btn btn-p btn-sm" href="${obLocked() ? '#t-onboard' : '#t-new'}">${PX.ic('plus')} ${T('কোর্স তৈরি করুন', 'Create course')}</a></div>`;
-    return top + kpis + money + alerts + per;
+    return top + nextCard(d) + kpis + money + alerts + per;
   };
 
   const reqRow = c => {
@@ -864,27 +881,45 @@
   };
   const onboardView = () => onbVideo() + (window.CH && CH.lang() === 'bn' ? onboardBn() : onboardEn());
 
-  const NAV = () => [
-    { k: 'home', l: T('ড্যাশবোর্ড', 'Dashboard'), i: 'home' },
-    ...(isPending() || (S.data && ((S.data.courses || []).length + (S.data.requests || []).length > 0)) ? [] : [{ k: 'onboard', l: T('প্রথম কোর্স লঞ্চ করুন', 'Launch your first course'), i: 'award' }]),
-    { k: 'courses', l: T('কোর্স', 'Courses'), i: 'book', also: ['edit', 'new', 'requests', 'course'] },
-    { k: 'students', l: T('স্টুডেন্ট', 'Students'), i: 'users' },
-    { k: 'schedule', l: T('শিডিউল', 'Schedule'), i: 'calendar' },
-    { k: 'classlink', l: T('সেট ক্লাস লিংক', 'Set class link'), i: 'phone' },
-    { k: 'demo', l: T('ইন্ট্রো ক্লাস (ফ্রি)', 'Intro class (free)'), i: 'calendar' },
-    { k: 'webinars', l: T('ওয়েবিনার', 'Webinars'), i: 'users' },
-    { k: 'makeup', l: T('মেকআপ ক্লাস', 'Make-up class'), i: 'calendar' },
-    { k: 'notices', l: T('নোটিশ ও রেজাল্ট', 'Notices & results'), i: 'file' },
-    { k: 'files', l: T('কোর্সের ফাইল', 'Course files'), i: 'file' },
-    { k: 'messages', l: T('মেসেজ', 'Messages'), i: 'chat' },
-    { k: 'blog', l: T('ব্লগ লিখুন', 'Write a blog'), i: 'file' },
-    { k: 'earnings', l: T('আয়', 'Earnings'), i: 'award' },
-    { k: 'coupons', l: T('কুপন ও রেফারেল', 'Coupons & referral'), i: 'users' },
-    { k: 'reviews', l: T('রিভিউ', 'Reviews'), i: 'check' },
-    { k: 'support', l: T('সাপোর্ট', 'Support'), i: 'phone' },
-    { k: 'policies', l: T('পলিসি', 'Policies'), i: 'shield' },
-    { k: 'profile', l: T('প্রোফাইল ও ভেরিফিকেশন', 'Profile & verification'), i: 'user' },
+  /* Every page of the mentor portal (its key is the address: #t-<key>) ... */
+  const PAGES = () => ({
+    home: [T('ড্যাশবোর্ড', 'Dashboard'), 'home'], onboard: [T('প্রথম কোর্স লঞ্চ করুন', 'Launch your first course'), 'award'],
+    courses: [T('কোর্স', 'Courses'), 'book'], coupons: [T('কুপন ও রেফারেল', 'Coupons & referral'), 'users'],
+    schedule: [T('শিডিউল', 'Schedule'), 'calendar'], classlink: [T('সেট ক্লাস লিংক', 'Set class link'), 'phone'], makeup: [T('মেকআপ ক্লাস', 'Make-up class'), 'calendar'],
+    demo: [T('ইন্ট্রো ক্লাস (ফ্রি)', 'Intro class (free)'), 'calendar'], webinars: [T('ওয়েবিনার', 'Webinars'), 'users'],
+    students: [T('স্টুডেন্ট', 'Students'), 'users'], reviews: [T('রিভিউ', 'Reviews'), 'check'],
+    messages: [T('মেসেজ', 'Messages'), 'chat'], notices: [T('নোটিশ ও রেজাল্ট', 'Notices & results'), 'file'], files: [T('কোর্সের ফাইল', 'Course files'), 'file'],
+    earnings: [T('আয়', 'Earnings'), 'award'],
+    profile: [T('প্রোফাইল ও ভেরিফিকেশন', 'Profile & verification'), 'user'], blog: [T('ব্লগ লিখুন', 'Write a blog'), 'file'], support: [T('সাপোর্ট', 'Support'), 'phone'], policies: [T('পলিসি', 'Policies'), 'shield'],
+  });
+  /* ... and the seven things in the side menu. Each opens its first page; its other pages are the tabs at the top of the page
+     (subTabs below). No page was removed and every old address (#t-notices, #t-coupons, …) still opens the same page. */
+  const GROUPS = () => [
+    { k: 'home', l: T('ড্যাশবোর্ড', 'Dashboard'), i: 'home', subs: ['home'] },
+    { k: 'courses', l: T('আমার কোর্স', 'My courses'), i: 'book', subs: ['courses', 'coupons'], extra: ['edit', 'new', 'requests', 'course'] },
+    { k: 'schedule', l: T('ক্লাস', 'Classes'), i: 'calendar', subs: ['schedule', 'classlink', 'makeup', 'demo', 'webinars'] },
+    { k: 'students', l: T('স্টুডেন্ট', 'Students'), i: 'users', subs: ['students', 'reviews'] },
+    { k: 'messages', l: T('কোর্স রুম', 'Course room'), i: 'chat', subs: ['messages', 'notices', 'files'] },
+    { k: 'earnings', l: T('আয়', 'Earnings'), i: 'award', subs: ['earnings'] },
+    { k: 'profile', l: T('প্রোফাইল ও সাহায্য', 'Profile & help'), i: 'user', subs: ['profile', 'blog', 'support', 'policies'] },
   ];
+  /* a mentor whose every course runs in the site's classroom has no class link to set: that tab is left out (the page still opens by its address) */
+  const noLinkPage = () => { const cs = (S.data && S.data.courses) || []; return SCH.loaded && cs.length > 0 && cs.every(c => ((SCH.video || {})[c.id] || {}).mode === 'room'); };
+  const subsOf = g => g.subs.filter(k => !(k === 'classlink' && noLinkPage()));
+  const NAV = () => {
+    const first = isPending() || (S.data && ((S.data.courses || []).length + (S.data.requests || []).length > 0)) ? [] : [{ k: 'onboard', l: PAGES().onboard[0], i: 'award', subs: ['onboard'] }];
+    const g = GROUPS();
+    return [g[0], ...first, ...g.slice(1)].map(x => Object.assign({}, x, { also: x.subs.concat(x.extra || []) }));
+  };
+  /* the red number on Course room: messages in my courses that I have not read yet. Worked out when the menu is drawn,
+     after the page itself, so opening a course's messages takes them off the number at once. */
+  const unreadMark = () => { const un = !isPending() && PX.room && PX.room.unread ? PX.room.unread() : 0; return un ? `<em data-unread>${n(un)}</em>` : ''; };
+  /* the tabs of a menu item with more than one page */
+  const subTabs = (g, sec) => {
+    const subs = g ? subsOf(g) : [], P = PAGES(); if (subs.length < 2) return '';
+    const on = subs.includes(sec) ? sec : g.k;
+    return `<nav class="pt-subs" aria-label="${esc(String(g.l))}">${subs.map(k => `<a href="#t-${k}"${k === on ? ' aria-current="page"' : ''}>${P[k][0]}</a>`).join('')}</nav>`;
+  };
   const LIVE = ['webinars', 'demo', 'home', 'courses', 'edit', 'new', 'requests', 'coupons', 'profile', 'earnings', 'notices', 'support', 'schedule', 'classlink', 'makeup', 'students', 'reviews', 'policies', 'files', 'messages', 'blog', 'course', 'onboard'];
   const comingSoon = title => `<div class="alert warn" style="margin-bottom:1rem"><div><b>${T('এই অংশটি এখনো চালু হয়নি', 'This section is not active yet')}</b><p>${T('মেন্টর পোর্টালের টুলগুলো ধাপে ধাপে আসল ডেটার সঙ্গে যুক্ত হচ্ছে। যুক্ত হলে এখানে আসল তথ্য দেখা যাবে — ততক্ষণ নকল কিছু দেখানো হচ্ছে না।', 'The mentor tools are being connected to real data step by step. Real information will appear here once connected — no sample data is shown in the meantime.')}</p></div></div>`
     + (title === T('সাপোর্ট', 'Support') ? UI.card(T('সাপোর্ট', 'Support'), `<p>${T('কোনো সমস্যা হলে যোগাযোগ করুন:', 'For any problem, contact us:')} <b>hello@chaatro.com</b></p>`) : '');
@@ -930,13 +965,14 @@
     else if (sec === 'profile') body = profileView();
     else if (cur) body = comingSoon(String(cur.l));
     else body = msg(T('পেজ পাওয়া যায়নি', 'Page not found'), '');
-    const title = sec === 'course' ? T('কোর্স', 'Course') : sec === 'edit' ? T('কোর্স সম্পাদনা', 'Edit course') : sec === 'new' ? T('নতুন কোর্স তৈরি', 'Create course') : cur ? String(cur.l) : T('মেন্টর পোর্টাল', 'Mentor portal');
+    const title = sec === 'course' ? T('কোর্স', 'Course') : sec === 'edit' ? T('কোর্স সম্পাদনা', 'Edit course') : sec === 'new' ? T('নতুন কোর্স তৈরি', 'Create course') : PAGES()[sec] ? String(PAGES()[sec][0]) : cur ? String(cur.l) : T('মেন্টর পোর্টাল', 'Mentor portal');
+    if (cur) body = subTabs(cur, sec) + body;   /* the other pages of this menu item */
     PX.S.sec = sec; PX.S.title = title;
     if (pending && A.teacherStatus !== 'rejected') body = `<div class="alert warn pend-bar"><div><b>${T('ভেরিফিকেশনের অপেক্ষায়', 'Awaiting verification')}</b><p>${T('আপনার ভেরিফিকেশন চলছে, অনুগ্রহ করে অপেক্ষা করুন। ভেরিফিকেশন সম্পূর্ণ হলে আপনার পোর্টাল চালু হয়ে যাবে এবং আপনি আপনার কোর্স দিয়ে শুরু করতে পারবেন। ততক্ষণ পোর্টালের সব পেজ ঘুরে দেখতে পারবেন, তবে কিছু তৈরি বা পরিবর্তন করা যাবে না। অনুগ্রহ করে পোর্টালে চোখ রাখুন।', 'Your verification is in progress — please wait. Once it is complete your portal goes live and you can start with your course. Until then you can look around every page, but nothing can be created or changed. Please keep an eye on your portal.')} <a href="#t-support">${T('প্রশ্ন থাকলে সাপোর্টে লিখুন।', 'Questions? Write to Support.')}</a></p></div></div>` + body;
     if (!pending && (sec === 'new' || sec === 'edit')) setTimeout(restoreDraft, 0);   /* bring back any saved draft once the form is in the page */
     return `<div class="pt pt-t ${pending ? 'pt-pending' : ''} ${PX.S.collapsed ? 'pt-collapsed' : ''}"><aside class="pt-side ${PX.S.side ? 'open' : ''}" id="pt-side">
       <a class="pt-logo" href="#home"><img src="img/logo.png" alt="Chaatro.com" width="400" height="120"></a>
-      <nav aria-label="teacher">${nav.map(x => `<a href="#t-${x.k}" ${x === cur ? 'aria-current="page"' : ''}>${CH.ic(x.i)}<span>${x.l}</span>${LIVE.includes(x.k) ? '' : `<small class="adm-soon">${T('শিগগির', 'Soon')}</small>`}</a>`).join('')}</nav>
+      <nav aria-label="teacher">${nav.map(x => `<a href="#t-${x.k}" ${x === cur ? 'aria-current="page"' : ''}>${CH.ic(x.i)}<span>${x.l}</span>${x.k === 'messages' ? unreadMark() : ''}${LIVE.includes(x.k) ? '' : `<small class="adm-soon">${T('শিগগির', 'Soon')}</small>`}</a>`).join('')}</nav>
       <div class="pt-foot"><a href="#home">${T('সাইটে ফিরুন', 'Back to site')}</a><a href="#home" data-act="logout">${T('লগআউট', 'Log out')}</a></div></aside>
       <div class="pt-main"><header class="pt-top"><button class="burger pt-burger" data-pa="side" aria-label="menu">${CH.ic('menu')}</button><h1>${title}</h1><div class="pt-tools"><button class="lang" data-act="lang">${CH.ic('globe')}<span>${bn() ? 'EN' : 'বাংলা'}</span></button>${window.CHUM ? CHUM.html(A.user.name, A.user.email, 32) : `<span class="pt-user"><span class="av" style="--s:32px;--c:#8C52FF">${esc(String(A.user.name || 'T').charAt(0).toUpperCase())}</span><b title="${esc(A.user.email || '')}">${esc(A.user.name || A.user.email || '')}</b></span>`}</div></header>
       <div class="pt-body">${body}</div></div>${PX.S.side ? '<div class="pt-scrim" data-pa="side"></div>' : ''}</div>`;

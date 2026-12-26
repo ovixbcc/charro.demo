@@ -13,5 +13,5 @@ ok('someone who signed in to become a mentor and has not applied yet keeps a way
 ok('the top nav button and the hero slide hide for a signed-in account', /navOn\('become'\) && !authUser\(\)/.test(app) && /x\.go === '#become-teacher' && authUser\(\)/.test(app));
 ok('mail says mentor', !rd('server/mail.js').split('\n').filter(l => !/^\s*\/\*/.test(l)).join('\n').replace(/teacherApproved|teacherRejected|teacherId/g, '').match(/teacher/i));
 const tl = rd('js/portal-teacher-live.js');
-ok('the mentor menu tab, corner button and page heading say Launch your first course', /l: T\('প্রথম কোর্স লঞ্চ করুন', 'Launch your first course'\)/.test(tl) && /Launch your first course ↗/.test(tl) && /<h1>Launch your first course<\/h1>/.test(tl));
+ok('the mentor menu tab, corner button and page heading say Launch your first course', /onboard: \[T\('প্রথম কোর্স লঞ্চ করুন', 'Launch your first course'\)/.test(tl) && /k: 'onboard', l: PAGES\(\)\.onboard\[0\]/.test(tl) && /Launch your first course ↗/.test(tl) && /<h1>Launch your first course<\/h1>/.test(tl));
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

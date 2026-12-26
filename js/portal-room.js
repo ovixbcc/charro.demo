@@ -41,7 +41,9 @@
     else if (!quiet) x.e = r.status === 401 ? 'login' : r.status === 403 ? 'forbidden' : r.status === 402 ? 'subdue' : 'load';
     if (quiet) { if (ok(r)) paint(cid); } else if (PX.refresh) PX.refresh();
   };
-  const loadCounts = async () => { if (C.l) return; C.l = true; C.e = ''; const r = await call({ act: 'counts', seen: seen() }); C.l = false; if (ok(r)) C.d = r.j.counts || {}; else C.e = r.status === 401 ? 'login' : 'load'; if (PX.refresh) PX.refresh(); };
+  const loadCounts = async () => { if (C.l) return; C.l = true; C.e = ''; const r = await call({ act: 'counts', seen: seen() }); C.l = false; if (ok(r)) C.d = r.j.counts || {}; else C.e = r.status === 401 ? 'login' : 'load'; if (PX.refresh && !document.querySelector('.pt-body input:focus, .pt-body select:focus, .pt-body textarea:focus')) PX.refresh(); };
+  /* messages nobody has read yet, across all my courses: the red number in the side menu. 0 until the counts have loaded. */
+  const unread = () => { if (!A.user || !['t', 's'].includes(letter()) || !calls[letter()]) return 0; if (!C.d && !C.e && !C.l) setTimeout(loadCounts, 0); return C.d ? Object.keys(C.d).reduce((a, k) => a + (Number(C.d[k] && C.d[k].fresh) || 0), 0) : 0; };
   const wait = (title, cid) => {
     const x = room(cid); if (!x.d && !x.e && !x.l) setTimeout(() => load(cid), 0);
     if (x.e === 'subdue') return UI.card(title, `<div class="alert bad"><div><p><b>🔒 ${T('কিস্তি বাকি — ফাইল ও মেসেজ বন্ধ আছে', 'Instalment due — files and messages are closed')}</b></p><p><b>${T('চালিয়ে যেতে অনুগ্রহ করে পেমেন্ট সম্পূর্ণ করুন।', 'Please complete the payment to continue.')}</b></p><p>${T('এই কোর্সের কিস্তি পরিশোধ না হওয়া পর্যন্ত ফাইল, মেসেজ ও ক্লাস লিংক পাবেন না। কিস্তি দিলেই সাথে সাথে সব খুলে যাবে।', 'Files, messages and class links stay closed until this course’s instalment is paid. They open again the moment you pay.')}</p><a class="btn btn-p btn-sm" href="#s-paysub-${esc(cid)}">${T('কিস্তি পরিশোধ করুন', 'Pay instalment')}</a></div></div>`);
@@ -83,7 +85,7 @@
   const inbox = courses => {
     const title = T('মেসেজ', 'Messages'), cur = PX.S.tab && PX.S.tab.rmopen;
     if (!courses.length) return UI.card(title, UI.empty(letter() === 't' ? T('আপনার কোনো লাইভ কোর্স নেই।', 'You have no live course yet.') : T('আপনি এখনো কোনো কোর্সে এনরোল করেননি।', 'You have not enrolled in any course yet.')));
-    if (cur && courses.some(c => c.cid === cur)) { const c = courses.find(x => x.cid === cur); return `<button type="button" class="lnk back" data-rm="back">${T('← সব কোর্স', '← All courses')}</button><h3 class="rm-h">${esc(c.title)}</h3>` + chatCard(cur); }
+    if (cur && courses.some(c => c.cid === cur)) { const c = courses.find(x => x.cid === cur); return `<button type="button" class="lnk back" data-rm="back">${T('← সব কোর্স', '← All courses')}</button><h3 class="rm-h">${esc(c.title)}</h3><p class="rm-more"><a class="lnk" href="#${letter()}-course-${esc(cur)}" data-rm-room>${T('এই কোর্সের ফাইল, নোটিশ ও ক্লাস দেখুন →', 'Files, notices and classes of this course →')}</a></p>` + chatCard(cur); }
     if (!C.d && !C.e && !C.l) setTimeout(loadCounts, 0);
     if (C.e) return UI.card(title, `<div class="alert bad"><div><p>${T('লোড করা যায়নি।', 'Could not load.')} <button class="btn btn-o btn-sm" type="button" data-rm="cretry">${T('আবার চেষ্টা', 'Retry')}</button></p></div></div>`);
     if (!C.d) return UI.card(title, `<p class="soft">${T('লোড হচ্ছে…', 'Loading…')}</p>`);
@@ -153,5 +155,5 @@
   /* while a conversation is open, look for new messages every 20 seconds */
   setInterval(() => { if (document.hidden) return; const box = document.querySelector('[data-rmlist]'); if (!box || !A.user) return; const cid = box.dataset.rmlist; if (room(cid).d && !room(cid).l) load(cid, true); }, 20000);
 
-  PX.room = { use: (l, fn) => { calls[l] = fn; }, filesCard, chatCard, inbox, upload, fileLink, call, reset: () => { Object.keys(R).forEach(k => delete R[k]); C.d = null; } };
+  PX.room = { unread, use: (l, fn) => { calls[l] = fn; }, filesCard, chatCard, inbox, upload, fileLink, call, reset: () => { Object.keys(R).forEach(k => delete R[k]); C.d = null; } };
 })();

@@ -1,0 +1,67 @@
+/* The "next class" card at the top of the mentor and the student dashboard: which class comes next, when, how long until it
+   starts, and ONE big button (Start class / Join class) that works from 15 minutes before the class.
+   PX.nextClass.card(o) only draws; each portal hands it its own class row and what the button may do:
+     o = { who:'t'|'s', title, date, time 'HH:MM', mins, makeup, href (the class link, '' when there is none yet), open (may go in now),
+           opensAt 'HH:MM', attrs (extra attributes for the button), block (html shown INSTEAD of the button: a fee or a review that is due),
+           noLink (html shown when no link exists yet) }
+   The countdown text is refreshed every half minute without redrawing the page. */
+(function () {
+  'use strict';
+  if (!window.PX) return;
+  const PX = window.PX;
+  const T = (b, e) => (window.CH && CH.lang() === 'bn' ? b : e);
+  const n = x => (window.CH ? CH.num(x) : String(x));
+  const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const BD = 6 * 3600000;
+  const today = () => new Date(Date.now() + BD).toISOString().slice(0, 10);
+  const startMs = (date, time) => Date.parse(date + 'T' + (/^\d{1,2}:\d{2}$/.test(time || '') ? String(time).padStart(5, '0') : '00:00') + ':00+06:00');
+  /* "in 2 h 15 min", "in 12 min", "started 5 min ago", "tomorrow", "in 3 days" */
+  const until = (date, time, mins) => {
+    if (!/^\d{1,2}:\d{2}$/.test(time || '')) return date === today() ? T('আজ', 'Today') : '';
+    const d = Math.round((startMs(date, time) - Date.now()) / 60000);
+    if (d <= 0) return -d < (mins || 60) ? T('ক্লাস চলছে · ' + n(-d) + ' মিনিট আগে শুরু হয়েছে', 'Class is on · started ' + n(-d) + ' min ago') : T('ক্লাসের সময় শেষ', 'Class time is over');
+    if (d < 60) return T(n(d) + ' মিনিট পর শুরু', 'Starts in ' + n(d) + ' min');
+    if (d < 24 * 60) return T(n(Math.floor(d / 60)) + ' ঘণ্টা ' + n(d % 60) + ' মিনিট পর শুরু', 'Starts in ' + n(Math.floor(d / 60)) + ' h ' + n(d % 60) + ' min');
+    const days = Math.round((Date.parse(date + 'T00:00:00Z') - Date.parse(today() + 'T00:00:00Z')) / 86400000);
+    return days === 1 ? T('আগামীকাল', 'Tomorrow') : T(n(days) + ' দিন পর', 'In ' + n(days) + ' days');
+  };
+  /* may the button be pressed now? the same hours the server uses: 15 minutes before the start until 30 minutes after the end */
+  const openNow = (date, time, mins) => {
+    if (date !== today()) return false;
+    if (!/^\d{1,2}:\d{2}$/.test(time || '')) return true;
+    const now = Date.now(), st = startMs(date, time);
+    return now >= st - 15 * 60000 && now <= st + ((mins || 60) + 30) * 60000;
+  };
+  /* when the button opens: 15 minutes before the start, as 'HH:MM' ('' when the class has no time) */
+  const opensAt = time => { const m = /^(\d{1,2}):(\d{2})$/.exec(time || ''); if (!m) return ''; const v = Math.max(0, +m[1] * 60 + +m[2] - 15); return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0'); };
+  const fd = d => (PX.fd ? PX.fd(d) : d);
+  const card = o => {
+    const mentor = o.who === 't', label = mentor ? T('ক্লাস শুরু করুন', 'Start class') : T('ক্লাসে যোগ দিন', 'Join class');
+    const when = fd(o.date) + (o.time ? ' · ' + (PX.t24to12(o.time) || o.time) : '') + (o.mins ? ' · ' + n(o.mins) + ' ' + T('মিনিট', 'min') : '');
+    let act;
+    if (o.block) act = o.block;
+    else if (!o.href) act = o.noLink || `<small class="soft">${T('ক্লাস লিংক এখনো দেওয়া হয়নি', 'The class link has not been added yet')}</small>`;
+    else if (o.open) act = `<a class="btn btn-p btn-lg nx-go" href="${esc(o.href)}" target="_blank" rel="noopener" data-nx-go ${o.attrs || ''}>${label}</a><small class="soft">${T('নতুন ট্যাবে খুলবে', 'Opens in a new tab')}</small>`;
+    else act = `<button class="btn btn-p btn-lg nx-go" type="button" disabled data-nx-wait>${label}</button><small class="soft">${o.opensAt ? T('বাটনটি খুলবে ', 'The button opens at ') + (PX.t24to12(o.opensAt) || o.opensAt) + T(' (ক্লাসের ১৫ মিনিট আগে)', ' (15 minutes before class)') : T('ক্লাস শুরুর ১৫ মিনিট আগে বাটনটি খুলবে', 'The button opens 15 minutes before the class')}</small>`;
+    return `<section class="card nx${o.open && o.href && !o.block ? ' nx-on' : ''}" data-nx aria-label="${T('পরের ক্লাস', 'Next class')}">
+      <div class="nx-m"><small class="nx-k">${T('পরের ক্লাস', 'Next class')}${o.makeup ? ' · ' + T('মেকআপ', 'Make-up') : ''}</small><h3>${o.title}</h3><p class="nx-w">${esc(when)}</p>
+        <p class="nx-in" data-nx-count data-d="${esc(o.date)}" data-t="${esc(o.time || '')}" data-m="${esc(o.mins || 60)}">${esc(until(o.date, o.time, o.mins))}</p></div>
+      <div class="nx-a">${act}</div></section>`;
+  };
+  const none = (who, more) => `<section class="card nx nx-none" data-nx><div class="nx-m"><small class="nx-k">${T('পরের ক্লাস', 'Next class')}</small><h3>${T('সামনে কোনো ক্লাস নেই', 'No class coming up')}</h3><p class="nx-w">${more || ''}</p></div></section>`;
+  /* the first class that is not over yet: rows = [{ date, start_time, duration_min, status }] */
+  const pick = rows => {
+    const td = today(), now = Date.now();
+    return (rows || []).filter(s => s && s.status === 'scheduled' && s.date >= td && !(s.date === td && /^\d{1,2}:\d{2}$/.test(s.start_time || '') && now > startMs(s.date, s.start_time) + ((s.duration_min || 60) + 30) * 60000))
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.start_time || '').localeCompare(String(b.start_time || '')))[0] || null;
+  };
+  /* keep the countdown true; when a waiting button's time has come, redraw the page once so it turns into the real button */
+  setInterval(() => {
+    if (document.hidden) return;
+    const el = document.querySelector('[data-nx-count]'); if (!el) return;
+    const d = el.getAttribute('data-d'), t = el.getAttribute('data-t'), m = +el.getAttribute('data-m') || 60;
+    el.textContent = until(d, t, m);
+    if (document.querySelector('[data-nx-wait]') && openNow(d, t, m) && PX.refresh && !document.querySelector('.pt-body input:focus, .pt-body select:focus, .pt-body textarea:focus')) PX.refresh();
+  }, 30000);
+  PX.nextClass = { card, none, pick, openNow, opensAt, until, today };
+})();

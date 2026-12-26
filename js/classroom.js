@@ -60,6 +60,10 @@
 
   var start = function (j) {
     var title = j.title ? T(j.title.bn, j.title.en) : ''; ttl.textContent = title; if (title) document.title = title + ' | ছাত্র.com';
+    /* a course class: a link to that course's room (files, notices, messages), opened beside the class so the class keeps running */
+    var old = document.getElementById('cr-room'); if (old) old.remove();
+    var rl = !j.test && !j.webinar && cid && !wid && !did ? (A.role === 'teacher' ? 't' : A.role === 'student' ? 's' : '') : '';
+    if (rl) { var a = document.createElement('a'); a.id = 'cr-room'; a.className = 'cr-room'; a.target = '_blank'; a.rel = 'noopener'; a.href = '/#' + rl + '-course-' + encodeURIComponent(cid); a.textContent = T('কোর্স রুম', 'Course room'); a.title = T('ফাইল, নোটিশ ও মেসেজ (নতুন ট্যাবে)', 'Files, notices and messages (new tab)'); tag.parentNode.insertBefore(a, tag); }
     main.replaceChildren();
     call = window.Daily.createFrame(main, {
       showLeaveButton: true, showFullscreenButton: true, lang: 'en',

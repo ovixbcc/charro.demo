@@ -223,7 +223,7 @@ const api = (u, rq) => {
   ok('mentor portal: a rejected webinar opens for correction with its values and its current picture', await pg.locator('form[data-wbmf] [name=title]').inputValue() === 'My rejected webinar' && await pg.locator('form[data-wbmf] [name=link]').inputValue() === 'https://meet.google.com/rej-ect-xyz' && /webinar-img\/ddddddddd1/.test(await pg.locator('form[data-wbmf] [data-wbthp]').getAttribute('src')));
   await pg.click('form[data-wbmf] button[type=submit]'); await pg.waitForTimeout(1000);
   ok('mentor portal: sending it again keeps the old picture (no new one is posted)', (x => x && x.id === 'wb_ddddddddd1' && x.thumb === undefined)(S.host[S.host.length - 1]));
-  ok('mentor portal: the menu has Webinars', await pg.locator('.pt-side a[href="#t-webinars"]').count() >= 1);
+  ok('mentor portal: Webinars is a tab under Classes', await pg.locator('.pt-subs a[href="#t-webinars"]').count() === 1 && await pg.locator('.pt-side nav a[href="#t-schedule"][aria-current="page"]').count() === 1);
   if (process.env.SHOT_M) await pg.screenshot({ path: process.env.SHOT_M, fullPage: true });
   ok('no page errors (mentor)', !errs.length, [...new Set(errs)].slice(0, 3)); await ctx.close();
 

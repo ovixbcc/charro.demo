@@ -132,6 +132,19 @@
   PX.sec.s.schedule = (...a) => isLive() ? schedView() : (origSched ? origSched(...a) : '');
 
   /* a small "upcoming classes + join" card at the top of the student dashboard (home) */
+  /* the top of the dashboard: the next class with one big Join button (js/portal-next.js draws it) */
+  const nextCard = () => {
+    const NX = PX.nextClass; if (!NX) return '';
+    if (!SC.loaded && !SC.err && !SC.loading) setTimeout(loadSched, 0);
+    if (!SC.loaded || !(SC.rows || []).length) return '';
+    const s = NX.pick(SC.rows);
+    if (!s) return NX.none('s', T('নতুন ক্লাস ঠিক হলে এখানে দেখাবে।', 'When a new class is set it shows here.'));
+    const block = s.payLocked ? `<a class="btn btn-p" href="#s-paysub-${esc(s.course_id)}">${T('কিস্তি পরিশোধ করুন', 'Pay the instalment')}</a><small class="soft">🔒 ${T('কিস্তি বাকি থাকায় ক্লাসটি বন্ধ আছে', 'The class is closed until the instalment is paid')}</small>`
+      : s.locked ? `<a class="btn btn-p" href="#s-schedule">${T('আগের ক্লাসের রিভিউ দিন', 'Review the previous class')}</a><small class="soft">🔒 ${T('রিভিউ দিলে এই ক্লাস খুলে যাবে', 'This class opens once you review the earlier one')}</small>` : '';
+    return NX.card({ who: 's', title: cname(s.course_id), date: s.date, time: s.start_time || '', mins: s.duration_min || 60, makeup: !!s.makeup,
+      href: s.canJoin ? s.join_url : (s.hasLink ? '#' : ''), open: !!s.canJoin, opensAt: s.opensAt || '', block, attrs: `data-sl="join" data-id="${esc(s.id)}"`,
+      noLink: `<small class="soft">${T('মেন্টর এখনো ক্লাস লিংক দেননি', 'The mentor has not added the class link yet')}</small>` });
+  };
   const upcomingCard = () => {
     if (!SC.loaded && !SC.err && !SC.loading) setTimeout(loadSched, 0);
     if (!SC.loaded) return '';
@@ -214,7 +227,7 @@
     return UI.card(T('কোর্সের ফাইল', 'Course files'), cs.slice(0, 5).map(c => `<div class="srow"><div class="srow-m"><b>${esc(myTitle(c))}</b><small>${T('মেন্টরের শেয়ার করা ফাইল', 'Files shared by the mentor')}</small></div><div class="srow-a"><a class="btn btn-o btn-sm" href="#s-course-${esc(c.cid)}" data-scfiles="${esc(c.cid)}">${T('ফাইল খুলুন', 'Open files')}</a></div></div>`).join('')); };
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('[data-scfiles]'); if (a) { PX.S.tab = PX.S.tab || {}; PX.S.tab['sc' + a.dataset.scfiles] = 'files'; } }, true);
   const liveHome = () => {
-    const parts = [subBanner(), dashCards(), introCard(), upcomingCard()];
+    const parts = [subBanner(), nextCard(), dashCards(), introCard(), upcomingCard()];
     const w = svNeed('courses', T('আমার কোর্স', 'My courses'));
     if (w) parts.push(w);
     else { const cs = SV.courses.d || []; parts.push(UI.card(T('আমার কোর্স', 'My courses') + (cs.length ? ' (' + n(cs.length) + ')' : ''), cs.length ? `<div class="mc-g">${cs.map(courseCardMini).join('')}</div>` : noCourse(), cs.length ? `<a class="lnk" href="#s-courses">${T('সব দেখুন', 'View all')}</a>` : '')); }

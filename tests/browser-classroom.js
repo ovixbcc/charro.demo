@@ -44,6 +44,7 @@ const td = new Date(Date.now() + 6 * 3600000 + 86400000).toISOString().slice(0, 
   await pg.click('text=Try again'); await pg.waitForFunction(() => window.__join);
   ok('it joins with the pass from the server', JSON.stringify(await pg.evaluate(() => window.__join)) === JSON.stringify({ url: 'https://x.daily.co/c-1', token: 'tok' }));
   ok('the course name is plain text', (await pg.locator('#cr-title').innerText()) === '<b>Math</b> batch');
+  ok('a course class has a link to that course\'s room, opening beside the class', (await pg.getAttribute('#cr-room', 'href')) === '/#s-course-c1' && (await pg.getAttribute('#cr-room', 'target')) === '_blank');
   const bx = await pg.locator('#cr-main iframe').boundingBox(); ok('the class fills the page under the bar', bx.width === 390 && bx.height > 680 && Math.round(bx.y + bx.height) === 780, bx);
   await pg.evaluate(() => window.__fire('left-meeting')); await pg.waitForSelector('text=You left the class'); ok('the frame is gone after leaving', await pg.locator('#cr-main iframe').count() === 0);
   await pg.evaluate(() => { window.__join = null; }); await pg.click('text=Rejoin'); await pg.waitForFunction(() => window.__join); ok('rejoin works', true);

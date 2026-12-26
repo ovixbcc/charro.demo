@@ -1,0 +1,20 @@
+/* The mentor's side menu: seven items; every page of the old nineteen-item menu still exists, under one of them, as a tab. */
+const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+let pass = 0, bad = 0; const ok = (n, c, g) => { if (c) { pass++; console.log('PASS ' + n); } else { bad++; console.log('FAIL ' + n + '  got: ' + JSON.stringify(g)); } };
+const tl = fs.readFileSync(path.join(ROOT, 'js/portal-teacher-live.js'), 'utf8');
+const grp = /const GROUPS = \(\) => \[([\s\S]*?)\n  \];/.exec(tl)[1];
+const groups = [...grp.matchAll(/\{ k: '([a-z]+)', l: T\('[^']+', '([^']+)'\)[^}]*subs: \[([^\]]*)\]/g)].map(m => ({ k: m[1], en: m[2], subs: m[3].replace(/'/g, '').split(',').map(x => x.trim()) }));
+ok('the menu has seven items', groups.length === 7, groups.map(g => g.en));
+ok('...named as agreed', JSON.stringify(groups.map(g => g.en)) === JSON.stringify(['Dashboard', 'My courses', 'Classes', 'Students', 'Course room', 'Earnings', 'Profile & help']), groups.map(g => g.en));
+const OLD = ['home', 'courses', 'students', 'schedule', 'classlink', 'demo', 'webinars', 'makeup', 'notices', 'files', 'messages', 'blog', 'earnings', 'coupons', 'reviews', 'support', 'policies', 'profile'];
+const all = groups.flatMap(g => g.subs);
+ok('every page of the old menu is under exactly one item', OLD.every(k => all.filter(x => x === k).length === 1) && all.length === OLD.length, all);
+ok('each item opens its own first page', groups.every(g => g.subs[0] === g.k));
+const pages = /const PAGES = \(\) => \(\{([\s\S]*?)\n  \}\);/.exec(tl)[1];
+ok('every page has a name for its tab and heading', all.concat(['onboard']).every(k => new RegExp('\\b' + k + ': \\[T\\(').test(pages)));
+ok('every page still has its own view', OLD.every(k => new RegExp("sec === '" + k + "'").test(tl)));
+ok('every page is still switched on', (m => OLD.every(k => m.includes("'" + k + "'")))(/const LIVE = \[([^\]]*)\]/.exec(tl)[1]));
+ok('the first-course item is kept for a mentor with no course yet', /k: 'onboard', l: PAGES\(\)\.onboard\[0\]/.test(tl));
+ok('the tabs are drawn above the page and a menu item lights up for all its pages', /body = subTabs\(cur, sec\) \+ body/.test(tl) && /also: x\.subs\.concat\(x\.extra \|\| \[\]\)/.test(tl));
+ok('the class-link tab is left out only when every course runs in the classroom', /k === 'classlink' && noLinkPage\(\)/.test(tl) && /cs\.every\(c => \(\(SCH\.video \|\| \{\}\)\[c\.id\] \|\| \{\}\)\.mode === 'room'\)/.test(tl));
+console.log('\n' + pass + ' passed, ' + bad + ' failed'); process.exit(bad ? 1 : 0);

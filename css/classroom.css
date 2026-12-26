@@ -18,3 +18,7 @@ body { display: flex; flex-direction: column; height: 100dvh; background: #fff; 
 .cr-btn { display: inline-block; min-height: 44px; padding: 9px 20px; border-radius: 12px; border: 1px solid var(--p); background: #fff; color: var(--pd); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
 .cr-btn.p { background: var(--pd); border-color: var(--pd); color: #fff; }
 .cr-btn:focus-visible { outline: 3px solid var(--p); outline-offset: 2px; }
+
+/* the link to the course room, in the bar above the class */
+.cr-room { flex: none; font-size: 13px; font-weight: 600; color: #6A33DB; text-decoration: none; border: 1.5px solid #D9CCF5; border-radius: 99px; padding: 4px 12px; background: #fff; }
+.cr-room:hover { border-color: #6A33DB; }

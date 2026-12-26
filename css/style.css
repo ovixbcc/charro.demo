@@ -1695,3 +1695,25 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .vid-opt small { color: var(--soft, #5F5878); }
 .ok-t { color: #177245; font-weight: 600; }
 @media (max-width: 640px) { .vid-opts { grid-template-columns: minmax(0, 1fr); } }
+
+/* The "next class" card at the top of the mentor and student dashboards (js/portal-next.js) */
+.nx { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem 1.4rem; align-items: center; padding: 1.15rem 1.3rem; margin-bottom: 1rem; border: 1.5px solid var(--line, #E6DFF4); }
+.nx.nx-on { border-color: #6A33DB; background: linear-gradient(135deg, #F8F5FF, #fff); box-shadow: 0 6px 22px rgba(106, 51, 219, .14); }
+.nx-m { min-width: 0; display: grid; gap: .15rem; }
+.nx-k { text-transform: uppercase; letter-spacing: .06em; font-weight: 700; color: #6A33DB; font-size: .74rem; }
+.nx h3 { margin: 0; font-size: 1.25rem; line-height: 1.3; overflow-wrap: anywhere; }
+.nx-w { margin: 0; color: var(--soft, #5F5878); }
+.nx-in { margin: .2rem 0 0; font-weight: 700; }
+.nx-a { display: grid; gap: .35rem; justify-items: center; text-align: center; max-width: 280px; }
+.nx-go { min-width: 200px; font-size: 1.05rem; padding: .85rem 1.4rem; }
+.nx-go[disabled] { opacity: .5; cursor: not-allowed; }
+.nx-none h3 { font-size: 1.05rem; }
+@media (max-width: 640px) { .nx { grid-template-columns: minmax(0, 1fr); } .nx-a { max-width: none; justify-items: stretch; } .nx-go { min-width: 0; width: 100%; } }
+
+.nx { border-radius: 18px; }
+
+/* Mentor portal: the pages inside one menu item, as tabs at the top of the page */
+.pt-subs { display: flex; gap: .4rem; overflow-x: auto; margin: 0 0 1rem; padding-bottom: .2rem; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+.pt-subs a { flex: 0 0 auto; padding: .5rem .95rem; border-radius: 999px; border: 1.5px solid var(--line, #E6DFF4); background: #fff; color: var(--ink, #0E0B16); font-weight: 600; font-size: .92rem; text-decoration: none; white-space: nowrap; }
+.pt-subs a:hover { border-color: #6A33DB; }
+.pt-subs a[aria-current="page"] { background: #6A33DB; border-color: #6A33DB; color: #fff; }

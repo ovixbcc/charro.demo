@@ -158,7 +158,7 @@ const BK = [{ id: 'dm1', tid: UID, tname: 'Mr T', sid: 's1', sname: 'Sara Studen
   /* ---- the mentor's page ---- */
   ({ pg, errs, ctx } = await open('teacher', null, '#t-demo', true));
   const t0 = await pg.locator('.pt-body').innerText();
-  ok('the Intro class page opens (menu item and the settings card)', /Introductory \(demo\) class settings/.test(t0) && await pg.locator('.pt-side a[href="#t-demo"]').count() === 1, t0.slice(0, 120));
+  ok('the Intro class page opens (a tab under Classes, and the settings card)', /Introductory \(demo\) class settings/.test(t0) && await pg.locator('.pt-subs a[href="#t-demo"][aria-current="page"]').count() === 1 && (await pg.locator('.pt-side nav a[aria-current="page"]').innerText()) === 'Classes', t0.slice(0, 120));
   ok('it starts switched off with no times', /Switched off/.test(t0) && /No times yet/.test(t0));
   ok('the students who booked are listed by name only: no phone, no e-mail', /Sara Student/.test(t0) && /Old Student/.test(t0) && !/01911111111|sara@example/.test(t0) && await pg.locator('#app >> text=Phone').count() === 0);
   await pg.click('[data-dm=add]'); await pg.waitForTimeout(300); await pg.click('[data-dm=add]'); await pg.waitForTimeout(300);
