@@ -1654,6 +1654,8 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 /* Home page background: faint line drawings of study (books, caps, formulas) and of modern fields (AI, robotics, drones, architecture, electronics, medicine, communication) over very light colours that change as the page is scrolled.
    Two fixed layers behind the content, moved by CSS alone; browsers without scroll-driven animation, and people who ask for less motion, get a still picture. */
 .edu-bg #app { position: relative; isolation: isolate; }
+.edu-bg #ft { position: relative; }
+/* #ft is positioned so the fixed layers above, which belong to #app, never paint over the footer */
 .edu-bg #app::before, .edu-bg #app::after { content: ""; position: fixed; left: 0; right: 0; top: 0; pointer-events: none; }
 .edu-bg #app::after { z-index: -2; height: 400vh; background: linear-gradient(#F6F0FF, #FFF5EC 26%, #EEF9F3 50%, #EDF5FF 74%, #F6F0FF); }
 .edu-bg #app::before { z-index: -1; height: 150vh; background: url("../img/edu-pattern.svg?v=2") 50% 0 / 800px; opacity: .13; }
