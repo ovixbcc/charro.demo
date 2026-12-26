@@ -2098,7 +2098,7 @@
     };
     const fn = V[r.name] || view404;
     if (r.name === 'portal') {
-      document.body.classList.add('in-portal');
+      document.body.classList.add('in-portal'); document.body.classList.remove('edu-bg');
       $('#hd').innerHTML = ''; $('#ft').innerHTML = '';
       if (window.CHPORTAL && !CHPORTAL.ready()) {   /* the portal code is fetched on demand (js/portal-loader.js); it redraws this page itself when it has arrived */
         const bnL = lang === 'bn';
@@ -2115,6 +2115,7 @@
       return;
     }
     document.body.classList.remove('in-portal');
+    document.body.classList.toggle('edu-bg', r.name === 'home');   /* the light study texture behind the home page (css/style.css) */
     $('#hd').innerHTML = header(r);
     $('#app').innerHTML = fn();
     $('#ft').innerHTML = footer();
