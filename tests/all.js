@@ -48,6 +48,7 @@ const SUITES = [
   ['noavatar.js', 'a signed-in request does not read the profile picture unless it is the profile call; polling pauses in hidden tabs'],
   ['sharefile.js', 'one course file given to every section of the course in one go; who can open it; nothing leaks to other mentors or courses'],
   ['seeddemo.js', 'the large staging demo SQL only adds, is marked staging-only, and its pictures exist'],
+  ['seedtest.js', 'the compact staging test data: only adds, stops on live, what it promises is there, no mail to its invented accounts'],
   ['flagship.js', 'Flagship Mentor tag: only a custom company share of exactly 10% marks a mentor; the number is never published'],
   ['leads.js', 'marketing step 1: a saved form is one Meta event and one GA4 generate_lead, never on failure; ?track_debug=1 prints every event'],
   ['attribution.js', 'marketing step 2: first/last touch kept 90 days, cleaned on the server, saved with forms, first sign-in and orders; admin Source column, filters and Sources summary'],

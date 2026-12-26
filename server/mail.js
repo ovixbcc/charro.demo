@@ -46,6 +46,8 @@ const plain = html => String(html).replace(/<\/(p|li|h2|tr)>/g, '\n').replace(/<
 const send = async ({ to, subject, html, key, replyTo, attachments }) => {
   try {
     if (!on() || !EMAIL.test(String(to || ''))) return false;
+    /* the invented accounts of the staging test data: nothing is sent (a bounce would hurt the domain's name), and the caller carries on as if it was */
+    if (/@seed\.chaatro\.test$/i.test(String(to).trim())) return true;
     const headers = { Authorization: 'Bearer ' + ev('RESEND_API_KEY'), 'Content-Type': 'application/json' };
     if (key) headers['Idempotency-Key'] = String(key).slice(0, 250);
     const r = await TF.timedFetch('https://api.resend.com/emails', { method: 'POST', headers, body: JSON.stringify(Object.assign({ from: from(), to: [to], reply_to: EMAIL.test(String(replyTo || '')) ? replyTo : SUPPORT, subject, html, text: plain(html) }, attachments && attachments.length ? { attachments } : {})) }, attachments && attachments.length ? 20000 : 8000);
