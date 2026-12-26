@@ -1,4 +1,4 @@
-/* The on-site classroom page: /classroom?c=<course id>  (or ?c=test, the practice room on staging).
+/* The on-site classroom page: /classroom?c=<course id>  (or ?c=test, the practice room on staging), /classroom?w=<webinar id> or /classroom?d=<intro class booking>.
    Asks the server for a room and a pass (server/classroom.js decides who may enter and when), then shows the class inside this page.
    Daily's own script is only fetched when the person is really let in. */
 (function () {
@@ -7,7 +7,7 @@
   var bn = false; try { bn = localStorage.getItem('chaatro-lang') === 'bn'; } catch (e) { /* English */ }
   document.documentElement.lang = bn ? 'bn' : 'en';
   var T = function (b, e) { return bn ? b : e; };
-  var cid = new URLSearchParams(location.search).get('c') || '', call = null, busy = false;
+  var QS = new URLSearchParams(location.search), cid = QS.get('c') || '', wid = QS.get('w') || '', did = QS.get('d') || '', call = null, busy = false;   /* ?c= a course's class, ?w= a webinar, ?d= a free intro class */
 
   if (/\.vercel\.app$/.test(location.hostname) || /^staging\./.test(location.hostname)) { tag.textContent = 'STAGING'; tag.hidden = false; }
 
@@ -34,6 +34,7 @@
     NOT_OPEN: ['ক্লাস এখনো খোলেনি', 'The class is not open yet', 'ক্লাস শুরুর ১৫ মিনিট আগে ক্লাসরুম খোলে।', 'The classroom opens 15 minutes before the class.'],
     CLASS_OVER: ['আজকের ক্লাস শেষ', 'Today\'s class is over', 'পরের ক্লাসের সময় ড্যাশবোর্ডে দেখুন।', 'See your dashboard for the next class.'],
     NO_CLASS_TODAY: ['আজ এই কোর্সের কোনো ক্লাস নেই', 'This course has no class today', 'পরের ক্লাসের সময় ড্যাশবোর্ডে দেখুন।', 'See your dashboard for the next class.'],
+    NOT_REGISTERED: ['আগে রেজিস্ট্রেশন করুন', 'Register first', 'এই ওয়েবিনারে ঢুকতে আগে ফ্রি রেজিস্ট্রেশন করতে হবে।', 'You need to register (free) before you can join this webinar.'],
     FORBIDDEN: ['এই ক্লাসে আপনার প্রবেশাধিকার নেই', 'You do not have access to this class', 'যে অ্যাকাউন্ট দিয়ে কোর্সটি কিনেছেন, সেটি দিয়ে লগইন করুন।', 'Log in with the account that bought the course.'],
     SUB_DUE: ['কিস্তি বাকি আছে', 'An instalment is due', 'কিস্তি পরিশোধ করলে ক্লাসরুম খুলে যাবে।', 'The classroom opens again once the instalment is paid.'],
     REVIEW_DUE: ['আগের ক্লাসের রিভিউ বাকি', 'A class review is waiting', 'ড্যাশবোর্ডে আগের ক্লাসের রিভিউ দিলে এই ক্লাস খুলে যাবে।', 'Review the earlier class on your dashboard to open this one.'],
@@ -43,10 +44,13 @@
   };
   var problem = function (code, j) {
     var m = MSG[code]; if (!m) return show(T('ক্লাসরুম খোলা যায়নি', 'Could not open the classroom'), T('ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।', 'Check your connection and try again.'), [retry, dash()]);
+    if (code === 'NOT_REGISTERED') return show(T(m[0], m[1]), T(m[2], m[3]), [{ t: T('ওয়েবিনারের পেজে যান', 'Go to the webinar page'), href: j && /^\/webinar\/[a-z0-9-]+$/.test(j.path || '') ? j.path : '/webinars' }]);
+    if (code === 'NOT_OPEN' && wid) return show(T('ওয়েবিনার এখনো শুরু হয়নি', 'The webinar has not opened yet'), T('শুরুর ১৫ মিনিট আগে এখানে ঢোকা যাবে।', 'You can come in from 15 minutes before the start.') + (j && j.opensAt ? ' ' + T('আজ খুলবে ' + t12(j.opensAt) + '-এ।', 'Today it opens at ' + t12(j.opensAt) + '.') : ''), [retry, dash()]);
     var text = T(m[2], m[3]); if (code === 'NOT_OPEN' && j && j.opensAt) text += ' ' + T('আজ খুলবে ' + t12(j.opensAt) + '-এ।', 'Today it opens at ' + t12(j.opensAt) + '.');
     show(T(m[0], m[1]), text, /^(NOT_OPEN|ROOM_FAILED|NOT_SET_UP|KEY_REFUSED)$/.test(code) ? [retry, dash()] : [dash()]);
   };
-  var login = function () { show(T('আগে লগইন করুন', 'Log in first'), T('লগইন করে ড্যাশবোর্ড থেকে ক্লাসটি খুলুন, অথবা এই লিংকে আবার আসুন।', 'Log in, then open the class from your dashboard or come back to this link.'), [{ t: T('লগইন', 'Log in'), href: '/#login' }]); };
+  var login = function () { try { sessionStorage.setItem('chaatro_room', JSON.stringify({ p: location.pathname + location.search, at: Date.now() })); } catch (e) { /* they can come back by the link */ }
+    show(T('আগে লগইন করুন', 'Log in first'), T('লগইন করে ড্যাশবোর্ড থেকে ক্লাসটি খুলুন, অথবা এই লিংকে আবার আসুন।', 'Log in, then open the class from your dashboard or come back to this link.'), [{ t: T('লগইন', 'Log in'), href: '/#login' }]); };
 
   var lib = function () {
     if (window.Daily) return Promise.resolve();
@@ -75,10 +79,13 @@
     try {
       await A.ready;
       var tk = await A.token(); if (!tk) { login(); return; }
-      var r = await fetch('/api/me', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'classroom', cid: cid }), cache: 'no-store' });
+      var r = await fetch('/api/me', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: JSON.stringify(wid ? { op: 'classroom', wid: wid } : did ? { op: 'classroom', did: did } : { op: 'classroom', cid: cid }), cache: 'no-store' });
       var j = null; try { j = await r.json(); } catch (e) { /* not json */ }
       if (r.status === 401) { login(); return; }
       if (!r.ok || !j || !j.ok) { problem(j && j.code, j); return; }
+      /* the server names the video engine behind the classroom (server/video.js). Only Daily.co has a player here so far;
+         the day another engine is added, its player goes in beside this one and nothing else on the site changes. */
+      if (j.engine && j.engine !== 'daily') { problem('ROOM_FAILED'); return; }
       await lib();
       await start(j);
     } catch (e) { if (call) await stop(); problem(''); }

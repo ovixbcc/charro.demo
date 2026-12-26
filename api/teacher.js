@@ -35,7 +35,7 @@ module.exports = async (req, res) => {
   try {
     if (op && op.indexOf('demo') === 0) {   /* free introductory classes (server/demo.js): the mentor's own times, link and bookings */
       const DM = require('../server/demo'), uid = who.user.id;
-      if (op === 'demoget') return res.status(200).json({ ok: true, settings: await DM.getSettings(uid), max: DM.MAX_SLOTS, bookings: await DM.mine(who.user, 't') });
+      if (op === 'demoget') return res.status(200).json({ ok: true, settings: await DM.getSettings(uid), needLink: await DM.needsLink(uid).catch(() => true), max: DM.MAX_SLOTS, bookings: await DM.mine(who.user, 't') });
       if (op === 'demosave') return res.status(200).json({ ok: true, settings: await DM.saveSettings(uid, b.data) });
       if (op === 'democancel') return res.status(200).json({ ok: true, booking: DM.noContact(await DM.cancel(who.user, b.id)) });
       if (op === 'demoresched') return res.status(200).json({ ok: true, booking: DM.noContact(await DM.resched(who.user, b.id, b.date, b.time)) });

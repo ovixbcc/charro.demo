@@ -47,7 +47,7 @@
     const zq = '/api/admin/sessions?zoom=1' + (admin && tid ? '&teacher_id=' + encodeURIComponent(tid) : '');
     const [r, z] = await Promise.all([api('/api/admin/sessions?course_id=' + encodeURIComponent(s.cid)), api(zq)]);
     s.loading = false;
-    if (r.status === 200 && r.j && r.j.ok) { s.rows = r.j.sessions || []; s.link = (r.j.links && r.j.links[s.cid]) || { mode: '', url: '' }; s.loaded = true; }
+    if (r.status === 200 && r.j && r.j.ok) { s.rows = r.j.sessions || []; s.link = (r.j.links && r.j.links[s.cid]) || { mode: '', url: '' }; s.video = (r.j.video && r.j.video[s.cid]) || null; s.loaded = true; }
     else s.err = r.status === 403 ? 'forbidden' : r.status === 401 ? 'login' : 'load';
     s.zoom = (z.status === 200 && z.j && z.j.ok) ? z.j : { configured: false };
     refresh();
@@ -74,29 +74,34 @@
     const k = 'link', s = ST[k], admin = !!ctx.admin;
     if (s.cid && !s.loaded && !s.err && !s.loading) setTimeout(() => load(k, admin, s.tid), 0);
     let out = UI.card(admin ? T('সেট ক্লাস লিংক', 'Set class link') : T('সেট ক্লাস লিংক', 'Set class link'),
-      `<p class="soft">${T('প্রতিটি কোর্সের জন্য ক্লাসে ঢোকার উপায় একবার ঠিক করুন। দুটি উপায়ের মধ্যে একটিই চলবে — দুটো একসাথে নয়। ক্লাসের ১৫ মিনিট আগে স্টুডেন্টদের জন্য লিংক খুলে যায়।', 'Set how students join once per course. Only ONE of the two ways works at a time. The link opens for students 15 minutes before class.')}</p>` + pickers(k, ctx));
+      `<p class="soft">${admin ? T('প্রতিটি কোর্সের জন্য ক্লাসে ঢোকার উপায় একবার ঠিক করুন। দুটি উপায়ের মধ্যে একটিই চলবে — দুটো একসাথে নয়। ক্লাসের ১৫ মিনিট আগে স্টুডেন্টদের জন্য লিংক খুলে যায়।', 'Set how students join once per course. Only ONE of the two ways works at a time. The link opens for students 15 minutes before class.') : T('কোর্স বাছুন। ক্লাসরুমে চলা কোর্সে কিছু সেট করতে হয় না; নিজের লিংকে চলা কোর্সে লিংকটি একবার বসান। ক্লাসের ১৫ মিনিট আগে স্টুডেন্টদের জন্য খুলে যায়।', 'Pick a course. A course that runs in the classroom needs nothing set; for a course on your own link, paste the link once. It opens for students 15 minutes before the class.')}</p>` + pickers(k, ctx));
     if (!s.cid) return out;
     if (s.err) return out + bad();
     if (s.loading || !s.loaded) return out + wait();
     const c = courseOf(k, ctx), mode = s.link.mode, z = s.zoom || { configured: false };
     const upcoming = s.rows.filter(x => !x.makeup && x.status === 'scheduled' && x.date >= today()).length;
     const room = mode === 'shared' && /\/classroom\?c=/.test(s.link.url || '');   /* the shared link is this site's own classroom */
-    const state = room ? UI.chip(T('এখন চালু: ছাত্র.com ক্লাসরুম', 'Active now: ছাত্র.com classroom'), 'ok') : mode === 'zoom' ? UI.chip(T('এখন চালু: Zoom অটো', 'Active now: Zoom auto'), 'ok') : mode === 'shared' ? UI.chip(T('এখন চালু: ডিফল্ট ক্লাস লিংক', 'Active now: Default class link'), 'ok') : UI.chip(T('এখনো কিছু ঠিক করা হয়নি', 'Nothing set yet'), 'warn');
+    const v = s.video || { mode: 'link', one: false, own: '' }, inRoom = room || v.mode === 'room';
+    const state = inRoom ? UI.chip(T('এখন চালু: ছাত্র.com ক্লাসরুম', 'Active now: ছাত্র.com classroom'), 'ok') : mode === 'zoom' ? UI.chip(T('এখন চালু: Zoom অটো', 'Active now: Zoom auto'), 'ok') : mode === 'shared' ? UI.chip(T('এখন চালু: ডিফল্ট ক্লাস লিংক', 'Active now: Default class link'), 'ok') : UI.chip(T('এখনো কিছু ঠিক করা হয়নি', 'Nothing set yet'), 'warn');
     out += `<div class="card"><p><b>${esc(c ? L(c.title) : s.cid)}</b> ${state}</p><p class="soft">${esc(ctx.when ? ctx.when(c) : '')}${upcoming ? ' · ' + T('আসন্ন ক্লাস: ', 'Upcoming classes: ') + upcoming : ''}</p></div>`;
-    /* (0) the classroom inside this website: shown only where it is switched on (DAILY_API_KEY), or when the course already uses it */
-    if (z.classroom || room) out += UI.card(T('ছাত্র.com ক্লাসরুম (টেস্ট)', 'ছাত্র.com classroom (test)') + (room ? ' ✓' : ''),
-      `<ul class="soft cl-pts"><li>${T('ক্লাস এই ওয়েবসাইটের ভেতরেই চলবে। মেন্টর বা স্টুডেন্ট কারও Zoom / Google Meet অ্যাকাউন্ট লাগবে না।', 'The class runs inside this website. Neither the mentor nor the students need a Zoom / Google Meet account.')}</li><li>${T('শুধু এই কোর্সের মেন্টর, অ্যাডমিন আর যাঁরা কোর্সটি কিনেছেন তাঁরাই ঢুকতে পারবেন।', 'Only the mentor of this course, an admin and the students who bought it can enter.')}</li></ul>`
-      + `<form data-cl-form="classroom" data-k="link" class="lnk-f">${room ? `<a class="btn btn-o btn-sm" href="${esc(s.link.url)}" target="_blank" rel="noopener">${T('ক্লাসরুম খুলুন', 'Open the classroom')}</a>` : `<button class="btn btn-p btn-sm" type="submit">${T('এই কোর্সে ক্লাসরুম চালু করুন', 'Use the classroom for this course')}</button>`}${z.classroomTest ? `<a class="btn btn-o btn-sm" href="/classroom?c=test" target="_blank" rel="noopener">${T('টেস্ট ক্লাসরুম খুলুন', 'Open the test classroom')}</a>` : ''}</form>`
-      + (mode && !room ? `<p class="soft">${T('সতর্কতা: চালু করলে এখনকার লিংক / Zoom অটো এই কোর্সে বন্ধ হয়ে যাবে।', 'Note: turning this on replaces the current link / Zoom auto of this course.')}</p>` : '')
-      + `<small class="err" data-cl-err="classroom" role="alert"></small>`);
+    /* where this course's classes happen is decided by the admin's "Class video" setting (server/video.js): v.mode is the answer */
+    if (inRoom) out += UI.card(T('ছাত্র.com ক্লাসরুম', 'ছাত্র.com classroom') + ' ✓',
+      `<ul class="soft cl-pts"><li>${T('এই কোর্সের ক্লাস এই ওয়েবসাইটের ভেতরেই হয়। আপনাকে কোনো লিংক বসাতে হবে না।', 'Classes of this course run inside this website. You do not need to set any link.')}</li><li>${T('ক্লাস শুরুর ১৫ মিনিট আগে ড্যাশবোর্ড বা শিডিউলের বাটন চাপলেই ক্লাসরুম খুলবে। কারও Zoom / Google Meet অ্যাকাউন্ট লাগে না।', 'From 15 minutes before the class, the button on the dashboard or the schedule opens the classroom. Nobody needs a Zoom / Google Meet account.')}</li><li>${T('শুধু এই কোর্সের মেন্টর, অ্যাডমিন আর যাঁরা কোর্সটি কিনেছেন তাঁরাই ঢুকতে পারেন।', 'Only the mentor of this course, the admins and the students who bought it can get in.')}</li></ul>`
+      + `<p class="lnk-f"><a class="btn btn-o btn-sm" href="/classroom?c=${encodeURIComponent(s.cid)}" target="_blank" rel="noopener" data-cl-room>${T('ক্লাসরুম খুলুন', 'Open the classroom')}</a>${z.classroomTest ? `<a class="btn btn-o btn-sm" href="/classroom?c=test" target="_blank" rel="noopener">${T('টেস্ট রুমে ক্যামেরা ও মাইক দেখে নিন', 'Check camera and microphone in the test room')}</a>` : ''}</p>`);
+    /* an admin can make ONE course differ from the site-wide setting */
+    if (admin) out += UI.card(T('এই কোর্সের জন্য', 'For this course'),
+      `<form data-cl-form="video" data-k="link" class="lnk-f"><select name="video" aria-label="${T('এই কোর্সের ক্লাস কোথায় হবে', 'Where this course\'s classes happen')}"><option value=""${!v.own ? ' selected' : ''}>${T('সাইটের সেটিং অনুযায়ী', 'Follow the site setting')} (${v.one ? T('১-টু-১', '1-to-1') : T('গ্রুপ', 'group')})</option><option value="room"${v.own === 'room' ? ' selected' : ''}>${T('সবসময় ছাত্র.com ক্লাসরুম', 'Always the ছাত্র.com classroom')}</option><option value="link"${v.own === 'link' ? ' selected' : ''}>${T('সবসময় মেন্টরের নিজের লিংক', 'Always the mentor\'s own link')}</option></select><button class="btn btn-p btn-sm" type="submit">${T('সেভ করুন', 'Save')}</button></form>`
+      + `<p class="soft">${T('সাইটের সেটিং বদলাতে: অ্যাডমিন প্যানেল → ক্লাস ভিডিও।', 'To change the site setting: Admin panel → Class video.')}</p><small class="err" data-cl-err="video" role="alert"></small>`);
+    if (inRoom && !admin) return out;   /* nothing for the mentor to set */
+    if (inRoom) out += `<p class="soft">${T('নিচের লিংক সেভ করা থাকে, কিন্তু ক্লাসরুম চালু থাকা অবস্থায় ব্যবহার হয় না।', 'A link saved below is kept, but it is not used while the classroom is on.')}</p>`;
     /* (a) shared link */
-    out += UI.card(T('ডিফল্ট ক্লাস লিংক', 'Default class link') + (mode === 'shared' && !room ? ' ✓' : ''),
+    out += UI.card((v.one ? T('Google Meet লিংক', 'Google Meet link') : T('ডিফল্ট ক্লাস লিংক', 'Default class link')) + (mode === 'shared' && !room ? ' ✓' : ''),
       `<ul class="soft cl-pts"><li>${T('যাঁরা নিজের Zoom / Google Meet-এর একটি স্থায়ী রুম বা লিংক দিয়ে সব ক্লাস নেন, তাঁদের জন্য।', 'For mentors who take every class in one fixed Zoom / Google Meet room or link.')}</li><li>${T('একটি লিংক এই কোর্সের সব আসন্ন ক্লাসে বসে যাবে; পরে বদলালে সবগুলোতে বদলে যাবে।', 'One link is copied to all upcoming classes of this course; changing it later changes them all.')}</li></ul>`
-      + `<form data-cl-form="shared" data-k="link" class="lnk-f"><input type="url" name="url" value="${esc(mode === 'shared' && !room ? s.link.url : '')}" placeholder="https://zoom.us/j/… ${T('বা', 'or')} https://meet.google.com/…" aria-label="${T('ক্লাস লিংক', 'Class link')}"><button class="btn btn-p btn-sm" type="submit">${mode === 'shared' && !room ? T('লিংক বদলান', 'Update link') : T('এই লিংক ব্যবহার করুন', 'Use this link')}</button></form>`
+      + `<form data-cl-form="shared" data-k="link" class="lnk-f"><input type="url" name="url" value="${esc(mode === 'shared' && !room ? s.link.url : '')}" placeholder="${v.one ? 'https://meet.google.com/…' : 'https://zoom.us/j/… ' + T('বা', 'or') + ' https://meet.google.com/…'}" aria-label="${T('ক্লাস লিংক', 'Class link')}"><button class="btn btn-p btn-sm" type="submit">${mode === 'shared' && !room ? T('লিংক বদলান', 'Update link') : T('এই লিংক ব্যবহার করুন', 'Use this link')}</button></form>`
       + (mode === 'zoom' ? `<p class="soft">${T('সতর্কতা: সেভ করলে Zoom অটো বন্ধ হয়ে যাবে এবং এই লিংকটি সব আসন্ন ক্লাসে বসবে।', 'Note: saving turns Zoom auto off and puts this link on every upcoming class.')}</p>` : '')
       + `<small class="err" data-cl-err="shared" role="alert"></small>`);
-    /* (b) zoom auto */
-    out += UI.card(T('Zoom অটো', 'Zoom auto') + (mode === 'zoom' ? ' ✓' : ''),
+    /* (b) zoom auto: for admins, and for a mentor whose course already uses it */
+    if (admin || mode === 'zoom') out += UI.card(T('Zoom অটো', 'Zoom auto') + (mode === 'zoom' ? ' ✓' : ''),
       `<ul class="soft cl-pts"><li>${T('যাঁরা চান প্রতিটি ক্লাসের জন্য আলাদা Zoom মিটিং নিজে থেকেই তৈরি হোক — লিংক বসানোর ঝামেলা নেই।', 'For mentors who want a separate Zoom meeting created automatically for every class — no pasting links.')}</li><li>${T('একবার Zoom-এর তথ্য সেভ করলে এই কোর্সের সব ক্লাসে (পরে যোগ হওয়া ক্লাসেও) মিটিং তৈরি হবে।', 'Save your Zoom details once; every class of this course (including ones added later) gets its own meeting.')}</li></ul>`
       + `<form data-cl-form="zoom" data-k="link" class="fgrid">
           ${UI.fi({ name: 'account_id', label: 'Zoom Account ID', half: 1, val: z.account_id || '' })}
@@ -196,7 +201,10 @@
     const admin = A.role === 'admin', tid = admin ? s.tid : '';
     if (btn) btn.disabled = true;
     let r;
-    if (kind === 'classroom') {
+    if (kind === 'video') {
+      r = await api('/api/admin/video', { op: 'course', id: s.cid, video: g('video') });
+      if (r.status === 200 && r.j && r.j.ok) OKM(T('সেভ হয়েছে।', 'Saved.'));
+    } else if (kind === 'classroom') {
       r = await api('/api/admin/sessions', { op: 'setlink', course_id: s.cid, classroom: true });
       if (r.status === 200 && r.j && r.j.ok) OKM(T('ক্লাসরুম চালু হয়েছে। এই কোর্সের সব আসন্ন ক্লাস ওয়েবসাইটের ভেতরেই হবে।', 'The classroom is on. Every upcoming class of this course runs inside the website.'));
     } else if (kind === 'shared') {

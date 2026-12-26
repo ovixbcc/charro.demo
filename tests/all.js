@@ -12,6 +12,7 @@ const SUITES = [
   ['viewas.js', 'view as: a super admin opens a mentor or student read-only (signed 30-minute pass, logged, nothing can be changed or paid)'],
   ['payoutlock.js', 'payouts: server never pays a mentor more than earned (create/approve/edit), one ledger, referral separate'],
   ['paymentfilters.js', 'payments table: filter by status, course, mentor, payment type + search, safe ids'],
+  ['video.js', 'class video: the admin\'s choice per kind of class (classroom or the mentor\'s own link), one course\'s own choice, the engine, who may change what, nothing rewritten'],
   ['classroom.js', 'the on-site video classroom: who gets in and when, one private room per class, the key stays on the server, no test room on live'],
   ['browser-classroom.js', 'the on-site classroom in a real browser: login, every closed-class message, the class inside the page, leaving and rejoining, the class-link card'],
   ['room.js', 'course room: files, messages, attendance, who may see what'],

@@ -19,6 +19,7 @@ const H = {
   affiliates: require('../../server/admin/affiliates'),
   webinars: require('../../server/admin/webinars'),   /* webinars: the cards, who registered, sending the link */
   professionals: require('../../server/admin/professionals'),   /* professional services: applications, settings */   /* affiliate partners: applications, commission, settings */
+  video: require('../../server/admin/video'),   /* where classes happen: the site's classroom or the mentor's own link, and the video engine */
   demo: require('../../server/admin/demo'),   /* the admin's list of free introductory classes */
   mailcron: require('../../server/admin/mailcron'),   /* the daily instalment reminders (Vercel cron) */
 };

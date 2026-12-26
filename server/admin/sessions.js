@@ -11,6 +11,7 @@ const { identify } = require('../../api/_auth');
 const CLS = require('../_classes');
 const ZOOM = require('../_zoom');
 const ROOMS = require('../classroom');
+const VID = require('../video');
 
 const CID = /^[A-Za-z0-9][A-Za-z0-9_-]{1,60}$/;
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -147,7 +148,15 @@ module.exports = async (req, res) => {
       else if (r.join_url && l.mode !== 'zoom' && r.date >= today0 && r.date < l.date) { l.mode = 'shared'; l.url = r.join_url; l.date = r.date; }
     });
     Object.values(links).forEach(l => { delete l.date; });
-    return res.status(200).json({ ok: true, links, sessions: rows.map(r => Object.assign({}, r, { makeup: CLS.isMakeup(r), title: CLS.cleanTitle(r.title) })) });
+    /* where each course's classes happen ('room' = the classroom inside this site, 'link' = the mentor's own link), and why */
+    const video = {}; let shown = rows;
+    try {
+      const pol = await VID.settings(), ids = [...new Set(rows.map(r => r.course_id).concat(cid ? [cid] : (isTeacher ? mine : [])))].filter(Boolean);
+      const cmap = ids.length ? await CLS.coursesById(ids) : {};
+      ids.forEach(id => { const c = cmap[id] || {}; video[id] = { mode: VID.modeOf(c, pol), one: VID.isOne(c), own: ['room', 'link'].includes(c.video) ? c.video : '' }; });
+      shown = VID.apply(rows, cmap, pol);
+    } catch (e) { /* the saved links still show */ }
+    return res.status(200).json({ ok: true, links, video, sessions: shown.map(r => Object.assign({}, r, { makeup: CLS.isMakeup(r), title: CLS.cleanTitle(r.title) })) });
   }
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }

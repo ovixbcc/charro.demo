@@ -15,6 +15,8 @@
 const crypto = require('crypto');
 const SB = require('../api/_sb');
 const MAIL = require('./mail');
+const VID = require('./video');
+const CLS = require('./_classes');
 
 const enc = encodeURIComponent;
 const SET = 'demo_settings', BK = 'demo_bookings';
@@ -54,7 +56,8 @@ const putRow = async (c, id, data, by) => {
 };
 
 /* ---------- a mentor's settings ---------- */
-const cleanSettings = raw => {
+/* needLink = false when every course of the mentor runs in the site's classroom (server/video.js): then no Meet / Zoom link is asked for */
+const cleanSettings = (raw, needLink) => {
   const r = raw && typeof raw === 'object' ? raw : {};
   const link = String(r.link == null ? '' : r.link).trim().slice(0, 300);
   if (link && !LINK.test(link)) throw fail(400, 'BAD_LINK');
@@ -67,7 +70,7 @@ const cleanSettings = raw => {
   });
   if (slots.length > MAX_SLOTS) throw fail(400, 'TOO_MANY_SLOTS');
   const on = r.on === true;
-  if (on && !link) throw fail(400, 'NO_LINK');
+  if (on && !link && needLink !== false) throw fail(400, 'NO_LINK');
   if (on && !slots.length) throw fail(400, 'NO_SLOTS');
   return { on, link, slots };
 };
@@ -75,8 +78,18 @@ const getSettings = async tid => {
   const r = await getRow(SET, tid), d = (r && r.data) || {};
   return { on: d.on === true, link: d.link || '', slots: Array.isArray(d.slots) ? d.slots : [] };
 };
+/* An intro class is held where its course is held. Does this mentor have a course that runs on the mentor's own link?
+   Only then is a Meet / Zoom link needed. (With no course yet, the link is asked for, as before.) */
+const needsLink = async tid => {
+  const rows = await SB.rest("admin_records?collection=eq.courses&deleted_at=is.null&data->>teacher=eq." + enc(tid) + '&select=id,data&limit=500');
+  const cs = (Array.isArray(rows) ? rows : []).map(r => r.data || {}).filter(c => !c.parent);
+  if (!cs.length) return true;
+  const pol = await VID.settings();
+  return cs.some(c => VID.modeOf(c, pol) !== 'room');
+};
+const roomOf = async (b, pol) => { let c = {}; try { c = (await CLS.coursesById([b.cid]))[b.cid] || {}; } catch (e) { /* then it is the mentor's link */ } return VID.modeOf(c, pol) === 'room'; };
 const saveSettings = async (tid, raw) => {
-  const d = cleanSettings(raw);
+  const d = cleanSettings(raw, await needsLink(tid));
   await putRow(SET, tid, Object.assign({ id: tid }, d), tid);
   return d;
 };
@@ -134,8 +147,10 @@ const phoneOk = v => /^01[3-9]\d{8}$/.test(v) || /^\+\d{6,15}$/.test(v);
 const availability = async (tid, K) => {
   if (!UUID.test(String(tid || ''))) throw fail(404, 'NOT_FOUND');
   const [s, k] = await Promise.all([getSettings(tid), K.load()]);
-  const courses = (k.courses || []).filter(c => c.teacher === tid && !c.parent).map(c => ({ id: c.id, title: c.title }));
-  if (!s.on || !s.link || !s.slots.length || !courses.length) return { on: false, slots: [], courses: [] };
+  /* a course can be picked when its intro class has somewhere to happen: the site's classroom, or the mentor's saved link */
+  const pol = await VID.settings();
+  const courses = (k.courses || []).filter(c => c.teacher === tid && !c.parent && (s.link || VID.modeOf(c, pol) === 'room')).map(c => ({ id: c.id, title: c.title }));
+  if (!s.on || !s.slots.length || !courses.length) return { on: false, slots: [], courses: [] };
   return { on: true, slots: occurrences(s, Date.now()), courses };
 };
 
@@ -147,12 +162,13 @@ const book = async (user, b, K) => {
   if (tid === user.id) throw fail(403, 'OWN_CLASS');
   /* every look-up at once: one after the other they took long enough for the booking to time out */
   const now = Date.now();
-  const [s, k, all, sp, tp] = await Promise.all([getSettings(tid), K.load(), readBookings('&data->>sid=eq.' + enc(user.id)), profileOf(user.id), profileOf(tid)]);
-  if (!s.on || !s.link) throw fail(409, 'NOT_OFFERED');
+  const [s, k, all, sp, tp, pol] = await Promise.all([getSettings(tid), K.load(), readBookings('&data->>sid=eq.' + enc(user.id)), profileOf(user.id), profileOf(tid), VID.settings()]);
+  if (!s.on) throw fail(409, 'NOT_OFFERED');
   const occ = occurrences(s, now).find(o => o.date === date && o.time === time);
   if (!occ) throw fail(409, 'SLOT_GONE');
   const course = (k.courses || []).find(c => c.id === cid && c.teacher === tid && !c.parent);
   if (!course) throw fail(400, 'BAD_COURSE');
+  if (!s.link && VID.modeOf(course, pol) !== 'room') throw fail(409, 'NOT_OFFERED');
   const mine = all.filter(x => effective(x, now).status === 'booked');
   if (mine.some(x => x.tid === tid)) throw fail(409, 'ALREADY_BOOKED');
   if (mine.length >= MAX_UPCOMING) throw fail(409, 'TOO_MANY');
@@ -204,11 +220,26 @@ const join = async (user, id) => {
   const st = startMs(b.date, b.time);
   if (now < st - OPEN_MIN * 60000) throw Object.assign(fail(409, 'NOT_OPEN'), { opensAt: new Date(st - OPEN_MIN * 60000).toISOString() });
   if (now > endMs(b) + AFTER_MIN * 60000) throw fail(409, 'CLOSED');
-  const s = await getSettings(b.tid);
-  if (!s.link) throw fail(409, 'NO_LINK');
+  /* held where its course is held: the classroom page of this booking, or the mentor's own link */
+  const room = await roomOf(b, await VID.settings()), s = room ? null : await getSettings(b.tid);
+  if (!room && !s.link) throw fail(409, 'NO_LINK');
   const f = who === 's' ? 'sj' : 'tj';
   if (!b[f]) { b[f] = new Date(now).toISOString(); try { await save(b, user.id); } catch (e) { /* still let them in */ } }
-  return { link: s.link };
+  return { link: room ? '/classroom?d=' + enc(b.id) : s.link };
+};
+/* the classroom of an intro class (used by server/classroom.js): the same people and the same hours as join(). Every student
+   who booked the same time of the same mentor shares one room, because it is one class for all of them. */
+const roomEntry = async (user, id) => {
+  const b = await oneBooking(String(id || '')), who = side(user, b), now = Date.now();
+  if (!who) throw fail(403, 'FORBIDDEN');
+  if (effective(b, now).status !== 'booked') throw fail(400, 'CLASS_OVER');
+  const st = startMs(b.date, b.time), until = endMs(b) + AFTER_MIN * 60000;
+  if (now < st - OPEN_MIN * 60000) { const d = new Date(st - OPEN_MIN * 60000 + BD); throw Object.assign(fail(400, 'NOT_OPEN'), { extra: { opensAt: bdDate(now) === b.date ? d.toISOString().slice(11, 16) : '' } }); }
+  if (now > until) throw fail(400, 'CLASS_OVER');
+  if (!(await roomOf(b, await VID.settings()))) throw fail(404, 'NOT_FOUND');
+  const f = who === 's' ? 'sj' : 'tj';
+  if (!b[f]) { b[f] = new Date(now).toISOString(); try { await save(b, user.id); } catch (e) { /* still let them in */ } }
+  return { host: who === 't', exp: Math.floor(until / 1000), room: 'd-' + String(b.tid).replace(/[^A-Za-z0-9]/g, '').slice(0, 12) + '-' + b.date.replace(/-/g, '') + b.time.replace(':', '') };
 };
 
 const mine = async (user, role) => {
@@ -250,4 +281,4 @@ const tick = async () => {
   return { checked: rows.length, sent };
 };
 
-module.exports = { noContact, MAX_SLOTS, DAYS_AHEAD, getSettings, saveSettings, cleanSettings, occurrences, availability, book, cancel, resched, join, mine, one, adminList, tick, effective, view, startMs, bdDate };
+module.exports = { needsLink, roomEntry, noContact, MAX_SLOTS, DAYS_AHEAD, getSettings, saveSettings, cleanSettings, occurrences, availability, book, cancel, resched, join, mine, one, adminList, tick, effective, view, startMs, bdDate };

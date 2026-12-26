@@ -51,7 +51,7 @@
     if (M.loading) return; M.loading = true; M.err = '';
     const r = await call('/api/teacher', { op: 'demoget' });
     M.loading = false;
-    if (ok(r)) { M.form = JSON.parse(JSON.stringify(r.j.settings)); M.bookings = r.j.bookings || []; M.max = r.j.max || 10; M.loaded = true; } else M.err = errText(r.j && r.j.code);
+    if (ok(r)) { M.form = JSON.parse(JSON.stringify(r.j.settings)); M.bookings = r.j.bookings || []; M.max = r.j.max || 10; M.needLink = r.j.needLink !== false; M.loaded = true; } else M.err = errText(r.j && r.j.code);
     if (/^#t-demo/.test(location.hash)) PX.refresh();
   };
 
@@ -67,8 +67,8 @@
     const setCard = UI.card(T('ইন্ট্রোডাক্টরি (ডেমো) ক্লাস সেটিংস', 'Introductory (demo) class settings'), `
       <p class="soft">${T('এটি সম্পূর্ণ ফ্রি ক্লাস। স্টুডেন্ট বা অভিভাবক আপনার প্রোফাইল থেকে নিচের সময়গুলোর একটি বুক করবেন। একই সময়ে একাধিক স্টুডেন্ট বুক করতে পারবেন। সময় বাংলাদেশ সময়ে।', 'This class is completely free. A student or parent books one of the times below from your profile. Several students can book the same time. Times are Bangladesh time.')}</p>
       <label class="dm-on"><input type="checkbox" data-dmf="on"${f.on ? ' checked' : ''}> <b>${f.on ? T('চালু আছে', 'Switched on') : T('বন্ধ আছে', 'Switched off')}</b> <small class="mute">${T('বন্ধ করলে নতুন বুকিং নেওয়া হবে না; আগের বুকিং থাকবে।', 'When off, no new bookings are taken; existing bookings stay.')}</small></label>
-      <div class="fld full"><label><small>${T('Google Meet বা Zoom লিংক', 'Google Meet or Zoom link')}</small><input type="url" data-dmf="link" value="${esc(f.link)}" placeholder="https://meet.google.com/abc-defg-hij"></label>
-        <small class="mute">${T('ক্লাস শুরুর ১৫ মিনিট আগে থেকে এই লিংক দেখা যাবে; তার আগে কেউ দেখতে পাবে না।', 'Nobody sees this link until 15 minutes before a class.')}</small></div>
+      ${M.needLink ? `<div class="fld full"><label><small>${T('Google Meet বা Zoom লিংক', 'Google Meet or Zoom link')}</small><input type="url" data-dmf="link" value="${esc(f.link)}" placeholder="https://meet.google.com/abc-defg-hij"></label>
+        <small class="mute">${T('ক্লাস শুরুর ১৫ মিনিট আগে থেকে এই লিংক দেখা যাবে; তার আগে কেউ দেখতে পাবে না।', 'Nobody sees this link until 15 minutes before a class.')}</small></div>` : `<p class="soft" data-dm-roomnote>${T('আপনার কোর্সগুলো ছাত্র.com ক্লাসরুমে চলে, তাই ইন্ট্রো ক্লাসও এই সাইটের ভেতরেই হবে। কোনো লিংক দিতে হবে না।', 'Your courses run in the ছাত্র.com classroom, so the intro class is held inside this site too. No link is needed.')}</p>`}
       <h4 style="margin:1rem 0 .4rem">${T('সপ্তাহের সময়', 'Weekly times')} <small class="mute">(${n(slots.length)}/${n(M.max)})</small></h4>
       ${slots.length ? slots.map(row).join('') : UI.empty(T('এখনো কোনো সময় নেই।', 'No times yet.'))}
       <div class="btns"><button type="button" class="btn btn-o btn-sm" data-dm="add"${slots.length >= M.max ? ' disabled' : ''}>+ ${T('সময় যোগ করুন', 'Add a time')}</button>

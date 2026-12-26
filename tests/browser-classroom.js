@@ -24,10 +24,11 @@ const td = new Date(Date.now() + 6 * 3600000 + 86400000).toISOString().slice(0, 
       const post = rq.method() === 'POST' ? JSON.parse(rq.postData() || '{}') : null; if (post) S.posts.push(post);
       if (u.pathname === '/api/config') return js({ ok: true, url: 'https://s.example', anonKey: 'k', env: 'preview' });
       if (post && post.op === 'classroom') return js(S.room.body, S.room.status);
-      if (u.pathname === '/api/admin/sessions') { if (post) { S.link = { mode: 'shared', url: 'https://staging.chaatro.com/classroom?c=c1' }; return js({ ok: true }); }
+      if (u.pathname === '/api/admin/video') return js(post ? { ok: true, settings: { one: post.one, group: post.group, webinar: post.webinar, engine: post.engine } } : { ok: true, settings: { one: 'link', group: 'room', webinar: 'room', engine: 'daily' }, engines: [{ id: 'daily', label: 'Daily.co', on: true }, { id: 'zoom', label: 'Zoom', on: false }], ready: true, test: true, canSave: true });
+      if (u.pathname === '/api/admin/sessions') { if (post) { if (post.join_url) S.link = { mode: 'shared', url: post.join_url }; return js({ ok: true }); }
         if (u.searchParams.get('zoom')) return js({ ok: true, configured: false, classroom: S.on, classroomTest: S.on });
-        return js({ ok: true, links: { c1: S.link }, sessions: [{ id: 's1', course_id: 'c1', date: td, start_time: '19:00', status: 'scheduled', join_url: S.link.url || null }] }); }
-      if (u.pathname === '/api/me') return js({ ok: true, id: UID, email: 'm@x.com', role, name: 'Rahim', phone: '' });
+        return js({ ok: true, links: { c1: S.link }, video: { c1: S.video }, sessions: [{ id: 's1', course_id: 'c1', date: td, start_time: '19:00', status: 'scheduled', join_url: S.link.url || null }] }); }
+      if (u.pathname === '/api/me') return js({ ok: true, id: UID, email: 'm@x.com', role, level: role === 'admin' ? 'super' : null, name: 'Rahim', phone: '' });
       if (u.pathname === '/api/teacher') return js({ ok: true, status: 'approved', courses: [{ id: 'c1', teacher: UID, title: { bn: 'গণিত', en: 'Math' }, state: 'live', status: 'approved', days: ['sat'], time: '7:00 PM' }], requests: [], students: [], profile: {}, web: {}, earnings: {}, checks: {} });
       return js({ ok: true, courses: [], teachers: [], sections: [], site: [], holidays: [], reviews: [], blogs: [], rows: [] }); });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.errs = errs; await pg.goto(base + url); return pg;
@@ -49,12 +50,29 @@ const td = new Date(Date.now() + 6 * 3600000 + 86400000).toISOString().slice(0, 
   ok('no page errors', !pg.errs.length, pg.errs); await pg.context().close();
   for (const c of ['NOT_SET_UP', 'KEY_REFUSED', 'SUB_DUE', 'REVIEW_DUE', 'FORBIDDEN', 'NO_CLASS_TODAY', 'CLASS_OVER', 'VIEW_ONLY', 'SOMETHING_NEW']) { S.room = { status: 400, body: { ok: false, code: c } }; pg = await open('/classroom?c=c1', true, 'student'); await pg.waitForSelector('.cr-box h1'); ok(c + ' is explained', (await txt(pg)).length > 40, await txt(pg)); if (c === 'NOT_SET_UP') await shot(pg, 'notset.png'); await pg.context().close(); }
 
-  pg = await open('/#t-classlink', true, 'teacher'); await pg.waitForSelector('select[data-cl="cid"]'); await pg.selectOption('select[data-cl="cid"]', 'c1'); await pg.waitForSelector('[data-cl-form="classroom"]');
-  ok('the test room link is there', await pg.locator('a[href="/classroom?c=test"]').count() === 1); S.posts = [];
-  await pg.click('[data-cl-form="classroom"] button'); await pg.waitForSelector('text=Active now: ছাত্র.com classroom');
-  ok('turning it on asks the server, which builds the link', S.posts.some(p => p.op === 'setlink' && p.classroom === true && !p.join_url), S.posts);
-  ok('the default link box stays empty', (await pg.inputValue('input[name="url"]')) === ''); ok('no page errors in the portal', !pg.errs.length, pg.errs); await shot(pg, 'card.png'); await pg.context().close();
-  S.on = false; S.link = { mode: '', url: '' }; pg = await open('/#t-classlink', true, 'teacher'); await pg.waitForSelector('select[data-cl="cid"]'); await pg.selectOption('select[data-cl="cid"]', 'c1'); await pg.waitForSelector('[data-cl-form="shared"]');
-  ok('no card where the classroom is off (the live site)', await pg.locator('[data-cl-form="classroom"]').count() === 0);
+  /* Set class link, as the mentor sees it. The admin's "Class video" setting decides (server/video.js): the server says 'room' or 'link'. */
+  const pick = async role => { const p = await open(role === 'admin' ? '/#a-video' : '/#t-classlink', true, role); if (role !== 'admin') { await p.waitForSelector('select[data-cl="cid"]'); await p.selectOption('select[data-cl="cid"]', 'c1'); } return p; };
+  S.video = { mode: 'room', one: false, own: '' }; pg = await pick('teacher'); await pg.waitForSelector('[data-cl-room]');
+  ok('a course in the classroom: the mentor is told there is nothing to set', /do not need to set any link/.test(await pg.locator('.pt-body').innerText()) && await pg.locator('text=Active now: ছাত্র.com classroom').count() === 1);
+  ok('...with a button that opens this course\'s classroom, and the test room', (await pg.getAttribute('[data-cl-room]', 'href')) === '/classroom?c=c1' && await pg.locator('a[href="/classroom?c=test"]').count() === 1);
+  ok('...and no link box, no Zoom form, no per-course switch', await pg.locator('input[name="url"]').count() === 0 && await pg.locator('[data-cl-form="zoom"]').count() === 0 && await pg.locator('[data-cl-form="video"]').count() === 0);
+  ok('the video company is never named to the mentor', !/daily/i.test(await pg.locator('.pt-body').innerText()));
+  ok('no page errors in the portal', !pg.errs.length, pg.errs); await shot(pg, 'card.png'); await pg.context().close();
+  S.video = { mode: 'link', one: true, own: '' }; S.link = { mode: '', url: '' }; S.posts = []; pg = await pick('teacher'); await pg.waitForSelector('[data-cl-form="shared"]');
+  ok('a 1-to-1 course on the mentor\'s own link: one box, for the Google Meet link', await pg.locator('text=Google Meet link').count() >= 1 && (await pg.getAttribute('input[name="url"]', 'placeholder')) === 'https://meet.google.com/…' && await pg.locator('[data-cl-room]').count() === 0 && await pg.locator('[data-cl-form="zoom"]').count() === 0);
+  await pg.fill('input[name="url"]', 'https://meet.google.com/abc-defg-hij'); await pg.click('[data-cl-form="shared"] button');
+  await pg.waitForFunction(() => true); await pg.waitForTimeout(400);
+  ok('saving it sends the link to the server', S.posts.some(p => p.op === 'setlink' && p.join_url === 'https://meet.google.com/abc-defg-hij' && !p.classroom), S.posts);
+  await shot(pg, 'meet.png'); await pg.context().close();
+  S.video = { mode: 'link', one: false, own: '' }; S.link = { mode: 'zoom', url: '' }; pg = await pick('teacher'); await pg.waitForSelector('[data-cl-form="shared"]');
+  ok('a mentor whose course already runs on Zoom auto still sees that form', await pg.locator('[data-cl-form="zoom"]').count() === 1); await pg.context().close();
+  /* the admin's Class video page */
+  S.posts = []; pg = await pick('admin'); await pg.waitForSelector('[data-vid-form]');
+  ok('Class video: three kinds of class and the engine, with what is saved ticked', await pg.locator('.vid-row').count() === 4 && await pg.isChecked('input[name="v_one"][value="link"]') && await pg.isChecked('input[name="v_group"][value="room"]') && await pg.isChecked('input[name="v_webinar"][value="room"]') && await pg.isChecked('input[name="v_engine"][value="daily"]'));
+  ok('...an engine that is not connected cannot be picked', await pg.isDisabled('input[name="v_engine"][value="zoom"]') && /Not connected yet/.test(await pg.locator('.vid-row').nth(3).innerText()));
+  await pg.check('input[name="v_one"][value="room"]'); await pg.click('[data-vid-form] button[type=submit]'); await pg.waitForSelector('[data-vid-note]');
+  ok('...saving sends all four choices', S.posts.some(p => p.op === 'save' && p.one === 'room' && p.group === 'room' && p.webinar === 'room' && p.engine === 'daily'), S.posts);
+  ok('...and it fits a phone screen', await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+  ok('no page errors on the admin page', !pg.errs.length, pg.errs); await shot(pg, 'video-admin.png'); await pg.context().close();
   await br.close(); srv.close(); console.log((n - bad) + ' passed, ' + bad + ' failed'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log(e.message); console.log('0 passed, 1 failed'); process.exit(1); });

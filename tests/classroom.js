@@ -4,12 +4,13 @@ const BD = d => new Date((d || Date.now()) + 6 * 3600000), td = BD().toISOString
 const TCH = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', STU = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', OUT = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', SID = '22222222-2222-4222-8222-222222222222';
 /* a fixed "now": 15:00 in Bangladesh today, so the 15-minute rule is tested the same way at any hour */
 const REAL = Date.now, NOW = Date.parse(td + 'T15:00:00+06:00'); Date.now = () => NOW;
-const D = { rows: [], past: [], reviews: [], hol: [], att: [] };
+const D = { rows: [], past: [], reviews: [], hol: [], att: [], pol: null, course: {} };
 const cls = (time, o) => Object.assign({ id: SID, course_id: 'c1', date: td, status: 'scheduled', start_time: time, duration_min: 60, join_url: 'https://staging.chaatro.com/classroom?c=c1' }, o || {});
 const SB = {
   rest: async p => {
     if (p.startsWith('admin_records?collection=eq.holidays')) return D.hol.map(d => ({ data: { date: d } }));
-    if (p.startsWith('admin_records?collection=eq.courses')) return /c1/.test(p) ? [{ id: 'c1', data: { teacher: TCH, title: { bn: 'গণিত', en: 'Math' } } }] : [];
+    if (p.startsWith('admin_records?collection=eq.video_settings')) return D.pol ? [{ data: D.pol, version: 1 }] : [];
+    if (p.startsWith('admin_records?collection=eq.courses')) return /c1/.test(p) ? [{ id: 'c1', data: Object.assign({ teacher: TCH, title: { bn: 'গণিত', en: 'Math' } }, D.course) }] : [];
     if (p.startsWith('orders?')) return p.includes(STU) ? [{ cid: 'c1', kind: 'course' }] : [];
     if (p.startsWith('class_sessions?id=')) return D.rows;
     if (p.startsWith('class_sessions?') && p.includes('date=lt.')) return D.past;
@@ -55,13 +56,30 @@ const tok = () => calls.filter(c => c.p === '/meeting-tokens').pop().b.propertie
   D.rows = [cls('15:16')]; await t('not 16 minutes before; says when', async () => { try { await E(S); } catch (e) { return e; } }, e => e.code === 'NOT_OPEN' && e.extra.opensAt === '15:01'); await t('nor for the mentor', () => E(T), 'NOT_OPEN');
   D.rows = [cls('13:29')]; await t('closed 31 minutes after the end', () => E(S), 'CLASS_OVER');
   D.rows = []; await t('no class today', () => E(S), 'NO_CLASS_TODAY');
-  D.rows = [cls('15:00', { join_url: 'https://zoom.us/j/1' })]; await t('a course on Zoom never opens a room', () => E(S), 'NO_CLASS_TODAY');
+  /* where a class happens: the admin's "Class video" setting (server/video.js), a course's own choice, or a saved classroom link */
+  const Z = () => [cls('15:00', { join_url: 'https://zoom.us/j/1' })];
+  D.rows = Z(); await t('group course, site setting "classroom" (the default): the room opens even with a Zoom link saved', () => E(S), r => !!r.token && r.engine === 'daily');
+  D.pol = { one: 'link', group: 'link', webinar: 'link', engine: 'daily' }; D.rows = Z(); await t('group course, site setting "mentor\'s own link": a Zoom link never opens a room', () => E(S), 'NO_CLASS_TODAY');
+  D.rows = [cls('15:00')]; await t('...but a course whose saved link is the classroom still opens it', () => E(S), r => !!r.token);
+  D.rows = Z(); D.course = { video: 'room' }; await t('...and so does a course the admin set to "always classroom"', () => E(S), r => !!r.token);
+  D.pol = null; D.course = { video: 'link' }; D.rows = Z(); await t('a course the admin set to "always own link" never opens a room', () => E(S), 'NO_CLASS_TODAY');
+  D.course = { formats: ['one'] }; D.rows = Z(); await t('1-to-1 course, default setting: the mentor\'s own link, no room', () => E(S), 'NO_CLASS_TODAY');
+  D.pol = { one: 'room', group: 'room', webinar: 'room', engine: 'daily' }; await t('1-to-1 course once the admin picks "classroom" for 1-to-1: the room opens', () => E(S), r => !!r.token);
+  D.pol = { one: 'room', group: 'room', webinar: 'room', engine: 'zoom' }; D.course = {}; D.rows = [cls('15:00')]; await t('an engine that is not connected (Zoom today) opens nothing', () => E(S), 'NOT_SET_UP');
+  D.pol = null; D.course = {};
   reset(); D.hol = [td]; await t('no class on a holiday', () => E(S), 'NO_CLASS_TODAY');
   reset(); await E(S); D.rows = [cls('15:00', { duration_min: 90 })]; await t('a class made longer keeps its room open longer', () => E(S), () => Object.values(rooms)[0].config.exp === NOW / 1000 + 120 * 60);
   reset(); race = true; await t('two people at the same moment share one room', () => E(S), r => !!r.token);
   keyOk = false; await t('a wrong key is reported as such', () => E(S), 'KEY_REFUSED'); keyOk = true;
   reset(); await t('test room: any signed-in account, for 60 minutes', () => E(O, 'test'), r => r.test && !r.host && tok().exp === NOW / 1000 + 3600);
   await t('test room: a mentor is host', () => E(T, 'test'), r => r.host && Object.keys(rooms).length === 1);
+  /* a webinar in the classroom: server/webinar.js decides who and when; the audience starts with camera and microphone off */
+  let WBE = { id: 'wb_abc123def0', title: 'Physics webinar', host: false, exp: NOW / 1000 + 5400 };
+  put('server/webinar.js', { roomEntry: async () => { if (WBE.code) throw Object.assign(new Error(WBE.code), { status: 403, code: WBE.code }); return WBE; } });
+  reset(); await t('a registered person enters a webinar as audience, camera and microphone off', () => C.enter(S, { wid: 'wb_abc123def0' }), r => r.webinar && !r.host && r.title.en === 'Physics webinar' && tok().start_video_off === true && tok().start_audio_off === true && tok().is_owner === false && tok().room_name === 'w-wbabc123def0');
+  WBE.host = true; await t('the host enters the same room with camera allowed', () => C.enter(T, { wid: 'wb_abc123def0' }), r => r.host && tok().start_video_off === undefined && Object.keys(rooms).length === 1);
+  WBE.code = 'NOT_REGISTERED'; await t('someone not registered gets no pass', () => C.enter(O, { wid: 'wb_abc123def0' }), 'NOT_REGISTERED');
+  await t('a strange webinar id is refused', () => C.enter(S, { wid: '../x' }), 'BAD_COURSE');
   process.env.VERCEL_ENV = 'production'; await t('no test room on the live site', () => E(A, 'test'), 'NOT_FOUND');
   const V = require(path.join(ROOT, 'vercel.json')), pol = s => V.headers.filter(h => h.source === s).flatMap(h => h.headers).find(h => h.key === 'Permissions-Policy').value;
   await t('camera is allowed on /classroom only', async () => 1, () => /camera=\(self/.test(pol('/classroom')) && /camera=\(\)/.test(pol('/((?!classroom).*)')) && !V.headers.find(h => h.source === '/(.*)' && h.headers.some(x => x.key === 'Permissions-Policy')));

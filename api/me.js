@@ -121,6 +121,8 @@ module.exports = async (req, res) => {
       let rows = await SB.rest('class_sessions?course_id=in.(' + cids.map(enc).join(',') + ')&select=id,course_id,title,date,start_time,duration_min,join_url,join_source,status&order=date.asc,start_time.asc&limit=3000');
       if (rows === null) return fail(503, 'DB_ERROR');
       rows = rows.filter(s => !(hol.has(s.date) && s.date >= todayBD()));   /* no class on a day the admin switched off */
+      /* a class that runs in the site's own classroom gets the classroom's address (server/video.js decides which do) */
+      try { const VID = require('../server/video'); rows = VID.apply(rows, await CLS.coursesById(cids), await VID.settings()); } catch (e) { /* the saved links still work */ }
       const rv = await SB.rest('session_reviews?student_id=eq.' + enc(w.user.id) + '&select=session_id');
       if (rv === null) return fail(503, 'DB_ERROR');
       const reviewed = new Set(rv.map(r => r.session_id));
