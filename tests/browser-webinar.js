@@ -74,6 +74,7 @@ const api = (u, rq) => {
   ok('home page: a "Free webinars" strip shows the coming webinars with their thumbnails', await pg.locator('.wb-home .wb-card').count() === 2 && await pg.locator('.wb-home .wb-card .wb-thumb img').count() === 2 && /SSC 2027 Physics roadmap/.test(home) && /Asif Hossain/.test(home) && /12 people registered/.test(home), home.slice(0, 300));
   const side = sel => pg.evaluate(q => { const c = Array.from(document.querySelectorAll(q)).map(e => e.getBoundingClientRect()); return c.length === 2 && Math.abs(c[0].top - c[1].top) < 2 && c[0].width >= 280 && c[1].left >= c[0].right && Math.abs(c[0].width - c[1].width) < 2; }, sel);
   ok('home page: the cards sit side by side, each a full card wide (no squeezed columns)', await side('.wb-home .wb-card'));
+  ok('home page: the webinars are inside ONE card, with a "View all webinars" button to /webinars', await pg.locator('.wb-home .wb-box').count() === 1 && await pg.locator('.wb-home .wb-box .wb-slider .wb-card').count() === 2 && /View all webinars/.test(await pg.locator('.wb-home [data-wb-all]').innerText()) && await pg.locator('.wb-home [data-wb-all]').getAttribute('href') === '/webinars');
   ok('the top menu ALWAYS has Webinars, pointing at /webinars; so does the footer', await pg.locator('header nav a[href="/webinars"]').count() === 1 && await pg.locator('#ft .ft-links a[href="/webinars"]').count() === 1);
   await pg.click('header nav a[href="/webinars"]'); await pg.waitForSelector('#web-root .wbn-grid', { timeout: 8000 });
   let t = await txt(pg);
@@ -117,6 +118,32 @@ const api = (u, rq) => {
   ({ pg, errs, ctx } = await open('visitor', null, '#webinars', false)); await pg.waitForTimeout(600);
   ok('the old #webinars address still opens the list', await pg.locator('#web-root .wb-card').count() === 2);
   await ctx.close();
+
+  /* many webinars: the home card slides left and right and shows them all */
+  const two = S.list; S.list = two.concat(['3', '4', '5', '6', '7'].map(n => W('eeeeeeeee' + n, 'Extra webinar number ' + n, 100 + Number(n))));
+  ({ pg, errs, ctx } = await open('visitor', null, '#home', false));
+  const sl = () => pg.evaluate(() => { const s = document.querySelector('[data-wb-slider]'), b = document.querySelector('.wb-box').getBoundingClientRect(), c = Array.from(s.querySelectorAll('.wb-card')).map(e => e.getBoundingClientRect()); return { n: c.length, left: Math.round(s.scrollLeft), over: s.scrollWidth > s.clientWidth + 50, oneRow: c.every(r => Math.abs(r.top - c[0].top) < 2), w: Math.round(c[0].width), inBox: b.width <= window.innerWidth && s.getBoundingClientRect().right <= b.right + 1, page: document.documentElement.scrollWidth <= window.innerWidth + 1 }; });
+  let st = await sl();
+  ok('home card: ALL coming webinars are in it (7), in one row that is wider than the card', st.n === 7 && st.oneRow && st.over && st.left === 0 && st.w >= 280, st);
+  ok('home card: the row scrolls inside the card; the page itself does not scroll sideways', st.inBox && st.page, st);
+  await pg.click('[data-wb-slide="1"]'); await pg.waitForTimeout(900); const st2 = await sl();
+  ok('home card: the right arrow slides to the next webinar', st2.left >= st.w - 5, st2);
+  await pg.click('[data-wb-slide="-1"]'); await pg.waitForTimeout(900);
+  ok('home card: the left arrow slides back', (await sl()).left === 0);
+  await pg.evaluate(() => { document.querySelector('[data-wb-slider]').scrollLeft = 99999; }); await pg.waitForTimeout(400);
+  ok('home card: scrolling to the end reaches the last webinar', await pg.evaluate(() => { const s = document.querySelector('[data-wb-slider]').getBoundingClientRect(), l = Array.from(document.querySelectorAll('[data-wb-slider] .wb-card')).pop().getBoundingClientRect(); return l.right <= s.right + 2 && l.left >= s.left; }));
+  if (process.env.SHOT_H) await pg.locator('.wb-home').screenshot({ path: process.env.SHOT_H });
+  await pg.click('.wb-home [data-wb-all]'); await pg.waitForSelector('#web-root .wbn-grid', { timeout: 8000 });
+  ok('"View all webinars" opens the full list with every webinar', await pg.evaluate(() => location.pathname) === '/webinars' && await pg.locator('#web-root .wb-card').count() === 7);
+  ok('no page errors (home card)', !errs.length, [...new Set(errs)].slice(0, 3)); await ctx.close();
+  ({ pg, errs, ctx } = await open('visitor', null, '#home', false, { width: 390, height: 800 }));
+  st = await sl();
+  ok('phone: the card fits the screen, one webinar shows with the next peeking in, swipe scrolls the row, no arrows', st.n === 7 && st.over && st.page && st.inBox && st.w < 340 && st.w > 240 && await pg.locator('.wb-arrow').first().isHidden(), st);
+  if (process.env.SHOT_HP) await pg.locator('.wb-home').screenshot({ path: process.env.SHOT_HP });
+  await ctx.close(); S.list = [two[0]];
+  ({ pg, errs, ctx } = await open('visitor', null, '#home', false));
+  ok('one webinar only: the card shows it without arrows', await pg.locator('.wb-home .wb-card').count() === 1 && await pg.locator('.wb-arrow').count() === 0 && await pg.locator('.wb-home [data-wb-all]').count() === 1);
+  await ctx.close(); S.list = two;
 
   /* no webinar at all */
   const keep = S.list; S.list = [];

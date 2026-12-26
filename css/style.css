@@ -1625,6 +1625,16 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .wb-me { display: flex; gap: .8rem; align-items: center; } .wb-me > div { display: grid; min-width: 0; } .wb-me small { color: var(--mute); } .wb-me b { overflow-wrap: anywhere; }
 .wb-pic { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex: 0 0 56px; } .wb-ini { display: grid; place-items: center; background: #E9E1FF; color: #4A22C9; font-weight: 800; font-size: 1.3rem; }
 .wb-acts { display: flex; gap: .5rem; flex-wrap: wrap; }
+/* home page: one card; the webinars sit in a row inside it that slides left and right */
+.wb-box { background: #fff; border: 1.5px solid #DDD2FF; border-radius: 22px; padding: 1.3rem 1.3rem 1rem; box-shadow: 0 6px 24px rgba(60, 30, 130, .08); min-width: 0; }
+.wb-tools { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.wb-arrow { width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid #CDBDFF; background: #fff; color: #4A22C9; font-size: 1.6rem; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0 0 .2rem; }
+.wb-arrow:hover { background: #F5F1FF; } .wb-arrow:focus-visible, .wb-slider:focus-visible { outline: 3px solid #B9A6FF; outline-offset: 2px; }
+.wb-slider { display: flex; gap: 18px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-left: 2px; padding: 2px 2px .9rem; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: #CDBDFF transparent; border-radius: 14px; }
+.wb-slider > .wb-card { flex: 0 0 min(320px, 82%); scroll-snap-align: start; box-shadow: none; }
+.wb-slider::-webkit-scrollbar { height: 8px; } .wb-slider::-webkit-scrollbar-thumb { background: #CDBDFF; border-radius: 8px; }
+@media (max-width: 560px) { .wb-box { padding: 1rem .9rem .7rem; border-radius: 18px; } .wb-arrow { display: none; } .wb-tools, .wb-tools .btn { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .wb-slider { scroll-behavior: auto; } }
 .wb-home { background: #F7F3FF; } .wb-home .sec-h { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; } .wb-home .sec-h h2 { margin: 0 0 .2rem; } .wb-home .sec-h p { margin: 0; color: var(--mute); }
 @media (max-width: 560px) { .wb-acts .btn, .wb-act > .btn { width: 100%; } .wbn-grid { grid-template-columns: minmax(0, 1fr); } }
 /* webinars in the portal (js/portal-webinar.js): the admin's cards and form, the mentor's list of names */
