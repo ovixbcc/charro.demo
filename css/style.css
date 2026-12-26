@@ -1717,3 +1717,34 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .pt-subs a { flex: 0 0 auto; padding: .5rem .95rem; border-radius: 999px; border: 1.5px solid var(--line, #E6DFF4); background: #fff; color: var(--ink, #0E0B16); font-weight: 600; font-size: .92rem; text-decoration: none; white-space: nowrap; }
 .pt-subs a:hover { border-color: #6A33DB; }
 .pt-subs a[aria-current="page"] { background: #6A33DB; border-color: #6A33DB; color: #fff; }
+
+/* Admin dashboard as a control room: what waits, search, pins, and every part of the panel as a tile */
+.ah-todo { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .7rem; }
+.ah-do { display: grid; gap: .1rem; padding: .8rem .9rem; border-radius: 14px; border: 1.5px solid #F3D48A; background: #FFF8E8; color: #6B4700; text-decoration: none; }
+.ah-do:hover { border-color: #D9A21B; }
+.ah-do b { font-size: 1.6rem; line-height: 1.1; }
+.ah-find { position: relative; margin: 0 0 1rem; }
+.ah-find input { width: 100%; padding: .8rem 1rem; border-radius: 14px; border: 1.5px solid var(--line, #E6DFF4); font: inherit; background: #fff; }
+.ah-find input:focus { outline: none; border-color: #6A33DB; }
+.ah-res { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; background: #fff; border: 1.5px solid var(--line, #E6DFF4); border-radius: 14px; box-shadow: 0 10px 30px rgba(14, 11, 22, .12); padding: .35rem; display: grid; gap: .1rem; max-height: 60vh; overflow: auto; }
+.ah-res[hidden] { display: none; }
+.ah-res a, .ah-res button { display: flex; align-items: center; gap: .55rem; padding: .55rem .7rem; border-radius: 10px; border: 0; background: none; font: inherit; color: var(--ink, #0E0B16); text-decoration: none; text-align: left; cursor: pointer; width: 100%; }
+.ah-res a:hover, .ah-res button:hover { background: #F8F5FF; }
+.ah-res .ic { width: 18px; height: 18px; flex: none; color: #6A33DB; }
+.ah-res p { margin: .5rem .7rem; }
+.ah-pins { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: 0 0 1rem; }
+.ah-pins small { color: var(--soft, #5F5878); font-weight: 600; }
+.ah-pin { display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .85rem; border-radius: 999px; background: #6A33DB; color: #fff; text-decoration: none; font-weight: 600; font-size: .92rem; }
+.ah-pin .ic { width: 16px; height: 16px; }
+.ah-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .9rem; margin: 0 0 1.2rem; }
+.ah-tile { background: #fff; border: 1.5px solid var(--line, #E6DFF4); border-radius: 16px; padding: .85rem .95rem; min-width: 0; }
+.ah-th { display: flex; align-items: center; gap: .55rem; text-decoration: none; color: var(--ink, #0E0B16); font-size: 1.05rem; }
+.ah-th .ic { width: 22px; height: 22px; flex: none; color: #6A33DB; }
+.ah-th b { flex: 1; min-width: 0; }
+.ah-tile em { font-style: normal; font-size: .75rem; font-weight: 700; background: var(--bad, #C62828); color: #fff; border-radius: 99px; padding: 0 .45rem; min-width: 1.3rem; text-align: center; }
+.ah-tile ul { list-style: none; margin: .55rem 0 0; padding: 0; display: grid; gap: .1rem; }
+.ah-tile li { display: flex; align-items: center; gap: .4rem; }
+.ah-tile li a { flex: 1; min-width: 0; padding: .3rem 0; color: var(--soft, #5F5878); text-decoration: none; font-size: .93rem; overflow-wrap: anywhere; }
+.ah-tile li a:hover { color: #6A33DB; }
+.ah-star { border: 0; background: none; cursor: pointer; color: #B8AEC9; font-size: 1rem; padding: .1rem .25rem; line-height: 1; }
+.ah-star.on, .ah-star:hover { color: #E0A100; }

@@ -14,6 +14,7 @@ const SUITES = [
   ['paymentfilters.js', 'payments table: filter by status, course, mentor, payment type + search, safe ids'],
   ['browser-next.js', 'the next-class card on the mentor and student dashboards in a real browser: countdown, the Start / Join button and when it opens, the missing-link note, phone layout'],
   ['mentormenu.js', 'the mentor menu: seven items, every old page still there under one of them as a tab'],
+  ['browser-admhome.js', 'the admin dashboard as a control room in a real browser: what waits, search, pins, tiles for every part, the grouped menu, phone layout, levels'],
   ['video.js', 'class video: the admin\'s choice per kind of class (classroom or the mentor\'s own link), one course\'s own choice, the engine, who may change what, nothing rewritten'],
   ['classroom.js', 'the on-site video classroom: who gets in and when, one private room per class, the key stays on the server, no test room on live'],
   ['browser-classroom.js', 'the on-site classroom in a real browser: login, every closed-class message, the class inside the page, leaving and rejoining, the class-link card'],

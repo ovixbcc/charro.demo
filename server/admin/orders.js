@@ -17,7 +17,7 @@ const FILTER = { all: '', paid: '&status=eq.SUCCESS', refunded: '&status=eq.REFU
 const row = o => ({ refund: (o.status === 'REFUNDED' || Number(o.refunded_amount) > 0) ? { amount: Number(o.refunded_amount) || Number(o.amount) || 0, full: o.status === 'REFUNDED', at: o.refunded_at || null, reason: o.refund_reason || '', ref: o.refund_ref || '', note: o.refund_note || '' } : null, orderId: o.order_id, txn: o.txn, uid: o.user_id || '', name: o.customer_name || '', phone: o.customer_phone || '', email: o.customer_email || '', product: o.product || '', kind: o.kind || '', cid: o.cid || '', fmt: o.fmt || '', plan: o.plan || '', source: ATTR.sourceOf(o.attribution).label, amount: Number(o.amount), status: o.status, sandbox: o.sandbox !== false, at: o.created_at });
 
 const summary = async (level, res) => {
-  const out = { ok: true, money: null, students: null, teachers: null, applications: null, courses: null };
+  const out = { ok: true, money: null, students: null, teachers: null, applications: null, courses: null, todo: {} };
   const count = async path => { const r = await SB.restPage(path, 0, 0); if (!r) throw new Error('db'); return r.total; };
   try {
     const jobs = [];   /* run side by side so the dashboard opens quickly */
@@ -34,6 +34,15 @@ const summary = async (level, res) => {
     jobs.push(count('admin_records?collection=eq.courses&deleted_at=is.null&data->>state=eq.live&select=id').then(n => { out.courses = n; }));
     await Promise.all(jobs);
   } catch (e) { return res.status(503).json({ ok: false, code: 'DB_ERROR' }); }
+  /* "To do today" on the dashboard: how many things wait for an admin, each only for a level that may act on it.
+     Extra to the numbers above: one that cannot be counted is simply left out, and never stops the dashboard. */
+  out.todo = {};
+  const rec = (col, st) => 'admin_records?collection=eq.' + col + '&deleted_at=is.null&data->>status=eq.' + st + '&select=id';
+  const want = [];
+  if (APPS.includes(level)) want.push(['courseReview', rec('course_requests', 'review')], ['webinars', rec('webinars', 'pending')]);
+  if (MONEY.includes(level)) want.push(['payoutReq', rec('payout_requests', 'pending')], ['affApps', rec('affiliates', 'pending')], ['affPayouts', rec('affiliate_payouts', 'pending')]);
+  if (PEOPLE.includes(level)) want.push(['tickets', rec('support_tickets', 'open')]);
+  await Promise.all(want.map(async ([k, path]) => { try { out.todo[k] = await count(path); } catch (e) { /* left out */ } }));
   res.status(200).json(out);
 };
 

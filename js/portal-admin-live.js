@@ -436,6 +436,85 @@
     return PX.ui.card(T('কোথা থেকে আসছে (সোর্স)', 'Sources'), dates + body);
   };
   document.addEventListener('change', e => { const t = e.target; if (!t || !t.matches || !t.matches('input[data-adsrc]')) return; SS[t.dataset.adsrc] = t.value; SS.data = null; SS.err = ''; if (PX.refresh) PX.refresh(); });
+  /* ---------- the admin menu, grouped; and the dashboard as a "control room" ----------
+     The many pages of the panel are put under a few headings, in the side menu and as tiles on the dashboard, so the main
+     things are found without hunting through one long list. No page is removed and no address changes: a page that is not
+     named below simply stays a plain link. (The Settings heading is made in js/portal-settings.js.) */
+  const AGROUPS = () => [
+    ['g-mentors', T('মেন্টর', 'Mentors'), 'users', ['applications', 'teachers', 'reviews']],
+    ['g-courses', T('কোর্স', 'Courses'), 'book', ['courses', 'bundles', 'inst']],
+    ['g-students', T('স্টুডেন্ট', 'Students'), 'user', ['students']],
+    ['g-classes', T('ক্লাস', 'Classes'), 'calendar', ['classes', 'video', 'demo', 'holidays']],
+    ['g-money', T('টাকা-পয়সা', 'Money'), 'award', ['payments', 'payouts', 'affiliates']],
+    ['g-events', T('ওয়েবিনার ও সার্ভিস', 'Webinars & services'), 'calendar', ['webinars', 'professionals']],
+    ['g-marketing', T('মার্কেটিং', 'Marketing'), 'chart', ['analytics', 'content', 'blog']],
+    ['g-support', T('সাপোর্ট', 'Support'), 'phone', ['support']],
+  ];
+  const regroup = nav => {
+    const top = nav.filter(x => !x.group), used = new Set(), out = [];
+    const home = top.find(x => x.k === 'home'); if (home) { out.push(home); used.add('home'); }
+    AGROUPS().forEach(([id, l, i, keys]) => {
+      const items = keys.map(k => top.find(x => x.k === k)).filter(Boolean); items.forEach(x => used.add(x.k));
+      if (items.length === 1) out.push(items[0]); else if (items.length) out.push({ group: id, l, i, items });
+    });
+    /* "My profile" goes with the settings; anything not named above keeps its own place in the list */
+    const mine = top.find(x => x.k === 'profile'); if (mine) used.add('profile');
+    top.filter(x => !used.has(x.k)).forEach(x => out.push(x));
+    nav.filter(x => x.group).forEach(g => out.push(mine && g.group === 'settings' ? Object.assign({}, g, { items: g.items.concat([mine]) }) : g));
+    if (mine && !nav.some(x => x.group === 'settings')) out.push(mine);
+    return out;
+  };
+  const navNow = () => (A.level ? regroup(PX.nav.a()) : []);
+  const flatNav = nav => [].concat(...nav.map(x => (x.group ? x.items : [x])));
+  /* pinned pages: this admin's own short-cuts, kept in this browser */
+  const pinKey = () => 'chaatro_pins:' + ((A.user && A.user.id) || '');
+  const pins = () => { try { const v = JSON.parse(localStorage.getItem(pinKey()) || '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string').slice(0, 8) : []; } catch (e) { return []; } };
+  const togglePin = k => { try { const p = pins(), i = p.indexOf(k); if (i >= 0) p.splice(i, 1); else if (p.length < 8) p.push(k); localStorage.setItem(pinKey(), JSON.stringify(p)); } catch (e) { /* pins are a convenience */ } };
+  /* what waits for an admin, as [label, how many, page] ; d = the dashboard summary */
+  const todoOf = d => { const t = d.todo || {}, m = d.money; return [
+    [T('মেন্টর আবেদন', 'Mentor applications'), d.applications, 'applications'], [T('কোর্স অনুমোদন', 'Courses to approve'), t.courseReview, 'courses'],
+    [T('অপেক্ষমাণ পেমেন্ট', 'Pending payments'), m && m.pending, 'payments'], [T('মেন্টর পে-আউট রিকোয়েস্ট', 'Mentor payout requests'), t.payoutReq, 'payouts'],
+    [T('অ্যাফিলিয়েট আবেদন', 'Affiliate applications'), t.affApps, 'affiliates'], [T('অ্যাফিলিয়েট পে-আউট', 'Affiliate payouts'), t.affPayouts, 'affiliates'],
+    [T('ওয়েবিনার অনুমোদন', 'Webinars to approve'), t.webinars, 'webinars'], [T('খোলা সাপোর্ট টিকিট', 'Open support tickets'), t.tickets, 'support'],
+  ].filter(x => x[1] != null && can2(x[2])); };
+  const can2 = k => !CAN[k] || CAN[k].includes(A.level);
+  const controlRoom = d => {
+    const nav = navNow(), flat = flatNav(nav).filter(x => x.k !== 'home'), byK = {}; flat.forEach(x => { byK[x.k] = x; });
+    const todo = todoOf(d), waiting = todo.filter(x => x[1] > 0), cnt = {}; waiting.forEach(x => { cnt[x[2]] = (cnt[x[2]] || 0) + x[1]; });
+    const todoCard = PX.ui.card(T('আজ যা করতে হবে', 'To do today'), waiting.length
+      ? `<div class="ah-todo">${waiting.map(x => `<a class="ah-do" href="#a-${x[2]}"><b>${num(x[1])}</b><span>${x[0]}</span></a>`).join('')}</div>`
+      : `<p class="ok-t" data-ah-clear>✓ ${T('এখন কিছুই অপেক্ষায় নেই।', 'Nothing is waiting right now.')}</p>`);
+    const pn = pins().filter(k => byK[k]);
+    const pinRow = pn.length ? `<div class="ah-pins" data-ah-pins><small>${T('পিন করা', 'Pinned')}</small>${pn.map(k => `<a class="ah-pin" href="#a-${k}">${CH.ic(byK[k].i)}<span>${byK[k].l}</span></a>`).join('')}</div>` : '';
+    const find = `<div class="ah-find"><input type="search" data-ah-find autocomplete="off" placeholder="${T('খুঁজুন: পাতার নাম, অথবা স্টুডেন্ট / মেন্টরের নাম বা ফোন', 'Search: a page, or a student / mentor by name or phone')}" aria-label="${T('খুঁজুন', 'Search')}"><div class="ah-res" data-ah-res hidden></div></div>`;
+    const star = k => `<button type="button" class="ah-star${pn.includes(k) ? ' on' : ''}" data-ah-pin="${esc(k)}" aria-pressed="${pn.includes(k) ? 'true' : 'false'}" title="${pn.includes(k) ? T('পিন সরান', 'Unpin') : T('ড্যাশবোর্ডে পিন করুন', 'Pin to the dashboard')}">${pn.includes(k) ? '★' : '☆'}</button>`;
+    const tile = g => { const items = g.group ? g.items : [g], n = items.reduce((a, x) => a + (cnt[x.k] || 0), 0);
+      return `<section class="ah-tile" data-ah-tile="${esc(g.group || g.k)}"><a class="ah-th" href="#a-${items[0].k}">${CH.ic(g.i)}<b>${g.l}</b>${n ? `<em>${num(n)}</em>` : ''}</a>
+        <ul>${items.map(x => `<li><a href="#a-${x.k}">${x.l}</a>${cnt[x.k] ? `<em>${num(cnt[x.k])}</em>` : ''}${star(x.k)}</li>`).join('')}</ul></section>`; };
+    return todoCard + find + pinRow + `<div class="ah-tiles">${nav.filter(x => x.k !== 'home').map(tile).join('')}</div>`;
+  };
+  /* the search box: pages by name as you type; and two ways on to the people lists with the words filled in */
+  const findNow = q => {
+    const box = document.querySelector('[data-ah-res]'); if (!box) return;
+    const w = String(q || '').trim().toLowerCase(); if (w.length < 2) { box.hidden = true; box.innerHTML = ''; return; }
+    const hits = flatNav(navNow()).filter(x => x.k !== 'home' && (String(x.l).toLowerCase().includes(w) || x.k.includes(w))).slice(0, 8);
+    const ppl = [can2('students') && ['students', T('স্টুডেন্টদের মধ্যে খুঁজুন', 'Search students for')], can2('applications') && ['teachers', T('মেন্টরদের মধ্যে খুঁজুন', 'Search mentors for')]].filter(Boolean);
+    box.innerHTML = hits.map(x => `<a href="#a-${x.k}" data-ah-hit>${CH.ic(x.i)}<span>${x.l}</span></a>`).join('')
+      + ppl.map(p => `<button type="button" data-ah-people="${p[0]}">${CH.ic('search')}<span>${p[1]} “<b>${esc(String(q).trim())}</b>”</span></button>`).join('')
+      || `<p class="mute">${T('কিছু পাওয়া যায়নি', 'Nothing found')}</p>`;
+    box.hidden = false;
+  };
+  document.addEventListener('input', e => { if (e.target.matches && e.target.matches('[data-ah-find]')) findNow(e.target.value); });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-ah-find]')) { const f = document.querySelector('[data-ah-res] a, [data-ah-res] button'); if (f) { e.preventDefault(); f.click(); } } });
+  document.addEventListener('click', e => {
+    const pb = e.target.closest && e.target.closest('[data-ah-pin]');
+    if (pb) { e.preventDefault(); togglePin(pb.getAttribute('data-ah-pin')); if (PX.refresh) PX.refresh(); return; }
+    const pp = e.target.closest && e.target.closest('[data-ah-people]');
+    if (pp) { const k = pp.getAttribute('data-ah-people'), inp = document.querySelector('[data-ah-find]'), q = inp ? inp.value.trim() : '';
+      if (S[k]) { S[k].q = q; S[k].page = 1; S[k].status = 'all'; reset(k); }
+      location.hash = k === 'teachers' ? '#a-applications' : '#a-students'; }
+  });
+
   const homeView = () => {
     const r = need('summary'); if (r.html) return r.html; const d = r.d, m = d.money, K = PX.ui.kpi, card = PX.ui.card;
     const kpis = [m && K(T('মোট কালেকশন', 'Gross revenue'), money(m.gross), T('সফল লাইভ পেমেন্ট', 'successful live payments') + (m.partial ? ' (১০০০+)' : ''), 'ok'),
@@ -445,7 +524,8 @@
     const workCard = work.length ? card(T('অপেক্ষমাণ কাজ', 'Pending work'), work.map(w => `<div class="adm-work"><b>${w[0]}</b>${chip(num(w[1]), w[1] ? 'warn' : 'ok')}<a class="btn btn-o btn-sm" href="#a-${w[2]}">${T('খুলুন', 'Open')}</a></div>`).join('')) : '';
     const recent = m ? card(T('সাম্প্রতিক পেমেন্ট', 'Recent payments'), m.recent.length ? payTbl(m.recent) : `<p class="mute">${T('কিছু নেই', 'Nothing yet')}</p>`) : '';
     const share = m ? card(T('মেন্টরভিত্তিক আয় (কোম্পানি বনাম মেন্টর)', 'Mentor-wise earnings (company vs mentor)'), `<p class="mute">${T('এখনো চালু হয়নি।', 'Not active yet.')}</p>`) : '';
-    return `<div class="kpis">${kpis}</div>${workCard}${sourcesCard()}${recent}${share}`;
+    /* the control room first (what waits, search, pins, every part of the panel as a tile), the numbers after it */
+    return controlRoom(d) + `<div class="kpis">${kpis}</div>${sourcesCard()}${recent}${share}`;
   };
   const profileView = lv => PX.ui.card(T('আমার প্রোফাইল', 'My profile'), `<dl class="adm-kv">${kv(T('নাম', 'Name'), esc(A.user.name))}${kv(T('ইমেইল', 'Email'), esc(A.user.email))}${kv(T('অ্যাডমিন স্তর', 'Admin level'), esc(lv))}</dl><p class="mute">${T('নাম ও ইমেইল আপনার Google অ্যাকাউন্ট থেকে আসে।', 'Name and e-mail come from your Google account.')}</p>`);
 
@@ -486,7 +566,7 @@
     PX.S.role = 'a'; PX.S.level = PX.DB.levels[A.level] ? A.level : 'dev';
     sec = sec || 'home';
     if (sec === 'subs') sec = 'payments';   /* সাবস্ক্রিপশন আর পেমেন্ট এখন একটাই সেকশন */
-    const nav = A.level ? PX.nav.a() : [];
+    const nav = navNow();   /* the pages, under their headings (regroup above) */
     const has = x => x.k === sec || (x.also || []).includes(sec);
     /* a nav entry is either a page or a collapsible group of pages (the configuration ones) */
     const flat = [].concat(...nav.map(x => (x.group ? x.items : [x])));
