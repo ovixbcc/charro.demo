@@ -1079,11 +1079,18 @@
     pubTeachers().forEach(x => instsOf(x).forEach(v => { const k = v.trim(); if (k && !seen.has(k.toLowerCase())) seen.set(k.toLowerCase(), k); }));
     return [...seen.values()].sort((a0, b0) => a0.localeCompare(b0));
   }
+  /* what a mentor teaches, in both languages: the subjects of the profile, and the subjects, programs and titles of the live courses */
+  const teachWords = x => {
+    const cs = liveCourses().filter(c => c.teacher === x.id), out = [];
+    new Set(x.subs.concat(cs.map(c => c.subject))).forEach(id => { const s = SUBJECTS.find(y => y.id === id); if (s) out.push(s.bn, s.en); });
+    cs.forEach(c => { const g = PROGRAMS.find(y => y.id === c.program); if (g) out.push(g.bn, g.en, (g.s || {}).bn, (g.s || {}).en); out.push((c.title || {}).bn, (c.title || {}).en); });
+    return out;
+  };
   function teachersFiltered() {
     const q = TF.q.toLowerCase().trim();
     return teachersRanked().filter(x => (TF.inst === 'all' || instsOf(x).some(v => v.toLowerCase() === TF.inst.toLowerCase()))
       && (TF.subject === 'all' || x.subs.includes(TF.subject))
-      && (!q || [x.n.bn, x.n.en, x.inst.bn, x.inst.en, (x.inst2 || {}).bn, (x.inst2 || {}).en, x.dept.bn, x.dept.en].filter(Boolean).join(' ').toLowerCase().includes(q)));
+      && (!q || [x.n.bn, x.n.en, x.inst.bn, x.inst.en, (x.inst2 || {}).bn, (x.inst2 || {}).en, x.dept.bn, x.dept.en].concat(teachWords(x)).filter(Boolean).join(' ').toLowerCase().includes(q)));
   }
   function teachersGrid() {
     const l = teachersFiltered(); const box = $('#tresults'); if (!box) return;

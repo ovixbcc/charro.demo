@@ -287,9 +287,9 @@ add('order_id', 'অর্ডার নম্বর', 'Order number');
 
 /* teachers */
 add('teachers_d', 'মেন্টরদের পরিচিতি ও যাচাই ব্যাজ।', 'Mentor profiles and verification badges.');
-add('t_ph', 'মেন্টরের নাম বা বিভাগ লিখুন', 'Search by mentor name or department');
+add('t_ph', 'বিষয়, প্রোগ্রাম বা মেন্টরের নাম লিখুন', 'Search by subject, program or mentor');
 add('t_inst', 'প্রতিষ্ঠান', 'Institution');
-add('teachers_found', 'জন মেন্টর', 'teachers');
+add('teachers_found', 'জন মেন্টর', 'mentors');
 add('featured_inst', 'ফিচার্ড প্রতিষ্ঠান', 'Featured institution');
 add('intro2', '২ মিনিটে আমাকে জানুন', 'Know me in 2 minutes');
 add('video_note_t', 'মেন্টর YouTube-এ আপলোড করা ভিডিওর লিংক দেবেন।', 'The mentor adds a link to a video on YouTube.');
