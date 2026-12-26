@@ -493,8 +493,11 @@
     return `<button class="chip" data-pick="program" data-val="all" aria-pressed="${F.program === 'all'}">${t('all')}<em>${num(liveCourses().length)}</em></button>` +
       progOrder().map(p => `<button class="chip" data-pick="program" data-val="${p.id}" aria-pressed="${F.program === p.id}">${esc(L(p.s))}<em>${num(cnt(p.id))}</em></button>`).join('');
   }
+  /* the highlighted "Mentor Finder" panel around the search box: the same one on the home page and on the Mentors page */
+  const finder = body => `<div class="finder"><header class="fd-h"><span class="fd-e">${ic('search')}${t('finder_e')}</span><h2>${t('home_find_t')}</h2><p>${t('home_find_d')}</p></header>${body}</div>`;
   function filterBar(simple) {
-    if (simple) { Object.assign(F, { q: '', kind: 'all', teacher: 'all', sort: 'rec' }); return `<div class="fb fb-s" id="filter" role="search">
+    if (simple) { Object.assign(F, { q: '', kind: 'all', teacher: 'all', sort: 'rec' }); return finder(`<div class="fb fb-s" id="filter" role="search">
+      <div class="fb-top"><label class="srch" for="f-q">${ic('search')}<input id="f-q" data-f="q" type="search" value="" placeholder="${t('f_ph')}" aria-label="${t('f_ph')}" autocomplete="off"></label></div>
       <div class="chips" id="chips" role="group" aria-label="${t('f_program')}">${chips()}</div>
       <div class="fb-row">
         ${sel('subject', t('f_subject'), SUBJ_FILTER(), F.subject)}
@@ -502,8 +505,7 @@
         ${sel('format', t('f_format'), [['all', t('all')]].concat(CTYPES.filter(x => x.on).map(x => [x.id, L(x)])), F.format)}
         <label class="rng" for="f-max"><span>${t('f_price')} <b id="maxv">${money(F.max)}</b></span><input id="f-max" data-f="max" type="range" min="1500" max="${MAXP}" step="50" value="${F.max}"></label>
       </div>
-    </div>
-    <div class="rhead" aria-live="polite"><b id="rcount"></b><span id="rintro"></span></div>`; }
+    </div>`) + `<div class="rhead" aria-live="polite"><b id="rcount"></b><span id="rintro"></span></div>`; }
     return `<div class="fb" id="filter" role="search">
       <div class="fb-top">
         <label class="srch" for="f-q">${ic('search')}<input id="f-q" data-f="q" type="search" value="${esc(F.q)}" placeholder="${t('f_ph')}" autocomplete="off"></label>
@@ -763,7 +765,7 @@
 
     ${none ? '' : hwStrip()}
 
-    ${none ? '' : sec('sec-filter', sechead(t('home_find_t'), t('home_find_d')), `${filterBar(true)}<div class="grid grid-c" id="results"></div>
+    ${none ? '' : sec('sec-filter', '', `${filterBar(true)}<div class="grid grid-c" id="results"></div>
       <div class="more" id="rmore" hidden><a class="btn btn-o" href="#courses">${t('see_all_courses')}${ic('arrow')}</a></div>`)}
 
     ${none ? '' : sec('sec-soft', sechead(t('brt_t'), t('brt_d'), `<a class="btn btn-o" href="#teachers">${t('all_teachers')}${ic('arrow')}</a>`), scroller(teachersRanked().map(x => `<div class="scr-i scr-t1">${teacherCard(x)}</div>`).join(''), 'teachers'))}
@@ -1090,11 +1092,11 @@
   }
   function viewTeachers() {
     return pagehead(t('nav_teachers'), t('teachers_d'), `<span>/</span><span>${t('nav_teachers')}</span>`) +
-      (!pubTeachers().length ? soonSec() : sec('sec-filter', '', `<div class="fb"><div class="fb-top"><label class="srch" for="t-q">${ic('search')}<input id="t-q" data-tf="q" type="search" value="${esc(TF.q)}" placeholder="${t('t_ph')}" autocomplete="off"></label></div>
+      (!pubTeachers().length ? soonSec() : sec('sec-filter', '', finder(`<div class="fb" role="search"><div class="fb-top"><label class="srch" for="t-q">${ic('search')}<input id="t-q" data-tf="q" type="search" value="${esc(TF.q)}" placeholder="${t('t_ph')}" autocomplete="off"></label></div>
       <div class="fb-row">
         ${instChoices().length > 1 ? sel('t-inst', t('t_inst'), [['all', t('all')]].concat(instChoices().map(i => [i, i])), TF.inst).replace('data-f="t-inst"', 'data-tf="inst"') : ''}
         ${sel('t-subj', t('f_subject'), SUBJ_FILTER(), TF.subject).replace('data-f="t-subj"', 'data-tf="subject"')}
-      </div></div><div class="rhead" aria-live="polite"><b id="tcount"></b></div><div class="grid grid-t" id="tresults"></div>`));
+      </div></div>`) + `<div class="rhead" aria-live="polite"><b id="tcount"></b></div><div class="grid grid-t" id="tresults"></div>`));
   }
 
   /* webinars: the list (/webinars) and one webinar's own page with its registration form (/webinar/<name>-<id>); filled by js/webinar.js */

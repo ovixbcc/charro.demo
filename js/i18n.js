@@ -123,8 +123,9 @@ add('s4_d', 'তার ভবিষ্যতের যত্ন নিন — �
 add('s4_c', 'ক্যাডেট ও প্রি-ক্যাডেট কোর্স', 'Cadet & Pre-cadet courses');
 add('tb1', 'মেন্টর হতে চান? আজই আবেদন করুন', 'Want to teach? Apply today');
 add('tb3', 'ক্লাস কীভাবে হয়, দেখে নিন', 'See how classes work');
-add('home_find_t', 'আপনার কোর্সটি খুঁজে নিন', 'Find your course');
-add('home_find_d', 'প্রোগ্রাম, বিষয়, ক্লাসের ধরন, মেন্টর ও বাজেট দিয়ে ছেঁকে নিন।', 'Filter by program, subject, class type, mentor and budget.');
+add('finder_e', 'মেন্টর ফাইন্ডার', 'Mentor Finder');
+add('home_find_t', 'আপনার সন্তানের জন্য মেন্টর খুঁজে নিন', 'Find a mentor for your child');
+add('home_find_d', 'বিষয়, প্রোগ্রাম বা মেন্টরের নাম লিখে সার্চ করুন, পছন্দের মেন্টর এখানেই পাবেন।', 'Search by subject, program or mentor name and find the right mentor here.');
 add('see_all_courses', 'আরও কোর্স ব্রাউজ করুন', 'Browse more courses');
 add('prog_t', 'প্রোগ্রাম অনুযায়ী দেখুন', 'Browse by program');
 add('prog_d', 'কোন পরীক্ষার প্রস্তুতি নিচ্ছেন, সেটি বেছে নিন।', 'Pick the exam you are preparing for.');

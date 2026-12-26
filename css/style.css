@@ -1639,3 +1639,14 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 @media (max-width: 640px) { .wbp-pend { grid-template-columns: minmax(0, 1fr); } }
 .wbp-av { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: .4rem; }
 @media (max-width: 760px) { .wbp-row { grid-template-columns: minmax(0, 1fr); } .wbp-acts { justify-content: flex-start; } }
+
+/* Mentor Finder: the search area of the home page and the Mentors page, lifted out of the white page with a very light brand tint and a fine dot texture */
+.finder { position: relative; isolation: isolate; overflow: hidden; margin-bottom: 1.6rem; padding: clamp(1.1rem, 3vw, 2.2rem); border: 1.5px solid #DCCBFF; border-radius: 28px; background: linear-gradient(135deg, rgba(140, 82, 255, .15), rgba(140, 82, 255, .05) 55%, rgba(140, 82, 255, .12)); }
+.finder::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(rgba(106, 51, 219, .2) 1.2px, transparent 1.5px) 0 0 / 18px 18px; -webkit-mask-image: linear-gradient(105deg, transparent 25%, #000); mask-image: linear-gradient(105deg, transparent 25%, #000); }
+.fd-h { margin-bottom: 1.2rem; }
+.fd-e { display: inline-flex; align-items: center; gap: .4rem; margin-bottom: .6rem; padding: .25rem .8rem; border-radius: 99px; background: var(--pd); color: #fff; font-size: .85rem; font-weight: 600; }
+.fd-h p { margin-top: .35rem; max-width: 60ch; color: var(--ink2); }
+.finder .srch { border-color: #B892FF; background: #fff; }
+.finder .srch input { padding: .85rem 0; font-size: 1.02rem; }
+.finder .srch .ic { width: 1.35em; height: 1.35em; }
+.finder .srch:focus-within { border-color: var(--pd); box-shadow: 0 0 0 4px rgba(140, 82, 255, .18); }
