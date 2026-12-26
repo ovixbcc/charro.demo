@@ -1651,14 +1651,14 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .finder .srch .ic { width: 1.35em; height: 1.35em; }
 .finder .srch:focus-within { border-color: var(--pd); box-shadow: 0 0 0 4px rgba(140, 82, 255, .18); }
 
-/* Home page background: faint study drawings (books, pencils, caps, formulas) over very light colours that change as the page is scrolled.
+/* Home page background: faint line drawings of study (books, caps, formulas) and of modern fields (AI, robotics, drones, architecture, electronics, medicine, communication) over very light colours that change as the page is scrolled.
    Two fixed layers behind the content, moved by CSS alone; browsers without scroll-driven animation, and people who ask for less motion, get a still picture. */
 .edu-bg #app { position: relative; isolation: isolate; }
 .edu-bg #app::before, .edu-bg #app::after { content: ""; position: fixed; left: 0; right: 0; top: 0; pointer-events: none; }
 .edu-bg #app::after { z-index: -2; height: 400vh; background: linear-gradient(#F6F0FF, #FFF5EC 26%, #EEF9F3 50%, #EDF5FF 74%, #F6F0FF); }
-.edu-bg #app::before { z-index: -1; height: 150vh; background: url("../img/edu-pattern.svg") 50% 0 / 560px; opacity: .13; }
+.edu-bg #app::before { z-index: -1; height: 150vh; background: url("../img/edu-pattern.svg?v=2") 50% 0 / 800px; opacity: .13; }
 .edu-bg .sec-soft, .edu-bg .wb-home { background: rgba(255, 255, 255, .5); }
-@media (max-width: 639.98px) { .edu-bg #app::before { background-size: 400px; opacity: .1; } }
+@media (max-width: 639.98px) { .edu-bg #app::before { background-size: 600px; opacity: .1; } }
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
     .edu-bg #app::after { animation: edu-tint linear both; animation-timeline: scroll(root); }
