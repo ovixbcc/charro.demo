@@ -1658,6 +1658,7 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .edu-bg #app::after { z-index: -2; height: 400vh; background: linear-gradient(#F6F0FF, #FFF5EC 26%, #EEF9F3 50%, #EDF5FF 74%, #F6F0FF); }
 .edu-bg #app::before { z-index: -1; height: 150vh; background: url("../img/edu-pattern.svg?v=2") 50% 0 / 800px; opacity: .13; }
 .edu-bg .sec-soft, .edu-bg .wb-home { background: rgba(255, 255, 255, .5); }
+.edu-bg .finder { background-color: #fff; }   /* no drawings behind the search box and its text */
 @media (max-width: 639.98px) { .edu-bg #app::before { background-size: 600px; opacity: .1; } }
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
