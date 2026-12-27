@@ -53,11 +53,11 @@ const enterDemo = async (who, did, pol) => {
 
 const enter = async (who, b) => {
   const pol = await VID.settings();
-  if (!VID.ready(pol)) throw fail(503, 'NOT_SET_UP');
   const cid = String((b && b.cid) || '');
-  if (cid === 'test') return enterTest(who, pol);
-  if (b && b.wid) return enterWebinar(who, String(b.wid), pol);
-  if (b && b.did) return enterDemo(who, String(b.did), pol);
+  const needRoom = () => { if (!VID.ready(pol)) throw fail(503, 'NOT_SET_UP'); };
+  if (cid === 'test') { needRoom(); return enterTest(who, pol); }
+  if (b && b.wid) { needRoom(); return enterWebinar(who, String(b.wid), pol); }
+  if (b && b.did) { needRoom(); return enterDemo(who, String(b.did), pol); }
   if (!CID.test(cid)) throw fail(400, 'BAD_COURSE');
   const staff = who.role === 'admin' && ['super', 'academic'].includes(who.level);
   const role = staff ? 'a' : await ROOM.roleIn(who, cid);
@@ -69,7 +69,10 @@ const enter = async (who, b) => {
   if (!Array.isArray(rows)) throw fail(503, 'DB_ERROR');
   const hol = await CLS.holidaySet();
   let c = {}; try { c = (await CLS.coursesById([cid]))[cid] || {}; } catch (e) { /* without the course only a saved classroom link counts */ }
-  const mine = hol.has(today) ? [] : rows.filter(r => VID.inRoom(Object.assign({ course_id: cid }, r), c, pol));
+  /* /classroom?c=<course> is the ONE address of a course's class (the reminder e-mail carries it): a class held in the
+     classroom opens here; a class held on the mentor's own Meet / Zoom link is passed on to that link, after the same checks. */
+  const here = r => VID.inRoom(Object.assign({ course_id: cid }, r), c, pol);
+  const mine = hol.has(today) ? [] : rows.filter(r => here(r) || /^https:\/\//.test(String(r.join_url || '')));
   if (!mine.length) throw fail(400, 'NO_CLASS_TODAY');
   const s = mine.find(r => CLS.linkOpen(r, today));
   if (!s) { const next = mine.find(r => !CLS.ended(r, today)); throw next ? fail(400, 'NOT_OPEN', { opensAt: CLS.opensAt(next) }) : fail(400, 'CLASS_OVER'); }
@@ -81,6 +84,8 @@ const enter = async (who, b) => {
     const done = new Set(rv.map(x => x.session_id));
     if (past.some(x => !done.has(x.id))) throw fail(403, 'REVIEW_DUE');
   }
+  if (!here(s)) return { redirect: s.join_url, session: s.id, host: role !== 's', title: titleOf(c.title) };   /* the mentor's own link; the page counts the student as present, then goes there */
+  needRoom();
   /* the room closes with the link: 30 minutes after the class (a class with no time: the end of the day) */
   const st = CLS.toMin(s.start_time);
   const exp = st == null ? Math.floor(Date.parse(today + 'T23:59:00+06:00') / 1000)

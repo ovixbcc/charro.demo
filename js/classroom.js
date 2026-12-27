@@ -87,6 +87,12 @@
       var j = null; try { j = await r.json(); } catch (e) { /* not json */ }
       if (r.status === 401) { login(); return; }
       if (!r.ok || !j || !j.ok) { problem(j && j.code, j); return; }
+      /* a class held on the mentor's own Meet / Zoom link: count a student as present, then go to that link */
+      if (j.redirect && /^https:\/\//.test(j.redirect)) {
+        show(T('ক্লাসে নেওয়া হচ্ছে…', 'Taking you to the class…'), T('ক্লাসটি মেন্টরের Google Meet / Zoom লিংকে হচ্ছে।', 'This class is held on the mentor\'s Google Meet / Zoom link.'), [{ t: T('ক্লাস খুলুন', 'Open the class'), href: j.redirect }]);
+        if (!j.host && j.session) { try { await fetch('/api/me', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'room', act: 'attend', session_id: j.session }) }); } catch (e) { /* attendance never keeps a student out */ } }
+        location.replace(j.redirect); return;
+      }
       /* the server names the video engine behind the classroom (server/video.js). Only Daily.co has a player here so far;
          the day another engine is added, its player goes in beside this one and nothing else on the site changes. */
       if (j.engine && j.engine !== 'daily') { problem('ROOM_FAILED'); return; }

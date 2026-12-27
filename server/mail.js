@@ -43,17 +43,20 @@ const taka = n => '৳' + Number(n || 0).toLocaleString('en-US');
 const plain = html => String(html).replace(/<\/(p|li|h2|tr)>/g, '\n').replace(/<br\s*\/?>/g, '\n').replace(/<hr[^>]*>/g, '\n----\n').replace(/<a [^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g, '$2 ($1)').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\n{3,}/g, '\n\n').trim();
 
 /* ---------- the provider call ---------- */
-const send = async ({ to, subject, html, key, replyTo, attachments }) => {
+/* at: (optional) a time in the future, in milliseconds: the mail service keeps the mail and sends it then (up to 30 days ahead).
+   wantId: answer with the mail service's id of the mail ('' when it failed) instead of true / false, so a kept mail can be cancelled. */
+const send = async ({ to, subject, html, key, replyTo, attachments, at, wantId }) => {
   try {
-    if (!on() || !EMAIL.test(String(to || ''))) return false;
+    if (!on() || !EMAIL.test(String(to || ''))) return wantId ? '' : false;
     /* the invented accounts of the staging test data: nothing is sent (a bounce would hurt the domain's name), and the caller carries on as if it was */
-    if (/@seed\.chaatro\.test$/i.test(String(to).trim())) return true;
+    if (/@seed\.chaatro\.test$/i.test(String(to).trim())) return wantId ? 'seed' : true;
     const headers = { Authorization: 'Bearer ' + ev('RESEND_API_KEY'), 'Content-Type': 'application/json' };
     if (key) headers['Idempotency-Key'] = String(key).slice(0, 250);
-    const r = await TF.timedFetch('https://api.resend.com/emails', { method: 'POST', headers, body: JSON.stringify(Object.assign({ from: from(), to: [to], reply_to: EMAIL.test(String(replyTo || '')) ? replyTo : SUPPORT, subject, html, text: plain(html) }, attachments && attachments.length ? { attachments } : {})) }, attachments && attachments.length ? 20000 : 8000);
-    if (!r.ok) { console.error('mail failed', r.status, (await r.text()).slice(0, 200)); return false; }
+    const r = await TF.timedFetch('https://api.resend.com/emails', { method: 'POST', headers, body: JSON.stringify(Object.assign({ from: from(), to: [to], reply_to: EMAIL.test(String(replyTo || '')) ? replyTo : SUPPORT, subject, html, text: plain(html) }, at && at > Date.now() + 60000 ? { scheduled_at: new Date(at).toISOString() } : {}, attachments && attachments.length ? { attachments } : {})) }, attachments && attachments.length ? 20000 : 8000);
+    if (!r.ok) { console.error('mail failed', r.status, (await r.text()).slice(0, 200)); return wantId ? '' : false; }
+    if (wantId) { let j = null; try { j = await r.json(); } catch (e) { j = null; } return String((j && j.id) || 'sent'); }
     return true;
-  } catch (e) { console.error('mail error', String(e.message || e)); return false; }
+  } catch (e) { console.error('mail error', String(e.message || e)); return wantId ? '' : false; }
 };
 
 /* ---------- who to write to ---------- */
@@ -137,6 +140,12 @@ const teacherRejected = async ({ appId, email, name }) => {
 /* A new mentor application has arrived: tell the people who review them. Goes to ADMIN_NOTIFY (one or more addresses, comma
    separated) or, when that is not set, to the owner's admin address. One mail per application (the reference is the key). */
 const ADMIN_DEFAULT = 'ovixbcc@gmail.com';
+/* cancel a mail that is still waiting for its time (see `at` above). True when the mail service accepted the cancel. */
+const cancelKept = async id => {
+  try { if (!on() || !/^[0-9a-f-]{20,60}$/i.test(String(id || ''))) return false;
+    const r = await TF.timedFetch('https://api.resend.com/emails/' + encodeURIComponent(id) + '/cancel', { method: 'POST', headers: { Authorization: 'Bearer ' + ev('RESEND_API_KEY') } }, 8000); return !!(r && r.ok);
+  } catch (e) { return false; }
+};
 const adminList = () => { const l = ev('ADMIN_NOTIFY').split(',').map(x => x.trim()).filter(x => EMAIL.test(x)); return l.length ? l.slice(0, 5) : [ADMIN_DEFAULT]; };
 const newApplication = async ({ ref, name, email, phone, institution, subjects }) => {
   const row = (k, v) => v ? `<tr><td style="padding:4px 12px 4px 0;color:#6b6488">${esc(k)}</td><td style="padding:4px 0"><b>${esc(v)}</b></td></tr>` : '';
@@ -322,4 +331,19 @@ const webinarMail = async (kind, d) => {
     return await send({ to: d.email, subject: U.sub, html: frame(U.head, U.html), key: 'wb-' + kind + '-' + String(d.id || '') + (d.round ? '-r' + d.round : '') });
   } catch (e) { return false; }
 };
-module.exports = { webinarMail, proMail, affiliateMail, demoMail, samples, on, send, custom, bodyOf, receipt, dueSoon, teacherApproved, teacherRejected, courseLive, newApplication, adminList, frame, plain };
+/* about half an hour before a class: one mail to the mentor and to each student, with a button straight into the class
+   (the link is the site's own classroom address; it asks for login, then opens the class) */
+const t12m = t => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); if (!m) return String(t || ''); const h = +m[1]; return ((h % 12) || 12) + ':' + m[2] + ' ' + (h < 12 ? 'AM' : 'PM'); };
+const classMail = async d => {
+  try {
+    if (!on() || !d || !d.to) return '';
+    const title = esc(d.title || 'your course'), when = esc(t12m(d.time)) + ' (Bangladesh time)';
+    const body = p(`Hello${d.name ? ' ' + esc(String(d.name).split(' ')[0]) : ''},`)
+      + p(d.mentor ? `Your class of <b>${title}</b> starts at <b>${when}</b>. Your students get this reminder too.` : `Your class of <b>${title}</b> starts at <b>${when}</b> and lasts about ${Number(d.mins) || 60} minutes.`)
+      + btn(d.link, d.mentor ? 'Start the class' : 'Join the class')
+      + p('The button works from 15 minutes before the class. It asks you to log in to ছাত্র.com with your own account, then takes you straight into the class.')
+      + p(`If the button does not open, copy this link: <br><span style="word-break:break-all">${esc(d.link)}</span>`);
+    return send({ to: d.to, subject: (d.mentor ? 'Your class starts soon: ' : 'Class reminder: ') + String(d.title || 'your course').slice(0, 80) + ' at ' + t12m(d.time), html: frame('Your class starts soon', body), key: d.key, at: d.at, wantId: true });
+  } catch (e) { console.error('class mail', String(e.message || e)); return ''; }
+};
+module.exports = { cancelKept, classMail, webinarMail, proMail, affiliateMail, demoMail, samples, on, send, custom, bodyOf, receipt, dueSoon, teacherApproved, teacherRejected, courseLive, newApplication, adminList, frame, plain };

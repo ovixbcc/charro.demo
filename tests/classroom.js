@@ -59,11 +59,11 @@ const tok = () => calls.filter(c => c.p === '/meeting-tokens').pop().b.propertie
   /* where a class happens: the admin's "Class video" setting (server/video.js), a course's own choice, or a saved classroom link */
   const Z = () => [cls('15:00', { join_url: 'https://zoom.us/j/1' })];
   D.rows = Z(); await t('group course, site setting "classroom" (the default): the room opens even with a Zoom link saved', () => E(S), r => !!r.token && r.engine === 'daily');
-  D.pol = { one: 'link', group: 'link', webinar: 'link', engine: 'daily' }; D.rows = Z(); await t('group course, site setting "mentor\'s own link": a Zoom link never opens a room', () => E(S), 'NO_CLASS_TODAY');
+  D.pol = { one: 'link', group: 'link', webinar: 'link', engine: 'daily' }; D.rows = Z(); await t('group course, site setting "mentor\'s own link": a Zoom link never opens a room (the person is passed on to that link)', () => E(S), r => !r.token && !r.url && r.redirect === 'https://zoom.us/j/1');
   D.rows = [cls('15:00')]; await t('...but a course whose saved link is the classroom still opens it', () => E(S), r => !!r.token);
   D.rows = Z(); D.course = { video: 'room' }; await t('...and so does a course the admin set to "always classroom"', () => E(S), r => !!r.token);
-  D.pol = null; D.course = { video: 'link' }; D.rows = Z(); await t('a course the admin set to "always own link" never opens a room', () => E(S), 'NO_CLASS_TODAY');
-  D.course = { formats: ['one'] }; D.rows = Z(); await t('1-to-1 course, default setting: the mentor\'s own link, no room', () => E(S), 'NO_CLASS_TODAY');
+  D.pol = null; D.course = { video: 'link' }; D.rows = Z(); await t('a course the admin set to "always own link" never opens a room', () => E(S), r => !r.token && !r.url && r.redirect === 'https://zoom.us/j/1');
+  D.course = { formats: ['one'] }; D.rows = Z(); await t('1-to-1 course, default setting: the mentor\'s own link, no room', () => E(S), r => !r.token && !r.url && r.redirect === 'https://zoom.us/j/1');
   D.pol = { one: 'room', group: 'room', webinar: 'room', engine: 'daily' }; await t('1-to-1 course once the admin picks "classroom" for 1-to-1: the room opens', () => E(S), r => !!r.token);
   D.pol = { one: 'room', group: 'room', webinar: 'room', engine: 'zoom' }; D.course = {}; D.rows = [cls('15:00')]; await t('an engine that is not connected (Zoom today) opens nothing', () => E(S), 'NOT_SET_UP');
   D.pol = null; D.course = {};
