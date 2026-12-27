@@ -19,7 +19,7 @@
       { k: 'schedule', l: T('ক্যালেন্ডার', 'Calendar'), i: 'calendar' },
       { k: 'attendance', l: T('উপস্থিতি', 'Attendance'), i: 'check' },
       { k: 'notices', l: T('নোটিশ ও রেজাল্ট', 'Notices & results'), i: 'file' },
-      { k: 'messages', l: T('মেসেজ', 'Messages'), i: 'chat' },
+      { k: 'messages', l: T('মেসেজ', 'Messages'), i: 'chat', badge: (u => u ? n(u) : '')(window.CHAUTH && CHAUTH.user && CHAUTH.role === 'student' && PX.room && PX.room.unread ? PX.room.unread() : 0) },   /* unread messages of a signed-in student */
       { k: 'explore', l: T('আরও কোর্স', 'Explore'), i: 'search' },
       { k: 'pay', l: T('পেমেন্ট', 'Payments'), i: 'award', badge: od ? n(od) : '' },
       { k: 'refer', l: T('রেফারেল ও কুপন', 'Referral & coupons'), i: 'users' },

@@ -493,8 +493,11 @@
     return `<button class="chip" data-pick="program" data-val="all" aria-pressed="${F.program === 'all'}">${t('all')}<em>${num(liveCourses().length)}</em></button>` +
       progOrder().map(p => `<button class="chip" data-pick="program" data-val="${p.id}" aria-pressed="${F.program === p.id}">${esc(L(p.s))}<em>${num(cnt(p.id))}</em></button>`).join('');
   }
+  /* the highlighted "Mentor Finder" panel around the search box: the same one on the home page and on the Mentors page */
+  const finder = body => `<div class="finder"><header class="fd-h"><span class="fd-e">${ic('search')}${t('finder_e')}</span><h2>${t('home_find_t')}</h2><p>${t('home_find_d')}</p></header>${body}</div>`;
   function filterBar(simple) {
-    if (simple) { Object.assign(F, { q: '', kind: 'all', teacher: 'all', sort: 'rec' }); return `<div class="fb fb-s" id="filter" role="search">
+    if (simple) { Object.assign(F, { q: '', kind: 'all', teacher: 'all', sort: 'rec' }); return finder(`<div class="fb fb-s" id="filter" role="search">
+      <div class="fb-top"><label class="srch" for="f-q">${ic('search')}<input id="f-q" data-f="q" type="search" value="" placeholder="${t('f_ph')}" aria-label="${t('f_ph')}" autocomplete="off"></label></div>
       <div class="chips" id="chips" role="group" aria-label="${t('f_program')}">${chips()}</div>
       <div class="fb-row">
         ${sel('subject', t('f_subject'), SUBJ_FILTER(), F.subject)}
@@ -502,8 +505,7 @@
         ${sel('format', t('f_format'), [['all', t('all')]].concat(CTYPES.filter(x => x.on).map(x => [x.id, L(x)])), F.format)}
         <label class="rng" for="f-max"><span>${t('f_price')} <b id="maxv">${money(F.max)}</b></span><input id="f-max" data-f="max" type="range" min="1500" max="${MAXP}" step="50" value="${F.max}"></label>
       </div>
-    </div>
-    <div class="rhead" aria-live="polite"><b id="rcount"></b><span id="rintro"></span></div>`; }
+    </div>`) + `<div class="rhead" aria-live="polite"><b id="rcount"></b><span id="rintro"></span></div>`; }
     return `<div class="fb" id="filter" role="search">
       <div class="fb-top">
         <label class="srch" for="f-q">${ic('search')}<input id="f-q" data-f="q" type="search" value="${esc(F.q)}" placeholder="${t('f_ph')}" autocomplete="off"></label>
@@ -763,7 +765,7 @@
 
     ${none ? '' : hwStrip()}
 
-    ${none ? '' : sec('sec-filter', sechead(t('home_find_t'), t('home_find_d')), `${filterBar(true)}<div class="grid grid-c" id="results"></div>
+    ${none ? '' : sec('sec-filter', '', `${filterBar(true)}<div class="grid grid-c" id="results"></div>
       <div class="more" id="rmore" hidden><a class="btn btn-o" href="#courses">${t('see_all_courses')}${ic('arrow')}</a></div>`)}
 
     ${none ? '' : sec('sec-soft', sechead(t('brt_t'), t('brt_d'), `<a class="btn btn-o" href="#teachers">${t('all_teachers')}${ic('arrow')}</a>`), scroller(teachersRanked().map(x => `<div class="scr-i scr-t1">${teacherCard(x)}</div>`).join(''), 'teachers'))}
@@ -1077,11 +1079,18 @@
     pubTeachers().forEach(x => instsOf(x).forEach(v => { const k = v.trim(); if (k && !seen.has(k.toLowerCase())) seen.set(k.toLowerCase(), k); }));
     return [...seen.values()].sort((a0, b0) => a0.localeCompare(b0));
   }
+  /* what a mentor teaches, in both languages: the subjects of the profile, and the subjects, programs and titles of the live courses */
+  const teachWords = x => {
+    const cs = liveCourses().filter(c => c.teacher === x.id), out = [];
+    new Set(x.subs.concat(cs.map(c => c.subject))).forEach(id => { const s = SUBJECTS.find(y => y.id === id); if (s) out.push(s.bn, s.en); });
+    cs.forEach(c => { const g = PROGRAMS.find(y => y.id === c.program); if (g) out.push(g.bn, g.en, (g.s || {}).bn, (g.s || {}).en); out.push((c.title || {}).bn, (c.title || {}).en); });
+    return out;
+  };
   function teachersFiltered() {
     const q = TF.q.toLowerCase().trim();
     return teachersRanked().filter(x => (TF.inst === 'all' || instsOf(x).some(v => v.toLowerCase() === TF.inst.toLowerCase()))
       && (TF.subject === 'all' || x.subs.includes(TF.subject))
-      && (!q || [x.n.bn, x.n.en, x.inst.bn, x.inst.en, (x.inst2 || {}).bn, (x.inst2 || {}).en, x.dept.bn, x.dept.en].filter(Boolean).join(' ').toLowerCase().includes(q)));
+      && (!q || [x.n.bn, x.n.en, x.inst.bn, x.inst.en, (x.inst2 || {}).bn, (x.inst2 || {}).en, x.dept.bn, x.dept.en].concat(teachWords(x)).filter(Boolean).join(' ').toLowerCase().includes(q)));
   }
   function teachersGrid() {
     const l = teachersFiltered(); const box = $('#tresults'); if (!box) return;
@@ -1090,11 +1099,11 @@
   }
   function viewTeachers() {
     return pagehead(t('nav_teachers'), t('teachers_d'), `<span>/</span><span>${t('nav_teachers')}</span>`) +
-      (!pubTeachers().length ? soonSec() : sec('sec-filter', '', `<div class="fb"><div class="fb-top"><label class="srch" for="t-q">${ic('search')}<input id="t-q" data-tf="q" type="search" value="${esc(TF.q)}" placeholder="${t('t_ph')}" autocomplete="off"></label></div>
+      (!pubTeachers().length ? soonSec() : sec('sec-filter', '', finder(`<div class="fb" role="search"><div class="fb-top"><label class="srch" for="t-q">${ic('search')}<input id="t-q" data-tf="q" type="search" value="${esc(TF.q)}" placeholder="${t('t_ph')}" autocomplete="off"></label></div>
       <div class="fb-row">
         ${instChoices().length > 1 ? sel('t-inst', t('t_inst'), [['all', t('all')]].concat(instChoices().map(i => [i, i])), TF.inst).replace('data-f="t-inst"', 'data-tf="inst"') : ''}
         ${sel('t-subj', t('f_subject'), SUBJ_FILTER(), TF.subject).replace('data-f="t-subj"', 'data-tf="subject"')}
-      </div></div><div class="rhead" aria-live="polite"><b id="tcount"></b></div><div class="grid grid-t" id="tresults"></div>`));
+      </div></div>`) + `<div class="rhead" aria-live="polite"><b id="tcount"></b></div><div class="grid grid-t" id="tresults"></div>`));
   }
 
   /* webinars: the list (/webinars) and one webinar's own page with its registration form (/webinar/<name>-<id>); filled by js/webinar.js */
@@ -2089,7 +2098,7 @@
     };
     const fn = V[r.name] || view404;
     if (r.name === 'portal') {
-      document.body.classList.add('in-portal');
+      document.body.classList.add('in-portal'); document.body.classList.remove('edu-bg');
       $('#hd').innerHTML = ''; $('#ft').innerHTML = '';
       if (window.CHPORTAL && !CHPORTAL.ready()) {   /* the portal code is fetched on demand (js/portal-loader.js); it redraws this page itself when it has arrived */
         const bnL = lang === 'bn';
@@ -2106,6 +2115,7 @@
       return;
     }
     document.body.classList.remove('in-portal');
+    document.body.classList.toggle('edu-bg', r.name === 'home');   /* the light study texture behind the home page (css/style.css) */
     $('#hd').innerHTML = header(r);
     $('#app').innerHTML = fn();
     $('#ft').innerHTML = footer();

@@ -66,7 +66,7 @@
   const load = async () => {
     if (D.loading) return; D.loading = true; D.err = '';
     const r = await call('/api/admin/webinars'); D.loading = false;
-    if (r.status === 200 && r.j && r.j.ok) { D.rows = r.j.rows || []; D.mentors = r.j.mentors || []; D.loaded = true; }
+    if (r.status === 200 && r.j && r.j.ok) { D.rows = r.j.rows || []; D.mentors = r.j.mentors || []; D.room = r.j.room === true; D.loaded = true; }
     else D.err = r.status === 403 ? T('এই অংশে প্রবেশাধিকার নেই।', 'No access to this section.') : errText(r.j && r.j.code);
     if (hereA()) PX.refresh();
   };
@@ -89,7 +89,7 @@
       ${fld('time', T('সময় (বাংলাদেশ সময়)', 'Time (Bangladesh time)'), `<input type="time" name="time" required value="${esc(w.time)}">`)}
       ${fld('dur', T('সময়কাল (মিনিট)', 'Length (minutes)'), `<input type="number" name="dur" min="15" max="480" step="5" required value="${esc(w.dur)}">`)}
       ${fld('mentor', T('মেন্টর (হোস্ট)', 'Mentor (host)'), `<select name="mentor" required><option value="">${T('মেন্টর বেছে নিন', 'Choose a mentor')}</option>${D.mentors.map(m => `<option value="${esc(m.id)}"${w.mentor === m.id ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select>`)}
-      ${fld('link', T('Google Meet বা Zoom লিংক', 'Google Meet or Zoom link'), `<input name="link" type="url" maxlength="500" required value="${esc(w.link || '')}" placeholder="https://meet.google.com/abc-defg-hij">`, true)}
+      ${D.room ? fld('link', T('Google Meet বা Zoom লিংক (ঐচ্ছিক)', 'Google Meet or Zoom link (optional)'), `<input name="link" type="url" maxlength="500" value="${esc(w.link || '')}" placeholder="${T('খালি রাখুন', 'Leave empty')}"><small class="soft">${T('খালি রাখলে ওয়েবিনারটি ছাত্র.com ক্লাসরুমে (এই সাইটের ভেতরে) হবে। শুধু এই একটি ওয়েবিনার Meet / Zoom-এ নিতে চাইলে লিংক দিন।', 'Left empty, the webinar runs in the ছাত্র.com classroom (inside this site). Paste a link only to hold this one webinar on Meet / Zoom.')}</small>`, true) : fld('link', T('Google Meet বা Zoom লিংক', 'Google Meet or Zoom link'), `<input name="link" type="url" maxlength="500" required value="${esc(w.link || '')}" placeholder="https://meet.google.com/abc-defg-hij">`, true)}
       ${fld('mailMin', T('শুরুর কত মিনিট আগে লিংক ইমেইলে যাবে', 'E-mail the link this many minutes before the start'), `<input type="number" name="mailMin" min="5" max="2880" step="5" required value="${esc(w.mailMin || 60)}">`)}
       ${w.status === 'pending' || w.status === 'rejected' ? '<input type="hidden" name="status" value="">' : fld('status', T('অবস্থা', 'Status'), `<select name="status"><option value="open"${w.status === 'open' ? ' selected' : ''}>${T('রেজিস্ট্রেশন চলছে', 'Open for registration')}</option><option value="closed"${w.status === 'closed' ? ' selected' : ''}>${T('রেজিস্ট্রেশন বন্ধ', 'Registration closed')}</option><option value="cancelled"${w.status === 'cancelled' ? ' selected' : ''}>${T('বাতিল', 'Cancelled')}</option></select>`)}
       <p class="err wide" data-wbmsg role="alert">${esc(D.msg)}</p>
@@ -114,7 +114,7 @@
   };
   const row = w => {
     const left = w.regs - (w.mailed || 0), note = D.mailNote[w.id];
-    return `<div class="wbp-row" data-wbrow="${esc(w.id)}"><div>${w.thumb ? `<img class="wbp-thumb" src="${esc(w.thumb)}" alt="" loading="lazy">` : ''}<h4>${esc(w.title)}</h4>${pageLink(w)}${w.status === 'rejected' && w.reason ? `<small class="err">${T('কারণ', 'Reason')}: ${esc(w.reason)}</small>` : ''}<small>${esc(when(w))} · ${n(w.dur)} ${T('মিনিট', 'min')}</small><small>${T('মেন্টর', 'Mentor')}: <b>${esc(w.mentorName || '—')}</b></small><small>${T('লিংক', 'Link')}: <a href="${esc(w.link)}" target="_blank" rel="noopener noreferrer">${esc(w.link)}</a></small></div>
+    return `<div class="wbp-row" data-wbrow="${esc(w.id)}"><div>${w.thumb ? `<img class="wbp-thumb" src="${esc(w.thumb)}" alt="" loading="lazy">` : ''}<h4>${esc(w.title)}</h4>${pageLink(w)}${w.status === 'rejected' && w.reason ? `<small class="err">${T('কারণ', 'Reason')}: ${esc(w.reason)}</small>` : ''}<small>${esc(when(w))} · ${n(w.dur)} ${T('মিনিট', 'min')}</small><small>${T('মেন্টর', 'Mentor')}: <b>${esc(w.mentorName || '—')}</b></small><small>${T('লিংক', 'Link')}: ${w.link ? `<a href="${esc(w.link)}" target="_blank" rel="noopener noreferrer">${esc(w.link)}</a>` : T('ছাত্র.com ক্লাসরুম', 'ছাত্র.com classroom')}</small></div>
       <div>${chip(w)}<small><b>${n(w.regs)}</b> ${T('জন রেজিস্ট্রেশন', 'registered')}</small><small>${T('লিংক ইমেইল গেছে', 'Link e-mailed to')}: <b>${n(w.mailed || 0)}</b>${left > 0 ? ' · ' + T('বাকি', 'left') + ' ' + n(left) : ''}</small><small>${T('লিংক যাবে শুরুর', 'Link goes')} ${n(w.mailMin)} ${T('মিনিট আগে', 'min before the start')}</small></div>
       <div class="wbp-acts"><button type="button" class="btn btn-o btn-sm" data-wba="regs" data-id="${esc(w.id)}" aria-expanded="${D.open === w.id}">${D.open === w.id ? T('তালিকা বন্ধ করুন', 'Hide list') : T('কারা রেজিস্ট্রেশন করেছে', 'Who registered')}</button>
         ${w.status === 'rejected' && !w.over ? `<button type="button" class="btn btn-p btn-sm" data-wba="approve" data-id="${esc(w.id)}">${T('অনুমোদন দিন', 'Approve')}</button>` : ''}
@@ -196,7 +196,7 @@
   const loadM = async () => {
     if (M.loading) return; M.loading = true; M.err = '';
     const r = await call('/api/me?webhost=1'); M.loading = false;
-    if (r.status === 200 && r.j && r.j.ok) { M.rows = r.j.webinars || []; M.loaded = true; } else M.err = errText(r.j && r.j.code);
+    if (r.status === 200 && r.j && r.j.ok) { M.rows = r.j.webinars || []; M.room = r.j.room === true; M.loaded = true; } else M.err = errText(r.j && r.j.code);
     if (hereT()) PX.refresh();
   };
   const mForm = () => {
@@ -209,7 +209,7 @@
       ${fld('date', T('তারিখ', 'Date'), `<input type="date" name="date" required value="${esc(w.date)}">`)}
       ${fld('time', T('সময় (বাংলাদেশ সময়)', 'Time (Bangladesh time)'), `<input type="time" name="time" required value="${esc(w.time)}">`)}
       ${fld('dur', T('সময়কাল (মিনিট)', 'Length (minutes)'), `<input type="number" name="dur" min="15" max="480" step="5" required value="${esc(w.dur)}">`)}
-      ${fld('link', T('Google Meet বা Zoom লিংক', 'Google Meet or Zoom link'), `<input name="link" type="url" maxlength="500" required value="${esc(w.link || '')}" placeholder="https://meet.google.com/abc-defg-hij">`, true)}
+      ${M.room ? `<input type="hidden" name="link" value="${esc(w.link || '')}"><p class="soft" style="grid-column:1/-1;margin:0" data-wb-roomnote>${T('ওয়েবিনারটি ছাত্র.com ক্লাসরুমে (এই সাইটের ভেতরে) হবে। আপনাকে কোনো লিংক দিতে হবে না; সময় হলে এখান থেকে “ওয়েবিনার শুরু করুন” চাপবেন।', 'The webinar runs in the ছাত্র.com classroom (inside this site). You do not need to give any link; when it is time, press “Open the webinar” here.')}</p>` : fld('link', T('Google Meet বা Zoom লিংক', 'Google Meet or Zoom link'), `<input name="link" type="url" maxlength="500" required value="${esc(w.link || '')}" placeholder="https://meet.google.com/abc-defg-hij">`, true)}
       <p class="err wide" data-wbmsg role="alert">${esc(M.msg)}</p>
       <div class="wide" style="display:flex;gap:.5rem;flex-wrap:wrap"><button type="submit" class="btn btn-p">${T('অনুমোদনের জন্য পাঠান', 'Send for approval')}</button><button type="button" class="btn btn-o" data-wbm-cancel>${T('থাক', 'Cancel')}</button></div>
       <p class="soft wide">${T('ছাত্র.com টিম অনুমোদন দিলে ওয়েবিনারটি ওয়েবসাইটে লাইভ হবে এবং আপনি ইমেইল পাবেন। লিংকটি প্রকাশ্যে দেখানো হয় না; যারা রেজিস্ট্রেশন করবেন তাঁরা শুরুর আগে ইমেইলে পাবেন।', 'Once the Chaatro.com team approves it, the webinar goes live on the website and you get an e-mail. The link is not shown publicly; registered people get it by e-mail before the start.')}</p>
@@ -225,7 +225,7 @@
       return `<div class="wbp-row" data-wbm="${esc(w.id)}"><div>${w.thumb ? `<img class="wbp-thumb" src="${esc(w.thumb)}" alt="" loading="lazy">` : ''}<h4>${esc(w.title)}</h4><small>${esc(when(w))} · ${n(w.dur)} ${T('মিনিট', 'min')}</small>${pageLink(w)}
           ${w.status === 'pending' ? `<small>${T('ছাত্র.com টিম দেখছে। অনুমোদন হলে ইমেইল পাবেন।', 'The Chaatro.com team is reviewing it. You will get an e-mail when it is approved.')}</small>` : ''}${w.status === 'rejected' ? `<small class="err">${T('কারণ', 'Reason')}: ${esc(w.reason || '')}</small>` : ''}</div>
         <div>${chip(w)}${pub ? `<small><b>${n(w.regs)}</b> ${T('জন রেজিস্ট্রেশন করেছেন', 'registered')}</small>` : ''}</div>
-        <div class="wbp-acts">${pub && !w.over && w.link ? `<a class="btn btn-p btn-sm" href="${esc(w.link)}" target="_blank" rel="noopener noreferrer">${T('ওয়েবিনার শুরু করুন', 'Open the webinar')}</a>` : ''}
+        <div class="wbp-acts">${pub && !w.over && (w.join || w.link) ? `<a class="btn btn-p btn-sm" href="${esc(w.join || w.link)}" target="_blank" rel="noopener noreferrer" data-wb-open>${T('ওয়েবিনার শুরু করুন', 'Open the webinar')}</a>` : ''}
           ${mine && !w.over ? `<button type="button" class="btn btn-p btn-sm" data-wbm-edit="${esc(w.id)}">✎ ${w.status === 'rejected' ? T('ঠিক করে আবার পাঠান', 'Correct and send again') : T('এডিট', 'Edit')}</button>` : ''}
           ${pub ? `<button type="button" class="btn btn-o btn-sm" data-wbm-open="${esc(w.id)}" aria-expanded="${M.open === w.id}">${M.open === w.id ? T('তালিকা বন্ধ করুন', 'Hide list') : T('কারা রেজিস্ট্রেশন করেছে', 'Who registered')}</button>` : ''}</div>
         ${M.open === w.id ? `<div class="wbp-det">${w.names.length ? `<b>${n(w.names.length)} ${T('জন', 'people')}</b><ol class="wbp-names">${w.names.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : UI.empty(T('এখনো কেউ রেজিস্ট্রেশন করেনি।', 'Nobody has registered yet.'))}<p class="soft" style="margin:.6rem 0 0">${T('এখানে শুধু নাম দেখানো হয়। ফোন নম্বর ও ইমেইল ছাত্র.com-এর কাছে থাকে।', 'Only names are shown here. Phone numbers and e-mails stay with Chaatro.com.')}</p></div>` : ''}</div>`; }).join('')

@@ -12,6 +12,7 @@
     ['home', 'ড্যাশবোর্ড', 'Dashboard', 'home', null],
     ['analytics', 'অ্যানালিটিক্স', 'Analytics', 'chart', null],
     ['classes', 'ক্লাস শিডিউল', 'Class schedule', 'calendar', 'schedule'],
+    ['video', 'ক্লাস ভিডিও', 'Class video', 'phone', 'schedule'],
     ['applications', 'মেন্টর আবেদন', 'Mentor applications', 'file', 'applications'],
     ['teachers', 'মেন্টর CRM', 'Mentors CRM', 'users', 'teachers'],
     ['courses', 'কোর্স অনুমোদন', 'Courses', 'book', 'courses'],

@@ -10,6 +10,8 @@ const SB = require('../../api/_sb');
 const { identify } = require('../../api/_auth');
 const CLS = require('../_classes');
 const ZOOM = require('../_zoom');
+const ROOMS = require('../classroom');
+const VID = require('../video');
 
 const CID = /^[A-Za-z0-9][A-Za-z0-9_-]{1,60}$/;
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -67,7 +69,7 @@ module.exports = async (req, res) => {
   if (req.method === 'GET') {
     if (req.query && req.query.zoom != null) {
       const tid = isAdmin && req.query.teacher_id ? str(req.query.teacher_id, 40) : w.user.id;
-      return res.status(200).json(Object.assign({ ok: true }, await ZOOM.status(tid)));
+      return res.status(200).json(Object.assign({ ok: true, classroom: ROOMS.enabled(), classroomTest: ROOMS.enabled() && !ROOMS.isProd() }, await ZOOM.status(tid)));
     }
     const view = str(req.query && req.query.view, 12);
     if (view === 'policies') {
@@ -146,7 +148,15 @@ module.exports = async (req, res) => {
       else if (r.join_url && l.mode !== 'zoom' && r.date >= today0 && r.date < l.date) { l.mode = 'shared'; l.url = r.join_url; l.date = r.date; }
     });
     Object.values(links).forEach(l => { delete l.date; });
-    return res.status(200).json({ ok: true, links, sessions: rows.map(r => Object.assign({}, r, { makeup: CLS.isMakeup(r), title: CLS.cleanTitle(r.title) })) });
+    /* where each course's classes happen ('room' = the classroom inside this site, 'link' = the mentor's own link), and why */
+    const video = {}; let shown = rows;
+    try {
+      const pol = await VID.settings(), ids = [...new Set(rows.map(r => r.course_id).concat(cid ? [cid] : (isTeacher ? mine : [])))].filter(Boolean);
+      const cmap = ids.length ? await CLS.coursesById(ids) : {};
+      ids.forEach(id => { const c = cmap[id] || {}; video[id] = { mode: VID.modeOf(c, pol), one: VID.isOne(c), own: ['room', 'link'].includes(c.video) ? c.video : '' }; });
+      shown = VID.apply(rows, cmap, pol);
+    } catch (e) { /* the saved links still show */ }
+    return res.status(200).json({ ok: true, links, video, sessions: shown.map(r => Object.assign({}, r, { makeup: CLS.isMakeup(r), title: CLS.cleanTitle(r.title) })) });
   }
 
   let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
@@ -169,7 +179,13 @@ module.exports = async (req, res) => {
     const cid = str(b.course_id, 61);
     if (!CID.test(cid)) return fail(400, 'BAD_COURSE');
     if (!(await mayTouch(cid))) return fail(403, 'FORBIDDEN');
-    const url = str(b.join_url, 500);
+    let url = str(b.join_url, 500);
+    if (b.classroom === true) {   /* the class runs on this website: the link is this site's own classroom page for this course */
+      if (!ROOMS.enabled()) return fail(400, 'CLASSROOM_OFF');
+      const host = String((req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || '').split(',')[0].trim().toLowerCase();
+      if (!/^([a-z0-9-]+\.)*(chaatro\.com|vercel\.app)$/.test(host)) return fail(400, 'BAD_URL');
+      url = ROOMS.linkFor('https://' + host, cid);
+    }
     if (url && !/^https:\/\/[^\s"'<>`]{4,490}$/.test(url)) return fail(400, 'BAD_URL');
     await CLS.reconcile([cid]);
     const today = CLS.todayBD();

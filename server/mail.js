@@ -46,6 +46,8 @@ const plain = html => String(html).replace(/<\/(p|li|h2|tr)>/g, '\n').replace(/<
 const send = async ({ to, subject, html, key, replyTo, attachments }) => {
   try {
     if (!on() || !EMAIL.test(String(to || ''))) return false;
+    /* the invented accounts of the staging test data: nothing is sent (a bounce would hurt the domain's name), and the caller carries on as if it was */
+    if (/@seed\.chaatro\.test$/i.test(String(to).trim())) return true;
     const headers = { Authorization: 'Bearer ' + ev('RESEND_API_KEY'), 'Content-Type': 'application/json' };
     if (key) headers['Idempotency-Key'] = String(key).slice(0, 250);
     const r = await TF.timedFetch('https://api.resend.com/emails', { method: 'POST', headers, body: JSON.stringify(Object.assign({ from: from(), to: [to], reply_to: EMAIL.test(String(replyTo || '')) ? replyTo : SUPPORT, subject, html, text: plain(html) }, attachments && attachments.length ? { attachments } : {})) }, attachments && attachments.length ? 20000 : 8000);
@@ -289,7 +291,10 @@ const webinarMail = async (kind, d) => {
     const when = (() => { const t = new Date(d.date + 'T' + d.time + ':00+06:00'); return isFinite(t) ? t.toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) + ' (Bangladesh time)' : d.date + ' ' + d.time; })();
     const card = p(`<b>${esc(d.title)}</b><br>${esc(when)}${d.mentorName ? '<br>With ' + esc(d.mentorName) : ''}<br>About ${esc(d.dur)} minutes`);
     const before = Number(d.mailMin) >= 120 ? Math.round(Number(d.mailMin) / 60) + ' hours' : (Number(d.mailMin) || 60) + ' minutes';
-    const join = d.link ? btn(d.link, 'Join the webinar') + p(`If the button does not open, copy this link: <br><span style="word-break:break-all">${esc(d.link)}</span>`) : '';
+    /* a webinar held in the site's own classroom: the link opens it after login, from 15 minutes before the start */
+    const ownRoom = /\/classroom\?w=/.test(String(d.link || ''));
+    const join = d.link ? btn(d.link, 'Join the webinar') + p(`If the button does not open, copy this link: <br><span style="word-break:break-all">${esc(d.link)}</span>`)
+      + (ownRoom ? p('The webinar runs on our own website, so you need no other app. Open the link and log in with the same account you registered with. The room opens 15 minutes before the start.') : '') : '';
     const U = {
       registered: { sub: 'You are registered: ' + String(d.title || '').slice(0, 90), head: 'You are registered',
         html: p(`Hi ${nm}, your place in this free webinar is confirmed.`) + card + p(`We will e-mail you the joining link about <b>${esc(before)}</b> before it starts. Please keep an eye on this inbox (and the spam folder).`) + btn(page, 'See the webinar') },

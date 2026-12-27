@@ -20,6 +20,13 @@ Staging shows an amber "STAGING" strip at the bottom and is hidden from search e
 7. Share a link: `/` shows the site preview, `/become-teacher` shows the teacher preview (images load from chaatro.com, so only after the first live deploy).
 8. Fonts: open the site with Google blocked; Bangla text must still use Anek Bangla.
 
+## On-site classroom (Daily.co, test)
+- Needs `DAILY_API_KEY` in Vercel, **Preview only**, then a redeploy. Without it the classroom is off and nothing about it shows in the portals.
+- Practice room: `/classroom?c=test` (any signed-in account; a mentor or admin is the host; each pass lasts 60 minutes). It does not exist on the live site.
+- A real course: portal → Set class link → "ছাত্র.com classroom" → turn on. Classes then open from the same Join button, 15 minutes before the class to 30 minutes after it.
+- To go back: save a Zoom / Meet link in "Default class link" of the same page.
+- Code: `server/classroom.js`, `classroom.html`, `js/classroom.js`, `css/classroom.css`; Daily's library is kept in `js/vendor/`. No SQL, no new serverless function.
+
 ## Closed / not included
 - P2P is closed (`/api/eps/init` answers `P2P_CLOSED`).
 - Payment is online only (EPS); no cash option. Production never runs sandbox payments.

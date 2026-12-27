@@ -207,5 +207,36 @@ const rd0 = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
   ok('the page script is loaded, the portal script is in the on-demand list', /<script src="js\/webinar\.js"><\/script>/.test(rd('index.html')) && /"js\/portal-webinar\.js"/.test(rd('js/portal-loader.js')));
   ok('still at most 12 serverless functions', (() => { const walk = d => fs.readdirSync(d, { withFileTypes: true }).reduce((a, e) => a + (e.isDirectory() ? walk(path.join(d, e.name)) : (/^_/.test(e.name) || !/\.js$/.test(e.name) ? 0 : 1)), 0); return walk(path.join(ROOT, 'api')); })() <= 12);
 
+
+  /* ---- webinars in the site's own classroom (the admin's "Class video" setting; server/video.js) ---- */
+  {
+    process.env.DAILY_API_KEY = 'k';
+    ROWS.push({ collection: 'video_settings', id: 'main', data: { one: 'link', group: 'room', webinar: 'room', engine: 'daily' }, version: 1 });
+    const who = (uid, role, level) => ({ role: role || PROF[uid].role, level: level || null, user: user(uid) });
+    const wr = await WB.save(card(Object.assign({ title: 'Classroom webinar', link: '' }, at(10))), ADM);   /* starts in 10 minutes: the link is already out */
+    const ROOMV = 'https://staging.chaatro.com/classroom?w=' + wr.id;
+    ok('with webinars in the classroom a card needs no link', wr.link === '' && wr.join === ROOMV && wr.linkOut === true, wr);
+    ok('…a link that IS given must still be a Meet / Zoom one', (await code(() => WB.save(card({ link: 'https://evil.example/x' }), ADM))) === 'BAD_LINK');
+    ok('…and the lists tell the forms so', (await WB.adminList()).room === true && (await WB.hostList(MEN)).room === true);
+    const mh = MAILS.length, rr = await WB.register(user(S1), wr.id, { name: 'Sadia', phone: '01712345678', district: 'Dhaka' });
+    ok('a person who registers gets the classroom link, on the page and by e-mail', rr.link === ROOMV && MAILS.length === mh + 1 && MAILS[mh].html.includes('/classroom?w=' + wr.id) && /log in with the same account/i.test(MAILS[mh].html), [rr.link, MAILS.length - mh]);
+    ok('…and sees it under "my registrations"', (await WB.mine(S1))[wr.id].link === ROOMV);
+    const e1 = await WB.roomEntry(who(S1), wr.id);
+    ok('the registered person may enter, as audience', e1.host === false && e1.title === 'Classroom webinar' && e1.exp > Date.now() / 1000, e1);
+    ok('the host mentor and a super admin enter as hosts', (await WB.roomEntry(who(MEN), wr.id)).host === true && (await WB.roomEntry(who(ADM, 'admin', 'super'), wr.id)).host === true);
+    ok('another mentor is not a host of it, and must register like anyone', (await code(() => WB.roomEntry(who(MEN2), wr.id))) === 'NOT_REGISTERED');
+    ok('someone who did not register is told to, with the webinar page', await (async () => { try { await WB.roomEntry(who(S3), wr.id); } catch (e) { return e.code === 'NOT_REGISTERED' && /^\/webinar\//.test(e.extra.path); } })());
+    const far = await WB.save(card(Object.assign({ title: 'Far classroom webinar', link: '' }, at(3 * 60))), ADM);
+    await WB.register(user(S1), far.id, { name: 'Sadia', phone: '01712345678', district: 'Dhaka' });
+    ok('the room is closed until 15 minutes before the start', await (async () => { try { await WB.roomEntry(who(S1), far.id); } catch (e) { return e.code === 'NOT_OPEN' && /^\d\d:\d\d$|^$/.test(e.extra.opensAt); } })());
+    const own = await WB.save(card(Object.assign({ title: 'Meet webinar here', link: LINKV }, at(10))), ADM);
+    ok('a webinar with its own Meet link keeps it and has no classroom', own.join === LINKV && (await code(() => WB.roomEntry(who(MEN), own.id))) === 'NOT_FOUND');
+    ok('an unknown or waiting webinar has no classroom', (await code(() => WB.roomEntry(who(MEN), 'wb_0000000000'))) === 'NOT_FOUND');
+    ROWS.find(r => r.collection === 'video_settings').data.webinar = 'link';
+    ok('back on "own link": the classroom link is gone and a card needs a link again', (await WB.mine(S1))[wr.id].link === '' && (await code(() => WB.roomEntry(who(S1), wr.id))) === 'NOT_FOUND' && (await code(() => WB.save(card({ link: '' }), ADM))) === 'BAD_LINK');
+    ok('…and nothing is mailed for a card with no link', (await WB.mailNow(wr.id)).sent === 0);
+    ok('the public list still never shows a joining link', !/classroom\?w=/.test(JSON.stringify(await WB.publicList())));
+    delete process.env.DAILY_API_KEY;
+  }
   console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('HARNESS FAILED', e.stack); process.exit(1); });

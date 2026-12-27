@@ -121,6 +121,8 @@ module.exports = async (req, res) => {
       let rows = await SB.rest('class_sessions?course_id=in.(' + cids.map(enc).join(',') + ')&select=id,course_id,title,date,start_time,duration_min,join_url,join_source,status&order=date.asc,start_time.asc&limit=3000');
       if (rows === null) return fail(503, 'DB_ERROR');
       rows = rows.filter(s => !(hol.has(s.date) && s.date >= todayBD()));   /* no class on a day the admin switched off */
+      /* a class that runs in the site's own classroom gets the classroom's address (server/video.js decides which do) */
+      try { const VID = require('../server/video'); rows = VID.apply(rows, await CLS.coursesById(cids), await VID.settings()); } catch (e) { /* the saved links still work */ }
       const rv = await SB.rest('session_reviews?student_id=eq.' + enc(w.user.id) + '&select=session_id');
       if (rv === null) return fail(503, 'DB_ERROR');
       const reviewed = new Set(rv.map(r => r.session_id));
@@ -387,6 +389,11 @@ module.exports = async (req, res) => {
       const r = op === 'blog' ? await BLOGS.save(w, w.role === 'teacher' ? 't' : 's', (b && b.data) || {}) : op === 'blogwd' ? await BLOGS.withdraw(w.user.id, b && b.id) : await BLOGS.remove(w.user.id, b && b.id);
       return res.status(200).json(Object.assign({ ok: true }, r));
     } catch (e) { return fail(e.status || 503, e.code || 'DB_ERROR'); }
+  }
+  /* enter the on-site video classroom of a course (server/classroom.js has the rules) */
+  if (op === 'classroom') {
+    try { return res.status(200).json(Object.assign({ ok: true }, await require('../server/classroom').enter(w, b))); }
+    catch (e) { return res.status(e.status || 503).json(Object.assign({ ok: false, code: e.code && e.status ? e.code : 'DB_ERROR' }, e.extra || {})); }
   }
   /* the course room: files, group messages and attendance of the courses this user paid for */
   if (op === 'room') {

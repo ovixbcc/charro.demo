@@ -13,12 +13,14 @@ const page = (hash, probe) => {
   return j.after;
 };
 
-const LOOK = `const side = document.querySelector('.pt-side'); const g = side.querySelector('.pt-grp');
+const LOOK = `const side = document.querySelector('.pt-side'); const sb = side.querySelector('[data-pgrp="settings"]'); const g = sb ? sb.closest('.pt-grp') : null;
   const h = g && g.querySelector('.pt-grp-h');
   return {
     headings: (side.textContent.match(/Settings/g) || []).length,
     groups: side.querySelectorAll('.pt-grp').length,
     topLinks: side.querySelectorAll('nav > a').length,
+    heads: [...side.querySelectorAll('.pt-grp-h')].map(b => b.textContent.replace(/\\s+/g, ' ').trim()),
+    allLinks: [...side.querySelectorAll('nav a')].map(a => a.getAttribute('href')),
     kids: g ? [...g.querySelectorAll('.pt-grp-i a')].map(a => a.textContent.replace(/\\s+/g, ' ').trim()) : [],
     open: !!(g && g.classList.contains('open')),
     here: !!(g && g.classList.contains('here')),
@@ -29,9 +31,9 @@ const LOOK = `const side = document.querySelector('.pt-side'); const g = side.qu
     expanded: h ? h.getAttribute('aria-expanded') : null,
     tabBar: side.ownerDocument.querySelectorAll('.snav').length };`;
 
-const CLICK = `const h = document.querySelector('.pt-grp-h'); const was = location.hash;
+const CLICK = `const h = document.querySelector('[data-pgrp="settings"]'); const was = location.hash;
   h.click(); await new Promise(r => setTimeout(r, 350));
-  const g = document.querySelector('.pt-grp');
+  const g = document.querySelector('[data-pgrp="settings"]').closest('.pt-grp');
   return { open: g.classList.contains('open'), hidden: g.querySelector('.pt-grp-i').hidden,
     sameHash: location.hash === was, expanded: g.querySelector('.pt-grp-h').getAttribute('aria-expanded') };`;
 
@@ -39,7 +41,8 @@ const CLICK = `const h = document.querySelector('.pt-grp-h'); const was = locati
   /* the duplicate is gone: one heading, one group */
   let r = page('#a-home', LOOK);
   ok('there is exactly one Settings heading in the sidebar', r.headings === 1, r.headings);
-  ok('and exactly one group', r.groups === 1, r.groups);
+  ok('the other pages sit under a few headings too (Mentors, Courses, Classes, Money, …)', r.groups >= 6 && r.groups <= 9 && ['Mentors', 'Courses', 'Classes', 'Money', 'Marketing'].every(h => r.heads.includes(h)), r.heads);
+  ok('no page was lost: every old page is still a link in the menu', ['applications', 'teachers', 'courses', 'students', 'classes', 'video', 'demo', 'holidays', 'payments', 'payouts', 'affiliates', 'webinars', 'professionals', 'analytics', 'content', 'support', 'reviews'].every(k => r.allLinks.includes('#a-' + k)) && new Set(r.allLinks).size === r.allLinks.length, r.allLinks);
   ok('every setting is inside it', r.kids.length >= 10, r.kids);
   ok('including the ones that used to sit loose in the list',
     r.kids.some(x => /Website/.test(x)) && r.kids.some(x => /Policies/.test(x)) && r.kids.some(x => /Site errors/.test(x)), r.kids);
@@ -66,7 +69,7 @@ const CLICK = `const h = document.querySelector('.pt-grp-h'); const was = locati
   ok('the settings pages no longer repeat the list as tabs', r.tabBar === 0, r.tabBar);
 
   /* the working pages stay where they were */
-  ok('the working pages are still at the top level', r.topLinks >= 15, r.topLinks);
+  ok('only the dashboard and one-page headings stay loose in the list', r.topLinks >= 1 && r.topLinks <= 5, r.topLinks);
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

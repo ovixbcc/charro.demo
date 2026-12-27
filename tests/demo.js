@@ -175,6 +175,34 @@ const err = async f => { try { await f(); return ''; } catch (e) { return e.code
   ok('switched off: a new booking is refused', await err(() => DM.book(U1, { tid: TID, date: '2026-12-24', time: '11:00', cid: 'c1', phone: '01712345678' }, K)) === 'NOT_OFFERED');
   ok('switched off: the booked class stays', (await DM.mine(U3, 's')).some(x => x.id === b6.id && x.status === 'booked'));
 
+
+  /* ----- an intro class is held where its course is held (the admin's "Class video" setting; server/video.js) ----- */
+  {
+    const T2 = '55555555-5555-4555-8555-555555555555', U4 = { id: '66666666-6666-4666-8666-666666666666', name: 'Student Four', email: 's4@x.com' };
+    process.env.DAILY_API_KEY = 'k'; NOW = Date.parse('2026-12-16T10:00:00+06:00');
+    ROWS.push({ collection: 'courses', id: 'g1', data: { id: 'g1', teacher: T2, title: 'Group physics', formats: ['g7'], seats: 7 }, version: 1 });
+    const K2 = { load: async () => ({ courses: [{ id: 'g1', teacher: T2, title: 'Group physics', formats: ['g7'], seats: 7 }] }) };
+    ok('a mentor whose courses run in the classroom needs no link', (await DM.needsLink(T2)) === false && (await DM.needsLink(TID)) === true);
+    const st = await DM.saveSettings(T2, { on: true, link: '', slots: [{ day: 3, time: '12:00', mins: 15 }] });
+    ok('...and can switch intro classes on without one', st.on === true && st.link === '');
+    ok('...which students can then book', (await DM.availability(T2, K2)).on === true);
+    const bk = await DM.book(U4, { tid: T2, date: '2026-12-16', time: '12:00', cid: 'g1', phone: '01712345678' }, K2);
+    NOW = Date.parse('2026-12-16T11:40:00+06:00');
+    ok('before 15 minutes the classroom is closed, and says when it opens', await (async () => { try { await DM.roomEntry(U4, bk.id); } catch (e) { return e.code === 'NOT_OPEN' && e.extra.opensAt === '11:45'; } })());
+    NOW = Date.parse('2026-12-16T11:50:00+06:00');
+    const j = await DM.join(U4, bk.id);
+    ok('Join gives the classroom page of this booking, not a Meet link', j.link === '/classroom?d=' + bk.id, j);
+    const es = await DM.roomEntry(U4, bk.id), et = await DM.roomEntry({ id: T2 }, bk.id);
+    ok('the student enters as a guest, the mentor as host, in the same room', es.host === false && et.host === true && es.room === et.room && /^d-[0-9a-f]{12}-202612161200$/.test(es.room), [es, et]);
+    ok('pressing Join in the classroom counts both as present', (b => !!b.sj && !!b.tj)(ROWS.find(r => r.collection === 'demo_bookings' && r.id === bk.id).data));
+    ok('a stranger gets no room', await err(() => DM.roomEntry({ id: 'zzz' }, bk.id)) === 'FORBIDDEN');
+    NOW = Date.parse('2026-12-16T12:50:00+06:00'); ok('the room is closed 30 minutes after the class', await err(() => DM.roomEntry(U4, bk.id)) === 'CLASS_OVER');
+    /* the admin moves group courses back to the mentor's own link */
+    NOW = Date.parse('2026-12-16T13:00:00+06:00');
+    ROWS.push({ collection: 'video_settings', id: 'main', data: { one: 'link', group: 'link', webinar: 'link', engine: 'daily' }, version: 1 });
+    ok('back on "own link": a link is needed again, and with none saved the class is not offered', (await DM.needsLink(T2)) === true && (await DM.availability(T2, K2)).on === false && await err(() => DM.saveSettings(T2, { on: true, link: '', slots: [{ day: 3, time: '12:00', mins: 15 }] })) === 'NO_LINK');
+    ROWS.splice(ROWS.findIndex(r => r.collection === 'video_settings'), 1); delete process.env.DAILY_API_KEY;
+  }
   console.log(fail ? fail + ' failed, ' + pass + ' passed' : pass + ' passed, 0 failed');
   process.exit(fail ? 1 : 0);
 })();

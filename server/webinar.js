@@ -26,6 +26,7 @@
      { id, wid, uid, name, email, phone, district, avatar, at, mailed (when the link was e-mailed, '' = not yet) } */
 const crypto = require('crypto');
 const SB = require('../api/_sb');
+const VID = require('./video');
 const enc = encodeURIComponent;
 const COL = 'webinars', REG = 'webinar_regs', THUMB = 'webinar_thumbs';
 const PIC = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)$/;
@@ -37,7 +38,7 @@ const DISTRICTS = ['Bagerhat', 'Bandarban', 'Barguna', 'Barishal', 'Bhola', 'Bog
   'Madaripur', 'Magura', 'Manikganj', 'Meherpur', 'Moulvibazar', 'Munshiganj', 'Mymensingh', 'Naogaon', 'Narail', 'Narayanganj', 'Narsingdi', 'Natore', 'Netrokona', 'Nilphamari', 'Noakhali', 'Pabna', 'Panchagarh',
   'Patuakhali', 'Pirojpur', 'Rajbari', 'Rajshahi', 'Rangamati', 'Rangpur', 'Satkhira', 'Shariatpur', 'Sherpur', 'Sirajganj', 'Sunamganj', 'Sylhet', 'Tangail', 'Thakurgaon'];
 
-const fail = (status, code) => Object.assign(new Error(code), { status, code });
+const fail = (status, code, extra) => Object.assign(new Error(code), { status, code, extra });
 const str = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, n);
 const digits = v => String(v == null ? '' : v).replace(/[\s-]/g, '');
 const mail = async (kind, d) => { try { return await require('./mail').webinarMail(kind, d); } catch (e) { return false; } };
@@ -73,7 +74,10 @@ const endOf = w => startOf(w) + (Number(w.dur) || 60) * 60000;
 const mailFrom = w => startOf(w) - (Number(w.mailMin) || 60) * 60000;
 const over = (w, now) => endOf(w) <= (now || Date.now());
 /* is the link out yet? (the e-mail has gone, and a registered person may see it on the page) */
-const linkOut = (w, now) => PUBLIC.includes(w.status) && !!w.link && (now || Date.now()) >= mailFrom(w) && !over(w, now);
+/* where people join: the card's own Google Meet / Zoom link when it has one; otherwise, when the admin's "Class video"
+   setting puts webinars in the site's classroom, this webinar's own classroom page (server/video.js, server/classroom.js) */
+const joinOf = (w, pol) => (w && w.link) || (w && VID.webinarMode(pol) === 'room' ? VID.webinarRoom(w.id) : '');
+const linkOut = (w, now, pol) => PUBLIC.includes(w.status) && !!joinOf(w, pol) && (now || Date.now()) >= mailFrom(w) && !over(w, now);
 const live = w => w && !w.deleted;
 
 const all = async () => (await listOf(COL)).filter(live).sort((a, b) => startOf(a) - startOf(b));
@@ -116,9 +120,9 @@ const thumbFile = async param => {
 /* this account's registrations: { <webinar id>: { name, phone, district, at, link } }. The link is there only once it is out. */
 const mine = async uid => {
   const regs = await listOf(REG, '&data->>uid=eq.' + enc(uid)); if (!regs.length) return {};
-  const ws = await all(), now = Date.now(), out = {};
+  const ws = await all(), now = Date.now(), out = {}, pol = await VID.settings();
   regs.forEach(r => { const w = ws.find(x => x.id === r.wid); if (!w) return;
-    out[r.wid] = { name: r.name, phone: r.phone, district: r.district, at: r.at, link: linkOut(w, now) ? w.link : '' }; });
+    out[r.wid] = { name: r.name, phone: r.phone, district: r.district, at: r.at, link: linkOut(w, now, pol) ? joinOf(w, pol) : '' }; });
   return out;
 };
 
@@ -135,35 +139,36 @@ const register = async (user, wid, d) => {
   if (name.length < 2) throw fail(400, 'BAD_NAME');
   if (!PHONE.test(phone)) throw fail(400, 'BAD_PHONE');
   if (!DISTRICTS.includes(district)) throw fail(400, 'BAD_DISTRICT');
-  const out = linkOut(w, now);
+  const pol = await VID.settings(), out = linkOut(w, now, pol), join = joinOf(w, pol);
   const row = Object.assign({}, old || {}, { id, wid: w.id, uid: user.id, name, email: str(user.email, 200), phone, district, avatar: str(user.avatar, 500), at: old ? old.at : new Date(now).toISOString() });
   if (!old) row.mailed = '';
   await putRow(REG, id, row);
   if (!old) {
     /* registered after the link went out: it comes with the confirmation, and the reminder run has nothing left to do for this person */
-    const sent = await mail(out ? 'registeredLink' : 'registered', Object.assign({ name, email: row.email, id }, cardOf(w), out ? { link: w.link } : {}));
+    const sent = await mail(out ? 'registeredLink' : 'registered', Object.assign({ name, email: row.email, id }, cardOf(w), out ? { link: join } : {}));
     if (out && sent) { row.mailed = new Date().toISOString(); try { await putRow(REG, id, row); } catch (e) { /* the reminder run would send it once more at worst */ } }
   }
-  return { name, phone, district, at: row.at, link: out ? w.link : '', fresh: !old };
+  return { name, phone, district, at: row.at, link: out ? join : '', fresh: !old };
 };
 const cardOf = w => ({ path: pathOf(w), title: w.title, date: w.date, time: w.time, dur: w.dur, mentorName: w.mentorName || '', mailMin: Number(w.mailMin) || 60 });
 
 /* send the link to everyone of one webinar who has not had it yet. Stops when the time budget is used; the rest goes in the next run. */
-async function sendLinks(w, budgetMs) {
-  const until = Date.now() + (budgetMs || 7000);
+async function sendLinks(w, budgetMs, pol) {
+  const until = Date.now() + (budgetMs || 7000), join = joinOf(w, pol || await VID.settings());
+  if (!join) return { sent: 0, failed: 0, left: 0 };   /* no link on the card and no classroom: nothing to send yet */
   const regs = (await listOf(REG, '&data->>wid=eq.' + enc(w.id))).filter(r => !r.mailed && r.email);
   let sent = 0, failed = 0, i = 0;
   if (w.mentor && !w.hostMailed) {
     const h = await SB.rest('profiles?id=eq.' + enc(w.mentor) + '&select=email,full_name&limit=1');
     const em = h && h[0] && h[0].email;
-    if (em && await mail('host', Object.assign({ name: (h[0].full_name || w.mentorName), email: em, id: w.id, link: w.link, regs: regs.length, round: Number(w.round) || 0 }, cardOf(w)))) {
+    if (em && await mail('host', Object.assign({ name: (h[0].full_name || w.mentorName), email: em, id: w.id, link: join, regs: regs.length, round: Number(w.round) || 0 }, cardOf(w)))) {
       const cur = await getRow(COL, w.id); if (cur) { cur.hostMailed = new Date().toISOString(); await putRow(COL, w.id, cur); }
     }
   }
   while (i < regs.length && Date.now() < until) {
     const part = regs.slice(i, i + 4); i += part.length;
     await Promise.all(part.map(async r => {
-      const ok = await mail('link', Object.assign({ name: r.name, email: r.email, id: r.id, link: w.link, round: Number(r.round) || 0 }, cardOf(w)));
+      const ok = await mail('link', Object.assign({ name: r.name, email: r.email, id: r.id, link: join, round: Number(r.round) || 0 }, cardOf(w)));
       if (!ok) { failed++; return; }
       r.mailed = new Date().toISOString(); sent++;
       try { await putRow(REG, r.id, r); } catch (e) { /* the mail's own key stops a second copy */ }
@@ -173,9 +178,9 @@ async function sendLinks(w, budgetMs) {
 }
 /* the reminder run (called every few minutes with the intro-class reminders): every webinar whose link is due and that is not over */
 const tick = async () => {
-  const now = Date.now(), due = (await all()).filter(w => linkOut(w, now));
+  const now = Date.now(), pol = await VID.settings(), due = (await all()).filter(w => linkOut(w, now, pol));
   let sent = 0, left = 0;
-  for (const w of due) { const r = await sendLinks(w, 6000); sent += r.sent; left += r.left; }
+  for (const w of due) { const r = await sendLinks(w, 6000, pol); sent += r.sent; left += r.left; }
   return { webinars: due.length, webinarMails: sent, webinarLeft: left };
 };
 
@@ -183,22 +188,22 @@ const tick = async () => {
 /* the mentor's own webinars with the NAMES of the people who registered: no phone, no e-mail, no district, no picture address */
 const hostList = async uid => {
   const ws = (await all()).filter(w => w.mentor === uid); if (!ws.length) return { webinars: [] };
-  const regs = await listOf(REG), now = Date.now();
-  return { webinars: ws.sort((a, b) => startOf(b) - startOf(a)).map(w => {
+  const regs = await listOf(REG), now = Date.now(), pol = await VID.settings();
+  return { room: VID.webinarMode(pol) === 'room', webinars: ws.sort((a, b) => startOf(b) - startOf(a)).map(w => {
     const mine = regs.filter(r => r.wid === w.id).sort((a, b) => String(a.at).localeCompare(String(b.at)));
-    return Object.assign(pub(w, mine.length, now), { over: over(w, now), link: w.link || '', reason: w.reason || '', mailMin: Number(w.mailMin) || 60, names: mine.map(r => r.name) }); }) };
+    return Object.assign(pub(w, mine.length, now), { over: over(w, now), link: w.link || '', join: joinOf(w, pol), reason: w.reason || '', mailMin: Number(w.mailMin) || 60, names: mine.map(r => r.name) }); }) };
 };
 
 /* ---------- the admin ---------- */
-const adminView = (w, n, now) => Object.assign(pub(w, n, now), { reason: w.reason || '', byMentor: w.byMentor === true, link: w.link || '', mailMin: Number(w.mailMin) || 60, over: over(w, now), linkOut: linkOut(w, now), hostMailed: w.hostMailed || '', created: w.created || '' });
+const adminView = (w, n, now, pol) => Object.assign(pub(w, n, now), { reason: w.reason || '', byMentor: w.byMentor === true, link: w.link || '', join: joinOf(w, pol), mailMin: Number(w.mailMin) || 60, over: over(w, now), linkOut: linkOut(w, now, pol), hostMailed: w.hostMailed || '', created: w.created || '' });
 const mentors = async () => {
   const r = await SB.rest('profiles?role=eq.teacher&select=id,full_name&limit=2000'); if (r === null) throw fail(503, 'DB_ERROR');
   return r.map(x => ({ id: x.id, name: x.full_name || '' })).filter(x => x.name).sort((a, b) => a.name.localeCompare(b.name));
 };
 const adminList = async () => {
-  const [ws, c, ms] = await Promise.all([all(), counts(), mentors()]), now = Date.now();
+  const [ws, c, ms, pol] = await Promise.all([all(), counts(), mentors(), VID.settings()]), now = Date.now();
   const regs = await listOf(REG), mailed = {}; regs.forEach(r => { if (r.mailed) mailed[r.wid] = (mailed[r.wid] || 0) + 1; });
-  return { rows: ws.sort((a, b) => startOf(b) - startOf(a)).map(w => Object.assign(adminView(w, c[w.id], now), { mailed: mailed[w.id] || 0 })), mentors: ms, districts: DISTRICTS };
+  return { rows: ws.sort((a, b) => startOf(b) - startOf(a)).map(w => Object.assign(adminView(w, c[w.id], now, pol), { mailed: mailed[w.id] || 0 })), mentors: ms, districts: DISTRICTS, room: VID.webinarMode(pol) === 'room' };
 };
 /* everyone registered for one webinar, with everything */
 const adminRegs = async wid => {
@@ -207,14 +212,15 @@ const adminRegs = async wid => {
   return { id: w.id, title: w.title, regs: regs.map(r => ({ uid: r.uid, name: r.name, email: r.email, phone: r.phone, district: r.district, avatar: r.avatar || '', at: r.at, mailed: r.mailed || '' })) };
 };
 /* the fields of a card, checked. `old` = the card being changed (null for a new one). */
-function fields(d, old) {
+function fields(d, old, room) {
   const title = str(d.title, 140), desc = str(d.desc, 1200), date = str(d.date, 10), time = str(d.time, 5), dur = Math.round(Number(d.dur)), link = str(d.link, 500);
   const mailMin = d.mailMin === undefined || d.mailMin === '' || d.mailMin === null ? (old ? Number(old.mailMin) || 60 : 60) : Math.round(Number(d.mailMin));
   if (title.length < 4) throw fail(400, 'BAD_TITLE');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) || !isFinite(Date.parse(date + 'T' + time + ':00+06:00'))) throw fail(400, 'BAD_TIME');
   if (!(dur >= 15 && dur <= 480)) throw fail(400, 'BAD_DURATION');
   if (!(mailMin >= 5 && mailMin <= 2880)) throw fail(400, 'BAD_MAILMIN');
-  if (!LINK.test(link)) throw fail(400, 'BAD_LINK');
+  /* with webinars in the site's classroom the link may stay empty; a link that IS given must still be a Meet / Zoom one */
+  if (link ? !LINK.test(link) : !room) throw fail(400, 'BAD_LINK');
   /* the thumbnail: a new picture (checked), or the one already saved. A new webinar must have one. */
   const pic = typeof d.thumb === 'string' && /^data:/.test(d.thumb) ? d.thumb : '';
   if (pic && (!PIC.test(pic) || pic.length > 700000)) throw fail(400, 'BAD_THUMB');
@@ -236,7 +242,7 @@ const remail = async (w, by) => {
 const save = async (raw, by) => {
   const d = raw || {}, id = str(d.id, 40);
   const old = id ? await getRow(COL, id) : null; if (id && !live(old)) throw fail(404, 'NOT_FOUND');
-  const f = fields(d, old), mentor = str(d.mentor, 60); if (!mentor) throw fail(400, 'BAD_MENTOR');
+  const pol = await VID.settings(), f = fields(d, old, VID.webinarMode(pol) === 'room'), mentor = str(d.mentor, 60); if (!mentor) throw fail(400, 'BAD_MENTOR');
   const m = await mentorName(mentor);
   /* the status box changes open / closed / cancelled; a card that waits for approval is decided with decide(), not here */
   const status = old && (old.status === 'pending' || old.status === 'rejected') ? old.status : ['open', 'closed', 'cancelled'].includes(d.status) ? d.status : (old ? old.status : 'open');
@@ -246,7 +252,7 @@ const save = async (raw, by) => {
   await saveThumb(w, f.pic, by);
   await putRow(COL, w.id, w, by);
   if (changed) await remail(w, by);
-  return adminView(w, (await counts())[w.id], Date.now());
+  return adminView(w, (await counts())[w.id], Date.now(), pol);
 };
 /* a MENTOR creates a webinar (no id) or corrects one that still waits or was rejected. It is 'pending' until an admin approves it. */
 const hostSave = async (uid, raw) => {
@@ -254,14 +260,14 @@ const hostSave = async (uid, raw) => {
   const old = id ? await getRow(COL, id) : null;
   if (id && (!live(old) || old.mentor !== uid)) throw fail(404, 'NOT_FOUND');
   if (old && !(old.status === 'pending' || old.status === 'rejected')) throw fail(409, 'LOCKED');   /* approved: only an admin changes it now */
-  const m = await mentorName(uid), f = fields(d, old);
+  const pol = await VID.settings(), m = await mentorName(uid), f = fields(d, old, VID.webinarMode(pol) === 'room');
   const w = Object.assign({}, old || {}, { id: old ? old.id : 'wb_' + crypto.randomBytes(5).toString('hex'), title: f.title, desc: f.desc, date: f.date, time: f.time, dur: f.dur, link: f.link, mentor: uid, mentorName: m.name, mailMin: f.mailMin, status: 'pending', reason: '', byMentor: true });
   if (endOf(w) <= Date.now()) throw fail(400, 'IN_PAST');
   if (!old) { w.created = new Date().toISOString(); w.by = uid; w.hostMailed = ''; }
   await saveThumb(w, f.pic, uid);
   await putRow(COL, w.id, w, uid);
   await mail('asked', Object.assign({ id: w.id + '-' + (old ? Date.now() : 'new'), name: m.name }, cardOf(w)));
-  return Object.assign(pub(w, 0, Date.now()), { over: false, link: w.link, reason: '', mailMin: w.mailMin, names: [] });
+  return Object.assign(pub(w, 0, Date.now()), { over: false, link: w.link, join: joinOf(w, pol), reason: '', mailMin: w.mailMin, names: [] });
 };
 /* admin: approve a waiting webinar (it becomes public) or reject it with a reason */
 const decide = async (id, what, reason, by) => {
@@ -278,12 +284,27 @@ const decide = async (id, what, reason, by) => {
   await putRow(COL, w.id, w, by);
   const m = w.mentor ? await SB.rest('profiles?id=eq.' + enc(w.mentor) + '&select=email,full_name&limit=1') : null;
   if (m && m[0] && m[0].email) await mail(what === 'approve' ? 'approved' : 'rejected', Object.assign({ id: w.id + '-' + w.decidedAt, name: m[0].full_name || w.mentorName, email: m[0].email, reason: w.reason }, cardOf(w)));
-  return adminView(w, (await counts())[w.id], Date.now());
+  return adminView(w, (await counts())[w.id], Date.now(), await VID.settings());
 };
 /* remove a webinar from every list (the registrations stay in the records) */
 const remove = async (id, by) => {
   const w = await getRow(COL, String(id || '')); if (!live(w)) throw fail(404, 'NOT_FOUND');
   w.deleted = true; w.status = 'cancelled'; await putRow(COL, w.id, w, by); return true;
+};
+/* the webinar's own classroom on this site (used by server/classroom.js): may this person go in now, and as what?
+   In: the host mentor and super / academic admins (as hosts), and everyone who registered. From 15 minutes before the start
+   until 30 minutes after the end. A webinar that has its own Meet / Zoom link has no classroom. */
+const roomEntry = async (who, wid) => {
+  const w = await getRow(COL, String(wid || '')); if (!live(w) || !PUBLIC.includes(w.status)) throw fail(404, 'NOT_FOUND');
+  const pol = await VID.settings();
+  if (w.link || VID.webinarMode(pol) !== 'room') throw fail(404, 'NOT_FOUND');
+  const staff = who.role === 'admin' && ['super', 'academic'].includes(who.level), host = staff || w.mentor === who.user.id;
+  if (!host && !(await getRow(REG, w.id + '_' + who.user.id))) throw fail(403, 'NOT_REGISTERED', { path: pathOf(w) });
+  const now = Date.now(), from = startOf(w) - 15 * 60000, until = endOf(w) + 30 * 60000;
+  if (now > until) throw fail(400, 'CLASS_OVER');
+  if (now < from) { const d = new Date(from + 6 * 3600000), today = new Date(now + 6 * 3600000).toISOString().slice(0, 10) === w.date;
+    throw fail(400, 'NOT_OPEN', { opensAt: today ? String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0') : '', date: w.date, time: w.time }); }
+  return { id: w.id, title: w.title, host, exp: Math.floor(until / 1000) };
 };
 /* admin: send the link now to whoever has not had it (whatever the clock says). Call again while `left` is above 0. */
 const mailNow = async id => {
@@ -291,7 +312,7 @@ const mailNow = async id => {
   if (w.status === 'cancelled') throw fail(409, 'CANCELLED');
   if (!PUBLIC.includes(w.status)) throw fail(409, 'NOT_APPROVED');
   if (!require('./mail').on()) throw fail(503, 'MAIL_OFF');
-  return sendLinks(w, 7000);
+  return sendLinks(w, 7000, await VID.settings());
 };
 
-module.exports = { DISTRICTS, LINK, publicList, publicOne, thumbFile, pathOf, mine, register, tick, hostList, hostSave, decide, adminList, adminRegs, save, remove, mailNow, startOf, endOf, linkOut, fail };
+module.exports = { joinOf, roomEntry, DISTRICTS, LINK, publicList, publicOne, thumbFile, pathOf, mine, register, tick, hostList, hostSave, decide, adminList, adminRegs, save, remove, mailNow, startOf, endOf, linkOut, fail };

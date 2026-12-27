@@ -157,11 +157,14 @@
       draw();
     });
   }
-  /* the strip on the home page: up to three coming webinars; nothing at all when there is none */
+  /* the home page: ONE card that holds every coming webinar in a row that slides left and right (swipe, or the two arrows),
+     with "View all webinars" to the full list; nothing at all when there is no webinar */
   function homeSection() {
     if (!LIST || !LIST.length) return '';
-    return '<section class="sec wb-home"><div class="wrap"><div class="sec-h"><div><h2>' + T('ফ্রি ওয়েবিনার', 'Free webinars') + '</h2><p>' + T('মেন্টরদের সাথে লাইভ সেশন, সবার জন্য উন্মুক্ত।', 'Live sessions with our mentors, open to everyone.') + '</p></div>'
-      + '<a class="btn btn-o" href="/webinars">' + T('সব ওয়েবিনার', 'All webinars') + '</a></div><div class="wbn-grid">' + LIST.slice(0, 3).map(function (w) { return card(w, true); }).join('') + '</div></div></section>';
+    var many = LIST.length > 1, arrow = function (d, l) { return '<button type="button" class="wb-arrow" data-wb-slide="' + d + '" aria-label="' + l + '">' + (d < 0 ? '‹' : '›') + '</button>'; };
+    return '<section class="sec wb-home"><div class="wrap"><div class="wb-box"><div class="sec-h"><div><h2>' + T('ফ্রি ওয়েবিনার', 'Free webinars') + '</h2><p>' + T('মেন্টরদের সাথে লাইভ সেশন, সবার জন্য উন্মুক্ত।', 'Live sessions with our mentors, open to everyone.') + '</p></div>'
+      + '<div class="wb-tools">' + (many ? arrow(-1, T('আগের ওয়েবিনার', 'Previous webinars')) + arrow(1, T('পরের ওয়েবিনার', 'Next webinars')) : '') + '<a class="btn btn-p" href="/webinars" data-wb-all>' + T('সব ওয়েবিনার দেখুন', 'View all webinars') + '</a></div></div>'
+      + '<div class="wb-slider" data-wb-slider tabindex="0" role="region" aria-label="' + T('আসন্ন ওয়েবিনার', 'Coming webinars') + '">' + LIST.map(function (w) { return card(w, true); }).join('') + '</div></div></div></section>';
   }
 
   document.addEventListener('click', function (e) {
@@ -169,6 +172,8 @@
     if (c) { try { sessionStorage.setItem('chaatro_wb', c.getAttribute('data-wb-login')); } catch (x) { /* ignore */ } return; }   /* the Google button itself is handled by the site */
     c = e.target.closest && e.target.closest('[data-wb-open]');
     if (c) { OPEN = c.getAttribute('data-wb-open'); NOTE = {}; draw(); var f = document.querySelector('form[data-wb-form] input[name=phone]'); if (f && !f.value) f.focus(); return; }
+    c = e.target.closest && e.target.closest('[data-wb-slide]');
+    if (c) { var sl = document.querySelector('[data-wb-slider]'), one = sl && sl.querySelector('.wb-card'); if (sl && one) sl.scrollBy({ left: Number(c.getAttribute('data-wb-slide')) * (one.getBoundingClientRect().width + 18), behavior: 'smooth' }); return; }
     c = e.target.closest && e.target.closest('[data-wb-copy]');
     if (c) { var url = c.getAttribute('data-wb-copy'), done = function () { c.textContent = T('কপি হয়েছে ✓', 'Copied ✓'); setTimeout(function () { c.textContent = T('লিংক কপি', 'Copy link'); }, 1800); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, done); else done(); return; }

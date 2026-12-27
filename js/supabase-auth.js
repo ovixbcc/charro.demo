@@ -272,4 +272,15 @@
     } catch (x) { A.notify(tx('Google লগইন শুরু করা যায়নি: ', 'Could not start Google sign-in: ') + String(x.message || x)); }
     finally { b.disabled = false; }
   });
+  /* Sent to log in from the classroom page (a class, or a webinar opened from its e-mail)? Once signed in, go back to that
+     class. The note is written by js/classroom.js, lives in this tab only and is good for 15 minutes. */
+  const backToRoom = () => {
+    try {
+      if (!A.user || location.pathname === '/classroom') return;
+      const v = JSON.parse(sessionStorage.getItem('chaatro_room') || 'null'); if (!v) return;
+      sessionStorage.removeItem('chaatro_room');
+      if (v.at > Date.now() - 15 * 60000 && /^\/classroom\?[cwd]=[A-Za-z0-9_-]{1,80}$/.test(String(v.p || ''))) location.replace(v.p);
+    } catch (e) { /* stay where we are */ }
+  };
+  window.addEventListener('chauth', backToRoom); A.ready.then(backToRoom, () => {});
 })();
