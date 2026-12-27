@@ -63,5 +63,42 @@
     el.textContent = until(d, t, m);
     if (document.querySelector('[data-nx-wait]') && openNow(d, t, m) && PX.refresh && !document.querySelector('.pt-body input:focus, .pt-body select:focus, .pt-body textarea:focus')) PX.refresh();
   }, 30000);
+  /* ---------- the dashboard home of a mentor and of a student, below the next-class card ----------
+     Three blocks, drawn the same way for both: my courses as picture cards, unread messages, latest notices.
+     Each portal hands in its own data; nothing here asks the server anything. */
+  const ic = k => (PX.ic ? PX.ic(k) : '');
+  const yt = u => (window.CH && CH.ytId ? CH.ytId(u) : '');
+  const picOf = c => c.thumb || (yt(c.video) ? 'https://img.youtube.com/vi/' + yt(c.video) + '/hqdefault.jpg' : '');
+  const head = (icon, title, more) => `<header class="dh-h"><span class="dh-i">${ic(icon)}</span><h3>${title}</h3>${more || ''}</header>`;
+  /* hello(name, line): the greeting strip */
+  const hello = (name, line) => { const h = new Date(Date.now() + BD).getUTCHours(), g = h < 12 ? T('শুভ সকাল', 'Good morning') : h < 17 ? T('শুভ দুপুর', 'Good afternoon') : T('শুভ সন্ধ্যা', 'Good evening');
+    return `<section class="dh-hello" data-dh-hello><div><h2>${g}${name ? ', ' + esc(name) : ''} 👋</h2>${line ? `<p>${line}</p>` : ''}</div></section>`; };
+  /* courses: [{ id, title (safe html), thumb, video, chips (safe html), sub (safe html), href, unread }] */
+  const courses = (list, o) => {
+    o = o || {};
+    const cards = (list || []).map(c => { const pic = picOf(c);
+      return `<a class="dh-c" href="${esc(c.href)}" data-dh-course="${esc(c.id)}"><span class="dh-pic${pic ? '' : ' dh-nopic'}">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('dh-nopic');this.remove()">` : ''}<i aria-hidden="true">${ic('book')}</i>${yt(c.video) ? `<b class="dh-play" aria-hidden="true">${ic('play')}</b>` : ''}${c.unread ? `<em title="${T('না-পড়া মেসেজ', 'Unread messages')}">${n(c.unread)}</em>` : ''}</span>
+        <span class="dh-cb"><b class="dh-ct">${c.title}</b>${c.chips ? `<span class="dh-chips">${c.chips}</span>` : ''}${c.sub ? `<small>${c.sub}</small>` : ''}<span class="dh-go">${o.go || T('কোর্স রুম খুলুন', 'Open course room')} →</span></span></a>`; }).join('');
+    return `<section class="dh" data-dh="courses">${head('book', (o.title || T('আমার কোর্স', 'My courses')) + (list && list.length ? ' <span class="dh-n">' + n(list.length) + '</span>' : ''), o.more || '')}${cards ? `<div class="dh-cs">${cards}</div>` : `<p class="dh-empty">${o.empty || T('এখনো কোনো কোর্স নেই।', 'No course yet.')}</p>`}</section>`;
+  };
+  /* unread: [{ title (safe html), n, href }] ; loaded = the counts have arrived */
+  const unreadBox = (list, loaded, allHref) => {
+    const rows = (list || []).filter(x => x.n > 0);
+    const body = !loaded ? `<p class="dh-empty">${T('লোড হচ্ছে…', 'Loading…')}</p>` : rows.length
+      ? `<ul class="dh-list">${rows.map(x => `<li><a href="${esc(x.href)}"><span class="dh-dot"></span><b>${x.title}</b><em>${n(x.n)} ${T('টি নতুন', 'new')}</em></a></li>`).join('')}</ul>`
+      : `<p class="dh-empty dh-ok">✓ ${T('সব মেসেজ পড়া হয়েছে।', 'You have read every message.')}</p>`;
+    return `<section class="dh" data-dh="unread">${head('chat', T('না-পড়া মেসেজ', 'Unread messages') + (rows.length ? ' <span class="dh-n dh-red">' + n(rows.reduce((a, x) => a + x.n, 0)) + '</span>' : ''), allHref ? `<a class="dh-more" href="${esc(allHref)}">${T('সব মেসেজ', 'All messages')}</a>` : '')}${body}</section>`;
+  };
+  /* notices: [{ title, course (safe html), date (text), body }] newest first; at most three are shown */
+  const noticesBox = (list, loaded, allHref, emptyText) => {
+    const rows = (list || []).slice(0, 3);
+    const body = !loaded ? `<p class="dh-empty">${T('লোড হচ্ছে…', 'Loading…')}</p>` : rows.length
+      ? `<ul class="dh-list dh-nt">${rows.map(x => `<li><a href="${esc(allHref || '#')}"><span class="dh-date">${esc(x.date || '')}</span><span><b>${esc(x.title || '')}</b><small>${x.course || ''}${x.body ? ' · ' + esc(String(x.body).replace(/\s+/g, ' ').slice(0, 90)) : ''}</small></span></a></li>`).join('')}</ul>`
+      : `<p class="dh-empty">${emptyText || T('এখনো কোনো নোটিশ নেই।', 'No notices yet.')}</p>`;
+    return `<section class="dh" data-dh="notices">${head('file', T('নোটিশ', 'Notices'), allHref ? `<a class="dh-more" href="${esc(allHref)}">${T('সব নোটিশ', 'All notices')}</a>` : '')}${body}</section>`;
+  };
+  /* any ready-made body under the same kind of heading */
+  const wrap = (key, icon, title, more, body) => `<section class="dh" data-dh="${key}">${head(icon, title, more || '')}${body}</section>`;
+  PX.home = { hello, courses, wrap, unread: unreadBox, notices: noticesBox, two: (a, b) => `<div class="dh-two">${a}${b}</div>` };
   PX.nextClass = { card, none, pick, openNow, opensAt, until, today };
 })();

@@ -25,9 +25,10 @@ const S = { t: [], s: [], video: {}, links: {}, posts: [] };
       if (u.pathname === '/api/config') return js({ ok: true, url: 'https://s.example', anonKey: 'k', env: 'preview' });
       if (u.pathname === '/api/admin/sessions') return js(u.searchParams.get('zoom') ? { ok: true, configured: false } : { ok: true, links: S.links, video: S.video, sessions: S.t });
       if (u.pathname === '/api/me' && u.searchParams.has('sessions')) return js({ ok: true, sessions: S.s });
+      if (u.pathname === '/api/me' && u.searchParams.get('view') === 'notices') return js({ ok: true, notices: [{ id: 'n1', cid: 'c1', title: 'Exam on Friday', body: 'Chapter 3', date: '2026-12-20' }] });
       if (u.pathname === '/api/me' && u.searchParams.get('view') === 'courses') return js({ ok: true, courses: [{ cid: 'c1', title: 'Math', titleBn: 'গণিত', titleEn: 'Math', teacher: 'Mr T', fmt: 'group', plan: 'full', kind: 'course' }] });
       if (u.pathname === '/api/me' && !u.search) return js({ ok: true, id: UID, email: 'm@x.com', role, name: 'Rahim', phone: '01711111111' });
-      if (u.pathname === '/api/teacher') return js({ ok: true, status: 'approved', courses: [{ id: 'c1', teacher: UID, title: { bn: 'গণিত', en: 'Math <b>batch</b>' }, state: 'live', status: 'approved', days: ['sat'], time: '7:00 PM' }, { id: 'c2', teacher: UID, title: { bn: 'পদার্থ', en: 'Physics 1-to-1' }, state: 'live', status: 'approved', days: ['sun'], time: '8:00 PM', formats: ['one'] }], requests: [], students: [], profile: {}, web: {}, earnings: {}, checks: {} });
+      if (u.pathname === '/api/teacher') return js({ ok: true, status: 'approved', courses: [{ id: 'c1', teacher: UID, title: { bn: 'গণিত', en: 'Math <b>batch</b>' }, state: 'live', status: 'approved', days: ['sat'], time: '7:00 PM', video: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }, { id: 'c2', teacher: UID, title: { bn: 'পদার্থ', en: 'Physics 1-to-1' }, state: 'live', status: 'approved', days: ['sun'], time: '8:00 PM', formats: ['one'] }], requests: [], students: [], profile: { name: 'Rahim Uddin' }, web: {}, earnings: {}, checks: {}, notices: S.notices || [], stats: { students: 9, liveCourses: 2, sales: 45000, orders: 9, salesMonth: 12000, earned: 27000, sharePct: 40, paid: 20000, due: 7000, requested: 0, perCourse: [{ id: 'c1', title: { bn: 'গণিত', en: 'Math' }, state: 'live', students: 7, sales: 35000 }, { id: 'c2', title: { bn: 'পদার্থ', en: 'Physics' }, state: 'live', students: 2, sales: 10000 }] } });
       return js({ ok: true, courses: [], teachers: [], sections: [], site: [], holidays: [], reviews: [], blogs: [], rows: [], bookings: [], webinars: [] }); });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.errs = errs; await pg.goto(base + (role === 'teacher' ? '/#t-home' : '/#s-home')); return pg;
   };
@@ -67,6 +68,22 @@ const S = { t: [], s: [], video: {}, links: {}, posts: [] };
   ok('menu: with every course in the classroom there is no class-link tab', !(await pg.locator('.pt-subs a').allInnerTexts()).includes('Set class link') && (await pg.locator('.pt-subs a').count()) === 4, await pg.locator('.pt-subs a').allInnerTexts());
   ok('menu: the tabs fit a phone (they slide, the page does not)', await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)); await shot(pg, 'menu-m.png'); await pg.context().close();
 
+  /* ---- the home page: greeting, courses as picture cards, unread messages, notices ---- */
+  S.counts = { c1: { total: 5, fresh: 2, last: '2026-12-26T10:00:00Z' } }; S.t = [row('a', 'c1', at(3 * 60))];
+  S.notices = [{ id: 'n1', cid: 'c1', title: 'Exam on Friday', body: 'Chapter 3 and 4. <b>Bring</b> a calculator.', date: '2026-12-20' }, { id: 'n2', cid: 'c2', title: 'Class moved', body: 'New time 8 PM', date: '2026-12-25' }];
+  pg = await open('teacher'); await pg.waitForSelector('[data-dh="courses"] .dh-c'); await pg.waitForSelector('[data-dh="unread"] .dh-list');
+  const order = await pg.evaluate(() => ['[data-dh-hello]', '[data-nx]', '[data-dh="courses"]', '[data-dh="unread"]', '[data-dh="notices"]', '.kpis'].map(q => Math.round(document.querySelector(q).getBoundingClientRect().top)));
+  ok('mentor home: greeting, next class, my courses, then messages and notices, then the numbers', order[0] < order[1] && order[1] < order[2] && order[2] < order[3] && order[3] <= order[4] && order[4] < order[5] && /Rahim/.test(await pg.locator('[data-dh-hello] h2').innerText()), order);
+  ok('mentor home: each course is a picture card that opens its room', JSON.stringify(await pg.locator('.dh-c').evaluateAll(a => a.map(x => x.getAttribute('href')))) === JSON.stringify(['#t-course-c1', '#t-course-c2']) && await pg.locator('[data-dh-course="c1"] .dh-play').count() === 1 && /7 student/.test(await pg.locator('[data-dh-course="c1"]').innerText()));
+  ok('mentor home: a course with unread messages carries the number', (await pg.locator('[data-dh-course="c1"] .dh-pic em').innerText()) === '2' && await pg.locator('[data-dh-course="c2"] .dh-pic em').count() === 0);
+  ok('mentor home: unread messages are listed by course', /Math <b>batch<\/b>/.test(await pg.locator('[data-dh="unread"] .dh-list li').innerText()) && /2 new/.test(await pg.locator('[data-dh="unread"] .dh-list li').innerText()) && (await pg.getAttribute('[data-dh="unread"] .dh-list a', 'href')) === '#t-messages');
+  ok('mentor home: the latest notices, newest first, as plain text', JSON.stringify(await pg.locator('[data-dh="notices"] .dh-list b').allInnerTexts()) === JSON.stringify(['Class moved', 'Exam on Friday']) && /<b>Bring<\/b>/.test(await pg.locator('[data-dh="notices"]').innerText()));
+  ok('mentor home: no page errors', !pg.errs.length, pg.errs); await shot(pg, 'home-mentor.png'); await pg.context().close();
+  pg = await open('teacher', { width: 390, height: 780 }); await pg.waitForSelector('[data-dh="notices"]');
+  ok('mentor home: fits a phone', await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)); await shot(pg, 'home-mentor-m.png'); await pg.context().close();
+  S.counts = {}; S.notices = []; pg = await open('teacher'); await pg.waitForSelector('[data-dh="unread"] .dh-ok');
+  ok('mentor home: with nothing unread and no notice it says so', /read every message/.test(await pg.locator('[data-dh="unread"]').innerText()) && /not posted a notice/.test(await pg.locator('[data-dh="notices"]').innerText())); await pg.context().close();
+
   /* ---- unread messages: the red number in the menu ---- */
   S.counts = { c1: { total: 5, fresh: 2, last: '2026-12-26T10:00:00Z' }, c2: { total: 1, fresh: 1, last: '2026-12-26T10:00:00Z' } }; S.t = [row('a', 'c1', at(3 * 60))];
   pg = await open('teacher'); await pg.waitForSelector('.pt-side nav em[data-unread]');
@@ -88,6 +105,9 @@ const S = { t: [], s: [], video: {}, links: {}, posts: [] };
   await pg.evaluate(() => { document.querySelector('[data-nx-go]').addEventListener('click', e => e.preventDefault()); }); await pg.click('[data-nx-go]'); await pg.waitForTimeout(300);
   ok('student: pressing it counts the student as present', S.posts.some(p => p.op === 'room' && p.act === 'attend' && p.session_id === 'a'), S.posts);
   ok('student: no page errors', !pg.errs.length, pg.errs); await shot(pg, 'next-student-m.png'); await pg.context().close();
+  S.counts = { c1: { total: 4, fresh: 4, last: '2026-12-26T10:00:00Z' } }; S.s = [srow('a', at(120), { opensAt: '18:45' })]; pg = await open('student'); await pg.waitForSelector('[data-dh="notices"] .dh-list'); await pg.waitForSelector('[data-dh="unread"] .dh-list');
+  ok('student home: greeting, next class, my courses, unread messages and notices', await pg.evaluate(() => { const t = q => document.querySelector(q).getBoundingClientRect().top; return t('[data-dh-hello]') < t('[data-nx]') && t('[data-nx]') < t('[data-dh="courses"]') && t('[data-dh="courses"]') < t('[data-dh="unread"]'); }) && await pg.locator('[data-dh="courses"] .myc').count() === 1 && /4 new/.test(await pg.locator('[data-dh="unread"]').innerText()) && /Exam on Friday/.test(await pg.locator('[data-dh="notices"]').innerText()));
+  ok('student home: no page errors', !pg.errs.length, pg.errs); await shot(pg, 'home-student.png'); await pg.context().close(); S.counts = {};
   S.s = [srow('a', at(120), { opensAt: '18:45' })]; pg = await open('student'); await pg.waitForSelector('[data-nx]');
   ok('student: before the time the button is off and says when it opens', await pg.locator('[data-nx-wait]').isDisabled() && /6:45 PM/.test(await pg.locator('[data-nx] .nx-a').innerText())); await pg.context().close();
   S.s = [srow('a', at(5), { payLocked: true })]; pg = await open('student'); await pg.waitForSelector('[data-nx]');

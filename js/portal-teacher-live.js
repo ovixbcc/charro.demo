@@ -179,7 +179,18 @@
       `<a class="btn btn-o btn-sm" href="#t-earnings">${T('আয় ও পেআউট', 'Earnings & payouts')}</a>`);
     /* top of the dashboard: Create course; the first-course journey is shown only until the mentor has made a course */
     const top = `<div class="onb-corner">${hasCourse ? '' : `<a class="btn btn-o btn-sm" href="#t-onboard">${T('প্রথম কোর্স লঞ্চ করুন ↗', 'Launch your first course ↗')}</a> `}<a class="btn btn-p btn-sm" href="${obLocked() ? '#t-onboard' : '#t-new'}">${PX.ic('plus')} ${T('কোর্স তৈরি করুন', 'Create course')}</a></div>`;
-    return top + nextCard(d) + kpis + money + alerts + per;
+    /* the home page, top to bottom: greeting, next class, what needs attention, my courses as picture cards, unread messages
+       and notices side by side, then the numbers */
+    const H = PX.home; if (!H || isPending()) return top + nextCard(d) + kpis + money + alerts + per;
+    const fresh = PX.room && PX.room.fresh ? PX.room.fresh() : {}, cs = d.courses || [], per1 = {}; ((st && st.perCourse) || []).forEach(x => { per1[x.id] = x; });
+    const cards = H.courses(cs.map(c => ({ id: c.id, title: L(c.title), thumb: c.thumb, video: c.video, href: '#t-course-' + c.id, unread: fresh[c.id] || 0,
+      chips: UI.stChip(c.state === 'off' ? 'off' : 'live'), sub: per1[c.id] ? n(per1[c.id].students) + ' ' + T('জন স্টুডেন্ট', 'student(s)') : '' })),
+      { more: `<a class="dh-more" href="#t-courses">${T('সব কোর্স', 'All courses')}</a>`, empty: T('আপনার কোনো লাইভ কোর্স নেই। উপরের “কোর্স তৈরি করুন” বাটন দিয়ে শুরু করুন।', 'You have no live course yet. Start with the “Create course” button above.') });
+    const un = H.unread(cs.map(c => ({ title: L(c.title), n: fresh[c.id] || 0, href: '#t-messages' })), !!(PX.room && PX.room.ready && PX.room.ready()), '#t-messages');
+    const cname = cid => { const c = cs.find(x => x.id === cid); return c ? L(c.title) : esc(cid); };
+    const nt = H.notices((d.notices || []).slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).map(x => ({ title: x.title, course: cname(x.cid), date: fd(x.date), body: x.body })), true, '#t-notices', T('আপনি এখনো কোনো নোটিশ দেননি।', 'You have not posted a notice yet.'));
+    const me = (S.data && S.data.profile && S.data.profile.name) || (A.user && A.user.name) || '';
+    return H.hello(String(me).split(' ')[0], T('আজকের ক্লাস, কোর্স ও বার্তা এক নজরে।', 'Today\'s class, your courses and messages at a glance.')) + top + nextCard(d) + alerts + cards + H.two(un, nt) + kpis + money + per;
   };
 
   const reqRow = c => {
