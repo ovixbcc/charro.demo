@@ -51,9 +51,11 @@
     if (M.loading) return; M.loading = true; M.err = '';
     const r = await call('/api/teacher', { op: 'demoget' });
     M.loading = false;
-    if (ok(r)) { M.form = JSON.parse(JSON.stringify(r.j.settings)); M.bookings = r.j.bookings || []; M.max = r.j.max || 10; M.needLink = r.j.needLink !== false; M.loaded = true; } else M.err = errText(r.j && r.j.code);
-    if (/^#t-demo/.test(location.hash)) PX.refresh();
+    if (ok(r)) { M.form = JSON.parse(JSON.stringify(r.j.settings || { on: false, link: '', slots: [] })); M.bookings = r.j.bookings || []; M.max = r.j.max || 10; M.needLink = r.j.needLink !== false; M.loaded = true; } else M.err = errText(r.j && r.j.code);
+    if (/^#t-(demo|home)/.test(location.hash)) PX.refresh();
   };
+  /* the mentor's booked intro classes, for the dashboard's list of classes to start (loads them the first time it is asked) */
+  PX.demoMine = () => { if (!M.loaded && !M.err && !M.loading) setTimeout(mLoad, 0); return { loaded: M.loaded, bookings: M.bookings || [] }; };
 
   PX.demoMentor = () => {
     if (!M.loaded && !M.err) { setTimeout(mLoad, 0); return `<div class="card adm-msg">${T('লোড হচ্ছে…', 'Loading…')}</div>`; }
@@ -103,15 +105,17 @@
   const msg = (t, bad) => { const el = document.querySelector('[data-dm-err]'); if (el) el.textContent = bad ? t : ''; if (!bad && PX.toast) PX.toast(t); };
 
   document.addEventListener('click', async e => {
-    const b = e.target.closest && e.target.closest('[data-dm]'); if (!b || !/^#t-demo/.test(location.hash)) return;
+    const b = e.target.closest && e.target.closest('[data-dm]'); if (!b) return;
     const a = b.getAttribute('data-dm'), id = b.getAttribute('data-id');
+    /* everything here belongs to the Intro class page, except Join, which the mentor's dashboard also offers */
+    if (!/^#t-demo/.test(location.hash) && !(a === 'join' && /^#t-home/.test(location.hash))) return;
     if (a === 'add') { if (M.form.slots.length < M.max) { M.form.slots.push({ day: 6, time: '17:00', mins: 15 }); PX.refresh(); } return; }
     if (a === 'rm') { M.form.slots.splice(+b.getAttribute('data-i'), 1); PX.refresh(); return; }
     if (a === 'save') {
       M.saving = true; b.disabled = true;
       const r = await call('/api/teacher', { op: 'demosave', data: M.form });
       M.saving = false; b.disabled = false;
-      if (ok(r)) { M.form = JSON.parse(JSON.stringify(r.j.settings)); msg(T('সংরক্ষিত হয়েছে।', 'Saved.')); PX.refresh(); } else msg(errText(r.j && r.j.code), true);
+      if (ok(r)) { M.form = JSON.parse(JSON.stringify(r.j.settings || { on: false, link: '', slots: [] })); msg(T('সংরক্ষিত হয়েছে।', 'Saved.')); PX.refresh(); } else msg(errText(r.j && r.j.code), true);
       return;
     }
     if (a === 'move') { M.moving = M.moving === id ? '' : id; PX.refresh(); return; }

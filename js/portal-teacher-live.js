@@ -189,8 +189,21 @@
     const un = H.unread(cs.map(c => ({ title: L(c.title), n: fresh[c.id] || 0, href: '#t-messages' })), !!(PX.room && PX.room.ready && PX.room.ready()), '#t-messages');
     const cname = cid => { const c = cs.find(x => x.id === cid); return c ? L(c.title) : esc(cid); };
     const nt = H.notices((d.notices || []).slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).map(x => ({ title: x.title, course: cname(x.cid), date: fd(x.date), body: x.body })), true, '#t-notices', T('আপনি এখনো কোনো নোটিশ দেননি।', 'You have not posted a notice yet.'));
+    /* every class this mentor can start in the next 7 days: course classes, make-up classes, free intro classes, webinars */
+    const NX = PX.nextClass, td = NX.today(), lim = new Date(Date.parse(td + 'T00:00:00Z') + 7 * 86400000).toISOString().slice(0, 10), nowMs = Date.now();
+    const endMs = (dt, tm, mins) => Date.parse(dt + 'T' + (/^\d{1,2}:\d{2}$/.test(tm || '') ? String(tm).padStart(5, '0') : '23:59') + ':00+06:00') + ((mins || 60) + 30) * 60000;
+    const soon = (dt, tm, mins) => dt >= td && dt <= lim && nowMs <= endMs(dt, tm, mins);
+    const items = [];
+    (SCH.loaded ? SCH.rows : []).filter(x => x.status === 'scheduled' && soon(x.date, x.start_time, x.duration_min)).forEach(x => items.push({ kind: x.makeup ? T('মেকআপ', 'Make-up') : T('ক্লাস', 'Class'), tone: x.makeup ? 'mk' : 'cl', title: cname(x.course_id), date: x.date, time: x.start_time || '', mins: x.duration_min || 60, href: x.join_url || '', open: NX.openNow(x.date, x.start_time || '', x.duration_min || 60) }));
+    const dm = PX.demoMine ? PX.demoMine() : { loaded: true, bookings: [] };
+    dm.bookings.filter(b => b.status === 'booked' && soon(b.date, b.time, b.mins)).forEach(b => items.push({ kind: T('ইন্ট্রো ক্লাস', 'Intro class'), tone: 'in', title: L(b.ctitle), sub: esc(b.sname || ''), date: b.date, time: b.time, mins: b.mins,
+      act: b.open ? `<button type="button" class="btn btn-p btn-sm" data-dm="join" data-id="${esc(b.id)}">${T('শুরু করুন', 'Start')}</button>` : `<button class="btn btn-p btn-sm" type="button" disabled data-cls-wait title="${T('ক্লাসের ১৫ মিনিট আগে খুলবে', 'Opens 15 minutes before the class')}">${T('শুরু করুন', 'Start')}</button>` }));
+    const wb = PX.webMine ? PX.webMine() : { loaded: true, rows: [] };
+    wb.rows.filter(w => (w.status === 'open' || w.status === 'closed') && !w.over && soon(w.date, w.time, w.dur)).forEach(w => items.push({ kind: T('ওয়েবিনার', 'Webinar'), tone: 'wb', title: esc(w.title), date: w.date, time: w.time, mins: w.dur || 60, href: w.join || w.link || '', open: NX.openNow(w.date, w.time, w.dur || 60),
+      act: (w.join || w.link) ? '' : `<a class="btn btn-o btn-sm" href="#t-webinars">${T('ওয়েবিনার খুলুন', 'Open webinars')}</a>` }));
+    const allCls = H.classes(items, SCH.loaded && dm.loaded && wb.loaded, '#t-schedule');
     const me = (S.data && S.data.profile && S.data.profile.name) || (A.user && A.user.name) || '';
-    return H.hello(String(me).split(' ')[0], T('আজকের ক্লাস, কোর্স ও বার্তা এক নজরে।', 'Today\'s class, your courses and messages at a glance.')) + top + nextCard(d) + alerts + cards + H.two(un, nt) + kpis + money + per;
+    return H.hello(String(me).split(' ')[0], T('আজকের ক্লাস, কোর্স ও বার্তা এক নজরে।', 'Today\'s class, your courses and messages at a glance.')) + top + nextCard(d) + allCls + alerts + cards + H.two(un, nt) + kpis + money + per;
   };
 
   const reqRow = c => {

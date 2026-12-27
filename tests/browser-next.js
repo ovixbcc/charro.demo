@@ -22,6 +22,9 @@ const S = { t: [], s: [], video: {}, links: {}, posts: [] };
       if (!u.pathname.startsWith('/api/')) return rt.continue();
       const post = rq.method() === 'POST' ? JSON.parse(rq.postData() || '{}') : null; if (post) S.posts.push(post);
       if (post && post.op === 'room' && post.act === 'counts') return js({ ok: true, counts: S.counts || {} });
+      if (post && post.op === 'demoget') return js({ ok: true, settings: { on: true, link: '', slots: [] }, needLink: false, max: 10, bookings: S.intro || [] });
+      if (post && post.op === 'demojoin') return js({ ok: true, link: '/classroom?d=' + post.id });
+      if (u.pathname === '/api/me' && u.searchParams.has('webhost')) return js({ ok: true, room: true, webinars: S.web || [] });
       if (u.pathname === '/api/config') return js({ ok: true, url: 'https://s.example', anonKey: 'k', env: 'preview' });
       if (u.pathname === '/api/admin/sessions') return js(u.searchParams.get('zoom') ? { ok: true, configured: false } : { ok: true, links: S.links, video: S.video, sessions: S.t });
       if (u.pathname === '/api/me' && u.searchParams.has('sessions')) return js({ ok: true, sessions: S.s });
@@ -67,6 +70,26 @@ const S = { t: [], s: [], video: {}, links: {}, posts: [] };
   S.video = { c1: { mode: 'room', one: false, own: '' }, c2: { mode: 'room', one: true, own: 'room' } }; pg = await open('teacher', { width: 390, height: 780 }); await pg.waitForSelector('[data-nx]'); await pg.goto(base + '/#t-schedule'); await pg.waitForSelector('.pt-subs');
   ok('menu: with every course in the classroom there is no class-link tab', !(await pg.locator('.pt-subs a').allInnerTexts()).includes('Set class link') && (await pg.locator('.pt-subs a').count()) === 4, await pg.locator('.pt-subs a').allInnerTexts());
   ok('menu: the tabs fit a phone (they slide, the page does not)', await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)); await shot(pg, 'menu-m.png'); await pg.context().close();
+
+  /* ---- every kind of class can be started from the home page: course, make-up, intro, webinar ---- */
+  { const a5 = at(5), a90 = at(90), a200 = at(200), d2 = at(2 * 24 * 60), d9 = at(9 * 24 * 60);
+    S.t = [row('a', 'c1', a5), row('m', 'c1', a90, { makeup: true }), row('far', 'c1', d9), row('nl', 'c2', d2, { join_url: null, join_source: 'manual' })]; S.posts = [];
+    S.intro = [{ id: 'dmabc123', status: 'booked', date: a5.date, time: a5.time, mins: 15, open: true, sname: 'Sadia', ctitle: { bn: 'গণিত', en: 'Math' } }, { id: 'dmold', status: 'done', date: a5.date, time: a5.time, mins: 15, sname: 'X', ctitle: { en: 'Math' } }];
+    S.web = [{ id: 'wb_1', title: 'Physics <i>webinar</i>', status: 'open', over: false, date: a200.date, time: a200.time, dur: 60, join: 'https://staging.chaatro.com/classroom?w=wb_1' }, { id: 'wb_2', title: 'Waiting', status: 'pending', date: a200.date, time: a200.time, dur: 60 }];
+    pg = await open('teacher'); await pg.waitForSelector('[data-dh="classes"] [data-cls="wb"]'); await pg.waitForSelector('[data-dh="classes"] [data-cls="in"]');
+    const kinds = await pg.locator('[data-dh="classes"] .dh-kind').allInnerTexts();
+    ok('all classes: course class, make-up, intro class and webinar are all listed, soonest first, a week ahead only', kinds.length === 5 && ['Class', 'Make-up', 'Intro class', 'Webinar'].every(k => kinds.includes(k)) && kinds[kinds.length - 1] === 'Class' && !/Waiting/.test(await pg.locator('[data-dh="classes"]').innerText()), kinds);
+    ok('all classes: it sits right under the next-class card', await pg.evaluate(() => { const t = q => document.querySelector(q).getBoundingClientRect().top; return t('[data-nx]') < t('[data-dh="classes"]') && t('[data-dh="classes"]') < t('[data-dh="courses"]'); }));
+    ok('all classes: a class that is open has a live Start link; one that is not yet has the button off', (await pg.getAttribute('[data-cls="cl"] [data-cls-go]', 'href')) === '/classroom?c=c1' && await pg.locator('[data-cls="mk"] [data-cls-wait]').isDisabled() && await pg.locator('[data-cls="wb"] [data-cls-wait]').isDisabled());
+    ok('all classes: a class with no link offers "Add the link"', (await pg.locator('[data-cls="cl"] a[href="#t-classlink"]').count()) === 1);
+    ok('all classes: the webinar title is plain text', /Physics <i>webinar<\/i>/.test(await pg.locator('[data-cls="wb"]').innerText()));
+    await pg.evaluate(() => { window.open = u => { window.__opened = u; return null; }; }); await pg.click('[data-cls="in"] [data-dm="join"]'); await pg.waitForTimeout(500);
+    ok('all classes: Start on an intro class asks the server for its room', S.posts.some(p => p.op === 'demojoin' && p.id === 'dmabc123'), S.posts);
+    ok('all classes: no page errors', !pg.errs.length, pg.errs); await shot(pg, 'home-classes.png'); await pg.context().close();
+    pg = await open('teacher', { width: 390, height: 780 }); await pg.waitForSelector('[data-dh="classes"] [data-cls="wb"]');
+    ok('all classes: fits a phone', await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)); await pg.context().close();
+    S.t = []; S.intro = []; S.web = []; pg = await open('teacher'); await pg.waitForSelector('[data-dh="classes"]'); await pg.waitForTimeout(600);
+    ok('all classes: with none it says so', /No class in the next 7 days/.test(await pg.locator('[data-dh="classes"]').innerText())); await pg.context().close(); }
 
   /* ---- the home page: greeting, courses as picture cards, unread messages, notices ---- */
   S.counts = { c1: { total: 5, fresh: 2, last: '2026-12-26T10:00:00Z' } }; S.t = [row('a', 'c1', at(3 * 60))];
