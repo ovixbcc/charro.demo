@@ -197,8 +197,10 @@
     if (M.loading) return; M.loading = true; M.err = '';
     const r = await call('/api/me?webhost=1'); M.loading = false;
     if (r.status === 200 && r.j && r.j.ok) { M.rows = r.j.webinars || []; M.room = r.j.room === true; M.loaded = true; } else M.err = errText(r.j && r.j.code);
-    if (hereT()) PX.refresh();
+    if (hereT() || /^#t-home/.test(location.hash)) PX.refresh();
   };
+  /* the webinars this mentor hosts, for the dashboard's list of classes to start (loads them the first time it is asked) */
+  PX.webMine = () => { if (!M.loaded && !M.err && !M.loading) setTimeout(loadM, 0); return { loaded: M.loaded, rows: M.rows || [] }; };
   const mForm = () => {
     const w = M.edit === 'new' ? { title: '', desc: '', date: '', time: '20:00', dur: 60, link: '', thumb: '' } : M.rows.find(x => x.id === M.edit);
     if (!w) return '';

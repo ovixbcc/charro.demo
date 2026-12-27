@@ -97,8 +97,21 @@
       : `<p class="dh-empty">${emptyText || T('এখনো কোনো নোটিশ নেই।', 'No notices yet.')}</p>`;
     return `<section class="dh" data-dh="notices">${head('file', T('নোটিশ', 'Notices'), allHref ? `<a class="dh-more" href="${esc(allHref)}">${T('সব নোটিশ', 'All notices')}</a>` : '')}${body}</section>`;
   };
+  /* every class the mentor can start, of every kind, soonest first.
+     items: [{ kind (text), tone ('', 'mk', 'in', 'wb'), title (safe html), sub (safe html), date, time, mins, href, open, attrs, act (html used instead of a link) }] */
+  const classesBox = (items, loaded, moreHref) => {
+    const rows = (items || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.time || '').localeCompare(String(b.time || '')));
+    const btn = x => x.act ? x.act
+      : !x.href ? `<a class="btn btn-o btn-sm" href="#t-classlink">${T('লিংক দিন', 'Add the link')}</a>`
+      : x.open ? `<a class="btn btn-p btn-sm" href="${esc(x.href)}" target="_blank" rel="noopener" data-cls-go ${x.attrs || ''}>${T('শুরু করুন', 'Start')}</a>`
+      : `<button class="btn btn-p btn-sm" type="button" disabled data-cls-wait title="${T('ক্লাসের ১৫ মিনিট আগে খুলবে', 'Opens 15 minutes before the class')}">${T('শুরু করুন', 'Start')}</button>`;
+    const body = !loaded && !rows.length ? `<p class="dh-empty">${T('লোড হচ্ছে…', 'Loading…')}</p>` : rows.length
+      ? `<ul class="dh-cls">${rows.map(x => `<li data-cls="${esc(x.tone || 'cl')}"><span class="dh-kind dh-k-${esc(x.tone || 'cl')}">${esc(x.kind)}</span><span class="dh-cm"><b>${x.title}</b><small>${esc(fd(x.date))}${x.time ? ' · ' + esc(PX.t24to12(x.time) || x.time) : ''}${x.mins ? ' · ' + n(x.mins) + ' ' + T('মিনিট', 'min') : ''}${x.sub ? ' · ' + x.sub : ''}</small><small class="dh-in">${esc(until(x.date, x.time, x.mins))}</small></span><span class="dh-ca">${btn(x)}</span></li>`).join('')}</ul>`
+      : `<p class="dh-empty">${T('আগামী ৭ দিনে কোনো ক্লাস নেই।', 'No class in the next 7 days.')}</p>`;
+    return `<section class="dh" data-dh="classes">${head('calendar', T('আপনার সব ক্লাস (আগামী ৭ দিন)', 'All your classes (next 7 days)') + (rows.length ? ' <span class="dh-n">' + n(rows.length) + '</span>' : ''), moreHref ? `<a class="dh-more" href="${esc(moreHref)}">${T('পুরো শিডিউল', 'Full schedule')}</a>` : '')}${body}</section>`;
+  };
   /* any ready-made body under the same kind of heading */
   const wrap = (key, icon, title, more, body) => `<section class="dh" data-dh="${key}">${head(icon, title, more || '')}${body}</section>`;
-  PX.home = { hello, courses, wrap, unread: unreadBox, notices: noticesBox, two: (a, b) => `<div class="dh-two">${a}${b}</div>` };
+  PX.home = { hello, courses, classes: classesBox, wrap, unread: unreadBox, notices: noticesBox, two: (a, b) => `<div class="dh-two">${a}${b}</div>` };
   PX.nextClass = { card, none, pick, openNow, opensAt, until, today };
 })();

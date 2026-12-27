@@ -1811,3 +1811,15 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .ah-tile[data-ah-tile="g-marketing"] { --ac: #B7791F; --ab: #FBF0D9; }
 .ah-tile[data-ah-tile="support"] { --ac: #4338CA; --ab: #E6E5FB; }
 .ah-tile[data-ah-tile="settings"] { --ac: #475569; --ab: #E9EDF2; }
+
+/* Mentor home: every class that can be started, of every kind */
+.dh-cls { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.dh-cls li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .7rem; align-items: center; padding: .65rem .75rem; border-radius: 12px; background: #FAF8FF; }
+.dh-kind { font-size: .74rem; font-weight: 700; border-radius: 99px; padding: .2rem .6rem; white-space: nowrap; background: #F1EAFE; color: #6A33DB; }
+.dh-k-mk { background: #FDEBDD; color: #C2410C; } .dh-k-in { background: #E1F3E8; color: #177245; } .dh-k-wb { background: #FBE4EF; color: #B4236F; }
+.dh-cm { display: grid; gap: .05rem; min-width: 0; }
+.dh-cm b { overflow-wrap: anywhere; }
+.dh-cm small { color: var(--soft, #5F5878); }
+.dh-cm .dh-in { color: var(--ink, #0E0B16); font-weight: 600; }
+.dh-ca .btn[disabled] { opacity: .5; cursor: not-allowed; }
+@media (max-width: 560px) { .dh-cls li { grid-template-columns: minmax(0, 1fr) auto; } .dh-kind { grid-column: 1 / -1; justify-self: start; } }
