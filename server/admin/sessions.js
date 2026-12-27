@@ -249,6 +249,8 @@ module.exports = async (req, res) => {
     const row = { course_id: cid, teacher_id: tid, title: 'makeup:' + str(b.note, 140), date, start_time: startTime, duration_min: dur, join_source: source, join_url: link, zoom_meeting_id: zid, status: 'scheduled', created_by: w.user.id };
     const r = await SB.write('POST', 'class_sessions?select=*', row);
     if (!r.ok) return fail(503, 'DB_ERROR');
+    /* a make-up class is often set for the same day: hand its reminder mails over now instead of waiting for the next run */
+    try { await require('../classmail').tick(); } catch (e) { /* the next reminder run does it */ }
     return res.status(200).json({ ok: true, session: r.rows[0] || null, hasLink: !!link });
   }
 
@@ -353,6 +355,7 @@ module.exports = async (req, res) => {
 
   if (op === 'cancel') {
     const r = await SB.patchRows('class_sessions?id=eq.' + enc(id), { status: 'cancelled', updated_at: new Date().toISOString() });
+    try { await require('../classmail').forget(id); } catch (e) { /* the next reminder run cancels the waiting mails */ }
     if (r !== true) return fail(503, 'DB_ERROR');
     return res.status(200).json({ ok: true });
   }
@@ -360,6 +363,7 @@ module.exports = async (req, res) => {
     if (!isAdmin) return fail(403, 'FORBIDDEN');   /* only an admin hard-deletes */
     const r = await SB.write('DELETE', 'class_sessions?id=eq.' + enc(id), undefined);
     if (!r.ok) return fail(503, 'DB_ERROR');
+    try { await require('../classmail').forget(id); } catch (e) { /* the next reminder run cancels the waiting mails */ }
     return res.status(200).json({ ok: true });
   }
   /* update */
