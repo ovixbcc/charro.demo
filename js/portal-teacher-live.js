@@ -892,7 +892,7 @@
     earnings: [T('আয়', 'Earnings'), 'award'],
     profile: [T('প্রোফাইল ও ভেরিফিকেশন', 'Profile & verification'), 'user'], blog: [T('ব্লগ লিখুন', 'Write a blog'), 'file'], support: [T('সাপোর্ট', 'Support'), 'phone'], policies: [T('পলিসি', 'Policies'), 'shield'],
   });
-  /* ... and the seven things in the side menu. Each opens its first page; its other pages are the tabs at the top of the page
+  /* ... and the ten things in the side menu. Each opens its first page; its other pages are the tabs at the top of the page
      (subTabs below). No page was removed and every old address (#t-notices, #t-coupons, …) still opens the same page. */
   const GROUPS = () => [
     { k: 'home', l: T('ড্যাশবোর্ড', 'Dashboard'), i: 'home', subs: ['home'] },
@@ -901,7 +901,11 @@
     { k: 'students', l: T('স্টুডেন্ট', 'Students'), i: 'users', subs: ['students', 'reviews'] },
     { k: 'messages', l: T('কোর্স রুম', 'Course room'), i: 'chat', subs: ['messages', 'notices', 'files'] },
     { k: 'earnings', l: T('আয়', 'Earnings'), i: 'award', subs: ['earnings'] },
-    { k: 'profile', l: T('প্রোফাইল ও সাহায্য', 'Profile & help'), i: 'user', subs: ['profile', 'blog', 'support', 'policies'] },
+    { k: 'profile', l: T('প্রোফাইল ও ভেরিফিকেশন', 'Profile & verification'), i: 'user', subs: ['profile'] },
+    /* the owner wants these three as menu items of their own, not tabs */
+    { k: 'blog', l: T('ব্লগ লিখুন', 'Write a blog'), i: 'file', subs: ['blog'] },
+    { k: 'support', l: T('সাপোর্ট', 'Support'), i: 'phone', subs: ['support'] },
+    { k: 'policies', l: T('পলিসি', 'Policies'), i: 'shield', subs: ['policies'] },
   ];
   /* a mentor whose every course runs in the site's classroom has no class link to set: that tab is left out (the page still opens by its address) */
   const noLinkPage = () => { const cs = (S.data && S.data.courses) || []; return SCH.loaded && cs.length > 0 && cs.every(c => ((SCH.video || {})[c.id] || {}).mode === 'room'); };

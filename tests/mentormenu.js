@@ -1,11 +1,11 @@
-/* The mentor's side menu: seven items; every page of the old nineteen-item menu still exists, under one of them, as a tab. */
+/* The mentor's side menu: ten items; every page of the old nineteen-item menu still exists, under one of them, as a tab. */
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
 let pass = 0, bad = 0; const ok = (n, c, g) => { if (c) { pass++; console.log('PASS ' + n); } else { bad++; console.log('FAIL ' + n + '  got: ' + JSON.stringify(g)); } };
 const tl = fs.readFileSync(path.join(ROOT, 'js/portal-teacher-live.js'), 'utf8');
 const grp = /const GROUPS = \(\) => \[([\s\S]*?)\n  \];/.exec(tl)[1];
 const groups = [...grp.matchAll(/\{ k: '([a-z]+)', l: T\('[^']+', '([^']+)'\)[^}]*subs: \[([^\]]*)\]/g)].map(m => ({ k: m[1], en: m[2], subs: m[3].replace(/'/g, '').split(',').map(x => x.trim()) }));
-ok('the menu has seven items', groups.length === 7, groups.map(g => g.en));
-ok('...named as agreed', JSON.stringify(groups.map(g => g.en)) === JSON.stringify(['Dashboard', 'My courses', 'Classes', 'Students', 'Course room', 'Earnings', 'Profile & help']), groups.map(g => g.en));
+ok('the menu has ten items', groups.length === 10, groups.map(g => g.en));
+ok('...named as agreed, with Write a blog, Support and Policies as items of their own', JSON.stringify(groups.map(g => g.en)) === JSON.stringify(['Dashboard', 'My courses', 'Classes', 'Students', 'Course room', 'Earnings', 'Profile & verification', 'Write a blog', 'Support', 'Policies']), groups.map(g => g.en));
 const OLD = ['home', 'courses', 'students', 'schedule', 'classlink', 'demo', 'webinars', 'makeup', 'notices', 'files', 'messages', 'blog', 'earnings', 'coupons', 'reviews', 'support', 'policies', 'profile'];
 const all = groups.flatMap(g => g.subs);
 ok('every page of the old menu is under exactly one item', OLD.every(k => all.filter(x => x === k).length === 1) && all.length === OLD.length, all);

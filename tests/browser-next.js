@@ -54,7 +54,7 @@ const S = { t: [], s: [], video: {}, links: {}, posts: [] };
   /* ---- the mentor's menu: seven items, the other pages as tabs ---- */
   S.t = [row('a', 'c1', at(3 * 60))]; S.video = { c1: { mode: 'room', one: false, own: '' }, c2: { mode: 'link', one: true, own: '' } };
   pg = await open('teacher'); await pg.waitForSelector('[data-nx]');
-  ok('menu: seven items', JSON.stringify(await pg.locator('.pt-side nav a').allInnerTexts()) === JSON.stringify(['Dashboard', 'My courses', 'Classes', 'Students', 'Course room', 'Earnings', 'Profile & help']), await pg.locator('.pt-side nav a').allInnerTexts());
+  ok('menu: ten items, with Write a blog, Support and Policies on their own', JSON.stringify(await pg.locator('.pt-side nav a').allInnerTexts()) === JSON.stringify(['Dashboard', 'My courses', 'Classes', 'Students', 'Course room', 'Earnings', 'Profile & verification', 'Write a blog', 'Support', 'Policies']), await pg.locator('.pt-side nav a').allInnerTexts());
   await pg.goto(base + '/#t-notices'); await pg.waitForSelector('.pt-subs');
   ok('menu: an old address still opens its page, under its item, with its own heading', (await pg.locator('.pt-side nav a[aria-current="page"]').innerText()) === 'Course room' && (await pg.locator('.pt-top h1').innerText()) === 'Notices & results' && (await pg.locator('.pt-subs a[aria-current="page"]').innerText()) === 'Notices & results');
   ok('menu: the tabs list the pages of that item', JSON.stringify(await pg.locator('.pt-subs a').allInnerTexts()) === JSON.stringify(['Messages', 'Notices & results', 'Course files']));
