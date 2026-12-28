@@ -756,8 +756,6 @@
 
     ${none ? soonSec() : ''}
 
-    ${window.CHWEB ? CHWEB.homeSection() : ''}
-
     ${none ? '' : sec('sec-soft', sechead(t('prog_t'), t('prog_d')), scroller(progOrder().map(p => {
       const n = liveCourses().filter(c => c.program === p.id).length;
       return `<button class="scr-i pcard" data-pick="program" data-val="${p.id}" data-go="1">${p.thumb ? `<img class="pc-thumb" src="${p.thumb}" alt="" loading="lazy" decoding="async">` : progArt(p.id)}<span class="pc-shade"></span><span class="pc-code">${esc(p.code)}</span><span class="pc-t">${esc(L(p))}</span><span class="pc-d">${esc(L(p.d))}</span><span class="pc-n">${num(n)} ${t('courses_n')}${ic('arrow')}</span></button>`;
@@ -767,6 +765,8 @@
 
     ${none ? '' : sec('sec-filter', '', `${filterBar(true)}<div class="grid grid-c" id="results"></div>
       <div class="more" id="rmore" hidden><a class="btn btn-o" href="#courses">${t('see_all_courses')}${ic('arrow')}</a></div>`)}
+
+    ${window.CHWEB ? CHWEB.homeSection() : ''}   ${''/* the webinar card sits below the suggested courses (owner, 28 Dec 2026); the menu link stays at the top */}
 
     ${none ? '' : sec('sec-soft', sechead(t('brt_t'), t('brt_d'), `<a class="btn btn-o" href="#teachers">${t('all_teachers')}${ic('arrow')}</a>`), scroller(teachersRanked().map(x => `<div class="scr-i scr-t1">${teacherCard(x)}</div>`).join(''), 'teachers'))}
 
