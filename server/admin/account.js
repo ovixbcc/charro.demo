@@ -4,6 +4,7 @@
    GET  ?id=<account id>            -> { ok, id, role, name, email, phone, phoneFrom, photo }
    POST { id, phone }               -> sets the phone number on the account
    POST { id, avatar: <data URL> }  -> replaces the picture (a small JPG/PNG/WebP the browser has already shrunk)
+   POST { id, name }                -> corrects the person's name (SUPER admin only). A mentor's name on the public site is this name.
 
    Who: Super and Academic admins only, on student and mentor accounts only (never another admin).
    A phone number on file is locked for its owner (supabase/phone-lock.sql); the server may change it, and does so here only.
@@ -19,6 +20,8 @@ const enc = encodeURIComponent;
 const fail = (res, s, code) => res.status(s).json({ ok: false, code });
 
 /* '017 1111-1111' -> '01711111111'; a number from another country keeps its + and digits. '' when it is not a phone number. */
+/* a person's name: one line, 2 to 80 characters, no markup. '' when it is not a usable name. */
+const cleanName = raw => { const s = String(raw == null ? '' : raw).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim(); return s.length >= 2 && s.length <= 80 && !/[<>{}\[\]\\|`]/.test(s) && /\p{L}/u.test(s) ? s : ''; };
 const cleanPhone = raw => { const s = String(raw == null ? '' : raw).replace(/[\s\-().]/g, ''); const bd = BD.exec(s); if (bd) return bd[1]; return /^\+?\d{7,15}$/.test(s) ? s : ''; };
 
 const load = async id => {
@@ -55,6 +58,17 @@ module.exports = async (req, res) => {
 
   const log = async data => { try { await SB.insertRow('admin_history', { collection: 'account_edits', record_id: id, action: 'update', by_user: who.user.id, data: Object.assign({ name: x.u.full_name || '', role: x.u.role }, data) }); } catch (e) { console.error('account log', String(e.message || e)); } };
 
+  if (b.name !== undefined) {
+    if (who.level !== 'super') return fail(res, 403, 'FORBIDDEN');   /* a name is who the person is: only a Super admin corrects it */
+    if (who.viewAs) return fail(res, 403, 'VIEW_ONLY');
+    const name = cleanName(b.name); if (!name) return fail(res, 400, 'BAD_NAME');
+    const was = String(x.u.full_name || '');
+    if (await SB.patchRows('profiles?id=eq.' + enc(id), { full_name: name }) !== true) return fail(res, 503, 'DB_ERROR');
+    /* a mentor's approved application carries the name too (the admin lists read it): keep the two the same; not fatal if it fails */
+    if (x.app && x.app.id) { try { await SB.patchRows('teacher_applications?id=eq.' + enc(x.app.id), { full_name: name }); } catch (e) { /* the account itself is corrected */ } }
+    await log({ name: was, newName: name, was });
+    return res.status(200).json({ ok: true, name });
+  }
   if (b.phone !== undefined) {
     const phone = cleanPhone(b.phone); if (!phone) return fail(res, 400, 'BAD_PHONE');
     if (await SB.patchRows('profiles?id=eq.' + enc(id), { phone }) !== true) return fail(res, 503, 'DB_ERROR');
@@ -74,3 +88,4 @@ module.exports = async (req, res) => {
   return fail(res, 400, 'NOTHING');
 };
 module.exports.cleanPhone = cleanPhone;
+module.exports.cleanName = cleanName;

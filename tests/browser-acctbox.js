@@ -30,7 +30,7 @@ const answer = u => {
 
 
 const MID = '00000000-0000-4000-8000-0000000000a1';
-const ACC = { phone: '01822222222', photo: '', posts: [] };
+const ACC = { name: 'Mr T', phone: '01822222222', photo: '', posts: [] };
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port;
   const br = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] });
@@ -40,7 +40,7 @@ const ACC = { phone: '01822222222', photo: '', posts: [] };
     const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } });
     await ctx.route('**/*', async rt => { const rq = rt.request(), u = new URL(rq.url()); if (u.hostname !== '127.0.0.1') return rt.abort(); if (u.pathname.startsWith('/api/')) {
       let a;
-      if (u.pathname === '/api/admin/account') { if (rq.method() === 'POST') { const b = JSON.parse(rq.postData() || '{}'); ACC.posts.push(b); if (b.phone !== undefined) { if (!/^01\d{9}$/.test(b.phone)) a = { __s: 400, ok: false, code: 'BAD_PHONE' }; else { ACC.phone = b.phone; a = { ok: true, phone: b.phone }; } } else { ACC.photo = b.avatar; a = { ok: true, photo: b.avatar }; } } else a = { ok: true, id: MID, role: 'teacher', name: 'Mr T', email: 't@example.com', phone: ACC.phone, phoneFrom: 'application', photo: ACC.photo }; }
+      if (u.pathname === '/api/admin/account') { if (rq.method() === 'POST') { const b = JSON.parse(rq.postData() || '{}'); ACC.posts.push(b); if (b.name !== undefined) { if (String(b.name).trim().length < 2) a = { __s: 400, ok: false, code: 'BAD_NAME' }; else { ACC.name = String(b.name).trim(); a = { ok: true, name: ACC.name }; } } else if (b.phone !== undefined) { if (!/^01\d{9}$/.test(b.phone)) a = { __s: 400, ok: false, code: 'BAD_PHONE' }; else { ACC.phone = b.phone; a = { ok: true, phone: b.phone }; } } else { ACC.photo = b.avatar; a = { ok: true, photo: b.avatar }; } } else a = { ok: true, id: MID, role: 'teacher', name: ACC.name, email: 't@example.com', phone: ACC.phone, phoneFrom: 'application', photo: ACC.photo }; }
       else if (u.pathname === '/api/admin/teachers') a = { ok: true, teachers: { total: 1, rows: [{ id: MID, sid: 20001, name: 'Mr T', email: 't@example.com', phone: ACC.phone, joined: '2026-11-01' }] }, applications: { total: 0, rows: [] } };
       else if (u.pathname === '/api/admin/data') a = { ok: true, rows: [], next: null, done: [] };
       else { a = answer(u.pathname + u.search); if (u.pathname === '/api/me' && !u.search && a && a.ok) a.level = level; }
@@ -62,8 +62,18 @@ const ACC = { phone: '01822222222', photo: '', posts: [] };
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFElEQVQYlWP8z8Dwn4EIwDiqEF8hAHGnBAE/3bwmAAAAAElFTkSuQmCC', 'base64');
   await pg.setInputFiles('#pmodal [data-pc="acctphoto"]', { name: 'me.png', mimeType: 'image/png', buffer: png }); await pg.waitForTimeout(1500);
   ok('a new picture is sent as a small image and shown in the box', /^data:image\/(jpeg|png|webp);base64,/.test(ACC.photo) && ACC.photo.length < 300000 && !!(await pg.$('#pmodal [data-acct-ph] img')), ACC.photo.slice(0, 30));
+  /* a Super admin corrects the name */
+  ok('a Super admin gets a Name box, filled with the name on file', (await pg.evaluate(() => { const i = document.querySelector('#pmodal .acct-box [data-acct-name]'); return i ? i.value + '|' + i.disabled : 'none'; })) === 'Mr T|false');
+  await pg.fill('#pmodal .acct-box [data-acct-name]', 'x'); await pg.click('#pmodal [data-pa="acctname"]'); await pg.waitForTimeout(600);
+  ok('a name that is too short shows a message and is not saved', ACC.name === 'Mr T' && /proper name/i.test(await pg.evaluate(() => document.querySelector('#pmodal [data-acct-msg]').textContent)));
+  await pg.fill('#pmodal .acct-box [data-acct-name]', 'Md. Rahim Uddin'); await pg.click('#pmodal [data-pa="acctname"]'); await pg.waitForTimeout(600);
+  ok('a new name is saved on the server and confirmed', ACC.name === 'Md. Rahim Uddin' && /Name saved/i.test(await pg.evaluate(() => document.querySelector('#pmodal [data-acct-msg]').textContent)) && ACC.posts.some(p => p.name === 'Md. Rahim Uddin' && p.id), ACC.name);
   if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT });
   ok('no page errors', !errs.length, [...new Set(errs)].slice(0, 3));
+  await ctx.close();
+  ({ pg, errs, ctx } = await run('academic'));
+  await pg.click('[data-pa="tchview"]'); await pg.waitForTimeout(1200);
+  ok('an Academic admin gets the phone & photo box but no Name box', !!(await pg.$('#pmodal .acct-box [data-acct-phone]')) && !(await pg.$('#pmodal .acct-box [data-acct-name]')));
   await ctx.close();
   ({ pg, errs, ctx } = await run('accounts'));
   const has = await pg.evaluate(() => { const b = document.querySelector('[data-pa="tchview"]'); if (b) b.click(); return !!b; }); await pg.waitForTimeout(800);

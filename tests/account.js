@@ -67,5 +67,22 @@ const call = async (op, method, query, body) => { let code = 200, out; const res
   r = await call('teachers', 'GET', { view: 'names' });
   const rows = (r.j.teachers || {}).rows || [], t = rows.find(x => x.id === TCH), o = rows.find(x => x.id === OLD);
   ok('the mentor list carries the phone: from the account, or from the application when the account has none', t && t.phone === '01822222222' && o && o.phone === '01899999999', rows);
+
+  /* ---- a Super admin corrects a name ---- */
+  { const keep = WHO; WHO = { ok: true, user: { id: ID(9) }, role: 'admin', level: 'super' }; const n0 = logs.length, p0 = patches.length;
+    r = await call('account', 'POST', {}, { id: TCH, name: '  Md.   Rahim  Uddin ' });
+    ok('name: a Super admin corrects a mentor\'s name; spaces are tidied', r.code === 200 && r.j.ok && r.j.name === 'Md. Rahim Uddin' && DB.profiles[TCH].full_name === 'Md. Rahim Uddin', r);
+    ok('name: the mentor\'s approved application gets the same name', patches.slice(p0).some(x => /^teacher_applications\?id=eq\.a1/.test(x[0]) && x[1].full_name === 'Md. Rahim Uddin'), patches.slice(p0));
+    ok('name: the change is logged with the old name', logs.length === n0 + 1 && logs[n0][0] === 'admin_history' && logs[n0][1].data.newName === 'Md. Rahim Uddin' && logs[n0][1].data.was === 'Men Tor', logs.slice(n0));
+    r = await call('account', 'POST', {}, { id: STU, name: 'সাদিয়া ইসলাম' });
+    ok('name: a student\'s name too, in Bangla', r.j.ok && DB.profiles[STU].full_name === 'সাদিয়া ইসলাম', r);
+    for (const bad1 of ['', ' ', 'A', '12345', '<b>Rahim</b>', 'x'.repeat(81), 'Rahim\\Uddin']) { r = await call('account', 'POST', {}, { id: STU, name: bad1 }); ok('name: "' + bad1.slice(0, 12) + '" is refused', r.code === 400 && r.j.code === 'BAD_NAME' && DB.profiles[STU].full_name === 'সাদিয়া ইসলাম', r); }
+    r = await call('account', 'POST', {}, { id: ADM, name: 'New Admin Name' }); ok('name: never another admin\'s account', r.code === 403 && DB.profiles[ADM].full_name === 'Ad Min', r);
+    WHO = { ok: true, user: { id: ID(9) }, role: 'admin', level: 'academic' };
+    r = await call('account', 'POST', {}, { id: STU, name: 'Someone Else' }); ok('name: an Academic admin cannot change a name', r.code === 403 && r.j.code === 'FORBIDDEN' && DB.profiles[STU].full_name === 'সাদিয়া ইসলাম', r);
+    r = await call('account', 'POST', {}, { id: STU, phone: '01744444444' }); ok('name: ...but still corrects a phone number', r.j.ok === true, r);
+    WHO = { ok: true, user: { id: ID(9) }, role: 'admin', level: 'super', viewAs: { by: 'x' } };
+    r = await call('account', 'POST', {}, { id: STU, name: 'Someone Else' }); ok('name: nothing changes while "viewing as" someone', r.code === 403 && r.j.code === 'VIEW_ONLY', r);
+    WHO = keep; }
   console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
 })();

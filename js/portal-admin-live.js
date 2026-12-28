@@ -126,7 +126,11 @@
   const UUIDX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const acctMay = () => A.role === 'admin' && ['super', 'academic'].includes(A.level);
   PX.acctBox = id => !UUIDX.test(String(id)) || !acctMay() ? '' : `<div class="acct-box" data-acct="${esc(id)}" style="border:1px solid #e7defc;background:#faf7ff;border-radius:12px;padding:.9rem;margin:.6rem 0">
-      <h4 class="sub" style="margin-top:0">${T('ফোন ও ছবি (শুধু অ্যাডমিন বদলাতে পারেন)', 'Phone & photo (only an admin can change these)')}</h4>
+      <h4 class="sub" style="margin-top:0">${A.level === 'super' ? T('নাম, ফোন ও ছবি (শুধু অ্যাডমিন বদলাতে পারেন)', 'Name, phone & photo (only an admin can change these)') : T('ফোন ও ছবি (শুধু অ্যাডমিন বদলাতে পারেন)', 'Phone & photo (only an admin can change these)')}</h4>
+      ${A.level === 'super' ? `<div style="margin:0 0 .8rem"><label for="acct-nm-${esc(id)}">${T('নাম', 'Name')}</label>
+          <div style="display:flex;gap:.5rem;flex-wrap:wrap"><input id="acct-nm-${esc(id)}" type="text" maxlength="80" autocomplete="off" data-acct-name placeholder="${T('লোড হচ্ছে…', 'Loading…')}" style="flex:1;min-width:180px" disabled>
+          <button class="btn btn-p btn-sm" type="button" data-pa="acctname" data-id="${esc(id)}" disabled>${T('নাম সেভ করুন', 'Save name')}</button></div>
+          <small class="mute">${T('শুধু সুপার অ্যাডমিন নাম বদলাতে পারেন। মেন্টরের ক্ষেত্রে এই নামই সাইটে দেখায়; বদল দেখাতে কয়েক মিনিট লাগতে পারে।', 'Only a Super admin can change a name. For a mentor this is the name shown on the site; a change can take a few minutes to show.')}</small></div>` : ''}
       <div style="display:flex;gap:1rem;align-items:flex-start;flex-wrap:wrap">
         <div><div class="ph-prev" data-acct-ph><span>…</span></div>
           <label class="btn btn-o btn-sm" style="margin-top:.5rem;cursor:pointer">${T('ছবি বদলান', 'Change photo')}<input type="file" accept="image/png,image/jpeg,image/webp" data-pc="acctphoto" data-id="${esc(id)}" hidden></label></div>
@@ -144,10 +148,20 @@
     const inp = b2.querySelector('[data-acct-phone]'), btn = b2.querySelector('[data-pa="acctphone"]');
     if (!r.j || !r.j.ok) { inp.placeholder = ''; acctMsg(b2, T('তথ্য আনা যায়নি', 'Could not load the details')); return; }
     inp.disabled = false; btn.disabled = false; inp.placeholder = '01XXXXXXXXX'; inp.value = r.j.phone || ''; acctPic(b2, r.j.photo);
+    const nm = b2.querySelector('[data-acct-name]'), nb = b2.querySelector('[data-pa="acctname"]'); if (nm && nb) { nm.disabled = false; nb.disabled = false; nm.placeholder = ''; nm.value = r.j.name || ''; }
     const src = b2.querySelector('[data-acct-src]'); if (src) src.textContent = r.j.phoneFrom === 'application' ? T('এই নম্বরটি মেন্টর আবেদন থেকে নেওয়া; সেভ করলে অ্যাকাউন্টে বসবে।', 'This number comes from the mentor application; saving puts it on the account.') : !r.j.phone ? T('এই অ্যাকাউন্টে কোনো ফোন নম্বর নেই।', 'No phone number on this account yet.') : '';
   };
   /* keep the lists on screen in step with what was just saved, without a reload */
   const acctSync = (id, phone) => { const t = (typeof TEACHERS !== 'undefined' ? TEACHERS : []).find(x => x.id === id); if (t) t.phone = phone; const d = S.students && S.students.data; const u = d && d.students.find(x => x.id === id); if (u) u.phone = phone; };
+  /* a Super admin corrects a mentor's or a student's name */
+  PX.ACT.acctname = async a => { const id = a.dataset.id, box = acctEl(id); if (!box) return; const inp = box.querySelector('[data-acct-name]');
+    a.disabled = true; acctMsg(box, ''); const r = await api('/api/admin/account', { id, name: inp.value }); a.disabled = false;
+    if (!r.j || !r.j.ok) { acctMsg(box, r.j && r.j.code === 'BAD_NAME' ? T('সঠিক নাম দিন (২ থেকে ৮০ অক্ষর)', 'Enter a proper name (2 to 80 characters)') : r.j && r.j.code === 'FORBIDDEN' ? T('শুধু সুপার অ্যাডমিন নাম বদলাতে পারেন', 'Only a Super admin can change a name') : acctErr(r.j && r.j.code)); return; }
+    inp.value = r.j.name;
+    /* the lists and the open box show the new name without a reload */
+    const t = (typeof TEACHERS !== 'undefined' ? TEACHERS : []).find(x => x.id === id); if (t) t.name = r.j.name; const d = S.students && S.students.data; const u = d && d.students.find(x => x.id === id); if (u) u.name = r.j.name;
+    document.querySelectorAll('#pmodal .prof-kv > div').forEach(dv => { const k = dv.querySelector('dt'), v = dv.querySelector('dd'); if (k && v && /^(Name|নাম)$/.test(k.textContent.trim())) v.textContent = r.j.name; });
+    acctMsg(box, T('নাম সেভ হয়েছে।', 'Name saved.'), true); };
   PX.ACT.acctphone = async a => { const id = a.dataset.id, box = acctEl(id); if (!box) return; const inp = box.querySelector('[data-acct-phone]');
     a.disabled = true; acctMsg(box, ''); const r = await api('/api/admin/account', { id, phone: inp.value }); a.disabled = false;
     if (!r.j || !r.j.ok) { acctMsg(box, acctErr(r.j && r.j.code)); return; }
