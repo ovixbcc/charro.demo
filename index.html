@@ -141,50 +141,68 @@
   })();
   </script>
   <!--Start of Tawk.to Script-->
+  <button type="button" id="chaatro-support" class="cs-btn" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+    <span class="cs-en">Support</span><span class="cs-bn">সাপোর্ট</span>
+  </button>
   <script type="text/javascript">
+  /* Support chat: the page shows only our own small button (bottom left, home page only). Tawk.to is loaded when it is
+     pressed, so no greeting bubble or quick replies can open by themselves. Closing the chat brings the button back. */
   var Tawk_API = Tawk_API || {}, Tawk_LoadStart = new Date();
-  /* bottom LEFT, a little above the edge (clears the STAGING strip); shown on the home page only */
   Tawk_API.customStyle = { visibility: {
     desktop: { position: 'bl', xOffset: 20, yOffset: 30 },
     mobile: { position: 'bl', xOffset: 12, yOffset: 30 } } };
-  var chaatroTawkShown = null, chaatroTawkQueued = false;
+  var chaatroTawkQueued = false, chaatroTawkAsked = false, chaatroTawkOpen = false, chaatroTawkReady = false, chaatroTawkAdded = false;
+  var chaatroSupport = document.getElementById('chaatro-support');
   /* true while the menu or a pop-up is open */
   function chaatroTawkInTheWay() { return !!document.querySelector('.nav.open, .modal, .cf-ov'); }
-  /* onlyIfChanged is true for scroll / screen updates, so Tawk is not called again and again */
-  function chaatroTawkToggle(onlyIfChanged) {
-    if (!Tawk_API.hideWidget) return;
+  function chaatroTawkToggle() {
     /* the chat is for visitors on the home page only (/ and /bn): no other page and no dashboard shows it */
     var h = location.hash.slice(1) || (/^\/(bn\/?)?$/.test(location.pathname) ? 'home' : 'page');
-    var show = h === 'home';
-    var chatting = Tawk_API.isChatMaximized && Tawk_API.isChatMaximized();   /* do not close an open chat while scrolling */
-    if (show && !chatting && chaatroTawkInTheWay()) show = false;
-    if (onlyIfChanged === true && show === chaatroTawkShown) return;
-    chaatroTawkShown = show;
-    if (show) Tawk_API.showWidget(); else Tawk_API.hideWidget();
+    var home = h === 'home';
+    chaatroSupport.hidden = !home || chaatroTawkOpen || chaatroTawkInTheWay();
+    if (!chaatroTawkReady || !Tawk_API.hideWidget) return;
+    if (home && chaatroTawkOpen) Tawk_API.showWidget(); else Tawk_API.hideWidget();
   }
-  function chaatroTawkRecheck() {
-    if (chaatroTawkQueued) return;
-    chaatroTawkQueued = true;
-    requestAnimationFrame(function () { chaatroTawkQueued = false; chaatroTawkToggle(true); });
+  function chaatroTawkShowChat() {
+    chaatroTawkOpen = true; chaatroTawkAsked = false;
+    chaatroSupport.removeAttribute('data-wait'); chaatroSupport.removeAttribute('data-new');
+    Tawk_API.showWidget(); Tawk_API.maximize(); chaatroSupport.hidden = true;
   }
-  Tawk_API.onBeforeLoad = function () { chaatroTawkToggle(); };
-  Tawk_API.onLoad = function () { chaatroTawkToggle(); };
-  Tawk_API.onChatMinimized = function () { chaatroTawkToggle(); };
-  Tawk_API.onChatMessageAgent = function () { chaatroTawkToggle(); };
-  window.addEventListener('hashchange', function () { chaatroTawkToggle(); });
-  window.addEventListener('scroll', chaatroTawkRecheck, { passive: true });
-  window.addEventListener('resize', chaatroTawkRecheck);
-  new MutationObserver(chaatroTawkRecheck).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-  (function load() {
+  function chaatroTawkLoad() {
+    if (chaatroTawkAdded) return;
     /* after Google sign-in the address bar briefly holds login tokens: load the chat only once they are gone */
-    if (/(access_token|refresh_token|provider_token)=/.test(location.href)) return setTimeout(load, 300);
+    if (/(access_token|refresh_token|provider_token)=/.test(location.href)) return setTimeout(chaatroTawkLoad, 300);
+    chaatroTawkAdded = true;
     var s1=document.createElement("script"),s0=document.getElementsByTagName("script")[0];
     s1.async=true;
     s1.src='https://embed.tawk.to/6b0ad87c90ccab3cb300ac87/1k8h5rajt';
     s1.charset='UTF-8';
     s1.setAttribute('crossorigin','*');
+    /* blocked or offline: the visitor still reaches us, through the contact page */
+    s1.onerror = function () { chaatroTawkAdded = false; chaatroSupport.removeAttribute('data-wait'); if (chaatroTawkAsked) { chaatroTawkAsked = false; location.hash = '#contact'; } };
     s0.parentNode.insertBefore(s1,s0);
-  })();
+  }
+  chaatroSupport.addEventListener('click', function () {
+    try { sessionStorage.setItem('chaatro_chat', '1'); } catch (e) {}
+    if (chaatroTawkReady) return chaatroTawkShowChat();
+    chaatroTawkAsked = true; chaatroSupport.setAttribute('data-wait', ''); chaatroTawkLoad();
+  });
+  Tawk_API.onBeforeLoad = function () { if (!chaatroTawkAsked) Tawk_API.hideWidget(); };
+  Tawk_API.onLoad = function () { chaatroTawkReady = true; if (chaatroTawkAsked) chaatroTawkShowChat(); else chaatroTawkToggle(); };
+  Tawk_API.onChatMaximized = function () { chaatroTawkOpen = true; chaatroTawkToggle(); };
+  Tawk_API.onChatMinimized = function () { chaatroTawkOpen = false; chaatroTawkToggle(); };
+  Tawk_API.onChatMessageAgent = function () { if (!chaatroTawkOpen) chaatroSupport.setAttribute('data-new', ''); };
+  function chaatroTawkRecheck() {
+    if (chaatroTawkQueued) return;
+    chaatroTawkQueued = true;
+    requestAnimationFrame(function () { chaatroTawkQueued = false; chaatroTawkToggle(); });
+  }
+  window.addEventListener('hashchange', chaatroTawkToggle);
+  new MutationObserver(chaatroTawkRecheck).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  chaatroTawkToggle();
+  /* someone who already opened the chat in this visit: load it quietly, so a reply from us can reach them */
+  try { if (sessionStorage.getItem('chaatro_chat')) chaatroTawkLoad(); } catch (e) {}
   </script>
   <!--End of Tawk.to Script-->
 </body>

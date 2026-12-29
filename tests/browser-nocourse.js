@@ -117,21 +117,41 @@ const answer = u => {
     CAT_FAILS = 0; CAT_PUBLIC_ONLY = false; await ctx.close();
   }
   /* ---- the chat button is for the home page only ---- */
-  const chat = async pg => pg.evaluate(() => { const A = window.Tawk_API; A.showWidget = () => { window.__tw = 'shown'; }; A.hideWidget = () => { window.__tw = 'hidden'; }; A.isChatMaximized = () => false; window.chaatroTawkToggle(); return window.__tw; });
+  const chat = async pg => { await pg.waitForTimeout(100); return pg.evaluate(() => { const b = document.querySelector('#chaatro-support'); return b && getComputedStyle(b).display !== 'none' ? 'shown' : 'hidden'; }); };
   for (const [w, h] of [[1366, 768], [390, 800]]) {
     for (const [addr, want] of [['#home', 'shown'], ['/', 'shown'], ['/bn', 'shown'], ['/courses', 'hidden'], ['#courses', 'hidden'], ['#teachers', 'hidden'], ['#s-home', 'hidden'], ['#t-home', 'hidden']]) {
       const { pg, ctx } = await open(addr[0] === '/' ? '#home' : addr, w, h); await pg.waitForTimeout(400);
-      if (addr[0] === '/') await pg.evaluate(p => history.replaceState(null, '', p), addr);   /* a clean address: the test server has no rewrites */
+      if (addr[0] === '/') await pg.evaluate(p => { history.replaceState(null, '', p); window.chaatroTawkToggle(); }, addr);   /* a clean address: the test server has no rewrites */
       const got = await chat(pg);
       ok(w + ': the chat button is ' + want + ' on ' + addr, got === want, got);
       await ctx.close();
     }
     const { pg, ctx } = await open('#home', w, h); await chat(pg);
     await pg.evaluate(() => { location.hash = '#courses'; }); await pg.waitForTimeout(900);
-    const away = await pg.evaluate(() => window.__tw);
+    const away = await chat(pg);
     await pg.evaluate(() => { location.hash = '#home'; }); await pg.waitForTimeout(900);
-    const back = await pg.evaluate(() => window.__tw);
+    const back = await chat(pg);
     ok(w + ': it goes when the visitor leaves the home page and returns with it', away === 'hidden' && back === 'shown', [away, back]);
+    await ctx.close();
+  }
+  /* ---- Tawk is loaded only when the button is pressed (a stand-in script is served instead of the real one) ---- */
+  for (const [w, h] of [[1366, 768], [390, 800]]) {
+    const { pg, ctx } = await open('#home', w, h); let loads = 0;
+    const FAKE = `(function () { var A = window.Tawk_API; window.__t = []; A.hideWidget = function () { __t.push('hide'); }; A.showWidget = function () { __t.push('show'); };
+      A.maximize = function () { __t.push('max'); A.onChatMaximized(); }; A.isChatMaximized = function () { return false; }; A.onBeforeLoad(); A.onLoad(); })();`;
+    await pg.route('https://embed.tawk.to/**', r => { loads++; return r.fulfill({ status: 200, contentType: 'application/javascript', body: FAKE }); });
+    await pg.waitForTimeout(600);
+    ok(w + ': nothing from the chat company is loaded before the button is pressed', loads === 0 && await chat(pg) === 'shown', loads);
+    const box = await pg.evaluate(() => { const r = document.querySelector('#chaatro-support').getBoundingClientRect(); return [r.width, r.height, r.left]; });
+    ok(w + ': the button is small and on the left', box[0] < 140 && box[1] <= 44 && box[2] < 30, box);
+    await pg.click('#chaatro-support'); await pg.waitForTimeout(500);
+    const t1 = await pg.evaluate(() => window.__t);
+    ok(w + ': pressing it loads the chat and opens it; the button steps aside', loads === 1 && t1.includes('max') && await chat(pg) === 'hidden', t1);
+    await pg.evaluate(() => { window.__t = []; window.Tawk_API.onChatMinimized(); }); 
+    const t2 = await pg.evaluate(() => window.__t);
+    ok(w + ': closing the chat hides the big widget and brings the small button back', t2[t2.length - 1] === 'hide' && await chat(pg) === 'shown', t2);
+    await pg.evaluate(() => window.Tawk_API.onChatMessageAgent());
+    ok(w + ': a reply from us puts a red dot on the button', await pg.evaluate(() => document.querySelector('#chaatro-support').hasAttribute('data-new')));
     await ctx.close();
   }
   await br.close(); srv.close();

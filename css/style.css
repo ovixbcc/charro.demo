@@ -1782,3 +1782,12 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .pf-free .pf-free-note { display: none; margin-top: .5rem; }
 .pf-free:has(input:checked) .pf-free-note { display: block; }
 .pf-free:has(input:checked) + #pf-blocks { opacity: .4; pointer-events: none; }
+
+/* the small support button that opens the chat (home page) */
+.cs-btn { position: fixed; left: 14px; bottom: 30px; z-index: 45; display: inline-flex; align-items: center; gap: .4rem; height: 40px; padding: 0 .95rem; border: 0; border-radius: 999px; background: var(--p); color: #fff; font: 600 .9rem/1 var(--f-d); box-shadow: 0 4px 14px rgba(20, 10, 50, .25); cursor: pointer; }
+.cs-btn[hidden] { display: none; }
+.cs-btn svg { width: 18px; height: 18px; }
+.cs-btn .cs-bn, html[lang="bn"] .cs-btn .cs-en { display: none; }
+html[lang="bn"] .cs-btn .cs-bn { display: inline; }
+.cs-btn[data-wait] { opacity: .65; cursor: progress; }
+.cs-btn[data-new]::after { content: ''; position: absolute; top: -2px; right: -2px; width: 12px; height: 12px; border-radius: 50%; background: #e5322d; border: 2px solid #fff; }
