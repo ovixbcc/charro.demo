@@ -1174,7 +1174,7 @@
     const edu = rows(w.edu);
     return { edu: edu.length ? edu : (L(tc.inst) ? [{ t: L(tc.inst), o: L(tc.dept), y: L(tc.yr) }] : []),
       teach: rows(w.teach), work: rows(w.work), certs: rows(w.certs), co: words(w.co), interests: words(w.interests), hobbies: words(w.hobbies),
-      tabs: [['tp-over', B ? 'ওভারভিউ' : 'Overview', 1], ['tp-edu', t('education'), 'edu'], ['tp-teach', t('tp_teach'), 'teach'], ['tp-work', t('tp_work'), 'work'], ['tp-cert', B ? 'সনদ ও অর্জন' : 'Certification', 'certs'],
+      tabs: [['tp-over', B ? 'ওভারভিউ' : 'Overview', 1], ['tp-edu', t('education'), 'edu'], ['tp-teach', t('tp_teach'), 'teach'], ['tp-work', t('tp_work'), 'work'], ['tp-cert', B ? 'সনদ, অর্জন ও পুরস্কার' : 'Certificates, Achievements & Awards', 'certs'],
         ['tp-co', B ? 'সহশিক্ষা কার্যক্রম' : 'Extra-curricular', 'co'], ['tp-int', B ? 'আগ্রহ ও শখ' : 'Interests & hobbies', 'ih'], ['tp-rate', B ? 'রেটিং' : 'Ratings', 1], ['tp-crs', B ? 'ব্যাচ ও কোর্স' : 'Batches & courses', 1]] };
   }
   const tpHas = (m, k) => k === 1 || (k === 'ih' ? (m.interests.length || m.hobbies.length) : (k === 'certs' ? m.certs.length : m[k].length));
@@ -1189,7 +1189,7 @@
     const special = ((tc.web || {}).special || []).filter(Boolean);
     return (special.length ? `<section class="blk"><h2>${t('tp_special')}</h2><div class="tags tags-lg">${special.map(x => `<span class="tag">${ic('award')}${esc(x)}</span>`).join('')}</div></section>` : '')
       + tl('tp-edu', 'education', m.edu) + tl('tp-teach', 'tp_teach', m.teach) + tl('tp-work', 'tp_work', m.work)
-      + (m.certs.length ? `<section class="blk tp-sec" id="tp-cert"><h2>${B ? 'সনদ ও অর্জন' : 'Certification'}</h2><div class="cgrid">${m.certs.map(x => `<div class="ccert">${ic('award')}<div><b>${esc(x.t)}</b>${x.o ? `<small>${esc(x.o)}</small>` : ''}${x.y ? `<em>${esc(x.y)}</em>` : ''}</div></div>`).join('')}</div></section>` : '')
+      + (m.certs.length ? `<section class="blk tp-sec" id="tp-cert"><h2>${B ? 'সনদ, অর্জন ও পুরস্কার' : 'Certificates, Achievements & Awards'}</h2><div class="cgrid">${m.certs.map(x => `<div class="ccert">${ic('award')}<div><b>${esc(x.t)}</b>${x.o ? `<small>${esc(x.o)}</small>` : ''}${x.y ? `<em>${esc(x.y)}</em>` : ''}</div></div>`).join('')}</div></section>` : '')
       + (m.co.length ? `<section class="blk tp-sec" id="tp-co"><h2>${t('cocur')}</h2>${bul(m.co)}</section>` : '')
       + (m.interests.length || m.hobbies.length ? `<section class="blk tp-sec" id="tp-int"><h2>${B ? 'আগ্রহ ও শখ' : 'Interests & hobbies'}</h2><div class="tp-ih">${m.interests.length ? `<div><h3>${t('tp_interest')}</h3>${bul(m.interests)}</div>` : ''}${m.hobbies.length ? `<div><h3>${t('tp_hobby')}</h3>${bul(m.hobbies)}</div>` : ''}</div></section>` : '')
       + rate + socialCard(tc);

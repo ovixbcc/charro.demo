@@ -298,7 +298,7 @@ add('education', 'শিক্ষাগত যোগ্যতা', 'Education');
 add('uni', 'বর্তমান', 'Current');
 add('hsc', 'এইচএসসি', 'HSC');
 add('ssc', 'এসএসসি', 'SSC');
-add('certs', 'সনদ ও অর্জন', 'Certifications and achievements');
+add('certs', 'সনদ, অর্জন ও পুরস্কার', 'Certificates, Achievements & Awards');
 add('cocur', 'সহশিক্ষা কার্যক্রম', 'Co-curricular activities');
 add('tp_work', 'কর্ম অভিজ্ঞতা', 'Work experience');
 add('tp_teach', 'শিক্ষকতার অভিজ্ঞতা', 'Teaching experience');
