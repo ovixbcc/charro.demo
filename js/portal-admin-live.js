@@ -305,6 +305,15 @@
     if (/^#a-/.test(location.hash) && PX.refresh) PX.refresh();
   };
 
+  /* ---------- how complete each mentor's profile is (Mentors CRM, "Profile" column); read again after a minute ---------- */
+  PX.PC = { map: null, loading: false, err: '', at: 0 };
+  PX.pcLoad = async () => {
+    const s = PX.PC; if (s.loading || (s.at && Date.now() - s.at < 60000)) return; s.loading = true;
+    const r = await api('/api/admin/teachers?view=profile'); s.loading = false; s.at = Date.now();
+    if (r.status === 200 && r.j && r.j.ok) { s.map = r.j.profiles; s.err = ''; } else s.err = errOf(r.status);
+    if (/^#a-/.test(location.hash) && PX.refresh) PX.refresh();
+  };
+
   const roleName = r => ({ student: T('শিক্ষার্থী', 'Student'), teacher: T('মেন্টর', 'Mentor'), admin: T('অ্যাডমিন', 'Admin'), institution: T('প্রতিষ্ঠান', 'Institution') }[r] || r);
   /* what approving would do for the account that sent this application */
   const accNote = a => (!a.account

@@ -41,6 +41,7 @@ const ACC = { name: 'Mr T', phone: '01822222222', photo: '', posts: [] };
     await ctx.route('**/*', async rt => { const rq = rt.request(), u = new URL(rq.url()); if (u.hostname !== '127.0.0.1') return rt.abort(); if (u.pathname.startsWith('/api/')) {
       let a;
       if (u.pathname === '/api/admin/account') { if (rq.method() === 'POST') { const b = JSON.parse(rq.postData() || '{}'); ACC.posts.push(b); if (b.name !== undefined) { if (String(b.name).trim().length < 2) a = { __s: 400, ok: false, code: 'BAD_NAME' }; else { ACC.name = String(b.name).trim(); a = { ok: true, name: ACC.name }; } } else if (b.phone !== undefined) { if (!/^01\d{9}$/.test(b.phone)) a = { __s: 400, ok: false, code: 'BAD_PHONE' }; else { ACC.phone = b.phone; a = { ok: true, phone: b.phone }; } } else { ACC.photo = b.avatar; a = { ok: true, photo: b.avatar }; } } else a = { ok: true, id: MID, role: 'teacher', name: ACC.name, email: 't@example.com', phone: ACC.phone, phoneFrom: 'application', photo: ACC.photo }; }
+      else if (u.pathname === '/api/admin/teachers' && u.searchParams.get('view') === 'profile') a = { ok: true, profiles: { [MID]: { pct: 80, submitted: false, checks: { video: true, bio: true, headline: true, edu: true, drive: false } } } };
       else if (u.pathname === '/api/admin/teachers') a = { ok: true, teachers: { total: 1, rows: [{ id: MID, sid: 20001, name: 'Mr T', email: 't@example.com', phone: ACC.phone, joined: '2026-11-01' }] }, applications: { total: 0, rows: [] } };
       else if (u.pathname === '/api/admin/data') a = { ok: true, rows: [], next: null, done: [] };
       else { a = answer(u.pathname + u.search); if (u.pathname === '/api/me' && !u.search && a && a.ok) a.level = level; }
@@ -52,7 +53,15 @@ const ACC = { name: 'Mr T', phone: '01822222222', photo: '', posts: [] };
     return { pg, errs, ctx };
   };
   let { pg, errs, ctx } = await run('super');
+  const row = await pg.locator('table tbody tr').first().innerText();
+  ok('the Mentors CRM shows the profile percentage and what is missing', /80%/.test(row) && /Drive link/.test(row), row);
+  const rows = () => pg.locator('[data-pa="tchview"]').count();
+  await pg.getByRole('button', { name: /^Complete \(0\)/ }).or(pg.getByRole('tab', { name: /^Complete \(0\)/ })).first().click(); await pg.waitForTimeout(600);
+  ok('the "Complete" filter hides a mentor whose profile is not complete', await rows() === 0);
+  await pg.getByRole('button', { name: /^Not complete \(1\)/ }).or(pg.getByRole('tab', { name: /^Not complete \(1\)/ })).first().click(); await pg.waitForTimeout(600);
+  ok('the "Not complete" filter shows them', await rows() === 1);
   await pg.click('[data-pa="tchview"]'); await pg.waitForTimeout(1200);
+  ok('the View box lists each item', /Profile: 80%/i.test(await pg.locator('#pmodal').innerText()) && await pg.locator('#pmodal .pc-list li').count() === 6);
   ok('the View box shows the phone number the mentor gave', await pg.evaluate(() => document.querySelector('#pmodal .prof-kv').innerText.includes('01822222222')));
   ok('the Open box has the admin phone & photo box, filled with the number on file', (await pg.evaluate(() => { const i = document.querySelector('#pmodal .acct-box [data-acct-phone]'); return i ? i.value + '|' + i.disabled : 'none'; })) === '01822222222|false');
   await pg.fill('#pmodal .acct-box [data-acct-phone]', 'hello'); await pg.click('#pmodal [data-pa="acctphone"]'); await pg.waitForTimeout(600);

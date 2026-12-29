@@ -766,9 +766,9 @@
     ${none ? '' : sec('sec-filter', '', `${filterBar(true)}<div class="grid grid-c" id="results"></div>
       <div class="more" id="rmore" hidden><a class="btn btn-o" href="#courses">${t('see_all_courses')}${ic('arrow')}</a></div>`)}
 
-    ${window.CHWEB ? CHWEB.homeSection() : ''}   ${''/* the webinar card sits below the suggested courses (owner, 28 Dec 2026); the menu link stays at the top */}
-
     ${!pubTeachers().length ? '' : sec('sec-soft', sechead(t('brt_t'), t('brt_d'), `<a class="btn btn-o" href="#teachers">${t('all_teachers')}${ic('arrow')}</a>`), scroller(teachersRanked().map(x => `<div class="scr-i scr-t1">${teacherCard(x)}</div>`).join(''), 'teachers'))}
+
+    ${window.CHWEB ? CHWEB.homeSection() : ''}   ${''/* the webinars sit right below the mentors (owner, 29 Dec 2026); the menu link stays at the top */}
 
     ${!REVIEWS.length ? '' : sec('', sechead(t('rev_t'), t('rev_d')), scroller(REVIEWS.slice(0, 10).map(r => `<div class="scr-i scr-r">${reviewCard(r)}</div>`).join(''), 'reviews'))}
 
@@ -1135,7 +1135,7 @@
     const posts = BLOG.filter(b => b.tid && b.tid === tc.id);
     return `
     <div class="phead phead-t"><div class="wrap tp-h">
-      <div class="tp-av">${avatar(tc, 176)}</div>
+      <div class="tp-av">${avatar(tc, 176)}<div class="tp-cap" aria-hidden="true"><b>${esc(L(tc.n))}${flagMark(tc)}</b>${instList(tc).map(x => `<span>${esc(x)}</span>`).join('')}${[L(tc.dept), L(tc.yr)].filter(Boolean).length ? `<small>${esc([L(tc.dept), L(tc.yr)].filter(Boolean).join(' · '))}</small>` : ''}</div></div>
       <div><nav class="crumbs"><a href="#home">${t('nav_home')}</a><span>/</span><a href="#teachers">${t('nav_teachers')}</a></nav>
         <h1>${esc(L(tc.n))}${flagMark(tc)}</h1>
         <p class="tp-inst">${esc([instOf(tc), L(tc.dept), L(tc.yr)].filter(Boolean).join(' · '))}</p>
