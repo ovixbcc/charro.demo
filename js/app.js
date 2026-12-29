@@ -266,7 +266,7 @@
       <ul class="meta">
         <li>${rateN(tc.rating, tc.reviews)}</li>
         <li>${ic('users')}${num(tc.stu)} ${t('students')}</li>
-        <li>${ic('book')}${num(cs.length)} ${t('courses_n')}</li>
+        <li>${ic('book')}${cs.length ? num(cs.length) + ' ' + t('courses_n') : (lang === 'bn' ? 'কোর্স শিগগিরই' : 'Course coming soon')}</li>
       </ul>
       <div class="vbadges">${verBadges(tc, true)}</div>
       <a class="btn btn-o btn-block" href="${chMentorPath(tc)}">${t('view_profile')}</a>
@@ -517,7 +517,7 @@
         ${sel('medium', t('f_medium'), [['all', t('all')]].concat(VERSION_OPTS()), F.medium)}
         ${sel('kind', t('f_kind'), [['all', t('all')], ['regular', t('regular')], ['crash', t('crash')]], F.kind)}
         ${sel('format', t('f_format'), [['all', t('all')]].concat(CTYPES.filter(x => x.on).map(x => [x.id, L(x)])), F.format)}
-        ${sel('teacher', t('f_teacher'), [['all', t('all')]].concat(pubTeachers().map(x => [x.id, L(x.n)])), F.teacher)}
+        ${sel('teacher', t('f_teacher'), [['all', t('all')]].concat(pubTeachers().filter(x => liveCourses().some(c => c.teacher === x.id)).map(x => [x.id, L(x.n)])), F.teacher)}
         ${sel('sort', t('f_sort'), [['rec', t('s_rec')], ['pa', t('s_pa')], ['pd', t('s_pd')], ['rt', t('s_rt')], ['dt', t('s_dt')]], F.sort)}
         <label class="rng" for="f-max"><span>${t('f_price')} <b id="maxv">${money(F.max)}</b></span><input id="f-max" data-f="max" type="range" min="1500" max="${MAXP}" step="50" value="${F.max}"></label>
       </div>
@@ -768,7 +768,7 @@
 
     ${window.CHWEB ? CHWEB.homeSection() : ''}   ${''/* the webinar card sits below the suggested courses (owner, 28 Dec 2026); the menu link stays at the top */}
 
-    ${none ? '' : sec('sec-soft', sechead(t('brt_t'), t('brt_d'), `<a class="btn btn-o" href="#teachers">${t('all_teachers')}${ic('arrow')}</a>`), scroller(teachersRanked().map(x => `<div class="scr-i scr-t1">${teacherCard(x)}</div>`).join(''), 'teachers'))}
+    ${!pubTeachers().length ? '' : sec('sec-soft', sechead(t('brt_t'), t('brt_d'), `<a class="btn btn-o" href="#teachers">${t('all_teachers')}${ic('arrow')}</a>`), scroller(teachersRanked().map(x => `<div class="scr-i scr-t1">${teacherCard(x)}</div>`).join(''), 'teachers'))}
 
     ${!REVIEWS.length ? '' : sec('', sechead(t('rev_t'), t('rev_d')), scroller(REVIEWS.slice(0, 10).map(r => `<div class="scr-i scr-r">${reviewCard(r)}</div>`).join(''), 'reviews'))}
 
@@ -1129,7 +1129,7 @@
 
   function viewTeacher(id) {
     const tc = byId(TEACHERS, id); if (!tc || tc.off) return view404();
-    const cs = liveCourses().filter(c => c.teacher === tc.id); if (!cs.length) return view404();
+    const cs = liveCourses().filter(c => c.teacher === tc.id), soon = lang === 'bn' ? 'কোর্স শিগগিরই আসছে' : 'Courses coming soon';
     const revs = REVIEWS.filter(r => cs.some(c => c.id === r.course) || r.teacher === tc.id);
     /* what this teacher has written and an admin has published */
     const posts = BLOG.filter(b => b.tid && b.tid === tc.id);
@@ -1141,26 +1141,27 @@
         <p class="tp-inst">${esc([instOf(tc), L(tc.dept), L(tc.yr)].filter(Boolean).join(' · '))}</p>
         ${tc.web && tc.web.tagline ? `<p class="tp-tag">${esc(tc.web.tagline)}</p>` : ''}
         ${tc.feat ? `<span class="featinst">${ic('check')}${t('featured_inst')}: <b>${esc(L(tc.feat))}</b></span>` : ''}
-        <ul class="meta meta-w"><li>${rateN(tc.rating, tc.reviews)}</li><li>${ic('users')}${num(tc.stu)} ${t('students')}</li><li>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</li><li>${ic('book')}${num(cs.length)} ${t('courses_n')}</li></ul>
+        <ul class="meta meta-w"><li>${rateN(tc.rating, tc.reviews)}</li><li>${ic('users')}${num(tc.stu)} ${t('students')}</li><li>${ic('clock')}${num(tc.exp)} ${t('yrs_exp')}</li><li>${ic('book')}${cs.length ? num(cs.length) + ' ' + t('courses_n') : soon}</li></ul>
         <div class="vbadges vb-w">${verBadges(tc)}</div>${window.PXB ? PXB.strip(tc) : ''}
         </div>
     </div></div>
     <div class="wrap tp">
       <div class="tp-main">
         ${introBand(tc, '')}
-        ${tpNav(tpModel(tc, revs))}
+        ${tpNav((m => (cs.length ? m : Object.assign(m, { tabs: m.tabs.filter(x => x[0] !== 'tp-crs') })))(tpModel(tc, revs)))}
         <div id="tp-over"></div>
         ${tc.video && ytId(tc.video) ? `<section class="blk"><h2>${t('intro2')}</h2>${player(tc.video, '', L(tc.n))}</section>` : `<section class="blk"><div class="video"><span class="vplay">${ic('play')}</span><div><b>${t('intro2')}</b><small>${t('video_note_t')}</small></div></div></section>`}
         <section class="blk"><h2>${t('about_teacher')}</h2><p>${esc(L(tc.bio))}</p>
           <div class="tags">${tc.subs.map(s => `<span class="tag">${esc(L(byId(SUBJECTS, s)))}</span>`).join('')}</div></section>
         ${tpSections(tpModel(tc, revs), tc, revs)}
-        <section class="blk" id="tp-crs"><h2>${t('batches')}</h2><div class="bt">${cs.map(c => `<a href="${chCoursePath(c)}"><span><b>${esc(L(c.title))}</b><small>${esc(schedule(c))}</small></span><span class="bt-r"><small>${t('upcoming')}</small><b>${fdate(c.start)}</b></span></a>`).join('')}</div></section>
-        <section class="blk"><h2>${t('t_courses')}</h2><div class="grid grid-c2">${cs.map(courseCard).join('')}</div></section>
+        ${!cs.length ? '' : `<section class="blk" id="tp-crs"><h2>${t('batches')}</h2><div class="bt">${cs.map(c => `<a href="${chCoursePath(c)}"><span><b>${esc(L(c.title))}</b><small>${esc(schedule(c))}</small></span><span class="bt-r"><small>${t('upcoming')}</small><b>${fdate(c.start)}</b></span></a>`).join('')}</div></section>
+        <section class="blk"><h2>${t('t_courses')}</h2><div class="grid grid-c2">${cs.map(courseCard).join('')}</div></section>`}
         ${posts.length ? `<section class="blk tp-blog"><h2>${t('tp_blog')}</h2><div class="grid grid-c2">${posts.map(blogCard).join('')}</div></section>` : ''}
       </div>
-      <aside class="tp-side"><div class="checkout"><h3>${t('start_learning')}</h3><p class="mute sm">${t('start_learning_d')}</p>
+      ${!cs.length ? `<aside class="tp-side"><div class="checkout"><h3>${soon}</h3><p class="mute sm">${lang === 'bn' ? 'এই মেন্টরের কোর্স এখনো চালু হয়নি।' : 'This mentor has not launched a course yet.'}</p>
+        <a class="btn btn-p btn-block" href="#courses">${lang === 'bn' ? 'অন্য কোর্স দেখুন' : 'See other courses'}${ic('arrow')}</a></div></aside>` : `<aside class="tp-side"><div class="checkout"><h3>${t('start_learning')}</h3><p class="mute sm">${t('start_learning_d')}</p>
         <a class="btn btn-p btn-block" href="${chCoursePath(cs[0])}">${t('see_course')}${ic('arrow')}</a>
-        <ul class="facts"><li><small>${t('feat_pending')}</small></li></ul></div></aside>
+        <ul class="facts"><li><small>${t('feat_pending')}</small></li></ul></div></aside>`}
     </div>`;
   }
 

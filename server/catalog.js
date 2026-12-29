@@ -107,6 +107,40 @@ const publicTeachers = async (ids, courses) => {
   return out;
 };
 
+/* ---------- mentors with a complete profile ----------
+   The five checks of the mentor portal: intro video (YouTube), bio, headline, education, and the private Drive link of the
+   intro video. server/teacher.js uses this too. The website listing looks only at the four public ones. */
+const YT = /^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i;   /* m.youtube.com is what a phone's Share button gives */
+const DRIVE = /^https:\/\/(drive|docs)\.google\.com\/[^\s"'<>`]{4,380}$/i;
+const driveOk = u => typeof u === 'string' && DRIVE.test(u.trim());
+const profileChecks = (video, bio, web, intro) => ({ video: YT.test(String(video || '').trim()), bio: String(bio || '').trim().length >= 10,
+  headline: !!String((web && web.tagline) || '').trim(), edu: ((web && web.edu) || []).length >= 1, drive: driveOk(intro) });
+
+/* Ids of the mentors whose public profile is complete: intro video, bio, headline and education. They are listed on the
+   website even before their first course. The private Drive link is not looked at: public code never reads
+   the mentor's private content. A banned mentor is left out. A failed lookup gives an empty list, so the catalog is never broken. */
+const completeMentorIds = async () => {
+  try {
+    const web = await SB.rest('admin_records?collection=eq.teacher_web&deleted_at=is.null&select=id,data&limit=2000');
+    const webOf = new Map((Array.isArray(web) ? web : []).filter(x => x && UUID.test(x.id || '') && x.data && x.data.tagline && (x.data.edu || []).length).map(x => [x.id, x.data]));
+    if (!webOf.size) return [];
+    const role = [...await teacherIds([...webOf.keys()])];
+    if (!role.length) return [];
+    const list = role.join(',');
+    const [ap, flg] = await Promise.all([
+      SB.rest('teacher_applications?user_id=in.(' + list + ')&review_status=eq.approved&select=user_id,video_url,bio&order=created_at.desc'),
+      SB.rest('admin_records?collection=eq.teacher_flags&deleted_at=is.null&id=in.(' + list + ')&select=id,data'),
+    ]);
+    if (!Array.isArray(ap)) return [];
+    const banned = new Set((Array.isArray(flg) ? flg : []).filter(x => x && x.data && x.data.banned).map(x => x.id));
+    return role.filter(id => {
+      if (banned.has(id)) return false;
+      const a = ap.find(x => x.user_id === id) || {}, c = profileChecks(a.video_url, a.bio, webOf.get(id), '');
+      return c.video && c.bio && c.headline && c.edu;
+    });
+  } catch (e) { console.error('complete mentors', String(e.message || e)); return []; }
+};
+
 const todayDhaka = () => new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10);
 
 /* -> { B: built-in sandbox, programs, ctypes, courses (for sale), bundles (active, every course for sale), coupons } */
@@ -264,7 +298,8 @@ const publicView = async () => {
     const rt = rv ? Math.round(all.reduce((n, x) => n + (+x.rating || 0) * (+x.reviews || 0), 0) / rv * 10) / 10 : 0;
     return Object.assign({}, base, { fromPrice: fromPrice(c), enrolled: en, reviews: rv, rating: rt, secs: all.map((x, i) => secOf(x, i === 0 ? 1 : (x.secNo || i + 1))) });
   });
-  const t = await publicTeachers(out.map(c => c.teacher), out);
+  /* mentors of the courses on sale, plus every mentor whose profile is complete (even without a course yet) */
+  const t = await publicTeachers(out.map(c => c.teacher).concat(await completeMentorIds()), out);
   /* coupon codes are NOT sent to the browser: the checkout asks the server to check one typed code (couponCheck) */
   return { courses: slimPics(out.filter(c => t[c.teacher]), 'courses'), sections: slimPics(kids.filter(c => t[c.teacher]), 'courses'), teachers: Object.values(t), bundles: k.bundles, programs: slimPics(k.programs, 'programs'), ctypes: k.ctypes, subjects: slimPics(k.subjects, 'subjects') };
 };
@@ -293,4 +328,4 @@ const ownView = async (userId, sandboxOk, liveCourses) => {
   return { courses: mine, teachers: Object.values(t), notices };
 };
 
-module.exports = { picHash, courseStats, withStats, load, seatsTaken, seatQueue, seatCheck, HOLD_MIN, couponCheck, publicView, ownView, todayDhaka, fail, publicTeachers };
+module.exports = { picHash, courseStats, withStats, load, seatsTaken, seatQueue, seatCheck, HOLD_MIN, couponCheck, publicView, ownView, todayDhaka, fail, publicTeachers, YT, profileChecks, driveOk, completeMentorIds };
