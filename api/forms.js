@@ -206,6 +206,8 @@ module.exports = async (req, res) => {
   if (ok !== true && type === 'contact') { const r2 = Object.assign({}, row); delete r2.attribution; delete r2.email; ok = await insert(r2); }
   /* every Supabase answer is already logged by api/_sb.js (status and the first 200 characters of its error text); this line says which form it was */
   if (ok !== true) { console.error('forms SAVE_FAILED', type, table, ok === null ? 'database not configured' : 'every insert attempt was refused; see the "Supabase POST" lines just above'); return bad(res, 503, 'SAVE_FAILED'); }
+  /* A copy of every contact message goes to hello@chaatro.com. The message is already saved: a mail problem never fails it. */
+  if (type === 'contact') { try { await require('../server/mail').newContact(row); } catch (e) { console.error('contact mail', String(e.message || e)); } }
   /* Tell the reviewers by e-mail that a mentor application is waiting. The application is already saved: a mail problem never fails it. */
   if (type === 'teacher') { try { await require('../server/mail').newApplication({ ref, name: row.full_name, email: row.email, phone: row.phone, institution: row.institution, subjects: row.subjects }); } catch (e) { console.error('new application mail', String(e.message || e)); } }
   /* The mentor application is where a mentor-to-be gives their mobile number for the first time: keep it on the account

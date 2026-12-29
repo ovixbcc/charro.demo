@@ -1873,7 +1873,7 @@
         ${selFld({ name: 'c_topic', label: t('ct_topic'), opts: [['s', t('ct_t1')], ['t', t('ct_t2')], ['p', t('ct_t3')], ['o', t('ct_t4')]] })}
         ${areaFld({ name: 'c_msg', label: t('ct_msg'), req: true, rows: 5 })}
         <button class="btn btn-p btn-lg btn-block" type="submit">${t('ct_send')}</button></form></div>
-        <div class="info info-1"><div>${ic('mail')}<span><small>${t('ct_email')}</small><b>hello@chaatro.com</b></span></div>
+        <div class="info info-1"><div>${ic('mail')}<span><small>${t('ct_email')}</small><b><a href="mailto:hello@chaatro.com">hello@chaatro.com</a></b></span></div>
           <div>${ic('phone')}<span><small>${t('f_phone')}</small><b><a href="tel:${esc(String(t('ft_phone')).replace(/[^0-9+]/g, ''))}">${esc(t('ft_phone'))}</a></b></span></div>
           <div>${ic('pin')}<span><small>${esc(t('ft_addr_t'))}</small><b>${esc(t('ft_addr'))}</b></span></div>
       </div></div>`);
