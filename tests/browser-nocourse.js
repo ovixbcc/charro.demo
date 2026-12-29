@@ -116,26 +116,22 @@ const answer = u => {
     ok('after two failed tries the courses appear without a reload', (await cards(pg)) === 4 && CAT_CALLS >= 3, [await cards(pg), CAT_CALLS]);
     CAT_FAILS = 0; CAT_PUBLIC_ONLY = false; await ctx.close();
   }
-  /* ---- the chat button and the side menu ---- */
+  /* ---- the chat button is for the home page only ---- */
   const chat = async pg => pg.evaluate(() => { const A = window.Tawk_API; A.showWidget = () => { window.__tw = 'shown'; }; A.hideWidget = () => { window.__tw = 'hidden'; }; A.isChatMaximized = () => false; window.chaatroTawkToggle(); return window.__tw; });
-  {
-    const { pg, ctx } = await open('#s-home', 1366, 768);
-    ok('desktop, student dashboard, side menu showing: the chat button is hidden', (await chat(pg)) === 'hidden', await chat(pg));
-    const last = await pg.evaluate(() => { const a = Array.from(document.querySelectorAll('.pt-side a, .pt-side button')).filter(e => e.getBoundingClientRect().height > 0).pop(); const r = a.getBoundingClientRect(); return { text: a.textContent.trim().slice(0, 30), bottom: Math.round(r.bottom), left: Math.round(r.left) }; });
-    console.log('INFO last side-menu item', JSON.stringify(last));
-    await pg.click('[data-pa=side]'); await pg.waitForTimeout(500);   /* the real fold button */
-    ok('the side menu is folded away', await pg.evaluate(() => document.querySelector('.pt').classList.contains('pt-collapsed')));
-    ok('desktop, side menu folded away: the chat button comes back', (await chat(pg)) === 'shown', await chat(pg));
-    await pg.evaluate(() => { location.hash = '#home'; }); await pg.waitForTimeout(1200);
-    ok('home page: the chat button shows as before', (await chat(pg)) === 'shown', await chat(pg));
-    await ctx.close();
-  }
-  {
-    const { pg, ctx } = await open('#s-home', 390, 800);
-    ok('phone, student dashboard, menu closed: the chat button shows', (await chat(pg)) === 'shown', await chat(pg));
-    await pg.click('[data-pa=side]'); await pg.waitForTimeout(600);   /* the real menu button */
-    ok('the menu is open', await pg.evaluate(() => document.querySelector('.pt-side').classList.contains('open')));
-    ok('phone, menu opened: the chat button is hidden', (await chat(pg)) === 'hidden', await chat(pg));
+  for (const [w, h] of [[1366, 768], [390, 800]]) {
+    for (const [addr, want] of [['#home', 'shown'], ['/', 'shown'], ['/bn', 'shown'], ['/courses', 'hidden'], ['#courses', 'hidden'], ['#teachers', 'hidden'], ['#s-home', 'hidden'], ['#t-home', 'hidden']]) {
+      const { pg, ctx } = await open(addr[0] === '/' ? '#home' : addr, w, h); await pg.waitForTimeout(400);
+      if (addr[0] === '/') await pg.evaluate(p => history.replaceState(null, '', p), addr);   /* a clean address: the test server has no rewrites */
+      const got = await chat(pg);
+      ok(w + ': the chat button is ' + want + ' on ' + addr, got === want, got);
+      await ctx.close();
+    }
+    const { pg, ctx } = await open('#home', w, h); await chat(pg);
+    await pg.evaluate(() => { location.hash = '#courses'; }); await pg.waitForTimeout(900);
+    const away = await pg.evaluate(() => window.__tw);
+    await pg.evaluate(() => { location.hash = '#home'; }); await pg.waitForTimeout(900);
+    const back = await pg.evaluate(() => window.__tw);
+    ok(w + ': it goes when the visitor leaves the home page and returns with it', away === 'hidden' && back === 'shown', [away, back]);
     await ctx.close();
   }
   await br.close(); srv.close();

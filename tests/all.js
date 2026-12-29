@@ -92,7 +92,7 @@ const SUITES = [
   ['progorder.js', 'program order: cadet college first; courses follow it'],
   ['pixel.js', 'Meta Pixel + Google Tag Manager (GA4): off without an ID, page views on every route, a purchase counted once, sign-up once per new account'],
   ['herotimer.js', 'the top banner: four slides (cadet college admission added), every 3 seconds, back to the first'],
-  ['homestrip.js', 'the home banner strip: 1:1 vs 1:7 and the payment banner, turning over every 4 seconds'],
+  ['browser-homeanim.js', 'the home page animation in a real browser: white, 12-second loop of dots, captions in both languages, the button, less-motion setting, desktop and mobile'],
   ['mail.js', 'e-mail: receipt once to the buyer, mentor approval with the onboarding guide, rejection, course live, daily reminder locked behind a secret, a provider failure never breaks anything'],
   ['social.js', 'optional social links on the web profile and the icon card at the end of the public profile'],
   ['vercelfiles.js', 'every file the search-engine pages read from disk is shipped to Vercel with the function (vercel.json includeFiles)'],
