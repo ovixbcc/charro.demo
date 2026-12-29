@@ -8,7 +8,7 @@
   'use strict';
   var A = window.CHAUTH;
   var DIS = [["বাগেরহাট", "Bagerhat"], ["বান্দরবান", "Bandarban"], ["বরগুনা", "Barguna"], ["বরিশাল", "Barishal"], ["ভোলা", "Bhola"], ["বগুড়া", "Bogura"], ["ব্রাহ্মণবাড়িয়া", "Brahmanbaria"], ["চাঁদপুর", "Chandpur"], ["চাঁপাইনবাবগঞ্জ", "Chapainawabganj"], ["চট্টগ্রাম", "Chattogram"], ["চুয়াডাঙ্গা", "Chuadanga"], ["কক্সবাজার", "Cox's Bazar"], ["কুমিল্লা", "Cumilla"], ["ঢাকা", "Dhaka"], ["দিনাজপুর", "Dinajpur"], ["ফরিদপুর", "Faridpur"], ["ফেনী", "Feni"], ["গাইবান্ধা", "Gaibandha"], ["গাজীপুর", "Gazipur"], ["গোপালগঞ্জ", "Gopalganj"], ["হবিগঞ্জ", "Habiganj"], ["জামালপুর", "Jamalpur"], ["যশোর", "Jashore"], ["ঝালকাঠি", "Jhalokathi"], ["ঝিনাইদহ", "Jhenaidah"], ["জয়পুরহাট", "Joypurhat"], ["খাগড়াছড়ি", "Khagrachhari"], ["খুলনা", "Khulna"], ["কিশোরগঞ্জ", "Kishoreganj"], ["কুড়িগ্রাম", "Kurigram"], ["কুষ্টিয়া", "Kushtia"], ["লক্ষ্মীপুর", "Lakshmipur"], ["লালমনিরহাট", "Lalmonirhat"], ["মাদারীপুর", "Madaripur"], ["মাগুরা", "Magura"], ["মানিকগঞ্জ", "Manikganj"], ["মেহেরপুর", "Meherpur"], ["মৌলভীবাজার", "Moulvibazar"], ["মুন্সিগঞ্জ", "Munshiganj"], ["ময়মনসিংহ", "Mymensingh"], ["নওগাঁ", "Naogaon"], ["নড়াইল", "Narail"], ["নারায়ণগঞ্জ", "Narayanganj"], ["নরসিংদী", "Narsingdi"], ["নাটোর", "Natore"], ["নেত্রকোণা", "Netrokona"], ["নীলফামারী", "Nilphamari"], ["নোয়াখালী", "Noakhali"], ["পাবনা", "Pabna"], ["পঞ্চগড়", "Panchagarh"], ["পটুয়াখালী", "Patuakhali"], ["পিরোজপুর", "Pirojpur"], ["রাজবাড়ী", "Rajbari"], ["রাজশাহী", "Rajshahi"], ["রাঙ্গামাটি", "Rangamati"], ["রংপুর", "Rangpur"], ["সাতক্ষীরা", "Satkhira"], ["শরীয়তপুর", "Shariatpur"], ["শেরপুর", "Sherpur"], ["সিরাজগঞ্জ", "Sirajganj"], ["সুনামগঞ্জ", "Sunamganj"], ["সিলেট", "Sylhet"], ["টাঙ্গাইল", "Tangail"], ["ঠাকুরগাঁও", "Thakurgaon"]];   /* [Bangla, English] for the 64 districts; the English name is what is saved (same list as server/webinar.js) */
-  var LIST = null, MINE = {}, ME = { name: '', phone: '' }, OPEN = '', NOTE = {}, BUSY = '', MKEY = '', ONE = null, ONEKEY = '';   /* ONE: the webinar whose own page is open (it may be over, so it is not always in LIST) */
+  var LIST = null, MINE = {}, ME = { name: '', phone: '' }, OPEN = '', NOTE = {}, BUSY = '', MKEY = '', ONE = null, ONEKEY = '', DRAFT = {}, SHUT = '';   /* SHUT: the webinar whose form the visitor closed with Cancel */   /* ONE: the webinar whose own page is open (it may be over, so it is not always in LIST) */
   function B() { return window.CH && CH.lang() === 'bn'; }
   function T(bn, en) { return B() ? bn : en; }
   function esc(s) { return window.CH ? CH.esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -23,6 +23,7 @@
     CANCELLED: ['এই ওয়েবিনারটি বাতিল হয়েছে।', 'This webinar has been cancelled.'],
     OVER: ['এই ওয়েবিনারটি শেষ হয়ে গেছে।', 'This webinar is over.'],
     NOT_FOUND: ['ওয়েবিনারটি পাওয়া যায়নি।', 'That webinar was not found.'],
+    BAD_ANSWER: ['প্রশ্নগুলোর উত্তর ঠিকভাবে দিন।', 'Please answer the questions correctly.'],
     VIEW_ONLY: ['“View as” মোডে রেজিস্ট্রেশন করা যায় না।', 'You cannot register in “View as” mode.'],
     LOGIN_REQUIRED: ['আগে লগইন করুন।', 'Please log in first.']
   };
@@ -54,6 +55,55 @@
     return call('/api/me?webinars=1').then(function (r) { if (r.status === 200 && r.j && r.j.ok) { MINE = r.j.mine || {}; ME = { name: r.j.name || u.name || '', phone: r.j.phone || '' }; MKEY = u.id; } });
   }
 
+  /* ---- the mentor's own questions (server/webquestions.js). Everyone sees them on the webinar's page; they can be answered only
+     with the registration form, so only after the Google login. `off` = shown but not yet answerable. ---- */
+  function qs(w) { return w && Array.isArray(w.questions) ? w.questions : []; }
+  function wordCount(v) { v = String(v || '').trim(); return v ? v.split(/\s+/).length : 0; }
+  function qField(q, i, val, off) {
+    var nm = 'q_' + q.id, dis = off ? ' disabled' : '', req = q.required ? ' <i aria-hidden="true">*</i>' : '', lab = '<span>' + num(i + 1) + '. ' + esc(q.text) + req + '</span>', h = '';
+    if (q.type === 'short') h = '<input name="' + nm + '" maxlength="200"' + dis + ' value="' + esc(val || '') + '"><small>' + T('সর্বোচ্চ ২০ শব্দ', 'Up to 20 words') + '</small>';
+    else if (q.type === 'long') h = '<textarea name="' + nm + '" maxlength="1000" rows="4"' + dis + '>' + esc(val || '') + '</textarea><small>' + T('সর্বোচ্চ ১০০ শব্দ', 'Up to 100 words') + '</small>';
+    else if (q.type === 'number') h = '<input name="' + nm + '" inputmode="decimal" maxlength="12"' + dis + ' value="' + esc(val === undefined || val === null ? '' : val) + '"><small>' + T('শুধু সংখ্যা লিখুন', 'Numbers only') + '</small>';
+    else if (q.type === 'scale5' || q.type === 'scale10') { var top = q.type === 'scale5' ? 5 : 10, o = '<option value="">' + T('বেছে নিন', 'Choose') + '</option>';
+      for (var k = 1; k <= top; k++) o += '<option value="' + k + '"' + (Number(val) === k ? ' selected' : '') + '>' + num(k) + '</option>';
+      h = '<select name="' + nm + '"' + dis + '>' + o + '</select><small>' + T('১ = সবচেয়ে কম, ', '1 = lowest, ') + num(top) + T(' = সবচেয়ে বেশি', ' = highest') + '</small>'; }
+    else if (q.type === 'choice') h = '<select name="' + nm + '"' + dis + '><option value="">' + T('বেছে নিন', 'Choose') + '</option>' + (q.options || []).map(function (x) { return '<option value="' + esc(x) + '"' + (val === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
+    else if (q.type === 'multi') { var got = Array.isArray(val) ? val : [];
+      return '<fieldset class="af-f wb-q" data-wbq="' + esc(q.id) + '"><legend>' + lab + '</legend>' + (q.options || []).map(function (x) { return '<label class="wb-opt"><input type="checkbox" name="' + nm + '" value="' + esc(x) + '"' + (got.indexOf(x) >= 0 ? ' checked' : '') + dis + '> ' + esc(x) + '</label>'; }).join('') + '<small>' + T('একাধিক বেছে নিতে পারেন', 'You can choose more than one') + '</small></fieldset>'; }
+    else if (q.type === 'yesno') return '<fieldset class="af-f wb-q" data-wbq="' + esc(q.id) + '"><legend>' + lab + '</legend>' + [['yes', T('হ্যাঁ', 'Yes')], ['no', T('না', 'No')]].map(function (x) { return '<label class="wb-opt"><input type="radio" name="' + nm + '" value="' + x[0] + '"' + (val === x[0] ? ' checked' : '') + dis + '> ' + x[1] + '</label>'; }).join('') + '</fieldset>';
+    return '<label class="af-f wb-q" data-wbq="' + esc(q.id) + '">' + lab + h + '</label>';
+  }
+  function qBlock(w, vals, off) {
+    var list = qs(w); if (!list.length) return '';
+    return '<div class="wb-qs" data-wb-qs' + (off ? ' data-wb-qs-off' : '') + '><h3>' + T('মেন্টরের প্রশ্ন', 'Questions from the mentor') + '</h3>'
+      + (off ? '<p class="mute">' + T('রেজিস্ট্রেশনের সময় এই প্রশ্নগুলোর উত্তর দিতে হবে। উত্তর দিতে আগে Google দিয়ে লগইন করুন।', 'You answer these questions when you register. Log in with Google first to answer them.') + '</p>' : '')
+      + list.map(function (q, i) { return qField(q, i, (vals || {})[q.id], off); }).join('') + '</div>';
+  }
+  /* what the form holds for the questions -> { answers } or { bad: 'the message' } */
+  function qCollect(f, w) {
+    var out = {}, bad = '';
+    qs(w).forEach(function (q, i) {
+      if (bad) return;
+      var nm = 'q_' + q.id, v, pre = T('প্রশ্ন ' + num(i + 1) + ': ', 'Question ' + (i + 1) + ': ');
+      if (q.type === 'multi') v = Array.prototype.slice.call(f.querySelectorAll('input[name="' + nm + '"]:checked')).map(function (x) { return x.value; });
+      else if (q.type === 'yesno') { var c = f.querySelector('input[name="' + nm + '"]:checked'); v = c ? c.value : ''; }
+      else v = (f.elements[nm] ? f.elements[nm].value : '').trim();
+      var empty = Array.isArray(v) ? !v.length : !v;
+      if (empty) { if (q.required) bad = pre + T('উত্তর দিন।', 'please answer.'); return; }
+      if (q.type === 'short' && wordCount(v) > 20) { bad = pre + T('সর্বোচ্চ ২০ শব্দে লিখুন।', 'use 20 words at most.'); return; }
+      if (q.type === 'long' && wordCount(v) > 100) { bad = pre + T('সর্বোচ্চ ১০০ শব্দে লিখুন।', 'use 100 words at most.'); return; }
+      out[q.id] = v;
+    });
+    return bad ? { bad: bad, answers: out } : { answers: out };
+  }
+  /* the server refused an answer: say which question and why */
+  function qErr(j, w) {
+    var list = qs(w), at = -1; list.forEach(function (q, i) { if (j && q.id === j.q) at = i; });
+    var pre = at >= 0 ? T('প্রশ্ন ' + num(at + 1) + ': ', 'Question ' + (at + 1) + ': ') : '', y = j && j.why;
+    return pre + (y === 'required' ? T('উত্তর দিন।', 'please answer.') : y === 'words' ? T('উত্তরটি বেশি লম্বা হয়েছে; ছোট করুন।', 'the answer is too long; please shorten it.') : y === 'number' ? T('শুধু একটি সংখ্যা লিখুন (সর্বোচ্চ ৭ অঙ্ক)।', 'write one number only (7 digits at most).')
+      : y === 'contact' ? T('উত্তরে ফোন নম্বর বা ইমেইল লিখবেন না।', 'do not write a phone number or an e-mail address in the answer.') : T('তালিকা থেকে উত্তর বেছে নিন।', 'please choose an answer from the list.'));
+  }
+
   function form(w) {
     var u = who(), m = MINE[w.id] || {}, nm = m.name || ME.name || (u && u.name) || '', ph = m.phone || ME.phone || '';
     var pic = u && u.avatar ? '<img class="wb-pic" src="' + esc(u.avatar) + '" alt="" referrerpolicy="no-referrer" width="56" height="56">' : '<span class="wb-pic wb-ini" aria-hidden="true">' + esc(String(nm || '?').trim().charAt(0).toUpperCase()) + '</span>';
@@ -63,14 +113,17 @@
       + '<label class="af-f"><span>' + T('মোবাইল নম্বর', 'Mobile number') + ' <i aria-hidden="true">*</i></span><input name="phone" required inputmode="tel" autocomplete="tel" maxlength="16" placeholder="01XXXXXXXXX" value="' + esc(ph) + '"></label>'
       + '<label class="af-f"><span>' + T('জেলা', 'District') + ' <i aria-hidden="true">*</i></span><select name="district" required><option value="">' + T('জেলা বেছে নিন', 'Select your district') + '</option>'
       + DIS.map(function (d) { return '<option value="' + esc(d[1]) + '"' + (m.district === d[1] ? ' selected' : '') + '>' + esc(B() ? d[0] : d[1]) + '</option>'; }).join('') + '</select></label>'
+      + qBlock(w, DRAFT[w.id] || m.answers)
       + '<p class="err" data-wb-err role="alert">' + esc(NOTE[w.id] || '') + '</p>'
       + '<div class="wb-acts"><button type="submit" class="btn btn-p"' + (BUSY === w.id ? ' disabled' : '') + '>' + (BUSY === w.id ? T('সেভ হচ্ছে…', 'Saving…') : MINE[w.id] ? T('সেভ করুন', 'Save') : T('রেজিস্ট্রেশন সম্পন্ন করুন', 'Complete registration')) + '</button>'
       + '<button type="button" class="btn btn-o" data-wb-close>' + T('থাক', 'Cancel') + '</button></div>'
-      + '<p class="af-note">' + T('আপনার ফোন নম্বর ও ইমেইল শুধু ছাত্র.com দেখে। ওয়েবিনারের মেন্টর শুধু আপনার নাম দেখেন।', 'Only Chaatro.com sees your phone number and e-mail. The webinar\'s mentor sees your name only.') + '</p></form>';
+      + '<p class="af-note">' + (qs(w).length ? T('আপনার ফোন নম্বর ও ইমেইল শুধু ছাত্র.com দেখে। ওয়েবিনারের মেন্টর আপনার নাম আর উপরের প্রশ্নগুলোর উত্তর দেখেন।', 'Only Chaatro.com sees your phone number and e-mail. The webinar\'s mentor sees your name and your answers to the questions above.') : T('আপনার ফোন নম্বর ও ইমেইল শুধু ছাত্র.com দেখে। ওয়েবিনারের মেন্টর শুধু আপনার নাম দেখেন।', 'Only Chaatro.com sees your phone number and e-mail. The webinar\'s mentor sees your name only.')) + '</p></form>';
   }
   function action(w) {
     var u = who(), m = MINE[w.id];
     if (OPEN === w.id && u) return form(w);
+    /* a webinar with questions: a logged-in visitor sees them at once, in the form itself */
+    if (u && !m && w.status === 'open' && qs(w).length && SHUT !== w.id) return form(w);
     if (m) {
       return '<div class="wb-done"><p class="wb-ok">✓ ' + T('আপনি রেজিস্ট্রেশন করেছেন', 'You are registered') + '</p>'
         + (m.link ? '<a class="btn btn-p btn-lg" href="' + esc(m.link) + '" target="_blank" rel="noopener noreferrer" data-wb-join>' + T('ওয়েবিনারে যোগ দিন', 'Join the webinar') + '</a>'
@@ -78,7 +131,7 @@
         + '<p><button type="button" class="btn btn-o btn-sm" data-wb-open="' + esc(w.id) + '">' + T('আমার তথ্য ঠিক করুন', 'Correct my details') + '</button></p></div>';
     }
     if (w.status !== 'open') return '<p class="mute">' + errText('CLOSED') + '</p>';
-    if (!u) return '<button type="button" class="btn btn-p btn-lg" data-google data-wb-login="' + esc(w.id) + '">' + T('Google দিয়ে লগইন করে রেজিস্ট্রেশন করুন', 'Log in with Google to register') + '</button>';
+    if (!u) return qBlock(w, null, true) + '<button type="button" class="btn btn-p btn-lg" data-google data-wb-login="' + esc(w.id) + '">' + T('Google দিয়ে লগইন করে রেজিস্ট্রেশন করুন', 'Log in with Google to register') + '</button>';
     return '<button type="button" class="btn btn-p btn-lg" data-wb-open="' + esc(w.id) + '">' + T('ফ্রি রেজিস্ট্রেশন করুন', 'Register for free') + '</button>';
   }
   function card(w, small) {
@@ -171,14 +224,14 @@
     var c = e.target.closest && e.target.closest('[data-wb-login]');
     if (c) { try { sessionStorage.setItem('chaatro_wb', c.getAttribute('data-wb-login')); } catch (x) { /* ignore */ } return; }   /* the Google button itself is handled by the site */
     c = e.target.closest && e.target.closest('[data-wb-open]');
-    if (c) { OPEN = c.getAttribute('data-wb-open'); NOTE = {}; draw(); var f = document.querySelector('form[data-wb-form] input[name=phone]'); if (f && !f.value) f.focus(); return; }
+    if (c) { OPEN = c.getAttribute('data-wb-open'); SHUT = ''; NOTE = {}; draw(); var f = document.querySelector('form[data-wb-form] input[name=phone]'); if (f && !f.value) f.focus(); return; }
     c = e.target.closest && e.target.closest('[data-wb-slide]');
     if (c) { var sl = document.querySelector('[data-wb-slider]'), one = sl && sl.querySelector('.wb-card'); if (sl && one) sl.scrollBy({ left: Number(c.getAttribute('data-wb-slide')) * (one.getBoundingClientRect().width + 18), behavior: 'smooth' }); return; }
     c = e.target.closest && e.target.closest('[data-wb-copy]');
     if (c) { var url = c.getAttribute('data-wb-copy'), done = function () { c.textContent = T('কপি হয়েছে ✓', 'Copied ✓'); setTimeout(function () { c.textContent = T('লিংক কপি', 'Copy link'); }, 1800); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, done); else done(); return; }
     c = e.target.closest && e.target.closest('[data-wb-close]');
-    if (c) { OPEN = ''; NOTE = {}; draw(); }
+    if (c) { var cf = c.closest('form[data-wb-form]'); SHUT = cf ? cf.getAttribute('data-wb-form') : ''; OPEN = ''; NOTE = {}; DRAFT = {}; draw(); }
   });
   document.addEventListener('submit', function (e) {
     var f = e.target.closest && e.target.closest('form[data-wb-form]'); if (!f) return;
@@ -186,19 +239,22 @@
     var id = f.getAttribute('data-wb-form'), v = f.elements, name = v.name.value.trim(), phone = v.phone.value.replace(/[\s-]/g, ''), district = v.district.value;
     var bad = name.length < 2 ? 'BAD_NAME' : !/^(?:\+?88)?01[3-9]\d{8}$/.test(phone) ? 'BAD_PHONE' : !district ? 'BAD_DISTRICT' : '';
     if (bad) { NOTE[id] = errText(bad); f.querySelector('[data-wb-err]').textContent = NOTE[id]; return; }
+    var card = (ONE && ONE.id === id ? ONE : null) || (LIST || []).filter(function (w) { return w.id === id; })[0] || null, qa = qCollect(f, card);
+    if (qa.bad) { NOTE[id] = qa.bad; f.querySelector('[data-wb-err]').textContent = NOTE[id]; return; }
+    DRAFT[id] = qa.answers;   /* what was answered stays in the form if the save fails */
     /* keep what was typed if the save fails */
     MINE[id] = MINE[id] || null; ME = { name: name, phone: phone }; var keep = { name: name, phone: phone, district: district };
     BUSY = id; NOTE = {}; f.querySelector('button[type=submit]').disabled = true;
-    call('/api/me', { op: 'webreg', wid: id, name: name, phone: phone, district: district }).then(function (r) {
+    call('/api/me', { op: 'webreg', wid: id, name: name, phone: phone, district: district, answers: qa.answers }).then(function (r) {
       BUSY = '';
       if (r.status === 200 && r.j && r.j.ok) {
-        var fresh = !MINE[id]; MINE[id] = r.j.reg; OPEN = '';
+        var fresh = !MINE[id]; MINE[id] = r.j.reg; OPEN = ''; delete DRAFT[id];
         if (fresh) { (LIST || []).forEach(function (w) { if (w.id === id) w.regs = (w.regs || 0) + 1; }); if (ONE && ONE.id === id && !(LIST || []).some(function (w) { return w === ONE; })) ONE.regs = (ONE.regs || 0) + 1; }
         draw(); if (window.CH && CH.toast) CH.toast(fresh ? T('রেজিস্ট্রেশন হয়েছে। ইমেইল দেখুন।', 'You are registered. Check your e-mail.') : T('সেভ হয়েছে', 'Saved'));
         return;
       }
       if (!MINE[id]) delete MINE[id];
-      NOTE[id] = errText(r.j && r.j.code); draw();
+      NOTE[id] = r.j && r.j.code === 'BAD_ANSWER' ? qErr(r.j, card) : errText(r.j && r.j.code); draw();
       var g = document.querySelector('form[data-wb-form="' + id + '"]'); if (g) { g.elements.name.value = keep.name; g.elements.phone.value = keep.phone; g.elements.district.value = keep.district; }
     });
   });

@@ -8,6 +8,8 @@ const path = require('path');
 const SUITES = [
   ['demo.js', 'free introductory classes: mentor times and link, booking, several students per time, one-hour cut-off, cancel, move, 15-minute link, done/cancelled by who joined, e-mails, reminder, admin list'],
   ['sections.js', 'course sections: add a batch, its own days/time/start, same price, 7 seats (1 for 1-to-1), full batch closed'],
+  ['sectiondelete.js', 'an admin deletes a section: never the default one, never one with students or in a bundle, who may, what goes away and what stays'],
+  ['browser-secdelete.js', 'Delete section in a real browser: only on a section, asks first, a refusal is explained, the list updates'],
   ['onboarding.js', 'mentor onboarding: private Drive links, profile ready, new course/section gates, nothing private reaches the public site'],
   ['viewas.js', 'view as: a super admin opens a mentor or student read-only (signed 30-minute pass, logged, nothing can be changed or paid)'],
   ['payoutlock.js', 'payouts: server never pays a mentor more than earned (create/approve/edit), one ledger, referral separate'],
@@ -63,7 +65,9 @@ const SUITES = [
   ['affiliate.js', 'affiliate partners, step 1: who may apply, the form and NID pictures, what the applicant sees, approve / reject, the role, own commission, settings'],
   ['browser-affiliate.js', 'affiliate partners in a real browser: footer link, application page and its states, the admin page'],
   ['webinar.js', 'webinars: the admin card, registering with phone and district, who sees what (public / host mentor / admin), the joining link and the reminder run'],
+  ['webquestions.js', 'a webinar\'s custom questions: the eight answer types and their limits, answering when registering, who sees the answers, locked for the mentor after approval'],
   ['browser-webinar.js', 'webinars in a real browser: public page and home strip, registering, the Join button, the mentor list of names, the admin page'],
+  ['browser-webquestions.js', 'custom questions in a real browser: shown to a visitor without a submit button, the form after login, the mentor\'s editor, the answers for the mentor and the admin'],
   ['affmanager.js', 'affiliate managers: promote / take back, manager code, partners under a manager, manager commission and refunds, what a manager may see, payments'],
   ['browser-affmanager.js', 'affiliate managers in a real browser: the two portal tabs, the manager page, "Your manager" card, manager link on the application, admin sections and payouts'],
   ['browser-nocourse.js', 'a student with no course: two next-step buttons, the intro-class course list, and the chat button never on top of the side menu'],
