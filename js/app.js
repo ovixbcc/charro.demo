@@ -687,51 +687,13 @@
           <a class="btn btn-o btn-block" href="#bundle-${b.id}">${t('ck_change')}</a></aside></div>`);
   }
 
-  /* ---------- হোম ব্যানার স্ট্রিপ: কোর্স সেকশনের ঠিক আগে, ৫ সেকেন্ড পরপর স্লাইড ---------- */
-  /* লেখার ভেতরে *তারা* দেওয়া অংশটুকু হাইলাইট হয়; বাকিটা সাধারণ টেক্সট হিসেবেই বসে */
-  const hl = s => esc(String(s)).replace(/&lt;br&gt;/g, '<br>').replace(/\*([^*]+)\*/g, '<mark>$1</mark>');
-  const hwTick = txt => `<li>${ic('check')}<span>${hl(txt)}</span></li>`;
-  /* ছোট মানুষের আকৃতি — নিজেদের আঁকা, কোনো ব্র্যান্ডের নয় */
-  const fig = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})"><circle cx="0" cy="-9" r="6.6" fill="${c}"/><path d="M-9.4 7.6a9.4 9.4 0 0 1 18.8 0V9H-9.4z" fill="${c}"/></g>`;
-  const bar = (x, y, w) => `<rect x="${x}" y="${y}" width="${w}" height="5" rx="2.5" fill="#D8C6FB"/>`;
-  const ART11 = `<svg viewBox="0 0 150 86" aria-hidden="true">
-    <g transform="translate(14 8)"><rect x="6" y="0" width="34" height="20" rx="7" fill="#C9ADFF"/><path d="M14 20l-2 7 9-7z" fill="#C9ADFF"/>
-      <circle cx="16" cy="10" r="2.4" fill="#fff"/><circle cx="23" cy="10" r="2.4" fill="#fff"/><circle cx="30" cy="10" r="2.4" fill="#fff"/></g>
-    ${fig(36, 58, 1.7, '#8C52FF')}${bar(16, 70, 40)}
-    ${fig(110, 58, 1.7, '#17102B')}${bar(90, 70, 40)}
-    <g stroke="#8C52FF" stroke-width="3" stroke-linecap="round" fill="none"><path d="M62 48h22"/><path d="M66 44l-5 4 5 4"/><path d="M80 44l5 4-5 4"/></g></svg>`;
-  const ART17 = `<svg viewBox="0 0 212 104" aria-hidden="true">
-    ${fig(106, 30, 1.9, '#8C52FF')}
-    <g stroke="#C9ADFF" stroke-width="1.6">${[0, 1, 2, 3, 4, 5, 6].map(i => `<path d="M106 36 L${19 + i * 29} 76"/>`).join('')}</g>
-    ${[0, 1, 2, 3, 4, 5, 6].map(i => fig(19 + i * 29, 92, 1.12, i % 2 ? '#8C52FF' : '#17102B')).join('')}</svg>`;
-  const ARTPAY = `<svg viewBox="0 0 150 86" aria-hidden="true">
-    <rect x="18" y="16" width="114" height="62" rx="12" fill="#fff" stroke="#D8C6FB" stroke-width="2.5"/>
-    <rect x="18" y="28" width="114" height="12" fill="#C9ADFF"/>
-    <rect x="30" y="52" width="40" height="7" rx="3.5" fill="#D8C6FB"/><rect x="30" y="64" width="24" height="7" rx="3.5" fill="#EBE1FF"/>
-    <g transform="translate(96 44)"><rect x="-13" y="2" width="26" height="20" rx="4" fill="#8C52FF"/><path d="M-7 2V-3a7 7 0 0 1 14 0v5" fill="none" stroke="#8C52FF" stroke-width="3.4"/><circle cy="12" r="3" fill="#fff"/></g></svg>`;
-  /* লোগোগুলো সাইটেরই EPS ব্যানার (img/pay-eps.png) থেকে কাটা — প্রস্থ আলাদা, তাই প্রতিটির মাপ আলাদা করে দেওয়া */
-  /* four equal logo tiles (the trimmed logos in img/pm-*), shared with the checkout page */
-  const PAYLOGOS = [['visa', 'Visa'], ['mastercard', 'Mastercard'], ['bkash', 'bKash'], ['nagad', 'Nagad']];
-  const ARTLOGOS = `<div class="hw-logos">${PAYLOGOS.map(([f, n0]) => `<span><picture><source srcset="img/pm-${f}.webp" type="image/webp"><img src="img/pm-${f}.png" alt="${n0}" height="24" loading="lazy" decoding="async"></picture></span>`).join('')}</div>`;
-
-  const hwCard = (big, sub, art, ticks, hi, cls, line) => `<div class="hw-c${hi ? ' hw-hi' : ''}">
-    <div class="hw-l"><span class="hw-n ${cls || ''}">${big}</span><b class="hw-s">${hl(sub)}</b><div class="hw-art">${art}</div></div>
-    <ul class="hw-ul">${ticks.map(hwTick).join('')}</ul>${line ? `<p class="hw-line">${esc(line)}</p>` : ''}</div>`;
-
-  const HWSLIDES = [
-    () => `<h2 class="hw-t">${esc(t('hw1_t'))}<span>${esc(t('hw1_t2'))}</span></h2>
-      <div class="hw-g">${hwCard(num('1 : 1'), t('hw1_a_s'), ART11, [t('hw1_a_1'), t('hw1_a_2'), t('hw1_a_3')])}
-        <span class="hw-or">${esc(t('hw_or'))}</span>
-        ${hwCard(num('1 : 7'), t('hw1_b_s'), ART17, [t('hw1_b_1'), t('hw1_b_2'), t('hw1_b_3')], 1)}</div>`,
-    () => `<h2 class="hw-t">${esc(t('hw2_t'))}<span>${esc(t('hw2_t2'))}</span></h2>
-      <div class="hw-g">${hwCard('৳', t('hw2_a_s'), ARTPAY, [t('hw2_a_1'), t('hw2_a_2'), t('hw2_a_3')], 0, 'hw-tk')}
-        <span class="hw-or hw-plus">＋</span>
-        ${hwCard(ic('globe'), t('hw2_b_s'), ARTLOGOS, [t('hw2_b_1'), t('hw2_b_2'), t('hw2_b_3')], 1, '', t('hw2_line'))}</div>`,
-  ];
-  const hwStrip = () => `<section class="sec hw"><div class="wrap">
-    <div class="hw-w" role="region" aria-roledescription="carousel" aria-label="${esc(t('hw_label'))}">
-      ${HWSLIDES.map((f, i) => `<div class="hw-i" data-hw="${i}" data-on="${i === 0 ? '1' : ''}" aria-hidden="${i !== 0}">${f()}</div>`).join('')}
-      <div class="hw-dots">${HWSLIDES.map((f, i) => `<button type="button" data-act="hwdot" data-i="${i}" aria-current="${i === 0}" aria-label="${num(i + 1)}"></button>`).join('')}</div>
+  /* ---------- the home page animation, just before the course section ---------- */
+  /* the home page animation (js/homeanim.js moves it): the words are here so that they follow the language button */
+  const hwStrip = () => `<section class="sec ha-sec"><div class="wrap">
+    <div class="ha" data-child="${esc(t('ha_child'))}" data-parent="${esc(t('ha_parent'))}" data-mentor="${esc(t('ha_mentor'))}">
+      <div class="ha-caps">${[1, 2, 3, 4, 5].map(i => `<p class="ha-cap${i === 1 ? ' on' : ''}">${esc(t('ha_' + i))}</p>`).join('')}</div>
+      <svg viewBox="0 0 360 270" role="img" aria-label="${esc([1, 2, 3, 4, 5].map(i => t('ha_' + i)).join(' '))}"></svg>
+      <button type="button" class="btn btn-p" data-act="hafind">${esc(t('ha_cta'))}${ic('arrow')}</button>
     </div></div></section>`;
 
   function viewHome() {
@@ -2080,7 +2042,7 @@
   }
 
   function render(keep) {
-    stopSlides(); stopHw();
+    stopSlides(); if (window.CHHA) CHHA.stop();
     userMenu = false;   /* the profile menu never survives a page change */
     const r = route();
     if (r.name !== 'login' && r.name !== 'signup' && r.name !== 'authcb') { try { sessionStorage.setItem('chaatro_prev', routeHash()); } catch (e) {} }   /* "Log in" from the top menu returns here */
@@ -2138,7 +2100,7 @@
     if (r.name === 'cadet') { const R = cadetData(); document.title = R.title; if (md) md.content = R.desc; }   /* the Cadet page keeps the title and description set in the admin */
     if (r.name === 'home' || r.name === 'courses') results();
     if (r.name === 'teachers') teachersGrid();
-    if (r.name === 'home') { startSlides(); startHw(); }
+    if (r.name === 'home') { startSlides(); if (window.CHHA) CHHA.start(); }
     if (snap) restore(snap);
     prefillAuth();
     mpSync();
@@ -2162,25 +2124,6 @@
     timer = setInterval(() => showSlide(slide + 1), 4000);   /* every 4 seconds; after the last slide it comes back to the first */
   }
   function stopSlides() { if (timer) { clearInterval(timer); timer = null; } }
-
-  /* হোম ব্যানার স্ট্রিপ: ৪ সেকেন্ড পরপর নিজে নিজে বদলায়; মাউস রাখলে বা কেউ হাত দিলে থেমে যায় */
-  let hwAt = 0, hwTimer = null;
-  function showHw(i) {
-    const sl = $$('.hw-i'); if (!sl.length) return;
-    hwAt = (i + sl.length) % sl.length;
-    sl.forEach((x, j) => { x.dataset.on = j === hwAt ? '1' : ''; x.setAttribute('aria-hidden', j !== hwAt); });
-    $$('.hw-dots button').forEach((d, j) => d.setAttribute('aria-current', j === hwAt));
-  }
-  function startHw() {
-    hwAt = 0; stopHw();
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    if ($$('.hw-i').length < 2) return;
-    hwTimer = setInterval(() => showHw(hwAt + 1), 4000);
-  }
-  function stopHw() { if (hwTimer) { clearInterval(hwTimer); hwTimer = null; } }
-  /* পড়ার সময় যেন সরে না যায় */
-  document.addEventListener('mouseover', e => { if (e.target.closest && e.target.closest('.hw-w')) stopHw(); });
-  document.addEventListener('focusin', e => { if (e.target.closest && e.target.closest('.hw-w')) stopHw(); });
 
   /* ---------- events ---------- */
   function goFilter() {
@@ -2244,7 +2187,7 @@
     else if (act === 'next') { showSlide(slide + 1); stopSlides(); }
     else if (act === 'prev') { showSlide(slide - 1); stopSlides(); }
     else if (act === 'dot') { showSlide(+a.dataset.i); stopSlides(); }
-    else if (act === 'hwdot') { showHw(+a.dataset.i); stopHw(); }
+    else if (act === 'hafind') goFilter();
     else if (act === 'coupon-note') { location.hash = '#courses'; }
     else if (act === 'bapply') {
       const b = byId(BUNDLES, a.dataset.id), code = ($('#bcpn').value || '').trim().toUpperCase(); BCO.id = b.id; BCO.input = code;
