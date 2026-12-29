@@ -322,22 +322,38 @@
       table([T('আইডি', 'ID'), T('নাম', 'Name'), T('ইমেইল', 'Email'), T('ফোন', 'Phone'), T('যোগ দিয়েছেন', 'Joined'), T('সোর্স', 'Source'), ''], rows, r.q || r.f.from || r.f.to ? T('এই খোঁজে কেউ মেলেনি', 'No one matches that search') : T('এই মুহূর্তে কেউ নেই: যাঁরা মেন্টর হতে লগইন করেছেন সবাই আবেদন পাঠিয়েছেন।', 'No one right now: everyone who signed in to become a mentor has sent an application.')) + findPager('na', r));
   };
   A.naretry = () => { if (PX.NA) { PX.NA.err = ''; PX.NA.rows = null; } if (PX.naLoad) PX.naLoad(true); };
+  /* profile completeness of one mentor, from PX.PC (server/admin/teachers.js ?view=profile) */
+  const PC_NAMES = { video: ['ভিডিও', 'Video'], bio: ['বায়ো', 'Bio'], headline: ['হেডলাইন', 'Headline'], edu: ['শিক্ষা', 'Education'], drive: ['Drive লিংক', 'Drive link'] };
+  const pcOf = id => (PX.PC && PX.PC.map && PX.PC.map[id]) || null;
+  const pcMissing = p => Object.keys(PC_NAMES).filter(k => !p.checks[k]).map(k => T(PC_NAMES[k][0], PC_NAMES[k][1])).join(', ');
+  const pcCell = id => {
+    const p = pcOf(id); if (!p) return `<small class="soft">${PX.PC && PX.PC.err ? '—' : '…'}</small>`;
+    return `<span class="pc-pct">${UI.chip(n(p.pct) + '%', p.pct === 100 ? 'ok' : p.pct >= 60 ? 'warn' : 'bad')}</span>` + small(p.pct < 100 ? T('বাকি: ', 'Missing: ') + pcMissing(p) : p.submitted ? T('সাবমিট করেছেন', 'Submitted') : T('সাবমিট করেননি', 'Not submitted'));
+  };
+  const pcBox = id => {
+    const p = pcOf(id); if (!p) return '';
+    return `<h4 class="sub">${T('প্রোফাইল', 'Profile')}: ${n(p.pct)}%</h4><ul class="prof-enr pc-list">${Object.keys(PC_NAMES).map(k => `<li>${p.checks[k] ? '✅' : '❌'} ${T(PC_NAMES[k][0], PC_NAMES[k][1])}</li>`).join('')}<li>${p.submitted ? '✅' : '❌'} ${T('পোর্টালে সাবমিট', 'Submitted in the portal')} <small class="soft">${T('(শতকরার হিসাবে ধরা হয় না)', '(not counted in the percentage)')}</small></li></ul>`;
+  };
   page('teachers', orig => {
     const tab = PX.S.tab.tg || 'list';
     if (tab === 'groups') return orig();
     if (tab === 'na') return naPage();
     if (tab === 'mg' && PX.mgPage) return tgTabs('mg') + PX.mgPage();
+    if (PX.pcLoad) setTimeout(() => PX.pcLoad(), 0);
+    const pf = PX.S.tab.pc || 'all', all = realTeachers(), complete = t => !!pcOf(t.id) && pcOf(t.id).pct === 100;
+    const known = !!(PX.PC && PX.PC.map), doneN = known ? all.filter(complete).length : 0;
+    const pcTabs = UI.tabs('pc', [['all', T('সব প্রোফাইল', 'All profiles')], ['done', T('কমপ্লিট', 'Complete') + (known ? ' (' + n(doneN) + ')' : '')], ['not', T('কমপ্লিট হয়নি', 'Not complete') + (known ? ' (' + n(all.length - doneN) + ')' : '')]], pf);
     /* searched on the teacher id, name or e-mail, within the dates they joined */
-    const r = findRows('tch', realTeachers(), t => [t.pid, L(t.n), t.n && t.n.en, t.email].filter(Boolean).join(' '), t => day(t.joined));
+    const r = findRows('tch', !known || pf === 'all' ? all : all.filter(t => complete(t) === (pf === 'done')), t => [t.pid, L(t.n), t.n && t.n.en, t.email].filter(Boolean).join(' '), t => day(t.joined));
     const rows = r.rows.map(t => {
       const x = DB.tflags[t.id] || {}, g = groupOf(t.id), custom = typeof x.share === 'number';
-      return [PX.idc(t.pid), `<b class="nm">${esc(L(t.n))}</b>`, esc(t.email || '—'), t.joined ? date(day(t.joined)) : '—', custom ? UI.chip(T('কাস্টম ', 'Custom ') + n(x.share) + '%', 'warn') : g ? UI.chip(esc(g.name), 'info') : `<small class="soft">${T('ডিফল্ট', 'Default')}</small>`,
+      return [PX.idc(t.pid), `<b class="nm">${esc(L(t.n))}</b>`, pcCell(t.id), esc(t.email || '—'), t.joined ? date(day(t.joined)) : '—', custom ? UI.chip(T('কাস্টম ', 'Custom ') + n(x.share) + '%', 'warn') : g ? UI.chip(esc(g.name), 'info') : `<small class="soft">${T('ডিফল্ট', 'Default')}</small>`,
         n(COURSES.filter(c => c.teacher === t.id).length), (x.banned ? UI.chip(T('ব্যান চিহ্ন', 'Ban mark'), 'bad') : UI.chip(T('সক্রিয়', 'Active'), 'ok')) + small(x.note), btn('tchview', T('ভিউ', 'View'), `data-id="${esc(t.id)}"`) + ' ' + (PX.mailBtn ? PX.mailBtn(t.id, L(t.n), t.email) : '') + ' ' + (PX.viewAsBtn ? PX.viewAsBtn(t.id, 'teacher') : '')];
     });
     return roCard('teacher_flags') + tgTabs(tab) +
-      UI.card(T('অনুমোদিত মেন্টর', 'Approved mentors'), PX.exportTop('a', 'teachers') +
+      UI.card(T('অনুমোদিত মেন্টর', 'Approved mentors'), PX.exportTop('a', 'teachers') + pcTabs +
         findBar('tch', T('মেন্টর আইডি, নাম বা ইমেইল', 'Mentor id, name or e-mail'), r.total) +
-        table([T('আইডি', 'ID'), T('নাম', 'Name'), T('ইমেইল', 'Email'), T('যোগ দিয়েছেন', 'Joined'), T('পেমেন্ট টার্ম', 'Payment term'), T('কোর্স', 'Courses'), T('অবস্থা', 'Status'), ''], rows,
+        table([T('আইডি', 'ID'), T('নাম', 'Name'), T('প্রোফাইল', 'Profile'), T('ইমেইল', 'Email'), T('যোগ দিয়েছেন', 'Joined'), T('পেমেন্ট টার্ম', 'Payment term'), T('কোর্স', 'Courses'), T('অবস্থা', 'Status'), ''], rows,
           r.q || r.f.from || r.f.to ? T('এই খোঁজে কোনো মেন্টর মেলেনি', 'No mentor matches that search') : T('এখনো কোনো অনুমোদিত মেন্টর নেই। "মেন্টর আবেদন" পেজে অনুমোদন করলে এখানে আসবে।', 'No approved mentor yet. Approve one on the "Mentor applications" page.')) + findPager('tch', r));
   });
   A.rtfform = writer('teacher_flags', a => {
@@ -382,7 +398,7 @@
       ? `<form data-pf="rtf" data-id="${esc(t.id)}" class="fgrid">${groupSel(t.id)}<div class="fld"><label for="rtf-sh">${T('কোম্পানি শেয়ার % (খালি = ডিফল্ট)', 'Company share % (empty = default)')}</label><input id="rtf-sh" name="share" type="number" value="${typeof x.share === 'number' ? x.share : ''}"></div><div class="fld"><label class="ck"><input type="checkbox" name="banned" value="1" ${x.banned ? 'checked' : ''}> ${T('ব্যান চিহ্ন দিন', 'Mark as banned')}</label></div><div class="fld"><label for="rtf-note">${T('অ্যাডমিন নোট', 'Admin note')}</label><textarea id="rtf-note" name="note" rows="3">${esc(x.note || '')}</textarea></div><div class="fld"><label for="rtf-rm">${T('আপডেট রিমার্ক (ঐচ্ছিক)', 'Update remark (optional)')}</label><input id="rtf-rm" name="remark" type="text"></div><div class="fld"><small class="err" role="alert"></small><button class="btn btn-p btn-sm">${T('সংরক্ষণ', 'Save')}</button></div></form>`
       : `<p class="mute">${T('আপনার লেভেলে এডিট করার অনুমতি নেই।', 'Your level cannot edit this.')}</p>`;
     PX.modal(L(t.n),
-      (PX.viewAsBtn && PX.viewAsBtn(t.id, 'teacher') ? `<p class="adm-viewas">${PX.viewAsBtn(t.id, 'teacher')}</p>` : '') + kvs + (PX.acctBox ? PX.acctBox(t.id) : '') + `<h4 class="sub">${T('কোর্স', 'Courses')} (${n(cs.length)})</h4>${courses}` +
+      (PX.viewAsBtn && PX.viewAsBtn(t.id, 'teacher') ? `<p class="adm-viewas">${PX.viewAsBtn(t.id, 'teacher')}</p>` : '') + kvs + (PX.acctBox ? PX.acctBox(t.id) : '') + pcBox(t.id) + `<h4 class="sub">${T('কোর্স', 'Courses')} (${n(cs.length)})</h4>${courses}` +
       `<p class="soft">${T('আয় ও পে-আউটের বিস্তারিত “পেআউট ও আয়” পেজে।', 'Earnings & payout details are on the “Payouts & earnings” page.')}</p>` +
       `<h4 class="sub">${T('শেয়ার, চিহ্ন ও নোট', 'Share, mark & note')}</h4>${form}` +
       `<h4 class="sub">${T('রিমার্ক লগ', 'Remark log')}</h4>${remarks}`);

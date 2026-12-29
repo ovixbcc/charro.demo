@@ -55,6 +55,32 @@ const decide = async (req, res, who) => {
   res.status(200).json({ ok: true, review: decision, account });
 };
 
+/* GET ?view=profile: how complete every mentor's profile is, for the Mentors CRM. The same five checks the mentor portal shows,
+   each worth 20%. Only yes/no per check leaves the server, never the private Drive link. null = the database could not be read. */
+const profileStatus = async () => {
+  const K = require('../catalog');
+  const t = await SB.rest('profiles?role=eq.teacher&select=id&order=created_at.desc&limit=2000');
+  if (!Array.isArray(t)) return null;
+  const ids = t.map(x => x.id).filter(x => UUID.test(x || ''));
+  const [web, cont] = await Promise.all(['teacher_web', 'teacher_content'].map(c => SB.rest('admin_records?collection=eq.' + c + '&deleted_at=is.null&select=id,data&limit=2000')));
+  if (!Array.isArray(web) || !Array.isArray(cont)) return null;
+  const apps = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const a = await SB.rest('teacher_applications?user_id=in.(' + ids.slice(i, i + 100).join(',') + ')&review_status=eq.approved&select=user_id,video_url,bio&order=created_at.desc');
+    if (!Array.isArray(a)) return null;
+    apps.push(...a);
+  }
+  const of = list => new Map(list.map(x => [x.id, x.data || {}])), W = of(web), C = of(cont), A = new Map();
+  apps.forEach(a => { if (!A.has(a.user_id)) A.set(a.user_id, a); });
+  const out = {};
+  ids.forEach(id => {
+    const a = A.get(id) || {}, c = C.get(id) || {}, checks = K.profileChecks(a.video_url, a.bio, W.get(id), c.intro);
+    const v = Object.values(checks);
+    out[id] = { pct: Math.round(v.filter(Boolean).length * 100 / v.length), checks, submitted: !!c.submitted };
+  });
+  return out;
+};
+
 const FIND = require('./_find');
 const INTENT = require('./_intent');
 const ATTR = require('../attribution');
@@ -66,6 +92,10 @@ module.exports = async (req, res) => {
   const who = await requireRole(req, res, ['admin'], names ? ['super', 'accounts', 'academic'] : ['super', 'academic']); if (!who) return;
   if (req.method === 'POST') return decide(req, res, who);
   const qy = req.query || {}, term = FIND.term(qy.q), span = FIND.range(qy, 'created_at');
+  if (qy.view === 'profile') {
+    const profiles = await profileStatus();
+    return profiles ? res.status(200).json({ ok: true, profiles }) : res.status(503).json({ ok: false, code: 'DB_ERROR' });
+  }
   if (qy.view === 'notapplied') {
     /* signed in from Become a Mentor, no application sent yet (see _intent.js); searched here on name, e-mail or phone */
     let all = await INTENT();

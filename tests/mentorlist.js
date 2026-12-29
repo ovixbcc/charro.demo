@@ -39,6 +39,15 @@ const K = require(path.join(ROOT, 'server/catalog.js'));
   ok('the search-engine mentor list names them', p && p.html.includes('Mentor a'), p && p.path);
   const m = await pages.renderData('mentor', FULL, 'en');
   ok('their search-engine profile page has no empty course list', m && m.html.includes('Mentor a') && !/<ul><\/ul>/.test(m.html), m && m.path);
+  /* the Mentors CRM: how complete each mentor's profile is (five checks, 20% each) */
+  const authPath = require.resolve(path.join(ROOT, 'api/_auth.js'));
+  require.cache[authPath] = { id: authPath, filename: authPath, loaded: true, exports: { requireRole: async () => ({ user: { id: FULL }, role: 'admin', level: 'super' }) } };
+  const admin = require(path.join(ROOT, 'server/admin/teachers.js'));
+  let body; await admin({ method: 'GET', query: { view: 'profile' } }, { setHeader() {}, status() { return { json: j => { body = j; } }; } });
+  const P = body && body.profiles || {};
+  ok('CRM: a full profile is 100%', P[FULL] && P[FULL].pct === 100, P[FULL]);
+  ok('CRM: one missing item is 80%, and the item is named', P[NODRIVE] && P[NODRIVE].pct === 80 && P[NODRIVE].checks.drive === false && P[NOEDU].checks.edu === false, [P[NODRIVE], P[NOEDU]]);
+  ok('CRM: only yes/no leaves the server, never the Drive link', !JSON.stringify(body).includes('drive.google'), 1);
   broken = true;
   ok('a failed lookup never breaks the catalog', (await K.publicView()).teachers.length === 0, 1);
   console.log(fail ? fail + ' failed' : 'all ' + pass + ' passed'); process.exit(fail ? 1 : 0);
