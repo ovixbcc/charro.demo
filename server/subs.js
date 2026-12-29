@@ -29,6 +29,7 @@ const daysBetween = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(
 
 /* the instalment plan a student is on, from the course and the plan key saved on their order */
 const planOf = (B, c, fmt, planKey) => {
+  if (c.free) return null;   /* a free course has no instalments */
   const f = (c.formats || []).includes(fmt) ? fmt : (c.formats || [])[0];
   let opts = [];
   try { opts = (c.plans && c.plans[f]) ? c.plans[f] : (B.planOptions ? B.planOptions(c, f) : []); } catch (e) { opts = []; }

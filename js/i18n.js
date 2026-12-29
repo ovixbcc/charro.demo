@@ -86,6 +86,10 @@ add('pref_hint', 'মেন্টরের সাথে মিলিয়ে �
 add('pref_none', 'পরে ঠিক হবে', 'To be decided');
 add('grp_note', 'ব্যাচে সর্বোচ্চ ৭ জন। সিট ভরে গেলে ভর্তি বন্ধ হবে।', 'Max 7 per batch. Enrollment closes when seats are full.');
 add('enroll_one', 'ওয়ান টু ওয়ান বুক করুন', 'Book 1-to-1 classes');
+add('free_c', 'ফ্রি', 'Free');
+add('free_course', 'ফ্রি কোর্স', 'Free course');
+add('enroll_free', 'ফ্রিতে ভর্তি হোন', 'Enrol for free');
+add('free_note', 'এই কোর্সের কোনো ফি নেই। আপনার তথ্য দিয়ে ভর্তি নিশ্চিত করুন।', 'This course has no fee. Confirm your details to enrol.');
 add('enroll_grp', 'ব্যাচে সিট নিন', 'Join the batch');
 add('batch_l', 'ব্যাচ', 'Batch');
 add('batch_v', 'নির্ধারিত ব্যাচ, সর্বোচ্চ ৭ জন', 'Fixed batch, max 7');
@@ -576,6 +580,7 @@ add('post_cta', 'কোর্স দেখে নিজের প্রস্ত
 /* checkout */
 add('ck_t', 'চেকআউট', 'Checkout');
 add('ck_d', 'আপনার তথ্য দিন ও পেমেন্ট পদ্ধতি বেছে নিন।', 'Enter your details and choose a payment method.');
+add('ck_d_free', 'আপনার তথ্য দিন ও ভর্তি নিশ্চিত করুন।', 'Enter your details and confirm your enrolment.');
 add('ck_details', 'আপনার তথ্য', 'Your details');
 add('ck_fill', 'কোর্সটি কেনার জন্য অনুগ্রহ করে আপনার তথ্য দিন।', 'Please fill in your details to purchase the course.');
 add('ck_pay', 'পেমেন্ট পদ্ধতি', 'Payment method');
