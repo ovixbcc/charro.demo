@@ -36,6 +36,7 @@
     CANCELLED: ['এই ওয়েবিনারটি বাতিল করা আছে।', 'This webinar is cancelled.'],
     MAIL_OFF: ['এই সাইটে ইমেইল পাঠানো চালু নেই।', 'E-mail sending is not set up on this site.'],
     NOT_FOUND: ['ওয়েবিনারটি পাওয়া যায়নি।', 'That webinar was not found.'],
+    BAD_QUESTIONS: ['কাস্টম প্রশ্নগুলো ঠিক করুন।', 'Please correct the custom questions.'],
     VIEW_ONLY: ['“View as” অবস্থায় কিছু বদলানো যায় না।', 'Nothing can be changed while viewing as someone else.'],
   };
   const errText = c => (ERR[c] ? T(ERR[c][0], ERR[c][1]) : T('এখন করা গেল না। আবার চেষ্টা করুন।', 'That did not work. Please try again.'));
@@ -60,6 +61,47 @@
   const pageLink = w => (w.status === 'open' || w.status === 'closed' ? `<small>${T('পেজ', 'Page')}: <a href="${esc(w.path)}" target="_blank" rel="noopener">${esc(location.origin + w.path)}</a> <button type="button" class="btn btn-o btn-sm" data-wbcopy="${esc(location.origin + w.path)}">${T('লিংক কপি', 'Copy link')}</button></small>` : '');
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-wbcopy]'); if (!b) return; const u = b.getAttribute('data-wbcopy'), ok = () => { b.textContent = T('কপি হয়েছে ✓', 'Copied ✓'); setTimeout(() => { b.textContent = T('লিংক কপি', 'Copy link'); }, 1800); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(ok, ok); else ok(); });
+
+  /* ---- custom questions: the editor inside a webinar form (the mentor's and the admin's). It lives in the page itself, so adding
+     or removing a question never redraws the form and nothing that was typed is lost. Rules: server/webquestions.js. ---- */
+  const QTYPES = [['short', 'ছোট লেখা (সর্বোচ্চ ২০ শব্দ)', 'Short text (up to 20 words)'], ['long', 'বড় লেখা (সর্বোচ্চ ১০০ শব্দ)', 'Long text (up to 100 words)'], ['number', 'সংখ্যা', 'Number'],
+    ['scale5', 'স্কেল ১ থেকে ৫', 'Scale 1 to 5'], ['scale10', 'স্কেল ১ থেকে ১০', 'Scale 1 to 10'], ['choice', 'একটি বেছে নেওয়া (ড্রপডাউন)', 'Choose one (dropdown)'], ['multi', 'একাধিক বেছে নেওয়া (টিক বক্স)', 'Choose several (tick boxes)'], ['yesno', 'হ্যাঁ / না', 'Yes / No']];
+  const QMAX = 10;
+  const qTypeName = t => { const x = QTYPES.find(y => y[0] === t); return x ? T(x[1], x[2]) : t; };
+  const qRow = (q, i) => `<div class="wbq-row" data-wbq-row data-qid="${esc(q.id || '')}">
+      <div class="wbq-head"><b data-wbq-n>${T('প্রশ্ন ', 'Question ') + n((i || 0) + 1)}</b><span><button type="button" class="btn btn-o btn-sm" data-wbq-move="-1" aria-label="${T('উপরে নিন', 'Move up')}">↑</button><button type="button" class="btn btn-o btn-sm" data-wbq-move="1" aria-label="${T('নিচে নিন', 'Move down')}">↓</button><button type="button" class="btn btn-o btn-sm" data-wbq-del>${T('মুছুন', 'Remove')}</button></span></div>
+      <label class="tfl wide"><small>${T('প্রশ্ন', 'Question')}</small><input data-wbq-text maxlength="200" value="${esc(q.text || '')}" placeholder="${T('যেমন: আপনি এখন কোন ক্লাসে পড়েন?', 'e.g. Which class are you in now?')}"></label>
+      <label class="tfl"><small>${T('উত্তরের ধরন', 'Answer type')}</small><select data-wbq-type>${QTYPES.map(t => `<option value="${t[0]}"${(q.type || 'short') === t[0] ? ' selected' : ''}>${T(t[1], t[2])}</option>`).join('')}</select></label>
+      <label class="wbq-req"><input type="checkbox" data-wbq-req${q.required ? ' checked' : ''}> ${T('উত্তর দেওয়া বাধ্যতামূলক', 'An answer is required')}</label>
+      <label class="tfl wide" data-wbq-optbox${q.type === 'choice' || q.type === 'multi' ? '' : ' hidden'}><small>${T('অপশনগুলো (প্রতি লাইনে একটি, ২ থেকে ১০টি)', 'The options (one per line, 2 to 10)')}</small><textarea data-wbq-opts rows="4" placeholder="${T('ক্লাস ৯\nক্লাস ১০\nএসএসসি পরীক্ষার্থী', 'Class 9\nClass 10\nSSC candidate')}">${esc((q.options || []).join('\n'))}</textarea></label>
+    </div>`;
+  const qEditor = list => `<div class="wide wbq" data-wbq><small style="display:block;font-weight:700">${T('কাস্টম প্রশ্ন (ঐচ্ছিক)', 'Custom questions (optional)')}</small>
+      <p class="soft" style="margin:.2rem 0 .6rem">${T('যাঁরা রেজিস্ট্রেশন করবেন তাঁদের কাছে আপনার নিজের প্রশ্ন, সর্বোচ্চ ১০টি। উত্তরগুলো আপনি নামের পাশে দেখবেন। ফোন নম্বর, ইমেইল বা ঠিকানা চাওয়া যাবে না: ওগুলো শুধু ছাত্র.com-এর কাছে থাকে।', 'Your own questions for the people who register, up to 10. You will see the answers next to each name. Do not ask for a phone number, an e-mail or an address: those stay with Chaatro.com.')}</p>
+      <div data-wbq-list>${(list || []).map(qRow).join('')}</div>
+      <p style="margin:.5rem 0 0"><button type="button" class="btn btn-o btn-sm" data-wbq-add${(list || []).length >= QMAX ? ' disabled' : ''}>＋ ${T('প্রশ্ন যোগ করুন', 'Add a question')}</button> <small class="soft" data-wbq-count>${(list || []).length ? n(list.length) + ' / ' + n(QMAX) : ''}</small></p></div>`;
+  const qRenumber = box => { const rows = box.querySelectorAll('[data-wbq-row]'); rows.forEach((r, i) => { r.querySelector('[data-wbq-n]').textContent = T('প্রশ্ন ', 'Question ') + n(i + 1); });
+    const add = box.querySelector('[data-wbq-add]'); if (add) add.disabled = rows.length >= QMAX; const c = box.querySelector('[data-wbq-count]'); if (c) c.textContent = rows.length ? n(rows.length) + ' / ' + n(QMAX) : ''; };
+  /* the questions as the form has them now */
+  const qRead = f => Array.from(f.querySelectorAll('[data-wbq-row]')).map(r => { const type = r.querySelector('[data-wbq-type]').value, o = { id: r.getAttribute('data-qid') || undefined, text: r.querySelector('[data-wbq-text]').value.trim(), type, required: r.querySelector('[data-wbq-req]').checked };
+    if (type === 'choice' || type === 'multi') o.options = r.querySelector('[data-wbq-opts]').value.split('\n').map(x => x.trim()).filter(Boolean); return o; });
+  /* which question is wrong, in words (the server says where and why) */
+  const qErr = j => { const at = j && typeof j.at === 'number' ? j.at + 1 : 0, w = j && j.why, pre = at ? T('প্রশ্ন ' + n(at) + ': ', 'Question ' + at + ': ') : '';
+    return pre + (w === 'text' ? T('প্রশ্নটি লিখুন (কমপক্ষে ৫ অক্ষর)।', 'write the question (at least 5 letters).') : w === 'options' ? T('২ থেকে ১০টি আলাদা অপশন দিন, প্রতি লাইনে একটি।', 'give 2 to 10 different options, one per line.') : w === 'count' ? T('সর্বোচ্চ ১০টি প্রশ্ন রাখা যায়।', 'at most 10 questions are allowed.') : T('প্রশ্নটি ঠিক করুন।', 'please correct this question.')); };
+  const failText = j => (j && j.code === 'BAD_QUESTIONS' ? qErr(j) : errText(j && j.code));
+  /* a card's questions, read only (the admin checks them before approving; the mentor sees what was sent) */
+  const qList = w => (w.questions && w.questions.length ? `<div class="wbq-list" data-wbq-show><small><b>${T('কাস্টম প্রশ্ন', 'Custom questions')} (${n(w.questions.length)})</b></small><ol>${w.questions.map(q => `<li>${esc(q.text)} <small class="soft">· ${esc(qTypeName(q.type))}${q.required ? ' · ' + T('বাধ্যতামূলক', 'required') : ''}${q.options ? ' · ' + esc(q.options.join(' / ')) : ''}</small></li>`).join('')}</ol></div>` : '');
+  /* one person's answers under the name */
+  const qAnswers = (qs, ans) => { const rows = (qs || []).map((q, i) => (ans && ans[i] ? `<div><dt>${esc(q.text)}</dt><dd>${esc(ans[i])}</dd></div>` : '')).join(''); return rows ? `<dl class="wbq-ans">${rows}</dl>` : ''; };
+  document.addEventListener('click', e => {
+    let b = e.target.closest && e.target.closest('[data-wbq-add]');
+    if (b) { const box = b.closest('[data-wbq]'), list = box.querySelector('[data-wbq-list]'); if (list.children.length >= QMAX) return; list.insertAdjacentHTML('beforeend', qRow({}, list.children.length)); qRenumber(box); const t = list.lastElementChild.querySelector('[data-wbq-text]'); if (t) t.focus(); return; }
+    b = e.target.closest && e.target.closest('[data-wbq-del]');
+    if (b) { const box = b.closest('[data-wbq]'); b.closest('[data-wbq-row]').remove(); qRenumber(box); return; }
+    b = e.target.closest && e.target.closest('[data-wbq-move]');
+    if (b) { const row = b.closest('[data-wbq-row]'), box = b.closest('[data-wbq]'), up = b.getAttribute('data-wbq-move') === '-1', other = up ? row.previousElementSibling : row.nextElementSibling;
+      if (other) { if (up) row.parentNode.insertBefore(row, other); else row.parentNode.insertBefore(other, row); qRenumber(box); } }
+  });
+  document.addEventListener('change', e => { const sel = e.target.closest && e.target.closest('[data-wbq-type]'); if (!sel) return; const ob = sel.closest('[data-wbq-row]').querySelector('[data-wbq-optbox]'); ob.hidden = !(sel.value === 'choice' || sel.value === 'multi'); });
 
   /* ================= admin ================= */
   const D = { loaded: false, loading: false, err: '', rows: [], mentors: [], msg: '', edit: '', open: '', regs: null, del: '', mailing: '', mailNote: {}, rej: '' };
@@ -92,6 +134,7 @@
       ${D.room ? fld('link', T('Google Meet বা Zoom লিংক (ঐচ্ছিক)', 'Google Meet or Zoom link (optional)'), `<input name="link" type="url" maxlength="500" value="${esc(w.link || '')}" placeholder="${T('খালি রাখুন', 'Leave empty')}"><small class="soft">${T('খালি রাখলে ওয়েবিনারটি ছাত্র.com ক্লাসরুমে (এই সাইটের ভেতরে) হবে। শুধু এই একটি ওয়েবিনার Meet / Zoom-এ নিতে চাইলে লিংক দিন।', 'Left empty, the webinar runs in the ছাত্র.com classroom (inside this site). Paste a link only to hold this one webinar on Meet / Zoom.')}</small>`, true) : fld('link', T('Google Meet বা Zoom লিংক', 'Google Meet or Zoom link'), `<input name="link" type="url" maxlength="500" required value="${esc(w.link || '')}" placeholder="https://meet.google.com/abc-defg-hij">`, true)}
       ${fld('mailMin', T('শুরুর কত মিনিট আগে লিংক ইমেইলে যাবে', 'E-mail the link this many minutes before the start'), `<input type="number" name="mailMin" min="5" max="2880" step="5" required value="${esc(w.mailMin || 60)}">`)}
       ${w.status === 'pending' || w.status === 'rejected' ? '<input type="hidden" name="status" value="">' : fld('status', T('অবস্থা', 'Status'), `<select name="status"><option value="open"${w.status === 'open' ? ' selected' : ''}>${T('রেজিস্ট্রেশন চলছে', 'Open for registration')}</option><option value="closed"${w.status === 'closed' ? ' selected' : ''}>${T('রেজিস্ট্রেশন বন্ধ', 'Registration closed')}</option><option value="cancelled"${w.status === 'cancelled' ? ' selected' : ''}>${T('বাতিল', 'Cancelled')}</option></select>`)}
+      ${qEditor(w.questions)}
       <p class="err wide" data-wbmsg role="alert">${esc(D.msg)}</p>
       <div class="wide" style="display:flex;gap:.5rem;flex-wrap:wrap"><button type="submit" class="btn btn-p">${isNew ? T('ওয়েবিনার তৈরি করুন', 'Create webinar') : T('সেভ করুন', 'Save')}</button><button type="button" class="btn btn-o" data-wba="cancel">${T('থাক', 'Cancel')}</button></div>
       <p class="soft wide">${T('লিংকটি ওয়েবসাইটে কখনো প্রকাশ্যে দেখানো হয় না। যারা রেজিস্ট্রেশন করেছেন তাঁরা নির্দিষ্ট সময়ে ইমেইলে লিংক পান, তখন থেকে নিজের পাতায়ও দেখেন। তারিখ, সময় বা লিংক বদলালে সবাইকে আবার ইমেইল যাবে।', 'The link is never shown publicly on the website. Registered people get it by e-mail at the set time and then also see it on their own page. If you change the date, time or link, everyone is e-mailed again.')}</p>
@@ -100,7 +143,8 @@
   const csv = () => {
     const d = D.regs; if (!d || !d.regs) return;
     const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-    const rows = [['Name', 'Phone', 'E-mail', 'District', 'Registered at', 'Link e-mailed at']].concat(d.regs.map(r => [r.name, r.phone, r.email, r.district, r.at, r.mailed]));
+    const qs = d.questions || [];
+    const rows = [['Name', 'Phone', 'E-mail', 'District', 'Registered at', 'Link e-mailed at'].concat(qs.map(q => q.text))].concat(d.regs.map(r => [r.name, r.phone, r.email, r.district, r.at, r.mailed].concat(qs.map((q, i) => (r.answers || [])[i] || ''))));
     const blob = new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'webinar-' + d.id + '-registrations.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
@@ -108,13 +152,14 @@
     const d = D.regs; if (!d) return `<p class="soft">${T('লোড হচ্ছে…', 'Loading…')}</p>`;
     if (d.err) return `<p class="err">${esc(d.err)}</p>`;
     if (!d.regs.length) return UI.empty(T('এখনো কেউ রেজিস্ট্রেশন করেনি।', 'Nobody has registered yet.'));
+    const hasQ = !!(d.questions && d.questions.length);
     return `<div style="display:flex;gap:.5rem;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-bottom:.6rem"><b>${n(d.regs.length)} ${T('জন রেজিস্ট্রেশন করেছেন', 'registered')}</b><button type="button" class="btn btn-o btn-sm" data-wba="csv">${T('তালিকা ডাউনলোড (CSV)', 'Download list (CSV)')}</button></div>`
-      + UI.tbl([T('নাম', 'Name'), T('ফোন', 'Phone'), T('ইমেইল', 'E-mail'), T('জেলা', 'District'), T('রেজিস্ট্রেশন', 'Registered'), T('লিংক ইমেইল', 'Link e-mailed')],
-        d.regs.map(r => [`${r.avatar ? `<img class="wbp-av" src="${esc(r.avatar)}" alt="" referrerpolicy="no-referrer">` : ''}<b>${esc(r.name)}</b>`, esc(r.phone), esc(r.email), esc(r.district), esc(stamp(r.at)), r.mailed ? esc(stamp(r.mailed)) : `<small class="soft">${T('এখনো যায়নি', 'Not yet')}</small>`]));
+      + UI.tbl([T('নাম', 'Name'), T('ফোন', 'Phone'), T('ইমেইল', 'E-mail'), T('জেলা', 'District'), T('রেজিস্ট্রেশন', 'Registered'), T('লিংক ইমেইল', 'Link e-mailed')].concat(hasQ ? [T('প্রশ্নের উত্তর', 'Answers')] : []),
+        d.regs.map(r => [`${r.avatar ? `<img class="wbp-av" src="${esc(r.avatar)}" alt="" referrerpolicy="no-referrer">` : ''}<b>${esc(r.name)}</b>`, esc(r.phone), esc(r.email), esc(r.district), esc(stamp(r.at)), r.mailed ? esc(stamp(r.mailed)) : `<small class="soft">${T('এখনো যায়নি', 'Not yet')}</small>`].concat(hasQ ? [qAnswers(d.questions, r.answers) || `<small class="soft">${T('উত্তর নেই', 'No answer')}</small>`] : [])));
   };
   const row = w => {
     const left = w.regs - (w.mailed || 0), note = D.mailNote[w.id];
-    return `<div class="wbp-row" data-wbrow="${esc(w.id)}"><div>${w.thumb ? `<img class="wbp-thumb" src="${esc(w.thumb)}" alt="" loading="lazy">` : ''}<h4>${esc(w.title)}</h4>${pageLink(w)}${w.status === 'rejected' && w.reason ? `<small class="err">${T('কারণ', 'Reason')}: ${esc(w.reason)}</small>` : ''}<small>${esc(when(w))} · ${n(w.dur)} ${T('মিনিট', 'min')}</small><small>${T('মেন্টর', 'Mentor')}: <b>${esc(w.mentorName || '—')}</b></small><small>${T('লিংক', 'Link')}: ${w.link ? `<a href="${esc(w.link)}" target="_blank" rel="noopener noreferrer">${esc(w.link)}</a>` : T('ছাত্র.com ক্লাসরুম', 'ছাত্র.com classroom')}</small></div>
+    return `<div class="wbp-row" data-wbrow="${esc(w.id)}"><div>${w.thumb ? `<img class="wbp-thumb" src="${esc(w.thumb)}" alt="" loading="lazy">` : ''}<h4>${esc(w.title)}</h4>${pageLink(w)}${w.status === 'rejected' && w.reason ? `<small class="err">${T('কারণ', 'Reason')}: ${esc(w.reason)}</small>` : ''}<small>${esc(when(w))} · ${n(w.dur)} ${T('মিনিট', 'min')}</small><small>${T('মেন্টর', 'Mentor')}: <b>${esc(w.mentorName || '—')}</b></small><small>${T('লিংক', 'Link')}: ${w.link ? `<a href="${esc(w.link)}" target="_blank" rel="noopener noreferrer">${esc(w.link)}</a>` : T('ছাত্র.com ক্লাসরুম', 'ছাত্র.com classroom')}</small>${qList(w)}</div>
       <div>${chip(w)}<small><b>${n(w.regs)}</b> ${T('জন রেজিস্ট্রেশন', 'registered')}</small><small>${T('লিংক ইমেইল গেছে', 'Link e-mailed to')}: <b>${n(w.mailed || 0)}</b>${left > 0 ? ' · ' + T('বাকি', 'left') + ' ' + n(left) : ''}</small><small>${T('লিংক যাবে শুরুর', 'Link goes')} ${n(w.mailMin)} ${T('মিনিট আগে', 'min before the start')}</small></div>
       <div class="wbp-acts"><button type="button" class="btn btn-o btn-sm" data-wba="regs" data-id="${esc(w.id)}" aria-expanded="${D.open === w.id}">${D.open === w.id ? T('তালিকা বন্ধ করুন', 'Hide list') : T('কারা রেজিস্ট্রেশন করেছে', 'Who registered')}</button>
         ${w.status === 'rejected' && !w.over ? `<button type="button" class="btn btn-p btn-sm" data-wba="approve" data-id="${esc(w.id)}">${T('অনুমোদন দিন', 'Approve')}</button>` : ''}
@@ -129,7 +174,7 @@
     if (D.err) return UI.card(T('ওয়েবিনার', 'Webinars'), `<p class="err">${esc(D.err)}</p><button type="button" class="btn btn-o btn-sm" data-wba="reload">${T('আবার চেষ্টা', 'Try again')}</button>`);
     const waiting = D.rows.filter(w => w.status === 'pending'), coming = D.rows.filter(w => !w.over && (w.status === 'open' || w.status === 'closed')), past = D.rows.filter(w => w.status !== 'pending' && (w.over || w.status === 'cancelled' || w.status === 'rejected'));
     const pend = waiting.length ? UI.card(T('অনুমোদনের অপেক্ষায়', 'Waiting for approval') + ' (' + n(waiting.length) + ')', waiting.map(w => `<div class="wbp-pend" data-wbpend="${esc(w.id)}">${w.thumb ? `<img class="wbp-thumb" src="${esc(w.thumb)}" alt="">` : '<span></span>'}<div><h4>${esc(w.title)}</h4>
-        <small>${T('মেন্টর', 'Mentor')}: <b>${esc(w.mentorName || '—')}</b> · ${esc(when(w))} · ${n(w.dur)} ${T('মিনিট', 'min')}</small><small>${T('লিংক', 'Link')}: <a href="${esc(w.link)}" target="_blank" rel="noopener noreferrer">${esc(w.link)}</a></small>${w.desc ? `<small>${esc(w.desc)}</small>` : ''}
+        <small>${T('মেন্টর', 'Mentor')}: <b>${esc(w.mentorName || '—')}</b> · ${esc(when(w))} · ${n(w.dur)} ${T('মিনিট', 'min')}</small><small>${T('লিংক', 'Link')}: <a href="${esc(w.link)}" target="_blank" rel="noopener noreferrer">${esc(w.link)}</a></small>${w.desc ? `<small>${esc(w.desc)}</small>` : ''}${qList(w)}
         ${w.over ? `<small class="err">${T('সময় পার হয়ে গেছে; অনুমোদন দেওয়া যাবে না।', 'The time has passed; it cannot be approved.')}</small>` : ''}
         ${D.rej === w.id ? `<textarea data-wbreason maxlength="400" placeholder="${T('কেন অনুমোদন দেওয়া হলো না (মেন্টরকে জানানো হবে)', 'Why it is not approved (the mentor is told)')}"></textarea>` : ''}
         <div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem">${D.rej === w.id ? `<button type="button" class="btn btn-p btn-sm" data-wba="reject" data-id="${esc(w.id)}">${T('বাতিল নিশ্চিত করুন', 'Confirm rejection')}</button><button type="button" class="btn btn-o btn-sm" data-wba="rejcancel">${T('থাক', 'Cancel')}</button>`
@@ -140,7 +185,7 @@
     return kp + top + pend
       + UI.card(T('আসন্ন ওয়েবিনার', 'Coming webinars'), coming.length ? coming.slice().reverse().map(row).join('') : UI.empty(T('কোনো আসন্ন ওয়েবিনার নেই। উপরের বাটন চেপে একটি তৈরি করুন।', 'No coming webinar. Press the button above to create one.')))
       + (past.length ? UI.card(T('শেষ হওয়া, বাতিল ও অননুমোদিত', 'Finished, cancelled and not approved'), past.map(row).join('')) : '')
-      + `<p class="soft">${T('ওয়েবিনারের পেজ: ', 'Webinar page: ')}<b>${esc(location.origin)}/webinars</b> · ${T('মেন্টর নিজের পোর্টালে শুধু রেজিস্ট্রেশনকারীদের নাম দেখেন; ফোন, ইমেইল ও জেলা শুধু অ্যাডমিন দেখেন।', 'A mentor sees only the names of those registered in their portal; phone, e-mail and district are for admins only.')}</p>`;
+      + `<p class="soft">${T('ওয়েবিনারের পেজ: ', 'Webinar page: ')}<b>${esc(location.origin)}/webinars</b> · ${T('মেন্টর নিজের পোর্টালে রেজিস্ট্রেশনকারীদের নাম আর নিজের প্রশ্নের উত্তর দেখেন; ফোন, ইমেইল ও জেলা শুধু অ্যাডমিন দেখেন।', 'In their portal a mentor sees the names of those registered and the answers to their own questions; phone, e-mail and district are for admins only.')}</p>`;
   };
   const sendAll = async id => {
     D.mailing = id; D.mailAsk = ''; D.mailNote[id] = { t: T('পাঠানো হচ্ছে…', 'Sending…') }; PX.refresh();
@@ -184,11 +229,11 @@
   document.addEventListener('submit', async e => {
     const f = e.target.closest && e.target.closest('form[data-wbf]'); if (!f) return;
     e.preventDefault();
-    const v = f.elements, body = { op: 'save', id: f.getAttribute('data-wbf') || undefined, title: v.title.value.trim(), desc: v.desc.value.trim(), date: v.date.value, time: v.time.value, dur: v.dur.value, mentor: v.mentor.value, link: v.link.value.trim(), mailMin: v.mailMin.value, status: v.status.value || undefined, thumb: v.thumb.value || undefined };
+    const v = f.elements, body = { op: 'save', id: f.getAttribute('data-wbf') || undefined, title: v.title.value.trim(), desc: v.desc.value.trim(), date: v.date.value, time: v.time.value, dur: v.dur.value, mentor: v.mentor.value, link: v.link.value.trim(), mailMin: v.mailMin.value, status: v.status.value || undefined, thumb: v.thumb.value || undefined, questions: qRead(f) };
     const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
     const r = await call('/api/admin/webinars', body);
     if (r.status === 200 && r.j && r.j.ok) { D.edit = ''; D.msg = ''; D.loaded = false; if (PX.toast) PX.toast(T('সেভ হয়েছে', 'Saved')); load(); return; }
-    btn.disabled = false; D.msg = errText(r.j && r.j.code); const m = f.querySelector('[data-wbmsg]'); if (m) m.textContent = D.msg;   /* what was typed stays in the form */
+    btn.disabled = false; D.msg = failText(r.j); const m = f.querySelector('[data-wbmsg]'); if (m) m.textContent = D.msg;   /* what was typed stays in the form */
   });
 
   /* ================= mentor ================= */
@@ -212,6 +257,7 @@
       ${fld('time', T('সময় (বাংলাদেশ সময়)', 'Time (Bangladesh time)'), `<input type="time" name="time" required value="${esc(w.time)}">`)}
       ${fld('dur', T('সময়কাল (মিনিট)', 'Length (minutes)'), `<input type="number" name="dur" min="15" max="480" step="5" required value="${esc(w.dur)}">`)}
       ${M.room ? `<input type="hidden" name="link" value="${esc(w.link || '')}"><p class="soft" style="grid-column:1/-1;margin:0" data-wb-roomnote>${T('ওয়েবিনারটি ছাত্র.com ক্লাসরুমে (এই সাইটের ভেতরে) হবে। আপনাকে কোনো লিংক দিতে হবে না; সময় হলে এখান থেকে “ওয়েবিনার শুরু করুন” চাপবেন।', 'The webinar runs in the ছাত্র.com classroom (inside this site). You do not need to give any link; when it is time, press “Open the webinar” here.')}</p>` : fld('link', T('Google Meet বা Zoom লিংক', 'Google Meet or Zoom link'), `<input name="link" type="url" maxlength="500" required value="${esc(w.link || '')}" placeholder="https://meet.google.com/abc-defg-hij">`, true)}
+      ${qEditor(w.questions)}
       <p class="err wide" data-wbmsg role="alert">${esc(M.msg)}</p>
       <div class="wide" style="display:flex;gap:.5rem;flex-wrap:wrap"><button type="submit" class="btn btn-p">${T('অনুমোদনের জন্য পাঠান', 'Send for approval')}</button><button type="button" class="btn btn-o" data-wbm-cancel>${T('থাক', 'Cancel')}</button></div>
       <p class="soft wide">${T('ছাত্র.com টিম অনুমোদন দিলে ওয়েবিনারটি ওয়েবসাইটে লাইভ হবে এবং আপনি ইমেইল পাবেন। লিংকটি প্রকাশ্যে দেখানো হয় না; যারা রেজিস্ট্রেশন করবেন তাঁরা শুরুর আগে ইমেইলে পাবেন।', 'Once the Chaatro.com team approves it, the webinar goes live on the website and you get an e-mail. The link is not shown publicly; registered people get it by e-mail before the start.')}</p>
@@ -223,14 +269,14 @@
     if (M.err) return UI.card(title, `<p class="err">${esc(M.err)}</p>`);
     const intro = `<p class="soft">${T('ওয়েবিনার হলো সবার জন্য উন্মুক্ত ফ্রি লাইভ সেশন। আপনি নিজেই ওয়েবিনার তৈরি করতে পারেন; ছাত্র.com টিম অনুমোদন দিলে সেটি ওয়েবসাইটে লাইভ হবে।', 'A webinar is a free live session open to everyone. You can create one yourself; it goes live on the website once the Chaatro.com team approves it.')}</p>`;
     const top = M.edit ? mForm() : `<p><button type="button" class="btn btn-p" data-wbm-new>＋ ${T('নতুন ওয়েবিনার তৈরি করুন', 'Create a webinar')}</button></p>`;
-    const rows = M.rows.length ? M.rows.map(w => { const pub = w.status === 'open' || w.status === 'closed', mine = w.status === 'pending' || w.status === 'rejected';
+    const rows = M.rows.length ? M.rows.map(w => { const pub = w.status === 'open' || w.status === 'closed', mine = w.status === 'pending' || w.status === 'rejected', hasQ = !!(w.questions && w.questions.length);
       return `<div class="wbp-row" data-wbm="${esc(w.id)}"><div>${w.thumb ? `<img class="wbp-thumb" src="${esc(w.thumb)}" alt="" loading="lazy">` : ''}<h4>${esc(w.title)}</h4><small>${esc(when(w))} · ${n(w.dur)} ${T('মিনিট', 'min')}</small>${pageLink(w)}
-          ${w.status === 'pending' ? `<small>${T('ছাত্র.com টিম দেখছে। অনুমোদন হলে ইমেইল পাবেন।', 'The Chaatro.com team is reviewing it. You will get an e-mail when it is approved.')}</small>` : ''}${w.status === 'rejected' ? `<small class="err">${T('কারণ', 'Reason')}: ${esc(w.reason || '')}</small>` : ''}</div>
+          ${w.status === 'pending' ? `<small>${T('ছাত্র.com টিম দেখছে। অনুমোদন হলে ইমেইল পাবেন।', 'The Chaatro.com team is reviewing it. You will get an e-mail when it is approved.')}</small>` : ''}${w.status === 'rejected' ? `<small class="err">${T('কারণ', 'Reason')}: ${esc(w.reason || '')}</small>` : ''}${qList(w)}</div>
         <div>${chip(w)}${pub ? `<small><b>${n(w.regs)}</b> ${T('জন রেজিস্ট্রেশন করেছেন', 'registered')}</small>` : ''}</div>
         <div class="wbp-acts">${pub && !w.over && (w.join || w.link) ? `<a class="btn btn-p btn-sm" href="${esc(w.join || w.link)}" target="_blank" rel="noopener noreferrer" data-wb-open>${T('ওয়েবিনার শুরু করুন', 'Open the webinar')}</a>` : ''}
           ${mine && !w.over ? `<button type="button" class="btn btn-p btn-sm" data-wbm-edit="${esc(w.id)}">✎ ${w.status === 'rejected' ? T('ঠিক করে আবার পাঠান', 'Correct and send again') : T('এডিট', 'Edit')}</button>` : ''}
           ${pub ? `<button type="button" class="btn btn-o btn-sm" data-wbm-open="${esc(w.id)}" aria-expanded="${M.open === w.id}">${M.open === w.id ? T('তালিকা বন্ধ করুন', 'Hide list') : T('কারা রেজিস্ট্রেশন করেছে', 'Who registered')}</button>` : ''}</div>
-        ${M.open === w.id ? `<div class="wbp-det">${w.names.length ? `<b>${n(w.names.length)} ${T('জন', 'people')}</b><ol class="wbp-names">${w.names.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : UI.empty(T('এখনো কেউ রেজিস্ট্রেশন করেনি।', 'Nobody has registered yet.'))}<p class="soft" style="margin:.6rem 0 0">${T('এখানে শুধু নাম দেখানো হয়। ফোন নম্বর ও ইমেইল ছাত্র.com-এর কাছে থাকে।', 'Only names are shown here. Phone numbers and e-mails stay with Chaatro.com.')}</p></div>` : ''}</div>`; }).join('')
+        ${M.open === w.id ? `<div class="wbp-det">${w.names.length ? `<b>${n(w.names.length)} ${T('জন', 'people')}</b><ol class="wbp-names${hasQ ? ' wbp-withans' : ''}">${(w.people || w.names.map(x => ({ name: x }))).map(x => `<li><b>${esc(x.name)}</b>${hasQ ? qAnswers(w.questions, x.answers) || ` <small class="soft">${T('উত্তর নেই', 'No answer')}</small>` : ''}</li>`).join('')}</ol>` : UI.empty(T('এখনো কেউ রেজিস্ট্রেশন করেনি।', 'Nobody has registered yet.'))}<p class="soft" style="margin:.6rem 0 0">${hasQ ? T('এখানে নাম আর আপনার প্রশ্নের উত্তর দেখানো হয়। ফোন নম্বর ও ইমেইল ছাত্র.com-এর কাছে থাকে।', 'Names and the answers to your questions are shown here. Phone numbers and e-mails stay with Chaatro.com.') : T('এখানে শুধু নাম দেখানো হয়। ফোন নম্বর ও ইমেইল ছাত্র.com-এর কাছে থাকে।', 'Only names are shown here. Phone numbers and e-mails stay with Chaatro.com.')}</p></div>` : ''}</div>`; }).join('')
       : UI.empty(T('আপনার এখনো কোনো ওয়েবিনার নেই। উপরের বাটন চেপে প্রথমটি তৈরি করুন।', 'You have no webinar yet. Press the button above to create your first one.'));
     return top + UI.card(title, intro + rows);
   };
@@ -243,11 +289,11 @@
   document.addEventListener('submit', async e => {
     const f = e.target.closest && e.target.closest('form[data-wbmf]'); if (!f) return;
     e.preventDefault();
-    const v = f.elements, body = { op: 'websave', id: f.getAttribute('data-wbmf') || undefined, title: v.title.value.trim(), desc: v.desc.value.trim(), date: v.date.value, time: v.time.value, dur: v.dur.value, link: v.link.value.trim(), thumb: v.thumb.value || undefined };
+    const v = f.elements, body = { op: 'websave', id: f.getAttribute('data-wbmf') || undefined, title: v.title.value.trim(), desc: v.desc.value.trim(), date: v.date.value, time: v.time.value, dur: v.dur.value, link: v.link.value.trim(), thumb: v.thumb.value || undefined, questions: qRead(f) };
     const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
     const r = await call('/api/me', body);
     if (r.status === 200 && r.j && r.j.ok) { M.edit = ''; M.msg = ''; M.loaded = false; if (PX.toast) PX.toast(T('অনুমোদনের জন্য পাঠানো হয়েছে', 'Sent for approval')); loadM(); return; }
-    btn.disabled = false; M.msg = errText(r.j && r.j.code); const m = f.querySelector('[data-wbmsg]'); if (m) m.textContent = M.msg;   /* what was typed stays in the form */
+    btn.disabled = false; M.msg = failText(r.j); const m = f.querySelector('[data-wbmsg]'); if (m) m.textContent = M.msg;   /* what was typed stays in the form */
   });
   window.addEventListener('hashchange', () => { if (!hereA()) { D.loaded = false; D.err = ''; D.edit = ''; D.open = ''; D.regs = null; D.msg = ''; D.mailNote = {}; D.rej = ''; } if (!hereT()) { M.loaded = false; M.err = ''; M.open = ''; M.edit = ''; M.msg = ''; } });
 })();

@@ -268,12 +268,12 @@ module.exports = async (req, res) => {
     if (w.viewAs) return res.status(403).json({ ok: false, code: 'VIEW_ONLY' });
     if (w.role !== 'teacher') return res.status(403).json({ ok: false, code: 'NOT_MENTOR' });
     try { return res.status(200).json({ ok: true, row: await require('../server/webinar').hostSave(w.user.id, b) }); }
-    catch (e) { return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
+    catch (e) { return res.status(e.status || 503).json(Object.assign({ ok: false, code: e.code || 'DB_ERROR' }, e.extra || {})); }
   }
   if (op === 'webreg') {   /* register for a free webinar: name (from Google, correctable), phone, district (server/webinar.js) */
     if (w.viewAs) return res.status(403).json({ ok: false, code: 'VIEW_ONLY' });
     try { return res.status(200).json({ ok: true, reg: await require('../server/webinar').register({ id: w.user.id, email: w.user.email, name: w.name || w.user.name, avatar: w.user.avatar }, b.wid, b) }); }
-    catch (e) { return res.status(e.status || 503).json({ ok: false, code: e.code || 'DB_ERROR' }); }
+    catch (e) { return res.status(e.status || 503).json(Object.assign({ ok: false, code: e.code || 'DB_ERROR' }, e.extra || {})); }
   }
   if (op === 'affpayout') {   /* an affiliate partner asks for a withdrawal (server/affiliate.js has the rules) */
     if (w.viewAs) return res.status(403).json({ ok: false, code: 'VIEW_ONLY' });
