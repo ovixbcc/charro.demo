@@ -26,6 +26,7 @@ const SUITES = [
   ['browser-portalload.js', 'the 1.1 MB of portal scripts load only for a signed-in person or a portal page, in order; a visitor on the public pages never downloads them'],
   ['mentorintent.js', 'a person who signed in to become a mentor but has not applied lands on the application page at every login'],
   ['buy.js', 'who may buy a course (an admin, a mentor, and the course owner may not)'],
+  ['contactmail.js', 'a saved contact message is also e-mailed to hello@chaatro.com'],
   ['freecourse.js', 'a course marked free: nothing is charged whatever prices are typed, no instalment, no referral bonus, enrolled at once'],
   ['browser-freecourse.js', 'the free course in a browser: the tick on the course form, the card, the course page and the checkout'],
   ['apply.js', 'who may apply to teach (an admin may not)'],

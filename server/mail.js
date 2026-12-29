@@ -156,6 +156,18 @@ const newApplication = async ({ ref, name, email, phone, institution, subjects }
   for (const to of adminList()) if (await send({ to, subject: 'New mentor application: ' + String(name || '').slice(0, 80), html, key: 'newapp-' + ref + '-' + to })) sent++;
   return sent;
 };
+/* A message from the website's contact form: a copy goes to the support inbox. "Reply" answers the sender when they gave an e-mail.
+   What the visitor typed is escaped and never turned into a link. */
+const CONTACT_TOPIC = { s: 'About a course', t: 'Wants to teach', p: 'Payment', o: 'Other' };
+const newContact = async ({ name, phone, email, topic, message }) => {
+  const row = (k, v) => v ? `<tr><td style="padding:4px 12px 4px 0;color:#6b6488">${esc(k)}</td><td style="padding:4px 0"><b>${esc(v)}</b></td></tr>` : '';
+  const who = String(name || '').replace(/\s+/g, ' ').slice(0, 80);
+  const html = frame('New contact message', p('Someone sent a message through the contact page of Chaatro.com.') +
+    `<table style="border-collapse:collapse;margin:0 0 12px">${row('Name', name)}${row('Phone', phone)}${row('E-mail', email)}${row('Topic', CONTACT_TOPIC[topic] || topic)}</table>` +
+    p(esc(message).replace(/\r?\n/g, '<br>')) + btn(SITE + '/#a-support', 'Open in the admin panel') +
+    p(email ? 'Replying to this e-mail answers the sender.' : 'The sender gave no e-mail address: please call the number above.'));
+  return send({ to: SUPPORT, subject: 'Contact message: ' + who, html, replyTo: email });
+};
 const courseLive = async ({ cid, teacherId, version, pre }) => {
   try {
     if (!on()) return false;
@@ -346,4 +358,4 @@ const classMail = async d => {
     return send({ to: d.to, subject: (d.mentor ? 'Your class starts soon: ' : 'Class reminder: ') + String(d.title || 'your course').slice(0, 80) + ' at ' + t12m(d.time), html: frame('Your class starts soon', body), key: d.key, at: d.at, wantId: true });
   } catch (e) { console.error('class mail', String(e.message || e)); return ''; }
 };
-module.exports = { cancelKept, classMail, webinarMail, proMail, affiliateMail, demoMail, samples, on, send, custom, bodyOf, receipt, dueSoon, teacherApproved, teacherRejected, courseLive, newApplication, adminList, frame, plain };
+module.exports = { cancelKept, classMail, webinarMail, proMail, affiliateMail, demoMail, samples, on, send, custom, bodyOf, receipt, dueSoon, teacherApproved, teacherRejected, courseLive, newApplication, newContact, adminList, frame, plain };
