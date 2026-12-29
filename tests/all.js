@@ -8,8 +8,6 @@ const path = require('path');
 const SUITES = [
   ['demo.js', 'free introductory classes: mentor times and link, booking, several students per time, one-hour cut-off, cancel, move, 15-minute link, done/cancelled by who joined, e-mails, reminder, admin list'],
   ['sections.js', 'course sections: add a batch, its own days/time/start, same price, 7 seats (1 for 1-to-1), full batch closed'],
-  ['sectiondelete.js', 'an admin deletes a section: never the default one, never one with students or in a bundle, who may, what goes away and what stays'],
-  ['browser-secdelete.js', 'Delete section in a real browser: only on a section, asks first, a refusal is explained, the list updates'],
   ['onboarding.js', 'mentor onboarding: private Drive links, profile ready, new course/section gates, nothing private reaches the public site'],
   ['viewas.js', 'view as: a super admin opens a mentor or student read-only (signed 30-minute pass, logged, nothing can be changed or paid)'],
   ['payoutlock.js', 'payouts: server never pays a mentor more than earned (create/approve/edit), one ledger, referral separate'],

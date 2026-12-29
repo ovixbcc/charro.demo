@@ -681,30 +681,6 @@
       <p class="soft sm">${T('সেকশন সাথে সাথে লাইভ হয়। দাম ও বিবরণ কোর্সের মতোই থাকে।', 'The section goes live at once. Its price and words are the same as the course.')}</p><small class="err" id="sec-err" role="alert"></small>
       <button class="btn btn-p btn-block" type="button" data-ad="secsave" data-id="${esc(id)}" data-edit="${edit ? 1 : ''}">${T('সেভ করুন', 'Save')}</button>`);
   };
-  /* delete a section: never the first one (that is the course itself; it has no such button), never one with students.
-     The server decides (server/sections.js); this box asks first and says plainly why a section cannot go. */
-  const secDelErr = j => { const c = j && j.code, k = j && j.students;
-    return c === 'HAS_STUDENTS' ? T('এই সেকশনে ' + num(k || 0) + ' জন স্টুডেন্ট আছে, তাই এটি মোছা যাবে না।', 'This section has ' + (k || 0) + (k === 1 ? ' student' : ' students') + ', so it cannot be deleted.')
-      : c === 'IN_BUNDLE' ? T('এই সেকশনটি একটি বান্ডেলে আছে। আগে বান্ডেল থেকে সরান।', 'This section is part of a bundle. Take it out of the bundle first.')
-      : c === 'DEFAULT_SECTION' ? T('প্রথম (ডিফল্ট) সেকশন মোছা যায় না।', 'The first (default) section cannot be deleted.')
-      : c === 'NOT_FOUND' ? T('সেকশনটি পাওয়া যায়নি। পেজ রিফ্রেশ করুন।', 'That section was not found. Reload the page.')
-      : c === 'FORBIDDEN' ? T('সেকশন মোছার অনুমতি শুধু সুপার ও একাডেমিক অ্যাডমিনের।', 'Only Super and Academic admins can delete a section.')
-      : c === 'VIEW_ONLY' ? T('“View as” অবস্থায় কিছু বদলানো যায় না।', 'Nothing can be changed while viewing as someone else.')
-      : T('মোছা যায়নি। আবার চেষ্টা করুন।', 'Could not delete it. Please try again.'); };
-  const secDelAsk = id => {
-    const c = (COURSES || []).find(x => x.id === id); if (!c || !c.parent) return;
-    const tt = c.title, name = esc(tt && typeof tt === 'object' ? (bn() ? tt.bn || tt.en : tt.en || tt.bn) : tt) + ' · ' + T('সেকশন', 'Section') + ' ' + num(c.secNo), k = PX.roster(c.id).length;
-    PX.modal(T('সেকশন মুছুন', 'Delete section'), `<p><b>${name}</b></p>` + (k > 0
-      ? `<p class="err" data-secdel-no>${esc(secDelErr({ code: 'HAS_STUDENTS', students: k }))}</p><p class="soft sm">${T('স্টুডেন্টদের পেমেন্ট ও ক্লাস এই সেকশনের সাথে যুক্ত, তাই সেকশনটি রাখতে হবে।', 'The students\' payments and classes belong to this section, so it has to stay.')}</p>`
-      : `<p>${T('এই সেকশনটি সব তালিকা থেকে সরে যাবে, আর এর আজ ও সামনের ক্লাসগুলো মুছে যাবে। কোর্স ও বাকি সেকশনগুলো যেমন আছে তেমনই থাকবে। এটি ফেরানো যাবে না।', 'This section goes off every list, and its classes from today on are removed. The course and its other sections stay as they are. This cannot be undone.')}</p>
-        <small class="err" id="secdel-err" role="alert"></small><button class="btn btn-p btn-block" type="button" data-ad="secdelgo" data-id="${esc(id)}">${T('হ্যাঁ, সেকশনটি মুছুন', 'Yes, delete this section')}</button>`));
-  };
-  const secDelGo = async b => {
-    const id = b.dataset.id, er = document.getElementById('secdel-err'); b.disabled = true; if (er) er.textContent = '';
-    const r = await api('/api/admin/sections', { op: 'delete', id });
-    if (r.status === 200 && r.j && r.j.ok) { const i = (COURSES || []).findIndex(x => x.id === id); if (i >= 0) COURSES.splice(i, 1); PX.closeModal(); A.notify(T('সেকশন মুছে ফেলা হয়েছে।', 'The section has been deleted.'), false); PX.refresh(); return; }
-    b.disabled = false; if (er) er.textContent = secDelErr(r.j);
-  };
   const secSave = async b => {
     const days = [...document.querySelectorAll('#pmodal [data-secday]:checked')].map(x => x.value), time = (document.getElementById('sec-time') || {}).value || '', start = (document.getElementById('sec-start') || {}).value || '';
     const er = document.getElementById('sec-err'), say = x => { if (er) er.textContent = x; };
@@ -722,8 +698,6 @@
     if (a === 'clear' || a === 'findclr') { const t = s || S.students; t.q = ''; t.from = ''; t.to = ''; t.page = 1; t.data = null; t.err = ''; t.open = {}; PX.refresh(); }
     else if (a === 'payclr') { const p = S.payments; Object.assign(p, { status: 'all', cid: '', tid: '', plan: '', q: '', from: '', to: '', page: 1, data: null, err: '' }); PX.refresh(); }
     else if (a === 'secadd' || a === 'secedit') secOpen(b.dataset.id, a === 'secedit');
-    else if (a === 'secdel') secDelAsk(b.dataset.id);
-    else if (a === 'secdelgo') secDelGo(b);
     else if (a === 'secsave') secSave(b);
     else if (a === 'retry') { s.data = null; s.err = ''; PX.refresh(); }
     else if (a === 'page') { const p = parseInt(b.dataset.p, 10); if (p >= 1) { s.page = p; s.data = null; s.open = {}; PX.refresh(); window.scrollTo(0, 0); } }

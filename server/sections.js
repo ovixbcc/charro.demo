@@ -9,7 +9,7 @@
 const SB = require('../api/_sb');
 const { check, ID } = require('../api/admin/_collections');
 const enc = encodeURIComponent;
-const fail = (status, code, extra) => Object.assign(new Error(code), { status, code, extra });
+const fail = (status, code) => Object.assign(new Error(code), { status, code });
 const MAX = 20, DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DAYS = ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'];
 /* what a section keeps for itself; everything else follows the course */
@@ -109,40 +109,6 @@ const update = async (id, raw, who) => {
   return { id };
 };
 
-/* an ADMIN deletes a section (owner, 29 Dec 2026). The first section is the course itself and can never be deleted here.
-   A section that anyone has paid for (directly, or through a bundle that holds it) is refused: their payment and their classes
-   would point at a section that is gone. An empty section goes off every list, and its classes from today on are removed;
-   past classes stay as history. `by` = the admin's account id. */
-const remove = async (id, by) => {
-  if (!ID.test(String(id || ''))) throw fail(400, 'BAD_BODY');
-  const r0 = await SB.rest('admin_records?collection=eq.courses&id=eq.' + enc(id) + '&deleted_at=is.null&select=data,version&limit=1');
-  if (r0 === null) throw fail(503, 'DB_ERROR');
-  const d = r0[0] && r0[0].data; if (!d) throw fail(404, 'NOT_FOUND');
-  if (!d.parent) throw fail(400, 'DEFAULT_SECTION');
-  /* anyone enrolled? every successful payment counts, test payments too: better to refuse than to orphan one */
-  const paid = await SB.rest('orders?cid=eq.' + enc(id) + '&status=eq.SUCCESS&select=user_id&limit=2000');
-  if (paid === null) throw fail(503, 'DB_ERROR');
-  const people = new Set(paid.map(o => o && o.user_id).filter(Boolean));
-  if (paid.length) throw fail(409, 'HAS_STUDENTS', { students: people.size || paid.length });
-  const bundles = await SB.rest('admin_records?collection=eq.bundles&deleted_at=is.null&select=id,data&limit=500');
-  if (bundles === null) throw fail(503, 'DB_ERROR');
-  if (bundles.some(b => Array.isArray(b.data && b.data.courses) && b.data.courses.includes(id))) throw fail(409, 'IN_BUNDLE');
-  const now = new Date().toISOString();
-  const w = await SB.write('PATCH', 'admin_records?collection=eq.courses&id=eq.' + enc(id) + '&version=eq.' + r0[0].version + '&deleted_at=is.null&select=version', Object.assign({ deleted_at: now, version: r0[0].version + 1, updated_at: now }, by ? { updated_by: by } : {}));
-  if (!w.ok) throw fail(503, 'DB_ERROR'); if (!w.rows.length) throw fail(409, 'CONFLICT');
-  /* its classes from today on: nobody is enrolled, so nothing is lost. A reminder already handed to the mail service is called back. */
-  let classes = 0;
-  try {
-    const today = todayBD();
-    const cs = await SB.rest('class_sessions?course_id=eq.' + enc(id) + '&date=gte.' + today + '&status=eq.scheduled&select=id&limit=1000');
-    const ids = (Array.isArray(cs) ? cs : []).map(x => x.id).filter(Boolean); classes = ids.length;
-    for (const sid of ids.slice(0, 20)) { try { await require('./classmail').forget(sid); } catch (e) { /* the mail only reaches the mentor */ } }
-    if (ids.length) await SB.write('DELETE', 'class_sessions?course_id=eq.' + enc(id) + '&date=gte.' + today + '&status=eq.scheduled');
-  } catch (e) { /* the section is gone from every list; a leftover class row has no course to show under */ }
-  try { await SB.insertRow('admin_history', { collection: 'courses', record_id: id, action: 'delete', by_user: by || null, data: { section: d.secNo, parent: d.parent, classes } }); } catch (e) { /* the log is not worth failing for */ }
-  return { id, parent: d.parent, secNo: d.secNo, classes };
-};
-
 /* a list of one teacher's / one admin's courses with "· Section N" added to the title of every course that has more than one section,
    so the class schedule, class link and student lists tell the batches apart */
 const labelled = arr => {
@@ -155,4 +121,4 @@ const labelled = arr => {
   });
 };
 
-module.exports = { labelled, capacity, expand, expandAll, isSection, add, update, remove, OWN, MAX, cleanInput };
+module.exports = { labelled, capacity, expand, expandAll, isSection, add, update, OWN, MAX, cleanInput };
