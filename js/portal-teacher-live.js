@@ -277,7 +277,7 @@
     ['edu', T('শিক্ষাগত যোগ্যতা', 'Educational qualifications'), T('যেমন: বিএসসি (গণিত)', 'e.g. BSc in Mathematics'), T('প্রতিষ্ঠান', 'Institution'), 1],
     ['teach', T('শিক্ষকতার অভিজ্ঞতা', 'Teaching experience'), T('যেমন: সিনিয়র মেন্টর', 'e.g. Senior mentor'), T('প্রতিষ্ঠান', 'Institution'), 1],
     ['work', T('কর্ম অভিজ্ঞতা', 'Work experience'), T('পদের নাম', 'Job title'), T('প্রতিষ্ঠান', 'Organisation'), 1],
-    ['certs', T('সনদ ও অর্জন', 'Certifications & achievements'), T('সনদের নাম', 'Certificate name'), T('যে প্রতিষ্ঠান দিয়েছে', 'Issued by'), 0],
+    ['certs', T('সনদ, অর্জন ও পুরস্কার', 'Certificates, Achievements & Awards'), T('সনদের নাম', 'Certificate name'), T('যে প্রতিষ্ঠান দিয়েছে', 'Issued by'), 0],
   ];
   const WORDS = [
     ['special', T('যে বিষয়ে দক্ষ', 'Specialities'), T('প্রতি লাইনে একটি — যেমন: অলিম্পিয়াড প্রস্তুতি', 'One per line — e.g. Olympiad coaching')],
@@ -1181,7 +1181,7 @@
         y: (x.querySelector('.wb-y') || {}).value || '', d: (x.querySelector('.wb-d') || {}).value || '',
       })).filter(x => String(x.t).trim()); };
     /* a row with something typed but an empty first box would be dropped without a word: stop and say which one */
-    const WBN = { edu: T('শিক্ষাগত যোগ্যতা', 'Educational qualifications'), teach: T('পড়ানোর অভিজ্ঞতা', 'Teaching experience'), work: T('কাজের অভিজ্ঞতা', 'Work experience'), certs: T('সার্টিফিকেট ও অর্জন', 'Certifications & achievements') };
+    const WBN = { edu: T('শিক্ষাগত যোগ্যতা', 'Educational qualifications'), teach: T('পড়ানোর অভিজ্ঞতা', 'Teaching experience'), work: T('কাজের অভিজ্ঞতা', 'Work experience'), certs: T('সনদ, অর্জন ও পুরস্কার', 'Certificates, Achievements & Awards') };
     for (const k of Object.keys(WBN)) { const box = f.querySelector('.wb[data-wb="' + k + '"]'); if (!box) continue;
       const bad = Array.prototype.find.call(box.querySelectorAll('.wb-row'), x => !String((x.querySelector('.wb-t') || {}).value || '').trim() && ['.wb-o', '.wb-y', '.wb-d'].some(q => String((x.querySelector(q) || {}).value || '').trim()));
       if (bad) { if (er) er.textContent = T('“' + WBN[k] + '” অংশের একটি সারিতে প্রথম ঘরটি খালি। সেটি লিখুন, অথবা সারিটি মুছে দিন।', 'In “' + WBN[k] + '”, one row has an empty first box. Fill it in, or remove that row.'); const t1 = bad.querySelector('.wb-t'); if (t1) { t1.scrollIntoView({ block: 'center' }); t1.focus(); } return; } }
