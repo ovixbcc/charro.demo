@@ -68,6 +68,7 @@ const SUITES = [
   ['webquestions.js', 'a webinar\'s custom questions: the eight answer types and their limits, answering when registering, who sees the answers, locked for the mentor after approval'],
   ['browser-webinar.js', 'webinars in a real browser: public page and home strip, registering, the Join button, the mentor list of names, the admin page'],
   ['browser-webquestions.js', 'custom questions in a real browser: shown to a visitor without a submit button, the form after login, the mentor\'s editor, the answers for the mentor and the admin'],
+  ['browser-webpast.js', 'webinars after their date in a real browser: past webinars stay listed, "Not accepting any responses" from the start time, no form or login button'],
   ['affmanager.js', 'affiliate managers: promote / take back, manager code, partners under a manager, manager commission and refunds, what a manager may see, payments'],
   ['browser-affmanager.js', 'affiliate managers in a real browser: the two portal tabs, the manager page, "Your manager" card, manager link on the application, admin sections and payouts'],
   ['browser-nocourse.js', 'a student with no course: two next-step buttons, the intro-class course list, and the chat button never on top of the side menu'],
