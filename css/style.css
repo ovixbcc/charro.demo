@@ -1771,7 +1771,7 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 /* The home page animation: white, the words above, the dots below. */
 .ha .btn { min-width: 220px; justify-content: center; }
 .ha-sec { padding-block: clamp(1.6rem, 4vw, 2.8rem); background: #fff; }
-.ha { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: .6rem; text-align: center; background: #fff; }
+.ha { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: .6rem; text-align: center; background: #fff; padding: clamp(1rem, 3vw, 1.6rem) clamp(.7rem, 3vw, 1.6rem) clamp(1.1rem, 3vw, 1.6rem); border: 1.5px solid var(--p); border-radius: 22px; overflow: hidden; }
 .ha-caps { display: grid; width: 100%; }
 .ha-cap { grid-area: 1 / 1; margin: 0; align-self: center; font: 600 clamp(1.25rem, 4.6vw, 1.85rem)/1.35 var(--f-d); color: var(--ink); opacity: 0; transform: translateY(8px); transition: opacity .35s, transform .35s; }
 .ha-cap.on { opacity: 1; transform: none; }
