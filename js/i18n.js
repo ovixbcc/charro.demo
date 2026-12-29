@@ -615,15 +615,16 @@ add('soon_d', 'আমরা মেন্টর ও কোর্স যুক্�
 /* হোম পেজের ব্যানার স্ট্রিপ (কোর্স সেকশনের ঠিক আগে) — *তারা* দেওয়া অংশটুকু হাইলাইট হয়ে দেখায় */
 add('hw_label', 'কেন ছাত্র.com', 'Why Chaatro.com');
 add('hw_or', 'অথবা', 'or');
-add('ha_child', 'সন্তান', 'Your child');
-add('ha_parent', 'অভিভাবক', 'Parent');
-add('ha_mentor', 'মেন্টর', 'Mentor');
-add('ha_1', 'সামনে বড় পরীক্ষা? সন্তান চিন্তিত?', 'Big exam ahead? Is your child worried?');
-add('ha_2', 'শুধু শিক্ষক নয়, চাই নিবিড় যত্ন', 'More than a teacher: real, close care');
-add('ha_3', '১:১ — পুরো মনোযোগ, প্রশ্ন করার সুযোগ', '1:1 — full attention, every question answered');
-add('ha_4', '১:৭ — একসাথে শেখা, সুস্থ প্রতিযোগিতা', '1:7 — learn together, compete well');
-add('ha_5', 'আপনার সন্তানের জন্য সঠিক মেন্টর', 'The right mentor for your child');
-add('ha_cta', 'মেন্টর খুঁজুন', 'Find a mentor');
+/* the home page animation is in Bangla on both language versions (owner, 29 Dec 2026) */
+add('ha_child', 'সন্তান', 'সন্তান');
+add('ha_parent', 'অভিভাবক', 'অভিভাবক');
+add('ha_mentor', 'সঠিক মেন্টর', 'সঠিক মেন্টর');
+add('ha_1', 'সামনে বড় পরীক্ষা? সন্তান চিন্তিত?', 'সামনে বড় পরীক্ষা? সন্তান চিন্তিত?');
+add('ha_2', 'শুধু শিক্ষক নয়, চাই নিবিড় যত্ন', 'শুধু শিক্ষক নয়, চাই নিবিড় যত্ন');
+add('ha_3', '১:১ — পুরো মনোযোগ, প্রশ্ন করার সুযোগ', '১:১ — পুরো মনোযোগ, প্রশ্ন করার সুযোগ');
+add('ha_4', '১:৭ — একসাথে শেখা, সুস্থ প্রতিযোগিতা', '১:৭ — একসাথে শেখা, সুস্থ প্রতিযোগিতা');
+add('ha_5', 'আপনার সন্তানের জন্য সঠিক মেন্টর', 'আপনার সন্তানের জন্য সঠিক মেন্টর');
+add('ha_cta', 'মেন্টর খুঁজুন', 'মেন্টর খুঁজুন');
 add('hw1_t', 'দুইভাবে শেখা যায়। ', 'Two ways to learn. ');
 add('hw1_t2', 'আপনারটা বেছে নিন।', 'Choose yours.');
 add('hw1_a_s', 'একজন মেন্টর,<br>একজন শিক্ষার্থী', 'One mentor,<br>one student');

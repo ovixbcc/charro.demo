@@ -30,6 +30,7 @@ const C = { id: 'c1', pid: '100001', teacher: T.id, state: 'live', subject: 'mat
       const caps = await pg.evaluate(() => [1, 4, 6, 9, 11].map(t => { CHHA.seek(t); return document.querySelector('.ha-cap.on').textContent; }));
       ok(w + ': the five captions come in turn over 12 seconds', new Set(caps).size === 5 && /১:১|1:1/.test(caps[2]) && /১:৭|1:7/.test(caps[3]), caps);
     }
+    ok(w + ': its words are Bangla even on the English site, and the mentor dot says "right mentor"', await pg.evaluate(() => document.documentElement.lang !== 'bn' && /সঠিক মেন্টর/.test(document.querySelector('.ha svg').textContent) && !/Mentor|Parent|child/.test(document.querySelector('.ha').textContent)));
     await pg.click('.ha button[data-act="hafind"]'); await pg.waitForTimeout(900);
     ok(w + ': the button takes the visitor down to the mentor finder', await pg.evaluate(() => { const r = document.querySelector('#filter').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }));
     await pg.goto(base + '/#teachers'); await pg.waitForTimeout(800); await pg.goto(base + '/#home'); await pg.waitForTimeout(900);

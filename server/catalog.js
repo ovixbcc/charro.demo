@@ -56,7 +56,7 @@ const publicTeachers = async (ids, courses) => {
   const want = [...new Set(ids.filter(x => UUID.test(x || '')))], out = {};
   if (!want.length) return out;
   const list = want.join(',');
-  let [pr, ap, web, upl, flg, dmo] = await Promise.all([
+  let [pr, ap, web, upl, flg, dmo, dec] = await Promise.all([
     SB.rest('profiles?id=in.(' + list + ')&select=id,full_name,avatar_url'),
     SB.rest('teacher_applications?user_id=in.(' + list + ')&review_status=eq.approved&select=user_id,institution,institution2,dept,year,subjects,experience_years,bio,video_url,files,created_at&order=created_at.desc'),
     /* what each teacher writes about themselves in their portal (qualifications, experience, interests…) */
@@ -66,7 +66,11 @@ const publicTeachers = async (ids, courses) => {
     SB.rest('admin_records?collection=eq.teacher_flags&deleted_at=is.null&id=in.(' + list + ')&select=id,data'),
     /* which mentors offer a free introductory (demo) class right now: only a yes/no is published (the times come when a student asks) */
     SB.rest('admin_records?collection=eq.demo_settings&deleted_at=is.null&id=in.(' + list + ')&select=id,data'),
+    /* when each mentor was approved (the decision log, newest first): the website lists the newest mentor first */
+    SB.rest('admin_history?collection=eq.teacher_decisions&select=at,data&order=at.desc&limit=2000'),
   ]);
+  /* the latest real approval of each mentor (pressing Approve again on an approved one does not count) */
+  const okAt = {}; (Array.isArray(dec) ? dec : []).forEach(x => { const d = x && x.data; if (d && d.decision === 'approved' && d.was !== 'approved' && d.applicant && !okAt[d.applicant]) okAt[d.applicant] = Date.parse(x.at) || 0; });
   const demoSet = new Set((Array.isArray(dmo) ? dmo : []).filter(x => x && x.data && x.data.on === true && x.data.link && Array.isArray(x.data.slots) && x.data.slots.length).map(x => x.id));
   /* Flagship Mentor: the admin gave this mentor an own company share of exactly 10% (so the mentor keeps 90%). Only this yes/no is published, never the number. */
   const flagSet = new Set((Array.isArray(flg) ? flg : []).filter(x => x && x.data && x.data.share != null && x.data.share !== '' && +x.data.share === 10).map(x => x.id));
@@ -96,6 +100,8 @@ const publicTeachers = async (ids, courses) => {
       rating: rev ? Math.round(mine.reduce((s, c) => s + (+c.rating || 0) * (+c.reviews || 0), 0) / rev * 10) / 10 : 0, reviews: rev, stu,
       flagship: flagSet.has(p.id), demo: demoSet.has(p.id), badges: { id: true, pay: true, doc: true }, color: '#8C52FF', video: ytOk(a.video_url),
       web: webRow(webOf[p.id]),
+      /* for the order of the mentor lists: the approval time, or for mentors approved before the log, when they applied */
+      since: okAt[p.id] || Date.parse(a.created_at) || 0,
       /* The picture shown for a teacher: once verified, the photo from the approved application (it cannot be changed
          after that); before that, the one they uploaded, otherwise the photo of their Google account (kept on the
          profile row at sign-in), otherwise a picture stored ON THIS SITE. Any other address is never published. */
@@ -301,7 +307,7 @@ const publicView = async () => {
   /* mentors of the courses on sale, plus every mentor whose profile is complete (even without a course yet) */
   const t = await publicTeachers(out.map(c => c.teacher).concat(await completeMentorIds()), out);
   /* coupon codes are NOT sent to the browser: the checkout asks the server to check one typed code (couponCheck) */
-  return { courses: slimPics(out.filter(c => t[c.teacher]), 'courses'), sections: slimPics(kids.filter(c => t[c.teacher]), 'courses'), teachers: Object.values(t), bundles: k.bundles, programs: slimPics(k.programs, 'programs'), ctypes: k.ctypes, subjects: slimPics(k.subjects, 'subjects') };
+  return { courses: slimPics(out.filter(c => t[c.teacher]), 'courses'), sections: slimPics(kids.filter(c => t[c.teacher]), 'courses'), teachers: Object.values(t).sort((a, b) => b.since - a.since), bundles: k.bundles, programs: slimPics(k.programs, 'programs'), ctypes: k.ctypes, subjects: slimPics(k.subjects, 'subjects') };
 };
 
 /* courses a student has PAID for, even when the course is switched off later, so "My courses" keeps working. { courses, teachers } */
