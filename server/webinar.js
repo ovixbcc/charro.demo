@@ -28,7 +28,12 @@
    Added 29 Dec 2026 (owner): CUSTOM QUESTIONS. The mentor who creates a webinar may add up to ten questions of his own
      (server/webquestions.js has the answer types). They are on the card as `questions`, shown on the webinar's page to everyone,
      and answered with the registration form (so only after the Google login). After approval the mentor cannot change them;
-     an admin can. The host mentor sees each person's NAME and ANSWERS: still never a phone number or an e-mail address. */
+     an admin can. The host mentor sees each person's NAME and ANSWERS: still never a phone number or an e-mail address.
+
+   Added 29 Dec 2026 (owner): a webinar STAYS on the website after its date. Registration closes by itself when the webinar
+     starts: the form is accepted until the start time, and from then on the page and the card say "Not accepting any responses".
+     The public list therefore also carries the finished webinars (`past`, the newest first, 30 at most).
+     Someone who registered before may still correct their details until the webinar ends, as before. */
 const crypto = require('crypto');
 const SB = require('../api/_sb');
 const VID = require('./video');
@@ -97,14 +102,17 @@ const idFrom = param => { const m = /(?:^|-)([0-9a-f]{10})$/.exec(String(param |
 const picHash = v => { let h = 5381; for (let i = 0; i < v.length; i++) h = ((h << 5) + h + v.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const thumbOf = w => (w.thumbV ? '/webinar-img/' + String(w.id).replace(/^wb_/, '') + '?v=' + w.thumbV : '');
 const pub = (w, n, now) => ({ path: pathOf(w), thumb: thumbOf(w), id: w.id, title: w.title, desc: w.desc || '', date: w.date, time: w.time, dur: w.dur, mentorName: w.mentorName || '', mentor: w.mentor || '',
-  status: w.status, questions: WQ.pub(w.questions), regs: n || 0, start: new Date(startOf(w)).toISOString(), state: (now || Date.now()) >= startOf(w) ? 'live' : 'upcoming' });
+  status: w.status, accepting: w.status === 'open' && (now || Date.now()) < startOf(w), questions: WQ.pub(w.questions), regs: n || 0, start: new Date(startOf(w)).toISOString(), state: (now || Date.now()) >= startOf(w) ? 'live' : 'upcoming' });
 
-/* the public list: webinars that are not over yet and not cancelled, the nearest first */
+/* the public list: webinars that are not over yet and not cancelled, the nearest first; and, apart from them, the finished
+   ones (the newest first), which stay on the website and take no more registrations */
+const PAST_MAX = 30;
 const publicList = async () => {
-  const now = Date.now(), ws = (await all()).filter(w => PUBLIC.includes(w.status) && !over(w, now));
-  if (!ws.length) return { webinars: [] };
+  const now = Date.now(), shown = (await all()).filter(w => PUBLIC.includes(w.status));
+  const ws = shown.filter(w => !over(w, now)), old = shown.filter(w => over(w, now)).sort((a, b) => startOf(b) - startOf(a)).slice(0, PAST_MAX);
+  if (!ws.length && !old.length) return { webinars: [], past: [] };
   const c = await counts();
-  return { webinars: ws.map(w => pub(w, c[w.id], now)) };
+  return { webinars: ws.map(w => pub(w, c[w.id], now)), past: old.map(w => Object.assign(pub(w, c[w.id], now), { over: true })) };
 };
 
 /* one webinar's public card for its own page. A finished or cancelled one still answers (the shared link must not break);
@@ -141,6 +149,7 @@ const register = async (user, wid, d) => {
   if (over(w, now)) throw fail(409, 'OVER');
   const id = w.id + '_' + user.id, old = await getRow(REG, id);
   if (!old && w.status !== 'open') throw fail(409, 'CLOSED');
+  if (!old && now >= startOf(w)) throw fail(409, 'STARTED');   /* the form is accepted until the webinar starts */
   const name = str(d && d.name, 80) || str(user.name, 80), phone = digits(d && d.phone), district = str(d && d.district, 40);
   if (name.length < 2) throw fail(400, 'BAD_NAME');
   if (!PHONE.test(phone)) throw fail(400, 'BAD_PHONE');

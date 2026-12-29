@@ -1642,6 +1642,8 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .wbp-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto; gap: .8rem 1rem; padding: 1rem 0; border-top: 1px solid var(--line); align-items: start; } .wbp-row:first-child { border-top: 0; }
 .wbp-row h4 { margin: 0 0 .2rem; font-size: 1.05rem; overflow-wrap: anywhere; } .wbp-row small { display: block; color: var(--mute); overflow-wrap: anywhere; } .wbp-acts { display: flex; gap: .4rem; flex-wrap: wrap; justify-content: flex-end; }
 .wbp-det { grid-column: 1 / -1; background: #FAF8FF; border: 1.5px solid #DDD2FF; border-radius: 14px; padding: 1rem; min-width: 0; }
+.wb-shut { display: inline-block; margin: .2rem 0 .5rem; padding: .3rem .7rem; border-radius: 999px; background: #FFF1E0; color: #8A4B00; font-weight: 700; font-size: .88rem; }
+.wb-pasth { margin: 2rem 0 .2rem; } .wb-past .wb-thumb img { filter: grayscale(.6); opacity: .85; } .wb-free.wb-old { background: #ECEAF2; color: #5d5870; }
 /* a webinar's custom questions: on the webinar page (wb-), and the editor and the answers in the portals (wbq-) */
 .wb-qs { display: grid; gap: .8rem; border-top: 1.5px dashed #CDBDFF; padding-top: .8rem; } .wb-qs h3 { margin: 0; font-size: 1.02rem; } .wb-qs > p { margin: 0; }
 .wb-qs[data-wb-qs-off] { background: #FAF8FF; border: 1.5px solid #E7DEFC; border-radius: 14px; padding: 1rem; margin: 0 0 1rem; }

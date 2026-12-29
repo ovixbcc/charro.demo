@@ -238,5 +238,26 @@ const rd0 = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
     ok('the public list still never shows a joining link', !/classroom\?w=/.test(JSON.stringify(await WB.publicList())));
     delete process.env.DAILY_API_KEY;
   }
+  /* ---- a webinar stays on the website after its date; registration closes by itself at the start (owner, 29 Dec 2026) ---- */
+  {
+    const soon = await WB.save(card({ title: 'Starts in ten minutes' }, at(10)), ADM), U7 = id(7), U8 = id(8);
+    PROF[U7] = { role: 'student', full_name: 'Early Bird', email: 's7@x.com' }; PROF[U8] = { role: 'student', full_name: 'Late Comer', email: 's8@x.com' };
+    const pOf = async w => (await WB.publicList()).webinars.find(x => x.id === w.id);
+    ok('before the start: the card says it accepts registrations, and the form is accepted', (await pOf(soon)).accepting === true && (await WB.register(user(U7), soon.id, { phone: '01712345671', district: 'Dhaka' })).fresh === true);
+    const row = ROWS.find(r => r.collection === 'webinars' && r.id === soon.id);
+    Object.assign(row.data, at(-5));   /* it started five minutes ago */
+    const liveCard = await pOf(soon);
+    ok('once it has started: still on the list (live now), but no longer accepting', !!liveCard && liveCard.state === 'live' && liveCard.accepting === false && liveCard.status === 'open', liveCard);
+    ok('…a new registration is refused', (await code(() => WB.register(user(U8), soon.id, { phone: '01712345672', district: 'Dhaka' }))) === 'STARTED' && !regs().some(r => r.uid === U8));
+    ok('…someone who registered before can still correct their details', (await WB.register(user(U7), soon.id, { name: 'Early B.', phone: '01712345671', district: 'Bogura' })).fresh === false);
+    Object.assign(row.data, at(-3 * 24 * 60));   /* three days ago */
+    const pl2 = await WB.publicList(), gone = pl2.past.find(x => x.id === soon.id);
+    ok('after its date it STAYS on the website, in the list of past webinars', !!gone && gone.over === true && gone.accepting === false && gone.regs === 1 && !pl2.webinars.some(x => x.id === soon.id), gone);
+    ok('…its own page still opens and says so', (o => !!o && o.over === true && o.accepting === false)(await WB.publicOne(soon.id.replace('wb_', ''))));
+    ok('…nobody can register for it', (await code(() => WB.register(user(U8), soon.id, { phone: '01712345672', district: 'Dhaka' }))) === 'OVER');
+    ok('…the past list never has a link or a person either', !/meet\.google|zoom\.us|@x\.com|01[3-9]\d{8}/.test(JSON.stringify(pl2.past)));
+    ok('…the newest finished webinar comes first, and a cancelled or deleted one is not shown', pl2.past.every((x, i, a2) => !i || a2[i - 1].start >= x.start) && pl2.past.every(x => x.status === 'open' || x.status === 'closed'));
+    ok('the page uses the same rule', /function shut\(w\)/.test(rd0('js/webinar.js')) && /Not accepting any responses/.test(rd0('js/webinar.js')) && /data-wb-past/.test(rd0('js/webinar.js')));
+  }
   console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('HARNESS FAILED', e.stack); process.exit(1); });
