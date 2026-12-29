@@ -1858,3 +1858,8 @@ img.av-img { object-fit: cover; background: #ece7fb; }
   /* the same words are not repeated under the card; the heading stays for screen readers */
   .tp-h h1, .tp-h .tp-inst { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: -1px !important; }
 }
+
+/* An uploaded course thumbnail is shown whole, at 16:9: a different shape is cropped about its centre, and the
+   program code, program name and subject picture are not drawn over it. */
+.cc-top.has-thumb, .ck-wrap .cc-top.ck-thumb.has-thumb, .ck-wrap > .checkout .cc-top.ck-thumb.has-thumb { height: auto; aspect-ratio: 16 / 9; padding: 0; }
+.cc-top.has-thumb .cc-shade, .cc-top.has-thumb .cc-code, .cc-top.has-thumb .cc-prog, .cc-top.has-thumb .cc-emb { display: none; }
