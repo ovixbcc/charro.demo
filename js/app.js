@@ -787,6 +787,7 @@
     finally { WALLET.loading = false; if (/^#checkout-/.test(location.hash)) CH.rerender(); }
   }
   function planOptions(c, fmt) {
+    if (c.free) return [{ key: 'full', m: 0, actual: 0, disc: 0 }];
     if (c.plans && c.plans[fmt]) return c.plans[fmt];
     const p = pricingFor(c)[fmt];
     return [{ key: 'full', m: 0, actual: p.fullA, disc: p.fullD }, { key: 'month', m: 1, actual: p.perA, disc: p.perD }];
@@ -794,7 +795,9 @@
   /* দাম: মূল দাম লাল কাটা, আসল (ছাড়ের পর) দাম সি-গ্রিন, সঙ্গে ছাড়ের অঙ্ক */
   const prc = (a, d) => `<span class="pr"><b class="pr-new">${money(d)}</b>${a > d ? ` <s class="pr-old">${money(a)}</s> <em class="pr-off">− ${money(a - d)}</em>` : ''}</span>`;
   /* the course card shows the smallest payment a student can start with: "Starting from ৳X / month" */
+  const freeTag = () => `<span class="pr pr-from"><b class="pr-new">${t('free_c')}</b></span>`;
   const fromPrice = (c, f) => {
+    if (c.free) return freeTag();
     const os = (planOptions(c, f) || []).filter(o => o && +o.disc > 0); if (!os.length) return '';
     const o = os.reduce((a, b) => (+b.disc < +a.disc ? b : a));
     const per = o.m === 0 ? (lang === 'bn' ? 'পুরো কোর্স' : 'full course') : o.m === 1 ? (lang === 'bn' ? '/ মাস' : '/ month') : (lang === 'bn' ? '/ ' + num(o.m) + ' মাস' : '/ ' + o.m + ' months');
@@ -828,6 +831,14 @@
 
   function checkoutCard(c) {
     const st = CO, pr = pricingFor(c), k = calc(c, st);
+    if (c.free) {
+      const no = buyBlock(byId(COURSES, secPick(c)) || c);
+      return `<div class="co-h"><h3>${t('co_title')}</h3></div>
+      <div class="co-fmt">${fmtTag(c)}<small>${fmtDesc(st.fmt)}</small></div>
+      ${st.fmt === 'one' ? `<div class="coupon"><label for="pref">${t('pref_time')}</label><input id="pref" data-co="pref" type="text" value="${esc(st.pref || '')}" placeholder="${t('pref_ph')}" autocomplete="off"><small class="hint">${t('pref_hint')}</small></div>` : `<p class="co-note">${ic('users')}${grpNote(st.fmt)}</p>`}
+      <dl class="sum"><div class="tot"><dt>${t('sum_total')}</dt><dd class="pr-new">${t('free_c')}</dd></div></dl>
+      ${no ? buyNote(no) : `<button class="btn btn-p btn-block btn-lg" data-act="enroll">${t('enroll_free')}${ic('arrow')}</button>`}`;
+    }
     const fmtOpt = f => `<label class="opt ${st.fmt === f ? 'on' : ''}"><input type="radio" name="fmt" value="${f}" data-co="fmt" ${st.fmt === f ? 'checked' : ''}>
       <span><b>${esc(ctName(f))}</b><small>${fmtDesc(f)}</small></span>
       <em>${money(pr[f].fullD)}</em></label>`;
@@ -929,7 +940,7 @@
       </div>
       <aside class="cd-side"><div class="checkout" id="checkout">${checkoutCard(c)}</div></aside>
     </div>
-    ${buyBlock(byId(COURSES, secPick(c)) || c) ? '' : `<div class="mbar"><div><small>${planLabel(k.opt)}</small><b id="mbar-p">${money(k.now)}</b></div><button class="btn btn-p" data-act="enroll">${t(c.formats[0] === 'one' ? 'enroll_one' : 'enroll_grp')}</button></div>`}`;
+    ${buyBlock(byId(COURSES, secPick(c)) || c) ? '' : `<div class="mbar"><div><small>${c.free ? t('co_title') : planLabel(k.opt)}</small><b id="mbar-p">${c.free ? t('free_c') : money(k.now)}</b></div><button class="btn btn-p" data-act="enroll">${t(c.free ? 'enroll_free' : c.formats[0] === 'one' ? 'enroll_one' : 'enroll_grp')}</button></div>`}`;
   }
 
   /* the tab bar follows the page: the tab of the part you are reading is the lit one */
@@ -956,7 +967,7 @@
   function refreshCheckout() {
     const c = byId(COURSES, CO.id); const box = $('#checkout'); if (!box) return;
     box.innerHTML = checkoutCard(c);
-    const mb = $('#mbar-p'); if (mb) mb.textContent = money(calc(c, CO).now);
+    const mb = $('#mbar-p'); if (mb) mb.textContent = c.free ? t('free_c') : money(calc(c, CO).now);
   }
 
   /* locked = the user must finish this form; the backdrop, the X and Escape do not close it (used for the
@@ -1780,7 +1791,7 @@
     try { if (window.MP) MP.once('ic:' + c.id, 'InitiateCheckout', { content_name: (c.title && c.title.en) || L(c.title), content_ids: [c.id], content_type: 'product', num_items: 1, value: afterRef, currency: 'BDT' }); } catch (e) { /* ignore */ }
     if (authUser() && WALLET.bal === null) setTimeout(loadWallet, 0);
     const wbal = WALLET.bal || 0, wAvail = wbal > 0 ? Math.min(wbal, Math.max(0, afterRef - 1)) : 0, wApp = CO.wallet > 0 ? wAvail : 0, payNow = Math.max(0, afterRef - wApp);
-    return pagehead(t('ck_t'), t('ck_d'), `<span>/</span><a href="${chCoursePath(c)}">${esc(L(c.title))}</a><span>/</span><span>${t('ck_t')}</span>`) +
+    return pagehead(t('ck_t'), t(c.free ? 'ck_d_free' : 'ck_d'), `<span>/</span><a href="${chCoursePath(c)}">${esc(L(c.title))}</a><span>/</span><span>${t('ck_t')}</span>`) +
       sec('', '', `<div class="ck-wrap" id="ck-wrap">
       ${authUser() && !buyBlock(c) ? `<form class="bt-form ck-form" data-form="checkout" novalidate>
         <div class="ck-d"><h3 class="fs-t">${t('ck_details')}</h3>
@@ -1788,7 +1799,7 @@
         <div class="row">${fld({ name: 'en_name', label: t('f_name'), req: true, auto: 'name' })}${phoneFld({ name: 'en_phone', label: t('f_phone'), req: true })}</div>
         ${emailFld()}
         </div>
-        <div class="ck-r"><h3 class="fs-t">${lang === 'bn' ? 'পেমেন্ট সামারি' : 'Payment summary'}</h3>
+        <div class="ck-r">${c.free ? `<h3 class="fs-t">${t('free_course')}</h3><p class="soft">${t('free_note')}</p><small class="err" id="e-pay" role="alert"></small>${termsBox()}<button class="btn btn-p btn-lg btn-block" type="submit">${t('enroll_free')}${ic('arrow')}</button>` : `<h3 class="fs-t">${lang === 'bn' ? 'পেমেন্ট সামারি' : 'Payment summary'}</h3>
         <div class="coupon"><label for="refcode">${t('f_ref')}</label>
           <div class="cp-row"><input id="refcode" name="en_ref" type="text" value="${esc(CO.refInput || '')}" placeholder="CHT-XXXXX" autocomplete="off" autocapitalize="characters"><button type="button" class="btn btn-o" data-act="refapply">${t('apply')}</button></div>
           <small class="${CO.refCfg ? 'okm' : CO.refErr ? 'err' : 'hint'}" role="status">${CO.refCfg ? t('ref_ok') : CO.refErr === 'login' ? t('ref_login') : CO.refErr === 'notnew' ? (lang === 'bn' ? 'রেফারেল ছাড় শুধু প্রথম কোর্স কেনার সময় পাওয়া যায়।' : 'The referral discount is only for your first course.') : CO.refErr === 'own' ? (lang === 'bn' ? 'নিজের কোড নিজে ব্যবহার করা যায় না।' : 'You cannot use your own code.') : CO.refErr ? t('ref_bad') : t('ref_hint')}</small></div>
@@ -1800,14 +1811,14 @@
         <small class="err" id="e-pay" role="alert"></small>
         ${termsBox()}
         <button class="btn btn-p btn-lg btn-block" type="submit">${lang === 'bn' ? 'এখনই পেমেন্ট করুন' : 'Pay Now'} · ${money(payNow)}${ic('arrow')}</button>
-        <div id="pay-note" aria-live="polite">${payNote()}</div>
+        <div id="pay-note" aria-live="polite">${payNote()}</div>`}
         </div>
       </form>` : ''}${authUser() && buyBlock(c) ? blockGate(buyBlock(c)) : !authUser() ? buyGate() : ''}
       <aside class="checkout"><h3>${t('ck_summary')}</h3>
         <div class="cc-top ck-thumb${c.thumb ? ' has-thumb' : ''}" style="--cc:${progColor(c.program)}">${ckImg(c)}<span class="cc-shade"></span><span class="cc-code">${esc(progOf(c).code)}</span><span class="cc-emb">${subjArt(c.subject)}</span></div>
         <div class="ck-c" style="--cc:${progColor(c.program)}"><span><b>${esc(L(c.title))}${c.parent ? ` · ${lang === 'bn' ? 'সেকশন' : 'Section'} ${num(c.secNo)}` : ''}</b><small>${avatar(tc, 20)} ${esc(L(tc.n))}${instOf(tc) ? ' · ' + esc(instOf(tc)) : ''}</small></span></div>
-        <ul class="ck-l"><li><span>${t('co_fmt')}</span><b>${esc(ctName(CO.fmt))}</b></li><li><span>${t('co_plan')}</span><b>${planLabel(k.opt)}</b></li><li><span>${t('starts')}</span><b>${fdate(c.start)}</b></li>${CO.fmt === 'one' ? `<li><span>${t('pref_time')}</span><b>${esc(CO.pref || t('pref_none'))}</b></li>` : `<li><span>${t('batch_l')}</span><b>${t('batch_v')}</b></li>`}</ul>
-        <dl class="sum"><div><dt>${t('sum_price')}</dt><dd>${money(k.disc)}</dd></div>${k.cut ? `<div class="ok"><dt>${t('sum_cp')}</dt><dd>− ${money(k.cut)}</dd></div>` : ''}<div class="tot"><dt>${t('sum_total')}</dt><dd>${money(k.total)}</dd></div>${rc ? `<div class="ok"><dt>${t('sum_ref')}</dt><dd>− ${money(rc)}</dd></div>` : ''}${wApp ? `<div class="ok"><dt>${t('sum_wallet')}</dt><dd>− ${money(wApp)}</dd></div>` : ''}<div class="now"><dt>${k.one ? t('sum_now') : t('sum_first')}</dt><dd>${money(payNow)}</dd></div></dl>
+        <ul class="ck-l"><li><span>${t('co_fmt')}</span><b>${esc(ctName(CO.fmt))}</b></li>${c.free ? '' : `<li><span>${t('co_plan')}</span><b>${planLabel(k.opt)}</b></li>`}<li><span>${t('starts')}</span><b>${fdate(c.start)}</b></li>${CO.fmt === 'one' ? `<li><span>${t('pref_time')}</span><b>${esc(CO.pref || t('pref_none'))}</b></li>` : `<li><span>${t('batch_l')}</span><b>${t('batch_v')}</b></li>`}</ul>
+        ${c.free ? `<dl class="sum"><div class="tot"><dt>${t('sum_total')}</dt><dd>${t('free_c')}</dd></div></dl>` : `<dl class="sum"><div><dt>${t('sum_price')}</dt><dd>${money(k.disc)}</dd></div>${k.cut ? `<div class="ok"><dt>${t('sum_cp')}</dt><dd>− ${money(k.cut)}</dd></div>` : ''}<div class="tot"><dt>${t('sum_total')}</dt><dd>${money(k.total)}</dd></div>${rc ? `<div class="ok"><dt>${t('sum_ref')}</dt><dd>− ${money(rc)}</dd></div>` : ''}${wApp ? `<div class="ok"><dt>${t('sum_wallet')}</dt><dd>− ${money(wApp)}</dd></div>` : ''}<div class="now"><dt>${k.one ? t('sum_now') : t('sum_first')}</dt><dd>${money(payNow)}</dd></div></dl>`}
         <a class="btn btn-o btn-block" href="${chCoursePath(c)}">${t('ck_change')}</a>
         <p class="co-note">${ic('video')}${t('co_note')}</p></aside></div>`);
   }

@@ -1777,3 +1777,8 @@ img.av-img { object-fit: cover; background: #ece7fb; }
 .ha-cap.on { opacity: 1; transform: none; }
 .ha > svg { width: 100%; height: auto; aspect-ratio: 360 / 270; display: block; overflow: hidden; font-family: var(--f-d); }
 @media (prefers-reduced-motion: reduce) { .ha-cap { transition: none; } }
+
+/* "Free course" tick on the course form: the prices below stay, greyed, and are not used */
+.pf-free .pf-free-note { display: none; margin-top: .5rem; }
+.pf-free:has(input:checked) .pf-free-note { display: block; }
+.pf-free:has(input:checked) + #pf-blocks { opacity: .4; pointer-events: none; }

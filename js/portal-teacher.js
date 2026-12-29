@@ -188,6 +188,8 @@
       ${PX.ccBuilder(c.topics)}
       ${PX.thumbField(c.thumb, T('কোর্সের থাম্বনেল', 'Course thumbnail') + '<b class="rq"> *</b>')}
       ${PX.ytField(c.video, T('পরিচিতি ভিডিও (ইউটিউব লিংক)', 'Intro video (YouTube link)'), 'video', true)}
+      <div class="fld full pf-free"><label class="ck"><input type="checkbox" name="free" value="1"${c.free ? ' checked' : ''}> <b>${T('ফ্রি কোর্স', 'Free course')}</b></label>
+        <p class="alert info pf-free-note">${T('টিক দেওয়া থাকলে কোর্সটি ফ্রি: নিচে দাম লেখা থাকলেও তা কাজ করবে না।', 'While ticked, the course is free: any price typed below is not used.')}</p></div>
       <div class="fld full" id="pf-blocks">${CTYPES.filter(x => x.on || x.id === cur).map(x => fmt(x.id)).join('')}</div>
       ${admin ? UI.fi({ name: 'status', label: T('অবস্থা', 'Status'), half: 1, opts: [['live', T('সরাসরি লাইভ', 'Go live')], ['draft', T('খসড়া', 'Draft')]] }) : UI.fi({ name: 'status', label: T('এখন কী করবেন?', 'Action'), half: 1, opts: [['review', T('অ্যাডমিন রিভিউয়ে জমা দিন', 'Submit for admin review')], ['draft', T('খসড়া হিসেবে রাখুন', 'Save as draft')]] })}
       <div class="fld"><button class="btn btn-p">${T('সংরক্ষণ', 'Save')}</button></div></form>`;
@@ -234,10 +236,10 @@
   /* a course request -> the fields of the live course it becomes. Used to publish it, and to show the admin a preview of it. */
   PX.courseFields = nc => {
     const months = Math.max(1, Math.ceil(nc.weeks / 4)), f = nc.formats[0];
-    const g = (nc.plans[f] || nc.plans.group || nc.plans.one || Object.values(nc.plans)[0])[0];
+    const g = (nc.plans[f] || nc.plans.group || nc.plans.one || Object.values(nc.plans)[0] || [])[0] || { actual: 0 };   /* a free course may carry no price */
     const ct = ctype(f), sx = [' · ' + ct.bn, ' · ' + ct.en];
     /* the fields an edit may change; id / pid / rating / reviews / enrolled stay as they are */
-    const fields = { program: nc.program, subject: nc.subject, subjectsMore: PX.moreSubs(nc.subject, nc.subjectsMore), programOther: nc.programOther || '', subjectOther: nc.subjectOther || '', kind: nc.kind, medium: nc.medium || 'bangla', teacher: nc.tid, base: g.actual, months, cpw: nc.cpw, weeks: nc.weeks, seats: ctSeats(f), formats: [f], video: nc.video || '', thumb: nc.thumb || '', days: nc.days, slots: nc.slots || {}, slots2: nc.slots2 || {}, dur: nc.dur || 60, time: { bn: nc.time, en: nc.time }, title: { bn: nc.title + sx[0], en: nc.title + sx[1] }, short: { bn: nc.desc || nc.title, en: nc.desc || nc.title }, plans: { [f]: nc.plans[f] }, topics: Array.isArray(nc.topics) ? nc.topics : [] };
+    const fields = { free: !!nc.free, program: nc.program, subject: nc.subject, subjectsMore: PX.moreSubs(nc.subject, nc.subjectsMore), programOther: nc.programOther || '', subjectOther: nc.subjectOther || '', kind: nc.kind, medium: nc.medium || 'bangla', teacher: nc.tid, base: g.actual, months, cpw: nc.cpw, weeks: nc.weeks, seats: ctSeats(f), formats: [f], video: nc.video || '', thumb: nc.thumb || '', days: nc.days, slots: nc.slots || {}, slots2: nc.slots2 || {}, dur: nc.dur || 60, time: { bn: nc.time, en: nc.time }, title: { bn: nc.title + sx[0], en: nc.title + sx[1] }, short: { bn: nc.desc || nc.title, en: nc.desc || nc.title }, plans: { [f]: nc.plans[f] }, topics: Array.isArray(nc.topics) ? nc.topics : [] };
     if ((nc.start || '').trim()) fields.start = nc.start.trim();
     return fields;
   };
@@ -257,19 +259,19 @@
     const f = (c.formats && c.formats[0]) || 'group', ct = ctype(f);
     let title = (c.title && (c.title.bn || c.title.en)) || '';
     [' · ' + ct.bn, ' · ' + ct.en].forEach(s => { if (title.endsWith(s)) title = title.slice(0, -s.length); });
-    return { tid: c.teacher, title, program: c.program, subject: c.subject, subjectsMore: PX.moreSubs(c.subject, c.subjectsMore), programOther: c.programOther || '', subjectOther: c.subjectOther || '', kind: c.kind, medium: c.medium || 'bangla', weeks: c.weeks, cpw: c.cpw, days: c.days || [], slots: c.slots || {}, slots2: c.slots2 || {}, dur: c.dur || 60, time: (c.time && (c.time.bn || c.time.en)) || '', formats: [f], plans: c.plans || {}, desc: (c.short && (c.short.bn || c.short.en)) || '', video: c.video || '', thumb: c.thumb || '', topics: c.topics || [], start: c.start || '', liveId: c.id };
+    return { tid: c.teacher, free: !!c.free, title, program: c.program, subject: c.subject, subjectsMore: PX.moreSubs(c.subject, c.subjectsMore), programOther: c.programOther || '', subjectOther: c.subjectOther || '', kind: c.kind, medium: c.medium || 'bangla', weeks: c.weeks, cpw: c.cpw, days: c.days || [], slots: c.slots || {}, slots2: c.slots2 || {}, dur: c.dur || 60, time: (c.time && (c.time.bn || c.time.en)) || '', formats: [f], plans: c.plans || {}, desc: (c.short && (c.short.bn || c.short.en)) || '', video: c.video || '', thumb: c.thumb || '', topics: c.topics || [], start: c.start || '', liveId: c.id };
   };
   PX.FORMS.newcourse = (f, d) => {
     d.formats = [].concat(d.formats || []).slice(0, 1);
     const plans = PX.buildPlans(d);
     const SL = PX.slotsOf(d); if (SL.err) { PX.toast(SL.err); return; }
     if (!(d.days || []).length || !(d.formats || []).length) { PX.toast(T('ক্লাসের দিন ও ধরন বেছে নিন', 'Pick class days and a class type')); return; }
-    if (!(d.formats || []).every(x => plans[x])) { PX.toast(T('বেছে নেওয়া ধরনের জন্য অন্তত একটি মেয়াদের দাম দিন', 'Add at least one priced tenure for the chosen class type')); return; }
+    if (!d.free && !(d.formats || []).every(x => plans[x])) { PX.toast(T('বেছে নেওয়া ধরনের জন্য অন্তত একটি মেয়াদের দাম দিন', 'Add at least one priced tenure for the chosen class type')); return; }
     const ye = f.dataset.id ? PX.ytCheck(d.video) : PX.courseNeeds(d); if (ye) { const e = f.querySelector('[data-yte]'); if (e) e.textContent = ye; PX.toast(ye); return; }
     if (d.program === 'other' && !(d.program_other || '').trim()) { PX.toast(T('অন্যান্য প্রোগ্রামের নাম লিখুন', 'Type the name of the other program')); return; }
     if (d.subject === 'other' && !(d.subject_other || '').trim()) { PX.toast(T('অন্যান্য বিষয়ের নাম লিখুন', 'Type the name of the other subject')); return; }
     const admin = !!f.dataset.admin, tid = admin ? d.tid : TID;
-    const rec = { id: f.dataset.id || 'n' + PX.newId(), tid, title: d.title, program: d.program, subject: d.subject, subjectsMore: PX.moreSubs(d.subject, [d.subject2, d.subject3]), programOther: d.program === 'other' ? (d.program_other || '').trim().slice(0, 80) : '', subjectOther: d.subject === 'other' ? (d.subject_other || '').trim().slice(0, 80) : '', kind: d.kind, medium: d.medium || 'bangla', weeks: +d.weeks, cpw: +d.cpw, days: SL.days, slots: SL.slots, slots2: SL.slots2, dur: SL.dur, time: SL.time, formats: d.formats, desc: d.desc, video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.ccTopics(d.topics_raw), start: (d.start || '').trim(), date: PX.realDate(), status: d.status, reason: '' };
+    const rec = { id: f.dataset.id || 'n' + PX.newId(), tid, free: !!d.free, title: d.title, program: d.program, subject: d.subject, subjectsMore: PX.moreSubs(d.subject, [d.subject2, d.subject3]), programOther: d.program === 'other' ? (d.program_other || '').trim().slice(0, 80) : '', subjectOther: d.subject === 'other' ? (d.subject_other || '').trim().slice(0, 80) : '', kind: d.kind, medium: d.medium || 'bangla', weeks: +d.weeks, cpw: +d.cpw, days: SL.days, slots: SL.slots, slots2: SL.slots2, dur: SL.dur, time: SL.time, formats: d.formats, desc: d.desc, video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.ccTopics(d.topics_raw), start: (d.start || '').trim(), date: PX.realDate(), status: d.status, reason: '' };
     const ex = DB.newCourses.findIndex(x => x.id === rec.id); if (ex >= 0) { rec.liveId = DB.newCourses[ex].liveId; DB.newCourses[ex] = rec; } else DB.newCourses.push(rec);
     if (admin && d.status === 'live') PX.publishCourse(rec);
     PX.toast(admin ? (d.status === 'live' ? T('কোর্স লাইভ হয়েছে', 'Course is live') : T('খসড়া সংরক্ষিত', 'Saved')) : (d.status === 'review' ? T('অ্যাডমিন রিভিউয়ে জমা হয়েছে', 'Submitted for review') : T('খসড়া সংরক্ষিত', 'Draft saved')));

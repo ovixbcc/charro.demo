@@ -1019,14 +1019,14 @@
     const plans = PX.buildPlans(d);
     const SL = PX.slotsOf(d); if (SL.err) { PX.toast(SL.err); return; }
     if (!(d.days || []).length || !(d.formats || []).length) { PX.toast(T('ক্লাসের দিন ও ধরন বেছে নিন', 'Pick class days and a class type')); return; }
-    if (!(d.formats || []).every(x => plans[x])) { PX.toast(T('বেছে নেওয়া ধরনের জন্য অন্তত একটি মেয়াদের দাম দিন', 'Add at least one priced tenure for the chosen class type')); return; }
+    if (!d.free && !(d.formats || []).every(x => plans[x])) { PX.toast(T('বেছে নেওয়া ধরনের জন্য অন্তত একটি মেয়াদের দাম দিন', 'Add at least one priced tenure for the chosen class type')); return; }
     const ye = PX.courseNeeds(d); if (ye) { const e = f.querySelector('[data-yte]'); if (e && /ইউটিউব|YouTube/.test(ye)) e.textContent = ye; PX.toast(ye, true); return; }
 
     if (d.status === 'review' && PX.words) { const wn = PX.words(d.desc); if (wn < PX.DESC_MIN || wn > PX.DESC_MAX) { PX.toast(wn < PX.DESC_MIN ? T('কোর্সের বিবরণ কমপক্ষে ৫০ শব্দের হতে হবে (এখন ' + n(wn) + ')।', 'The course description needs at least 50 words (now ' + wn + ').') : T('কোর্সের বিবরণ সর্বোচ্চ ২৫০ শব্দের হতে পারে (এখন ' + n(wn) + ')।', 'The course description can have at most 250 words (now ' + wn + ').'), true); const ta = f.querySelector('#pf-desc'); if (ta) ta.focus(); return; } }
     const id = (f.dataset.id || '').trim();
     const version = id && editVer.id === id ? editVer.version : undefined;
     const op = d.status === 'review' ? 'submit' : 'save';
-    const data = { title: d.title, program: d.program, subject: d.subject, subjectsMore: PX.moreSubs(d.subject, [d.subject2, d.subject3]), programOther: d.program === 'other' ? (d.program_other || '').trim().slice(0, 80) : '', subjectOther: d.subject === 'other' ? (d.subject_other || '').trim().slice(0, 80) : '', kind: d.kind, medium: d.medium || 'bangla', weeks: +d.weeks, cpw: +d.cpw, days: SL.days, slots: SL.slots, slots2: SL.slots2, dur: SL.dur, time: SL.time, formats: d.formats, desc: d.desc || '', video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.ccTopics(d.topics_raw), start: (d.start || '').trim() };
+    const data = { free: !!d.free, title: d.title, program: d.program, subject: d.subject, subjectsMore: PX.moreSubs(d.subject, [d.subject2, d.subject3]), programOther: d.program === 'other' ? (d.program_other || '').trim().slice(0, 80) : '', subjectOther: d.subject === 'other' ? (d.subject_other || '').trim().slice(0, 80) : '', kind: d.kind, medium: d.medium || 'bangla', weeks: +d.weeks, cpw: +d.cpw, days: SL.days, slots: SL.slots, slots2: SL.slots2, dur: SL.dur, time: SL.time, formats: d.formats, desc: d.desc || '', video: (d.video || '').trim(), thumb: d.thumb || '', plans, topics: PX.ccTopics(d.topics_raw), start: (d.start || '').trim() };
     if (id) data.id = id;
 
     const btn = f.querySelector('button[type=submit],button:not([type])');

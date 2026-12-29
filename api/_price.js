@@ -3,6 +3,7 @@
    The price formulas come from js/data.js (the same code the website uses), run with those courses. */
 const K = require('../server/catalog');
 const planOptions = (C, c, fmt) => {
+  if (c.free) return [{ key: 'full', m: 0, actual: 0, disc: 0 }];
   if (c.plans && c.plans[fmt]) return c.plans[fmt];
   const p = C.pricingFor(c)[fmt];
   return [{ key: 'full', m: 0, actual: p.fullA, disc: p.fullD }, { key: 'month', m: 1, actual: p.perA, disc: p.perD }];
@@ -36,7 +37,7 @@ const price = async (b, uid) => {
     const opts = planOptions(C, c, fmt), o = opts.find(x => x.key === b.plan) || opts[0];
     const tt = C.planTotal(c, o), cp = C.COUPONS[String(b.code || '')], ok = cp && cp.active !== false && (!cp.scope || cp.scope === c.id || cp.scope === 't:' + c.teacher || cp.scope === c.id.split('-')[0]);
     const cu = ok ? cut(cp, tt.d) : 0, f = firstOf(o);
-    return { amount: Math.max(0, f - Math.round(cu * f / Math.max(1, tt.d))), course: c, coupon: ok && cu > 0 ? String(b.code) : '' };
+    return { amount: Math.max(0, f - Math.round(cu * f / Math.max(1, tt.d))), course: c, coupon: ok && cu > 0 ? String(b.code) : '', free: !!c.free };
   }
   if (kind === 'sub') {
     /* one instalment of a course already started. The price is the plan's own per-instalment figure — never a

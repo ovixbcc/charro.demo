@@ -318,7 +318,7 @@ ${same.length ? `<section><h2>${esc(x('এই শিক্ষকের আরও
 ${subs.length ? `<section><h2>${esc(x('বিষয়', 'Subjects'))}</h2><p>${esc(subs.join(', '))}</p></section>` : ''}
 ${m.exp ? `<p><b>${esc(x('অভিজ্ঞতা', 'Experience'))}:</b> ${m.exp} ${esc(t('yrs_exp'))}</p>` : ''}
 ${rows(w.edu, x('শিক্ষা', 'Education'))}${rows(w.work, x('কর্মজীবন', 'Work'))}${rows(w.certs, x('সনদ, অর্জন ও পুরস্কার', 'Certificates, Achievements & Awards'))}
-${mine.length ? `<section><h2>${esc(t('t_courses'))}</h2><ul>${mine.map(c => `<li>${cLink(c)}${c.fromPrice ? ' – ' + esc(x('শুরু ', 'from ')) + taka(c.fromPrice) : ''}</li>`).join('')}</ul></section>` : ''}
+${mine.length ? `<section><h2>${esc(t('t_courses'))}</h2><ul>${mine.map(c => `<li>${cLink(c)}${c.free ? ' – ' + esc(x('ফ্রি', 'Free')) : c.fromPrice ? ' – ' + esc(x('শুরু ', 'from ')) + taka(c.fromPrice) : ''}</li>`).join('')}</ul></section>` : ''}
 <p><a href="/mentors">${esc(t('nav_teachers'))}</a> · <a href="/courses">${esc(t('nav_courses'))}</a></p>`;
     const person = { '@context': 'https://schema.org', '@type': 'Person', name, url: ORIGIN + path, jobTitle: role, description: bio || undefined,
       worksFor: { '@type': 'Organization', name: SITE, url: ORIGIN + '/' },

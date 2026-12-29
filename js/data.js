@@ -445,6 +445,8 @@ function pricingFor(c) {
   const r = { group: mk(1, 0.88, ctSeats('group')), one: mk(2.8, 0.9, 1) };
   CTYPES.forEach(x => { if (!r[x.id]) r[x.id] = mk(1, 0.88, x.seats); });
   if (c.plans) Object.keys(c.plans).forEach(f => { if (r[f] && c.plans[f] && c.plans[f].length) r[f] = fromPlans(c, c.plans[f], r[f].seats); });
+  /* a course marked free costs nothing, whatever prices are still typed below the tick */
+  if (c.free) Object.keys(r).forEach(f => { r[f] = { fullA: 0, fullD: 0, months: c.months, perA: 0, perD: 0, seats: r[f].seats }; });
   return r;
 }
 /* পেমেন্ট প্ল্যান: m = কত মাস পর পর (০ = একবারে), actual/disc = প্রতিবারের দাম, first = প্রথমবারের আলাদা দাম (ঐচ্ছিক) */

@@ -107,6 +107,7 @@ module.exports = async (req, res) => {
     } catch (e) { /* ignore */ }
   }
   /* the referrer's bonus is based on the course price after the new-student discount, before any wallet is used */
+  if (pr.free) refInfo = null;   /* a free course earns nobody a referral bonus */
   if (refInfo) { try { bonus = REF.calcBonus(await REF.bonusConfig(refInfo.ownerRole), pr.amount); } catch (e) { /* ignore */ } }
   /* a STUDENT may pay part of a course from their referral wallet; never drive the charged amount below 1 */
   if (+b.wallet > 0) {
