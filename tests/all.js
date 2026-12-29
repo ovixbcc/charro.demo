@@ -82,6 +82,8 @@ const SUITES = [
   ['terms.js', 'payment terms: every kind, the by-student term, the start date, the order of the rules, and the mentor ledger that uses them'],
   ['browser-terms.js', 'an admin creates a by-student payment term for a mentor group; what is saved is complete and valid'],
   ['twoclass.js', 'two classes on the same day: the optional second time, the 30-minute gap rule, and the class schedule that follows it'],
+  ['mentorlist.js', 'a mentor with a complete profile is in the public catalog without a course; incomplete, banned and non-mentor accounts are not'],
+  ['browser-mentorlist.js', 'a mentor without a course in a real browser: home page, Teachers page and profile page, desktop and mobile'],
   ['thumbs.js', 'uploaded program and subject pictures leave /api/catalog and are served one by one as cached images'],
   ['popularity.js', 'home order: cadet college first, then by number of courses (programs, subjects, mentors) and by enrollment'],
   ['progorder.js', 'program order: cadet college first; courses follow it'],

@@ -127,7 +127,7 @@ const deleteOne = async (userId, id, version) => {
    no rate for the teacher. A teacher therefore keeps 100 - DEFAULT_SHARE. Having a default here is what stops
    a payout request from failing with NO_SHARE on a fresh install. */
 const DEFAULT_SHARE = 35;
-const YT = /^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i;   /* m.youtube.com is what a phone's Share button gives */
+const { YT, driveOk, profileChecks } = K;
 const myProfile = async userId => {
   const COLS = 'video_url,bio,created_at,institution,dept,year,district,status,subjects,programs,formats,experience_years,ref,files';
   const COLS2 = COLS + ',institution2';
@@ -322,8 +322,6 @@ const saveWeb = async (tid, raw) => {
    payload (server/catalog.js does not read it). The YouTube links are the public ones: the web profile video and the
    course video. A teacher is "ready" when the profile is complete AND they pressed Submit; only then can they
    create a new course or add a new section (courses and sections that are already live are not touched). */
-const DRIVE = /^https:\/\/(drive|docs)\.google\.com\/[^\s"'<>`]{4,380}$/i;
-const driveOk = u => typeof u === 'string' && DRIVE.test(u.trim());
 const CKEY = tid => 'admin_records?collection=eq.teacher_content&id=eq.' + encodeURIComponent(tid);
 const myContent = async tid => {
   const r = await SB.rest(CKEY(tid) + '&deleted_at=is.null&select=data,version');
@@ -362,7 +360,7 @@ const saveContent = async (tid, raw) => {
 };
 const onboarding = async tid => {
   const [prof, web, cont] = await Promise.all([myProfile(tid), myWeb(tid), myContent(tid)]);
-  const checks = { video: YT.test(String(prof.video || '').trim()), bio: String(prof.bio || '').trim().length >= 10, headline: !!String(web.tagline || '').trim(), edu: (web.edu || []).length >= 1, drive: driveOk(cont.intro) };
+  const checks = profileChecks(prof.video, prof.bio, web, cont.intro);
   const complete = Object.keys(checks).every(k => checks[k]);
   return { checks, complete, submitted: !!cont.submitted, ready: complete && !!cont.submitted };
 };
