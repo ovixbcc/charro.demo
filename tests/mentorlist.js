@@ -11,7 +11,7 @@ const content = ALL.map(i => ({ id: i, data: { intro: i === NODRIVE ? '' : DRIVE
 const web = ALL.map(i => ({ id: i, data: { tagline: 'Maths mentor', edu: i === NOEDU ? [] : [{ t: 'BSc', o: 'BUET', y: '2024' }] } }));
 const apps = ALL.map(i => ({ user_id: i, video_url: i === NOVIDEO ? '' : 'https://youtu.be/abc123def45', bio: 'I have taught maths for many years.', institution: 'BUET', subjects: [] }));
 const only = (p, list, key) => { const m = /(?:^|[?&])(?:id|user_id)=in\.\(([^)]*)\)/.exec(p); return m ? list.filter(x => m[1].split(',').includes(x[key])) : list; };
-let broken = false, readPrivate = false;
+let broken = false, readPrivate = false, decisions = [];
 const sbPath = require.resolve(path.join(ROOT, 'api/_sb.js'));
 require.cache[sbPath] = { id: sbPath, filename: sbPath, loaded: true, exports: {
   on: () => true,
@@ -24,6 +24,7 @@ require.cache[sbPath] = { id: sbPath, filename: sbPath, loaded: true, exports: {
     if (/collection=eq\.teacher_content/.test(p)) { readPrivate = true; return content; }
     if (/collection=eq\.teacher_web/.test(p)) return only(p, web, 'id');
     if (/collection=eq\.teacher_flags/.test(p)) return only(p, [{ id: BANNED, data: { banned: true } }], 'id');
+    if (p.startsWith('admin_history')) return decisions;
     return [];
   },
   restPage: async () => ({ rows: [], total: 0 }) } };
@@ -34,6 +35,16 @@ const K = require(path.join(ROOT, 'server/catalog.js'));
   const v = await K.publicView();
   ok('they are in the public catalog without any course', v.courses.length === 0 && v.teachers.length === 2 && v.teachers.some(x => x.id === FULL && x.n.en === 'Mentor a'), v.teachers);
   ok('the private teacher_content collection is never read', !readPrivate && !JSON.stringify(v).includes('drive.google.com'), readPrivate);
+  /* the newest approved mentor is listed first */
+  const said = (who, at, was) => ({ at, data: { decision: 'approved', applicant: who, was: was || 'pending' } });
+  const order = async () => (await K.publicView()).teachers.map(x => x.id[0]).join('');
+  decisions = [said(NODRIVE, '2026-12-20T00:00:00Z'), said(FULL, '2026-12-10T00:00:00Z')];
+  ok('the mentor approved last comes first', (await order()) === 'ba', await order());
+  decisions = [said(FULL, '2026-12-28T00:00:00Z'), said(NODRIVE, '2026-12-20T00:00:00Z')];
+  ok('and the order follows the approval dates', (await order()) === 'ab', await order());
+  decisions = [said(FULL, '2026-12-29T00:00:00Z', 'approved'), said(NODRIVE, '2026-12-20T00:00:00Z'), said(FULL, '2026-12-10T00:00:00Z')];
+  ok('pressing Approve again on an approved mentor does not move them up', (await order()) === 'ba', await order());
+  decisions = [];
   const pages = require(path.join(ROOT, 'server/pages.js'));
   const p = await pages.renderData('mentors', '', 'en');
   ok('the search-engine mentor list names them', p && p.html.includes('Mentor a'), p && p.path);

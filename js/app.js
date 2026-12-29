@@ -48,8 +48,8 @@
     .sort((a, b) => ((b[0].id === 'cadet') - (a[0].id === 'cadet')) || ((n[b[0].id] || 0) - (n[a[0].id] || 0)) || (a[1] - b[1])).map(x => x[0]); };
   const subjOrder = () => { const n = countBy('subject'); return SUBJECTS.map((x, i) => [x, i]).filter(x => !x[0].hidden)
     .sort((a, b) => ((a[0].id === 'other') - (b[0].id === 'other')) || ((n[b[0].id] || 0) - (n[a[0].id] || 0)) || (a[1] - b[1])).map(x => x[0]); };
-  const teachersRanked = () => { const n = {}, e = {}; liveCourses().forEach(c => { n[c.teacher] = (n[c.teacher] || 0) + 1; e[c.teacher] = (e[c.teacher] || 0) + (+c.enrolled || 0); });
-    return pubTeachers().map((x, i) => [x, i]).sort((a, b) => ((n[b[0].id] || 0) - (n[a[0].id] || 0)) || ((e[b[0].id] || 0) - (e[a[0].id] || 0)) || (a[1] - b[1])).map(x => x[0]); };
+  /* mentor lists (home page and mentors page): the most recently approved mentor comes first */
+  const teachersRanked = () => pubTeachers().map((x, i) => [x, i]).sort((a, b) => ((b[0].since || 0) - (a[0].since || 0)) || (a[1] - b[1])).map(x => x[0]);
   const progRankMap = () => { const m = {}; progOrder().forEach((p, i) => { m[p.id] = i; }); return m; };
   /* a live course should always come with its teacher; if one is ever missing, the card still draws */
   const NOTEACH = { id: '', n: { bn: '—', en: '—' }, inst: { bn: '', en: '' }, inst2: { bn: '', en: '' }, dept: { bn: '', en: '' }, yr: { bn: '', en: '' }, feat: {}, subs: [], exp: 0, bio: { bn: '', en: '' }, rating: 0, reviews: 0, students: 0, badges: [], certs: [], co: [], web: {}, photo: '' };
@@ -690,7 +690,7 @@
   /* ---------- the home page animation, just before the course section ---------- */
   /* the home page animation (js/homeanim.js moves it): the words are here so that they follow the language button */
   const hwStrip = () => `<section class="sec ha-sec"><div class="wrap">
-    <div class="ha" data-child="${esc(t('ha_child'))}" data-parent="${esc(t('ha_parent'))}" data-mentor="${esc(t('ha_mentor'))}">
+    <div class="ha" lang="bn" data-child="${esc(t('ha_child'))}" data-parent="${esc(t('ha_parent'))}" data-mentor="${esc(t('ha_mentor'))}">
       <div class="ha-caps">${[1, 2, 3, 4, 5].map(i => `<p class="ha-cap${i === 1 ? ' on' : ''}">${esc(t('ha_' + i))}</p>`).join('')}</div>
       <svg viewBox="0 0 360 270" role="img" aria-label="${esc([1, 2, 3, 4, 5].map(i => t('ha_' + i)).join(' '))}"></svg>
       <button type="button" class="btn btn-p" data-act="hafind">${esc(t('ha_cta'))}${ic('arrow')}</button>
