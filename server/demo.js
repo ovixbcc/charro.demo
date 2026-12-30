@@ -236,10 +236,12 @@ const roomEntry = async (user, id) => {
   const st = startMs(b.date, b.time), until = endMs(b) + AFTER_MIN * 60000;
   if (now < st - OPEN_MIN * 60000) { const d = new Date(st - OPEN_MIN * 60000 + BD); throw Object.assign(fail(400, 'NOT_OPEN'), { extra: { opensAt: bdDate(now) === b.date ? d.toISOString().slice(11, 16) : '' } }); }
   if (now > until) throw fail(400, 'CLASS_OVER');
-  if (!(await roomOf(b, await VID.settings()))) throw fail(404, 'NOT_FOUND');
+  const pol = await VID.settings();
+  let course = {}; try { course = (await CLS.coursesById([b.cid]))[b.cid] || {}; } catch (e) { course = {}; }
+  if (VID.modeOf(course, pol) !== 'room') throw fail(404, 'NOT_FOUND');
   const f = who === 's' ? 'sj' : 'tj';
   if (!b[f]) { b[f] = new Date(now).toISOString(); try { await save(b, user.id); } catch (e) { /* still let them in */ } }
-  return { host: who === 't', exp: Math.floor(until / 1000), room: 'd-' + String(b.tid).replace(/[^A-Za-z0-9]/g, '').slice(0, 12) + '-' + b.date.replace(/-/g, '') + b.time.replace(':', '') };
+  return { host: who === 't', exp: Math.floor(until / 1000), course, start: st, minutes: Math.round((endMs(b) - st) / 60000), room: 'd-' + String(b.tid).replace(/[^A-Za-z0-9]/g, '').slice(0, 12) + '-' + b.date.replace(/-/g, '') + b.time.replace(':', '') };
 };
 
 const mine = async (user, role) => {

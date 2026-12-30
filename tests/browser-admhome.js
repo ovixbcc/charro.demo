@@ -33,12 +33,12 @@ const S = { level: 'super', sum: {}, gets: [] };
   ok('it comes first, above the money numbers', await pg.evaluate(() => document.querySelector('.ah-todo').getBoundingClientRect().top < document.querySelector('.kpis').getBoundingClientRect().top));
   const tiles = await pg.locator('.ah-tile .ah-th b').allInnerTexts();
   ok('every part of the panel is a tile', ['Mentors', 'Courses', 'Students CRM', 'Classes', 'Money', 'Webinars & services', 'Marketing', 'Support', 'Settings'].every(t => tiles.includes(t)), tiles);
-  ok('a tile lists its pages and shows what waits in it', JSON.stringify(await pg.locator('[data-ah-tile="g-classes"] li a').allInnerTexts()) === JSON.stringify(['Class schedule', 'Class video', 'Demo classes', 'Holidays']) && (await pg.locator('[data-ah-tile="g-money"] .ah-th em').innerText()) === '7' && (await pg.locator('[data-ah-tile="g-mentors"] .ah-th em').innerText()) === '3');
+  ok('a tile lists its pages and shows what waits in it', JSON.stringify(await pg.locator('[data-ah-tile="g-classes"] li a').allInnerTexts()) === JSON.stringify(['Class schedule', 'Class settings', 'Demo classes', 'Holidays']) && (await pg.locator('[data-ah-tile="g-money"] .ah-th em').innerText()) === '7' && (await pg.locator('[data-ah-tile="g-mentors"] .ah-th em').innerText()) === '3');
   const heads = await pg.locator('.pt-side .pt-grp-h').allInnerTexts();
   ok('the side menu has the same headings instead of one long list', ['Mentors', 'Courses', 'Classes', 'Money', 'Webinars & services', 'Marketing', 'Settings'].every(h => heads.some(x => x.trim() === h)) && await pg.locator('.pt-side nav > a').count() <= 5, heads);
   /* search */
   await pg.fill('[data-ah-find]', 'vid'); await pg.waitForSelector('[data-ah-res]:not([hidden])');
-  ok('search finds a page by name', (await pg.locator('[data-ah-res] [data-ah-hit]').allInnerTexts()).join('|') === 'Class video' && (await pg.getAttribute('[data-ah-res] [data-ah-hit]', 'href')) === '#a-video');
+  ok('search finds a page by name', (await pg.locator('[data-ah-res] [data-ah-hit]').allInnerTexts()).join('|') === 'Class settings' && (await pg.getAttribute('[data-ah-res] [data-ah-hit]', 'href')) === '#a-video');
   await pg.fill('[data-ah-find]', '01712345678'); S.gets = [];
   ok('search offers the people lists for a name or a phone number', await pg.locator('[data-ah-people="students"]').count() === 1 && await pg.locator('[data-ah-people="teachers"]').count() === 1);
   await pg.click('[data-ah-people="students"]'); await pg.waitForFunction(() => location.hash === '#a-students'); await pg.waitForTimeout(600);

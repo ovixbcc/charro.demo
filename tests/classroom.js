@@ -8,6 +8,7 @@ const D = { rows: [], past: [], reviews: [], hol: [], att: [], pol: null, course
 const cls = (time, o) => Object.assign({ id: SID, course_id: 'c1', date: td, status: 'scheduled', start_time: time, duration_min: 60, join_url: 'https://staging.chaatro.com/classroom?c=c1' }, o || {});
 const SB = {
   rest: async p => {
+    if (p.startsWith('admin_records?collection=eq.zoom_meetings')) return (D.zoomRows || []).filter(r => p.includes(encodeURIComponent(r.id))).map(r => ({ data: r.data }));
     if (p.startsWith('admin_records?collection=eq.holidays')) return D.hol.map(d => ({ data: { date: d } }));
     if (p.startsWith('admin_records?collection=eq.video_settings')) return D.pol ? [{ data: D.pol, version: 1 }] : [];
     if (p.startsWith('admin_records?collection=eq.courses')) return /c1/.test(p) ? [{ id: 'c1', data: Object.assign({ teacher: TCH, title: { bn: 'গণিত', en: 'Math' } }, D.course) }] : [];
@@ -17,14 +18,18 @@ const SB = {
     if (p.startsWith('class_sessions?')) return D.rows;
     if (p.startsWith('session_reviews?')) return D.reviews;
     return []; },
-  write: async (m, p, b) => { if (p === 'class_attendance') D.att.push(b); return { ok: true, status: 201, rows: [b] }; }, patchRows: async () => true,
+  write: async (m, p, b) => { if (b && b.collection === 'zoom_meetings') (D.zoomRows || (D.zoomRows = [])).push(b); if (p === 'class_attendance') D.att.push(b); return { ok: true, status: 201, rows: [b] }; }, patchRows: async () => true,
 };
 const put = (f, x) => { const p = require.resolve(path.join(ROOT, f)); require.cache[p] = { id: p, filename: p, loaded: true, exports: x }; };
 put('api/_sb.js', SB); let LOCKED = new Set(); put('server/subs.js', { lockedSet: async () => LOCKED });
 /* a small stand-in for Daily */
 let rooms = {}, calls = [], keyOk = true, race = false;
 const reply = (status, j) => ({ ok: status < 400, status, json: async () => j });
+let zcalls = [], zkey = true;
 put('api/_fetch.js', { timedFetch: async (u, o) => {
+  if (u.startsWith('https://zoom.us/oauth/token')) return zkey ? reply(200, { access_token: 'zt', expires_in: 3600 }) : reply(401, {});
+  if (u.startsWith('https://api.zoom.us/v2')) { const p = u.slice(22); zcalls.push({ m: o.method, p, b: o.body ? JSON.parse(o.body) : null });
+    return o.method === 'POST' ? reply(201, { id: 999, join_url: 'https://zoom.us/j/999' }) : reply(200, { start_url: 'https://zoom.us/s/999?zak=1' }); }
   const p = u.replace('https://api.daily.co/v1', ''), b = o.body ? JSON.parse(o.body) : null; calls.push({ m: o.method, p, b, auth: o.headers.Authorization });
   if (!keyOk) return reply(401, {});
   if (p === '/rooms') { if (race) { race = false; rooms[b.name] = { url: 'https://x.daily.co/' + b.name, config: { exp: b.properties.exp } }; return reply(400, { info: 'exists' }); } rooms[b.name] = { url: 'https://x.daily.co/' + b.name, privacy: b.privacy, config: b.properties }; return reply(200, rooms[b.name]); }
@@ -65,7 +70,17 @@ const tok = () => calls.filter(c => c.p === '/meeting-tokens').pop().b.propertie
   D.pol = null; D.course = { video: 'link' }; D.rows = Z(); await t('a course the admin set to "always own link" never opens a room', () => E(S), r => !r.token && !r.url && r.redirect === 'https://zoom.us/j/1');
   D.course = { formats: ['one'] }; D.rows = Z(); await t('1-to-1 course, default setting: the mentor\'s own link, no room', () => E(S), r => !r.token && !r.url && r.redirect === 'https://zoom.us/j/1');
   D.pol = { one: 'room', group: 'room', webinar: 'room', engine: 'daily' }; await t('1-to-1 course once the admin picks "classroom" for 1-to-1: the room opens', () => E(S), r => !!r.token);
-  D.pol = { one: 'room', group: 'room', webinar: 'room', engine: 'zoom' }; D.course = {}; D.rows = [cls('15:00')]; await t('an engine that is not connected (Zoom today) opens nothing', () => E(S), 'NOT_SET_UP');
+  D.pol = { one: 'room', group: 'room', webinar: 'room', engine: 'zoom' }; D.course = {}; D.rows = [cls('15:00')]; await t('Zoom chosen but not connected: the mentor\'s own link is used instead', async () => { D.rows = Z(); return E(S); }, r => !r.token && r.redirect === 'https://zoom.us/j/1');
+  /* Zoom connected: one meeting per class, the mentor gets the host link, everybody else the join link */
+  Object.assign(process.env, { ZOOM_ACCOUNT_ID: 'acc', ZOOM_CLIENT_ID: 'cid', ZOOM_CLIENT_SECRET: 'zoom-secret', ZOOM_HOST_EMAIL: 'host@x.com' });
+  reset(); D.zoomRows = []; D.pol = { types: { one: 'link', group: 'zoom' }, webinar: 'zoom' };
+  await t('group on Zoom: a student is passed to the join link, with the session to be counted', () => E(S), r => r.engine === 'zoom' && r.redirect === 'https://zoom.us/j/999' && r.session === SID && !r.token && !/zoom-secret|start_url|\/s\/999/.test(JSON.stringify(r)));
+  await t('...one meeting was made, under the company host', async () => zcalls.filter(c => c.m === 'POST' && /\/meetings$/.test(c.p)), m => m.length === 1 && m[0].p === '/users/host%40x.com/meetings' && m[0].b.settings.join_before_host === true && m[0].b.topic === 'Math');
+  await t('the mentor of the class gets the host link, of the same meeting', () => E(T), r => r.redirect === 'https://zoom.us/s/999?zak=1' && zcalls.filter(c => c.m === 'POST' && /\/meetings$/.test(c.p)).length === 1);
+  await t('an admin does not get the host link', () => E(A), r => r.redirect === 'https://zoom.us/j/999');
+  await t('someone who did not buy still gets nothing', () => E(O), 'FORBIDDEN');
+  zkey = false; reset(); D.zoomRows = []; process.env.ZOOM_CLIENT_ID = 'cid2'; await t('a key Zoom refuses is reported as such', () => E(S), 'ZOOM_KEY_REFUSED'); zkey = true;
+  delete process.env.ZOOM_ACCOUNT_ID; delete process.env.ZOOM_CLIENT_ID; delete process.env.ZOOM_CLIENT_SECRET; delete process.env.ZOOM_HOST_EMAIL;
   D.pol = null; D.course = {};
   reset(); D.hol = [td]; await t('no class on a holiday', () => E(S), 'NO_CLASS_TODAY');
   reset(); await E(S); D.rows = [cls('15:00', { duration_min: 90 })]; await t('a class made longer keeps its room open longer', () => E(S), () => Object.values(rooms)[0].config.exp === NOW / 1000 + 120 * 60);

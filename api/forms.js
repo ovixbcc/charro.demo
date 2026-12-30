@@ -117,6 +117,20 @@ module.exports = async (req, res) => {
     catch (e) { return bad(res, e.status || 503, e.code || 'SAVE_FAILED'); }
   }
 
+  /* a webinar registration by a person who is NOT logged in (server/webinar.js has the rules). A logged-in person uses /api/me. */
+  if (type === 'webreg') {
+    if (d.website) return res.status(200).json({ ok: true });
+    if (TH.check(req, 'webreg', { per: 8, all: 600, every: 600000 })) return res.status(429).json({ ok: false, code: 'TOO_MANY' });
+    try { await require('../server/webinar').registerGuest(d); return res.status(200).json({ ok: true }); }
+    catch (e) { return res.status(e.status || 503).json(Object.assign({ ok: false, code: e.status ? e.code : 'DB_ERROR' }, e.extra || {})); }
+  }
+  /* the personal joining link of such a person opens the webinar's classroom */
+  if (type === 'webjoin') {
+    if (TH.check(req, 'webjoin', { per: 30, all: 2000, every: 600000 })) return res.status(429).json({ ok: false, code: 'TOO_MANY' });
+    try { return res.status(200).json(Object.assign({ ok: true }, await require('../server/classroom').enterGuest(String(d.wid || ''), String(d.k || '')))); }
+    catch (e) { return res.status(e.status || 503).json(Object.assign({ ok: false, code: e.status && e.code ? e.code : 'DB_ERROR' }, e.extra || {})); }
+  }
+
   if (!FILE_RULES[type]) return bad(res, 400, 'BAD_TYPE');
   if (d.website) return res.status(200).json({ ok: true, ref: 'CHT-X-00000', uploads: [] }); /* honeypot: bots fill the hidden field; pretend success, save nothing */
 

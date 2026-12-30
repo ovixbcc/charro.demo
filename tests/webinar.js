@@ -34,6 +34,8 @@ process.env.RESEND_API_KEY = 'test'; process.env.ADMIN_NOTIFY = 'boss@chaatro.co
 const tfPath = require.resolve(path.join(ROOT, 'api/_fetch.js'));
 require.cache[tfPath] = { id: tfPath, filename: tfPath, loaded: true, exports: { timedFetch: async (u, o) => { const b = JSON.parse(o.body); if (MAILFAIL && MAILFAIL(b.to[0])) return { ok: false, status: 500, text: async () => 'no' }; MAILS.push({ to: b.to[0], subject: b.subject, html: b.html }); return { ok: true, text: async () => '' }; } } };
 const WB = require(path.join(ROOT, 'server/webinar.js'));
+/* a removed row (deleted_at) disappears from the stand-in database */
+require.cache[sbPath].exports.patchRows = async (p, b) => { if (b.deleted_at) { const q = parse(p); for (let i = ROWS.length - 1; i >= 0; i--) if (match(ROWS[i], q)) ROWS.splice(i, 1); } return true; };
 const code = async f => { try { await f(); return 'OK'; } catch (e) { return e.code || String(e); } };
 const user = uid => ({ id: uid, email: PROF[uid].email, name: PROF[uid].full_name, avatar: 'https://lh3.example/' + uid.slice(0, 2) + '.jpg' });
 /* Dhaka date and time `mins` minutes from now */
@@ -258,6 +260,51 @@ const rd0 = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
     ok('…the past list never has a link or a person either', !/meet\.google|zoom\.us|@x\.com|01[3-9]\d{8}/.test(JSON.stringify(pl2.past)));
     ok('…the newest finished webinar comes first, and a cancelled or deleted one is not shown', pl2.past.every((x, i, a2) => !i || a2[i - 1].start >= x.start) && pl2.past.every(x => x.status === 'open' || x.status === 'closed'));
     ok('the page uses the same rule', /function shut\(w\)/.test(rd0('js/webinar.js')) && /Not accepting any responses/.test(rd0('js/webinar.js')) && /data-wb-past/.test(rd0('js/webinar.js')));
+  }
+  /* ---- registering WITHOUT logging in: the e-mail address is required ---- */
+  {
+    const GM = 'guest.one@example.com';
+    const gd = (w, o) => Object.assign({ wid: w.id, name: 'Guest One', email: GM, phone: '01612345678', district: 'Dhaka' }, o || {});
+    const mineOf = (w, em) => regs().filter(r => r.wid === w.id && r.email === em);
+    const w = await WB.save(card(Object.assign({ title: 'Open to guests' }, at(24 * 60))), ADM);
+    ok('without an e-mail address, or with a bad one, nothing is saved', (await code(() => WB.registerGuest(gd(w, { email: '' })))) === 'BAD_EMAIL' && (await code(() => WB.registerGuest(gd(w, { email: 'abc@x' })))) === 'BAD_EMAIL' && (await code(() => WB.registerGuest(gd(w, { email: 'a b@x.com' })))) === 'BAD_EMAIL' && !regs().some(r => r.wid === w.id));
+    ok('name, phone and district are checked as before; a name with a web address is refused', (await code(() => WB.registerGuest(gd(w, { name: 'x' })))) === 'BAD_NAME' && (await code(() => WB.registerGuest(gd(w, { name: 'Win money www.spam.example' })))) === 'BAD_NAME' && (await code(() => WB.registerGuest(gd(w, { phone: '123' })))) === 'BAD_PHONE' && (await code(() => WB.registerGuest(gd(w, { district: 'Atlantis' })))) === 'BAD_DISTRICT');
+    const m = MAILS.length; await WB.registerGuest(gd(w, { email: 'Guest.One@Example.com ' }));
+    ok('a visitor registers with their e-mail address; the confirmation goes to it', mineOf(w, GM).length === 1 && mineOf(w, GM)[0].guest === true && mineOf(w, GM)[0].uid === '' && MAILS.length === m + 1 && MAILS[m].to === GM && /You are registered/.test(MAILS[m].subject), MAILS[m]);
+    await WB.registerGuest(gd(w, { name: 'Somebody Else', phone: '01912345678' }));
+    ok('typing the same address again changes nothing and sends nothing', mineOf(w, GM).length === 1 && mineOf(w, GM)[0].name === 'Guest One' && mineOf(w, GM)[0].phone === '01612345678' && MAILS.length === m + 1);
+    ok('the mentor sees the name, never the e-mail address or phone', (h => h.includes('Guest One') && !h.includes(GM) && !h.includes('01612345678'))(JSON.stringify(await WB.hostList(MEN))));
+    ok('the admin sees everything, marked as without login', (r => r.guest === true && r.email === GM && r.phone === '01612345678')((await WB.adminRegs(w.id)).regs[0]));
+    await WB.registerGuest(gd(w, { email: 'g2@example.com' })); await WB.registerGuest(gd(w, { email: 'g3@example.com' }));
+    ok('one phone number cannot register an endless row of addresses', (await code(() => WB.registerGuest(gd(w, { email: 'g4@example.com' })))) === 'TOO_MANY');
+    PROF[id(6)] = { role: 'student', full_name: 'Guest One', email: GM };
+    await WB.register(user(id(6)), w.id, { phone: '01612345678', district: 'Dhaka' });
+    ok('if that person later registers with Google, there is one entry, not two', mineOf(w, GM).length === 1 && mineOf(w, GM)[0].uid === id(6), mineOf(w, GM));
+
+    /* their link: a meeting link goes as it is */
+    const own = await WB.save(card(Object.assign({ title: 'Guest meet', link: LINKV }, at(30))), ADM), m2 = MAILS.length;
+    await WB.registerGuest(gd(own, { email: 'm@example.com' }));
+    ok('once the link is due, a visitor who registers gets it at once by e-mail', MAILS.length === m2 + 1 && MAILS[m2].html.includes(LINKV) && !!mineOf(own, 'm@example.com')[0].mailed);
+
+    /* their link: a webinar in our own classroom carries a personal key, because they have no login */
+    process.env.DAILY_API_KEY = 'k'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'server-secret';
+    for (let i = ROWS.length - 1; i >= 0; i--) if (ROWS[i].collection === 'video_settings') ROWS.splice(i, 1);
+    const cw = await WB.save(card(Object.assign({ title: 'Guest classroom', link: '' }, at(10))), ADM), m3 = MAILS.length;
+    await WB.registerGuest(gd(cw, { email: 'c@example.com' }));
+    const key = (/classroom\?w=wb_[0-9a-f]+&amp;k=(g[0-9a-f]{24}\.[0-9a-f]{32})/.exec(MAILS[m3].html) || [])[1];
+    ok('the e-mail carries a personal joining link and does not ask them to log in', !!key && /no login/.test(MAILS[m3].html) && !/log in with the same account/i.test(MAILS[m3].html), MAILS[m3].html);
+    const ge = await WB.guestEntry(cw.id, key);
+    ok('that link opens the room under their name', ge.name === 'Guest One' && ge.title === 'Guest classroom' && ge.exp > Date.now() / 1000, ge);
+    ok('a changed key, a key for another webinar or no key opens nothing', (await code(() => WB.guestEntry(cw.id, key.slice(0, -1) + (key.endsWith('0') ? '1' : '0')))) === 'NOT_REGISTERED' && (await code(() => WB.guestEntry(cw.id, ''))) === 'NOT_REGISTERED' && (await code(() => WB.guestEntry(own.id, key))) === 'NOT_FOUND');
+    const far = await WB.save(card(Object.assign({ title: 'Guest far', link: '' }, at(5 * 60))), ADM); const m4 = MAILS.length;
+    await WB.registerGuest(gd(far, { email: 'f@example.com' }));
+    ok('a day early there is no link in the mail', !/classroom\?w=/.test(MAILS[m4].html));
+    ROWS.find(r => r.collection === 'webinars' && r.id === far.id).data.mailMin = 600;
+    const sent = await WB.mailNow(far.id), k2 = (/k=(g[0-9a-f]{24}\.[0-9a-f]{32})/.exec(MAILS[MAILS.length - 1].html) || [])[1];
+    ok('the reminder run sends each visitor their own link', sent.sent === 1 && !!k2 && k2 !== key && (await code(() => WB.guestEntry(far.id, k2))) === 'NOT_OPEN', [sent, k2]);
+    delete process.env.DAILY_API_KEY; delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    ok('a webinar that is not open takes no visitor', (await code(() => WB.registerGuest({ wid: 'wb_nope' }))) === 'NOT_FOUND');
+    ok('the public endpoint: trap for bots, limited tries, only ok in the answer', (f => /type === 'webreg'[\s\S]{0,80}d\.website/.test(f) && /TH\.check\(req, 'webreg'/.test(f) && /await require\('\.\.\/server\/webinar'\)\.registerGuest\(d\); return res\.status\(200\)\.json\(\{ ok: true \}\)/.test(f) && /type === 'webjoin'[\s\S]{0,120}TH\.check/.test(f))(rd0('api/forms.js')));
   }
   console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('HARNESS FAILED', e.stack); process.exit(1); });

@@ -1,39 +1,53 @@
-/* Class video: WHERE a class happens, decided in one place.
-   Two questions, both answered by the super admin on the "Class video" page (collection video_settings, row main):
-     1) per kind of class (1-to-1 course, group course, webinar): 'room' = the ছাত্র.com classroom inside this website,
-        or 'link' = the mentor's own link (Google Meet / Zoom), the way it always worked;
-     2) which engine runs the classroom: 'daily' today, 'zoom' once video-zoom.js is built.
-   Mentors and students never see the engine: the button is always "Start class" / "Join class" and the address is always
-   /classroom, so changing the engine changes nothing for them.
+/* Class settings: WHERE a class happens, decided in one place.
+   The super admin picks one of three platforms for EVERY class type (1-to-1, group, and each type added later) and for
+   webinars, on the "Class settings" page (collection video_settings, row main):
+     'daily' = the ছাত্র.com classroom inside this website (Daily.co),
+     'zoom'  = a meeting made from the company's Zoom account; "Join class" opens Zoom,
+     'link'  = the mentor's own link (Google Meet / Zoom), the way it always worked.
+   For 'daily' and 'zoom' the button leads to /classroom, which checks who may enter and when (server/classroom.js), so
+   mentors and students press the same "Start class" / "Join class" button whatever is chosen.
    One course can be told to differ (course data "video": 'room' | 'link').
    Nothing is rewritten in class_sessions: a mentor's saved link stays saved, and the answer is worked out when the classes
-   are listed. So the admin can switch either way at any time and nothing is lost. */
+   are listed. So the admin can switch at any time and nothing is lost. */
 const SB = require('../api/_sb');
 const SEC = require('./sections');
 const ENGINES = { daily: require('./video-daily'), zoom: require('./video-zoom') };
 const enc = encodeURIComponent;
 const fail = (status, code, extra) => Object.assign(new Error(code), { status, code, extra });
 const SET = 'video_settings';
-const DEF = { one: 'link', group: 'room', webinar: 'room', engine: 'daily' };
-const MODES = ['room', 'link'];
+const DEF = { types: { one: 'link', group: 'daily' }, webinar: 'daily' };
+const CHOICES = ['daily', 'zoom', 'link'];
+const MODES = ['room', 'link'];          /* one course's own choice */
+const TID = /^[A-Za-z0-9_-]{1,40}$/;     /* a class type id */
+const BUILTIN = [{ id: 'one', bn: '১-টু-১', en: '1-to-1', seats: 1 }, { id: 'group', bn: 'গ্রুপ অফ ৭', en: 'Group of 7', seats: 7 }];
 const key = 'admin_records?collection=eq.' + SET + '&id=eq.main';
 
-const clean = d => ({
-  one: MODES.includes(d && d.one) ? d.one : DEF.one,
-  group: MODES.includes(d && d.group) ? d.group : DEF.group,
-  webinar: MODES.includes(d && d.webinar) ? d.webinar : DEF.webinar,
-  engine: Object.prototype.hasOwnProperty.call(ENGINES, d && d.engine) ? d.engine : DEF.engine,
-});
+/* the saved row -> { types: { <class type id>: choice }, webinar: choice }. The earlier shape
+   ({ one, group, webinar: 'room'|'link', engine }) is still understood. */
+const clean = d => {
+  d = d || {};
+  const read = v => v === 'room' ? (d.engine === 'zoom' ? 'zoom' : 'daily') : (CHOICES.includes(v) ? v : '');
+  const src = d.types && typeof d.types === 'object' ? d.types : { one: d.one, group: d.group };
+  const types = {};
+  Object.keys(src).forEach(k => { const v = read(src[k]); if (TID.test(k) && v) types[k] = v; });
+  if (!types.one) types.one = DEF.types.one;
+  if (!types.group) types.group = DEF.types.group;
+  return { types, webinar: read(d.webinar) || DEF.webinar };
+};
 /* never throws: when the settings cannot be read the defaults apply, and a class is never lost over it */
 const settings = async () => {
   let r = null; try { r = await SB.rest(key + '&deleted_at=is.null&select=data&limit=1'); } catch (e) { r = null; }
   return clean(Array.isArray(r) && r[0] ? r[0].data : null);
 };
+/* is this choice usable right now? (the mentor's own link always is) */
+const on = c => c === 'link' || (Object.prototype.hasOwnProperty.call(ENGINES, c) && ENGINES[c].enabled());
 const saveSettings = async (raw, by) => {
-  const b = raw || {};
-  for (const k of ['one', 'group', 'webinar']) if (!MODES.includes(b[k])) throw fail(400, 'BAD_MODE');
-  if (!Object.prototype.hasOwnProperty.call(ENGINES, b.engine)) throw fail(400, 'BAD_ENGINE');
-  if (!ENGINES[b.engine].enabled()) throw fail(400, 'ENGINE_OFF');   /* an engine with no key cannot be picked: every class would fail */
+  const b = raw || {}, t = b.types;
+  if (!t || typeof t !== 'object' || !t.one || !t.group || Object.keys(t).length > 50) throw fail(400, 'BAD_MODE');
+  if (Object.keys(t).some(k => !TID.test(k) || !CHOICES.includes(t[k])) || !CHOICES.includes(b.webinar)) throw fail(400, 'BAD_MODE');
+  /* a platform that is not connected cannot be newly picked: every class of that type would fail */
+  const old = await settings();
+  if (Object.keys(t).some(k => t[k] !== old.types[k] && !on(t[k])) || (b.webinar !== old.webinar && !on(b.webinar))) throw fail(400, 'ENGINE_OFF');
   const d = clean(b), stamp = { updated_by: by || null, updated_at: new Date().toISOString() };
   const cur = await SB.rest(key + '&select=version&limit=1');
   if (cur === null) throw fail(503, 'DB_ERROR');
@@ -43,22 +57,36 @@ const saveSettings = async (raw, by) => {
   if (!w || !w.ok) throw fail(503, 'DB_ERROR');
   return d;
 };
+/* every class type, with the ones the admin added, and the choice that applies to each now */
+const typeList = async pol => {
+  let r = null; try { r = await SB.rest('admin_records?collection=eq.course_types&deleted_at=is.null&select=id,data&limit=200'); } catch (e) { r = null; }
+  const m = new Map(BUILTIN.map(x => [x.id, x]));
+  (Array.isArray(r) ? r : []).forEach(x => { const d = x.data || {}; if (d.id && TID.test(d.id) && !d.removed) m.set(d.id, Object.assign({}, m.get(d.id) || {}, d)); });
+  return [...m.values()].map(x => ({ id: x.id, bn: String(x.bn || x.en || x.id), en: String(x.en || x.bn || x.id), seats: Number(x.seats) || 0,
+    choice: pol.types[x.id] || pol.types[Number(x.seats) === 1 ? 'one' : 'group'] }));
+};
 
-const engineOf = pol => ENGINES[(pol && pol.engine) || DEF.engine] || ENGINES[DEF.engine];
-/* without settings in hand: is the default engine usable at all (the key is in Vercel)? */
-const ready = pol => engineOf(pol).enabled();
+const engineOf = name => ENGINES[name] || ENGINES.daily;
+/* is any platform of our own connected? */
+const ready = () => Object.keys(ENGINES).some(k => ENGINES[k].enabled());
 const engines = () => Object.keys(ENGINES).map(k => ({ id: k, label: ENGINES[k].label, on: ENGINES[k].enabled() }));
 
 const isOne = c => SEC.capacity(c) === 1;
-/* 'room' or 'link' for one course. A course's own choice wins; otherwise its kind decides. With no working engine it is always 'link'. */
-const modeOf = (c, pol) => {
-  if (!ready(pol)) return 'link';
-  const own = c && c.video;
-  if (MODES.includes(own)) return own;
-  return isOne(c) ? pol.one : pol.group;
+const typeOf = c => String((c && Array.isArray(c.formats) && c.formats[0]) || '');
+/* 'daily', 'zoom' or 'link' for one course. A course's own choice wins; otherwise its class type decides.
+   A platform that is not connected falls back to the mentor's link. */
+const choiceOf = (c, pol) => {
+  const p = pol || DEF, own = c && c.video;
+  const ch = own === 'link' ? 'link' : own === 'room' ? 'daily' : (p.types[typeOf(c)] || p.types[isOne(c) ? 'one' : 'group']);
+  return on(ch) ? ch : 'link';
 };
+/* 'room' = through this site's /classroom page (Daily.co or Zoom), 'link' = the mentor's own link */
+const modeOf = (c, pol) => choiceOf(c, pol) === 'link' ? 'link' : 'room';
+/* which platform opens a course's class on /classroom (a saved classroom link on a 'link' course means Daily.co) */
+const engineFor = (c, pol) => { const ch = choiceOf(c, pol); return engineOf(ch === 'link' ? (on('daily') ? 'daily' : 'zoom') : ch); };
 /* with no settings in hand (pol missing) a webinar stays on its own link */
-const webinarMode = pol => (pol && ready(pol) && pol.webinar === 'room') ? 'room' : 'link';
+const webinarChoice = pol => (pol && on(pol.webinar)) ? pol.webinar : 'link';
+const webinarMode = pol => webinarChoice(pol) === 'link' ? 'link' : 'room';
 /* the address people are e-mailed: the live site, or the staging site on a preview deployment */
 const origin = () => String(process.env.VERCEL_ENV || '').trim() === 'production' ? 'https://www.chaatro.com' : 'https://staging.chaatro.com';
 const webinarRoom = wid => origin() + '/classroom?w=' + enc(wid);
@@ -92,4 +120,4 @@ const setCourse = async (cid, video, by) => {
   return { id: cid, video: video || '' };
 };
 
-module.exports = { DEF, settings, saveSettings, engineOf, ready, engines, isOne, modeOf, webinarMode, webinarRoom, origin, roomPath, isRoomUrl, inRoom, apply, setCourse, fail };
+module.exports = { DEF, BUILTIN, settings, saveSettings, typeList, engineOf, engineFor, on, ready, engines, isOne, typeOf, choiceOf, modeOf, webinarChoice, webinarMode, webinarRoom, origin, roomPath, isRoomUrl, inRoom, apply, setCourse, fail };

@@ -7,7 +7,7 @@
   var bn = false; try { bn = localStorage.getItem('chaatro-lang') === 'bn'; } catch (e) { /* English */ }
   document.documentElement.lang = bn ? 'bn' : 'en';
   var T = function (b, e) { return bn ? b : e; };
-  var QS = new URLSearchParams(location.search), cid = QS.get('c') || '', wid = QS.get('w') || '', did = QS.get('d') || '', call = null, busy = false;   /* ?c= a course's class, ?w= a webinar, ?d= a free intro class */
+  var QS = new URLSearchParams(location.search), gk = QS.get('k') || '', cid = QS.get('c') || '', wid = QS.get('w') || '', did = QS.get('d') || '', call = null, busy = false;   /* ?c= a course's class, ?w= a webinar, ?d= a free intro class */
 
   if (/\.vercel\.app$/.test(location.hostname) || /^staging\./.test(location.hostname)) { tag.textContent = 'STAGING'; tag.hidden = false; }
 
@@ -23,13 +23,14 @@
     }
     main.replaceChildren(d);
   };
-  var dash = function () { return { t: T('ড্যাশবোর্ডে যান', 'Go to dashboard'), href: '/' + (A && A.user && A.roleLoaded ? A.home() : '#s-home') }; };
+  var dash = function () { if (wid && gk) return { t: T('ওয়েবিনার পেজে যান', 'Go to webinars'), href: '/webinars' }; return { t: T('ড্যাশবোর্ডে যান', 'Go to dashboard'), href: '/' + (A && A.user && A.roleLoaded ? A.home() : '#s-home') }; };
   var retry = { t: T('আবার চেষ্টা করুন', 'Try again'), go: function () { enter(); } };
   var t12 = function (s) { var m = /^(\d{1,2}):(\d{2})$/.exec(s || ''); if (!m) return ''; var h = +m[1]; return (h % 12 || 12) + ':' + m[2] + (h < 12 ? ' AM' : ' PM'); };
 
   var MSG = {
     NOT_SET_UP: ['ক্লাসরুম এখনো চালু হয়নি', 'The classroom is not set up yet', 'Daily.co-র key এখনো Vercel-এ বসানো হয়নি, অথবা বসানোর পর সাইট নতুন করে deploy হয়নি।', 'The Daily.co key is not in Vercel yet, or the site has not been redeployed since it was added.'],
     KEY_REFUSED: ['Daily.co key গ্রহণ করেনি', 'Daily.co refused the key', 'Vercel-এ DAILY_API_KEY ঠিকভাবে কপি হয়েছে কি না দেখুন।', 'Check that DAILY_API_KEY was copied correctly into Vercel.'],
+    ZOOM_KEY_REFUSED: ['Zoom key গ্রহণ করেনি', 'Zoom refused the key', 'অ্যাডমিনকে জানান: Vercel-এর Zoom key-গুলো ঠিক আছে কি না দেখতে হবে।', 'Tell the admin: the Zoom keys in Vercel need to be checked.'],
     ROOM_FAILED: ['ক্লাসরুম খোলা যায়নি', 'Could not open the classroom', 'একটু পরে আবার চেষ্টা করুন।', 'Please try again in a moment.'],
     NOT_OPEN: ['ক্লাস এখনো খোলেনি', 'The class is not open yet', 'ক্লাস শুরুর ১৫ মিনিট আগে ক্লাসরুম খোলে।', 'The classroom opens 15 minutes before the class.'],
     CLASS_OVER: ['আজকের ক্লাস শেষ', 'Today\'s class is over', 'পরের ক্লাসের সময় ড্যাশবোর্ডে দেখুন।', 'See your dashboard for the next class.'],
@@ -82,14 +83,16 @@
     show('', T('ক্লাসরুম খোলা হচ্ছে…', 'Opening the classroom…'));
     try {
       await A.ready;
-      var tk = await A.token(); if (!tk) { login(); return; }
-      var r = await fetch('/api/me', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: JSON.stringify(wid ? { op: 'classroom', wid: wid } : did ? { op: 'classroom', did: did } : { op: 'classroom', cid: cid }), cache: 'no-store' });
+      /* a personal webinar link (registered without logging in) needs no login: the key in the link is the pass */
+      var guest = !!(wid && gk), tk = guest ? '' : await A.token(); if (!guest && !tk) { login(); return; }
+      var r = guest ? await fetch('/api/forms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'webjoin', data: { wid: wid, k: gk } }), cache: 'no-store' })
+        : await fetch('/api/me', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: JSON.stringify(wid ? { op: 'classroom', wid: wid } : did ? { op: 'classroom', did: did } : { op: 'classroom', cid: cid }), cache: 'no-store' });
       var j = null; try { j = await r.json(); } catch (e) { /* not json */ }
       if (r.status === 401) { login(); return; }
       if (!r.ok || !j || !j.ok) { problem(j && j.code, j); return; }
       /* a class held on the mentor's own Meet / Zoom link: count a student as present, then go to that link */
       if (j.redirect && /^https:\/\//.test(j.redirect)) {
-        show(T('ক্লাসে নেওয়া হচ্ছে…', 'Taking you to the class…'), T('ক্লাসটি মেন্টরের Google Meet / Zoom লিংকে হচ্ছে।', 'This class is held on the mentor\'s Google Meet / Zoom link.'), [{ t: T('ক্লাস খুলুন', 'Open the class'), href: j.redirect }]);
+        show(T('ক্লাসে নেওয়া হচ্ছে…', 'Taking you to the class…'), j.engine === 'zoom' ? T('ক্লাসটি Zoom-এ হচ্ছে।', 'This class is held on Zoom.') : T('ক্লাসটি মেন্টরের Google Meet / Zoom লিংকে হচ্ছে।', 'This class is held on the mentor\'s Google Meet / Zoom link.'), [{ t: T('ক্লাস খুলুন', 'Open the class'), href: j.redirect }]);
         if (!j.host && j.session) { try { await fetch('/api/me', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'room', act: 'attend', session_id: j.session }) }); } catch (e) { /* attendance never keeps a student out */ } }
         location.replace(j.redirect); return;
       }
