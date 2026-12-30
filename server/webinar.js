@@ -43,6 +43,8 @@ const COL = 'webinars', REG = 'webinar_regs', THUMB = 'webinar_thumbs';
 const PIC = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)$/;
 const PUBLIC = ['open', 'closed'];   /* the states in which a webinar is on the website */
 const PHONE = /^(?:\+?88)?01[3-9]\d{8}$/;
+/* the phone / WhatsApp box of a registration may be left empty; a number from outside Bangladesh is written with + and the country code */
+const phoneOk = p => !p || PHONE.test(p) || /^\+(?!880)[1-9]\d{7,14}$/.test(p);
 const LINK = /^https:\/\/(meet\.google\.com|(?:[a-z0-9-]+\.)?zoom\.us)\/[^\s<>"']{3,400}$/i;
 const DISTRICTS = ['Bagerhat', 'Bandarban', 'Barguna', 'Barishal', 'Bhola', 'Bogura', 'Brahmanbaria', 'Chandpur', 'Chapainawabganj', 'Chattogram', 'Chuadanga', "Cox's Bazar", 'Cumilla', 'Dhaka', 'Dinajpur', 'Faridpur',
   'Feni', 'Gaibandha', 'Gazipur', 'Gopalganj', 'Habiganj', 'Jamalpur', 'Jashore', 'Jhalokathi', 'Jhenaidah', 'Joypurhat', 'Khagrachhari', 'Khulna', 'Kishoreganj', 'Kurigram', 'Kushtia', 'Lakshmipur', 'Lalmonirhat',
@@ -93,7 +95,7 @@ const joinOf = (w, pol) => (w && w.link) || (w && VID.webinarMode(pol) === 'room
 const secret = () => String(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '').trim();
 const sigOf = rowId => secret() ? crypto.createHmac('sha256', crypto.createHash('sha256').update('chaatro-webguest|' + secret()).digest()).update(rowId).digest('hex').slice(0, 32) : '';
 const guestKey = r => r.id.slice(String(r.wid).length + 1) + '.' + sigOf(r.id);
-const joinFor = (w, r, pol) => { const j = joinOf(w, pol); return j && !w.link && r.guest && sigOf(r.id) ? j + '&k=' + guestKey(r) : j; };
+const joinFor = (w, r, pol) => { const j = joinOf(w, pol); return j && !w.link && sigOf(r.id) ? j + '&k=' + guestKey(r) : j; };
 const zoomRoom = (w, pol) => !w.link && VID.webinarChoice(pol) === 'zoom';
 const linkOut = (w, now, pol) => PUBLIC.includes(w.status) && !!joinOf(w, pol) && (now || Date.now()) >= mailFrom(w) && !over(w, now);
 const live = w => w && !w.deleted;
@@ -143,7 +145,7 @@ const mine = async uid => {
   const regs = await listOf(REG, '&data->>uid=eq.' + enc(uid)); if (!regs.length) return {};
   const ws = await all(), now = Date.now(), out = {}, pol = await VID.settings();
   regs.forEach(r => { const w = ws.find(x => x.id === r.wid); if (!w) return;
-    out[r.wid] = { name: r.name, phone: r.phone, district: r.district, answers: r.answers || {}, at: r.at, link: linkOut(w, now, pol) ? joinOf(w, pol) : '' }; });
+    out[r.wid] = { name: r.name, email: r.email || '', phone: r.phone, district: r.district, answers: r.answers || {}, at: r.at, link: linkOut(w, now, pol) ? joinOf(w, pol) : '' }; });
   return out;
 };
 
@@ -159,26 +161,30 @@ const register = async (user, wid, d) => {
   if (!old && now >= startOf(w)) throw fail(409, 'STARTED');   /* the form is accepted until the webinar starts */
   const name = str(d && d.name, 80) || str(user.name, 80), phone = digits(d && d.phone), district = str(d && d.district, 40);
   if (name.length < 2) throw fail(400, 'BAD_NAME');
-  if (!PHONE.test(phone)) throw fail(400, 'BAD_PHONE');
-  if (!DISTRICTS.includes(district)) throw fail(400, 'BAD_DISTRICT');
+  /* the address typed on the form; the account's own when none is sent */
+  const email = (str(d && d.email, 200) || str(user.email, 200)).toLowerCase();
+  if (!EMAIL.test(email)) throw fail(400, 'BAD_EMAIL');
+  if (!phoneOk(phone)) throw fail(400, 'BAD_PHONE');
+  if (district && !DISTRICTS.includes(district)) throw fail(400, 'BAD_DISTRICT');
   const answers = WQ.answers(w.questions, d && d.answers);   /* the mentor's own questions; throws BAD_ANSWER with the question */
   const pol = await VID.settings(), out = linkOut(w, now, pol), join = joinOf(w, pol);
-  const row = Object.assign({}, old || {}, { id, wid: w.id, uid: user.id, name, email: str(user.email, 200), phone, district, answers, avatar: str(user.avatar, 500), at: old ? old.at : new Date(now).toISOString() });
-  if (!old) row.mailed = '';
+  const moved = !!old && String(old.email || '').toLowerCase() !== email;   /* a corrected address gets the mail again */
+  const row = Object.assign({}, old || {}, { id, wid: w.id, uid: user.id, name, email, phone, district, answers, avatar: str(user.avatar, 500), at: old ? old.at : new Date(now).toISOString() });
+  if (!old || moved) row.mailed = '';
   await putRow(REG, id, row);
   /* the same person registered earlier without logging in: that entry gives way to this one, so nobody is counted twice */
-  const mineMail = String(row.email || '').toLowerCase();
+  const mineMail = String(user.email || '').toLowerCase();   /* only the account's verified address: a typed one must not remove another person */
   if (mineMail) for (const g of (await listOf(REG, '&data->>wid=eq.' + enc(w.id))).filter(x => x.guest && x.id !== id && String(x.email || '').toLowerCase() === mineMail)) await SB.patchRows(keyOf(REG, g.id), { deleted_at: new Date(now).toISOString() });
-  if (!old) {
+  if (!old || moved) {
     /* registered after the link went out: it comes with the confirmation, and the reminder run has nothing left to do for this person */
-    const sent = await mail(out ? 'registeredLink' : 'registered', Object.assign({ name, email: row.email, id }, cardOf(w), out ? { link: join, zoom: zoomRoom(w, pol) } : {}));
+    const sent = await mail(out ? 'registeredLink' : 'registered', Object.assign({ name, email, id }, cardOf(w), out ? { link: joinFor(w, row, pol), zoom: zoomRoom(w, pol) } : {}, moved ? { round: 'e' + crypto.createHash('sha256').update(email).digest('hex').slice(0, 10) } : {}));
     if (out && sent) { row.mailed = new Date().toISOString(); try { await putRow(REG, id, row); } catch (e) { /* the reminder run would send it once more at worst */ } }
   }
-  return { name, phone, district, answers, at: row.at, link: out ? join : '', fresh: !old };
+  return { name, email, phone, district, answers, at: row.at, link: out ? join : '', fresh: !old };
 };
 const EMAIL = /^[^\s@<>"',;:]+@[^\s@<>"',;:]+\.[a-z]{2,}$/i;
 const GUEST_PHONE_MAX = 3, GUEST_BURST = 60;
-/* register WITHOUT logging in: name, e-mail, phone, district. One entry per e-mail address for a webinar. A repeat changes
+/* register WITHOUT logging in: name and e-mail; phone and district may be left empty. One entry per e-mail address for a webinar. A repeat changes
    nothing (so nobody can overwrite another person's entry by typing their address) and gets the same answer as a first try
    (so the form does not tell who is registered). */
 const registerGuest = async d => {
@@ -191,13 +197,13 @@ const registerGuest = async d => {
   const email = str(d.email, 200).toLowerCase(), name = str(d.name, 80), phone = digits(d.phone), district = str(d.district, 40);
   if (name.length < 2 || /:\/\/|www\.|@|[<>]/i.test(name)) throw fail(400, 'BAD_NAME');
   if (!EMAIL.test(email)) throw fail(400, 'BAD_EMAIL');
-  if (!PHONE.test(phone)) throw fail(400, 'BAD_PHONE');
-  if (!DISTRICTS.includes(district)) throw fail(400, 'BAD_DISTRICT');
+  if (!phoneOk(phone)) throw fail(400, 'BAD_PHONE');
+  if (district && !DISTRICTS.includes(district)) throw fail(400, 'BAD_DISTRICT');
   const answers = WQ.answers(w.questions, d.answers);
   const regs = await listOf(REG, '&data->>wid=eq.' + enc(w.id));
   if (regs.some(r => String(r.email || '').toLowerCase() === email)) return { email };
   const guests = regs.filter(r => r.guest);
-  if (guests.filter(r => r.phone === phone).length >= GUEST_PHONE_MAX) throw fail(429, 'TOO_MANY');
+  if (phone && guests.filter(r => r.phone === phone).length >= GUEST_PHONE_MAX) throw fail(429, 'TOO_MANY');
   if (guests.filter(r => now - Date.parse(r.at) < 600000).length >= GUEST_BURST) throw fail(429, 'BUSY');
   const id = w.id + '_g' + crypto.createHash('sha256').update(email).digest('hex').slice(0, 24);
   const row = { id, wid: w.id, uid: '', guest: true, name, email, phone, district, answers, avatar: '', at: new Date(now).toISOString(), mailed: '' };
@@ -375,7 +381,7 @@ const guestEntry = async (wid, k) => {
   const w = await getRow(COL, String(wid || '')); if (!live(w) || !PUBLIC.includes(w.status)) throw fail(404, 'NOT_FOUND');
   const pol = await VID.settings();
   if (w.link || VID.webinarMode(pol) !== 'room') throw fail(404, 'NOT_FOUND');
-  const m = /^(g[0-9a-f]{24})\.([0-9a-f]{32})$/.exec(String(k || '')), rowId = m ? w.id + '_' + m[1] : '', want = m ? sigOf(rowId) : '';
+  const m = /^(g[0-9a-f]{24}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.([0-9a-f]{32})$/.exec(String(k || '')), rowId = m ? w.id + '_' + m[1] : '', want = m ? sigOf(rowId) : '';
   if (!want || !crypto.timingSafeEqual(Buffer.from(want), Buffer.from(m[2]))) throw fail(403, 'NOT_REGISTERED', { path: pathOf(w) });
   const r = await getRow(REG, rowId);
   if (!r) throw fail(403, 'NOT_REGISTERED', { path: pathOf(w) });   /* the entry was replaced by a logged-in registration */

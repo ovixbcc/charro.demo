@@ -314,9 +314,10 @@ const webinarMail = async (kind, d) => {
     const before = Number(d.mailMin) >= 120 ? Math.round(Number(d.mailMin) / 60) + ' hours' : (Number(d.mailMin) || 60) + ' minutes';
     /* a webinar held in the site's own classroom: the link opens it after login, from 15 minutes before the start */
     const ownRoom = /\/classroom\?w=/.test(String(d.link || ''));
+    const personal = /[?&]k=/.test(String(d.link || ''));   /* a link with the person's own key: no login needed */
     const roomNote = !ownRoom ? '' : d.zoom
-      ? 'The webinar runs on Zoom. Open the link' + (d.guest ? '' : ' and log in with the same account you registered with') + ', and it takes you there. The link works from 15 minutes before the start.'
-      : d.guest ? 'The webinar runs on our own website, so you need no other app and no login. The room opens 15 minutes before the start. This link is personal: please do not forward it.'
+      ? 'The webinar runs on Zoom. Open the link' + (personal ? '' : ' and log in with the same account you registered with') + ', and it takes you there. The link works from 15 minutes before the start.'
+      : personal ? 'The webinar runs on our own website, so you need no other app and no login. The room opens 15 minutes before the start. This link is personal: please do not forward it.'
         : 'The webinar runs on our own website, so you need no other app. Open the link and log in with the same account you registered with. The room opens 15 minutes before the start.';
     const join = d.link ? btn(d.link, 'Join the webinar') + p(`If the button does not open, copy this link: <br><span style="word-break:break-all">${esc(d.link)}</span>`)
       + (roomNote ? p(roomNote) : '') : '';

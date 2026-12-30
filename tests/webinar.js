@@ -302,6 +302,24 @@ const rd0 = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
     ROWS.find(r => r.collection === 'webinars' && r.id === far.id).data.mailMin = 600;
     const sent = await WB.mailNow(far.id), k2 = (/k=(g[0-9a-f]{24}\.[0-9a-f]{32})/.exec(MAILS[MAILS.length - 1].html) || [])[1];
     ok('the reminder run sends each visitor their own link', sent.sent === 1 && !!k2 && k2 !== key && (await code(() => WB.guestEntry(far.id, k2))) === 'NOT_OPEN', [sent, k2]);
+
+    /* only the name and the e-mail address must be filled */
+    const bare = await WB.save(card(Object.assign({ title: 'Name and e-mail only', link: '' }, at(10))), ADM);
+    await WB.registerGuest({ wid: bare.id, name: 'No Phone', email: 'np@example.com' });
+    ok('a visitor may leave phone and district empty', (r => !!r && r.phone === '' && r.district === '')(mineOf(bare, 'np@example.com')[0]));
+    await WB.registerGuest({ wid: bare.id, name: 'No Phone Two', email: 'np2@example.com' }); await WB.registerGuest({ wid: bare.id, name: 'No Phone Three', email: 'np3@example.com' }); await WB.registerGuest({ wid: bare.id, name: 'No Phone Four', email: 'np4@example.com' });
+    ok('…and empty phones are not counted as one and the same number', mineOf(bare, 'np4@example.com').length === 1);
+    await WB.registerGuest({ wid: bare.id, name: 'Abroad', email: 'uk@example.com', phone: '+447911123456' });
+    ok('a WhatsApp number from another country is taken with its + code', mineOf(bare, 'uk@example.com')[0].phone === '+447911123456');
+    PROF[id(7)] = { role: 'student', full_name: 'Account Person', email: 'acc@example.com' };
+    const m5 = MAILS.length, ar = await WB.register(user(id(7)), bare.id, {});
+    const ak = (/k=([0-9a-f-]{36}\.[0-9a-f]{32})/.exec(MAILS[m5].html) || [])[1];
+    ok('logged in: nothing but the account\'s own name and address is needed, and the mail has a personal link', ar.email === 'acc@example.com' && ar.phone === '' && MAILS[m5].to === 'acc@example.com' && !!ak && /no login/.test(MAILS[m5].html), MAILS[m5]);
+    ok('…which opens the room as that account', (g => g.uid === id(7) && g.name === 'Account Person')(await WB.guestEntry(bare.id, ak)));
+    const m6 = MAILS.length; await WB.register(user(id(7)), bare.id, { email: 'np@example.com' });
+    ok('a corrected address gets the mail again', MAILS.length === m6 + 1 && MAILS[m6].to === 'np@example.com' && regs().find(r => r.uid === id(7) && r.wid === bare.id).email === 'np@example.com');
+    ok('…and typing another person\'s address does not remove their registration', regs().filter(r => r.wid === bare.id && r.name === 'No Phone').length === 1);
+    ok('a bad typed address is refused for a logged-in person too', (await code(() => WB.register(user(id(7)), bare.id, { email: 'abc@x' }))) === 'BAD_EMAIL');
     delete process.env.DAILY_API_KEY; delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     ok('a webinar that is not open takes no visitor', (await code(() => WB.registerGuest({ wid: 'wb_nope' }))) === 'NOT_FOUND');
     ok('the public endpoint: trap for bots, limited tries, only ok in the answer', (f => /type === 'webreg'[\s\S]{0,80}d\.website/.test(f) && /TH\.check\(req, 'webreg'/.test(f) && /await require\('\.\.\/server\/webinar'\)\.registerGuest\(d\); return res\.status\(200\)\.json\(\{ ok: true \}\)/.test(f) && /type === 'webjoin'[\s\S]{0,120}TH\.check/.test(f))(rd0('api/forms.js')));

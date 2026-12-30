@@ -1,8 +1,7 @@
 /* Webinars: the list page (/webinars), each webinar's own page with its registration form (/webinar/<name>-<id>),
    the strip on the home page, and registering.
-   A webinar card is made by an admin (admin panel → Webinars). Anyone can register: without logging in (an e-mail address is then
-   required), or with a Google login: the name comes from
-   Google and can be corrected, the picture is the Google picture, and the person adds a phone number and a district.
+   A webinar card is made by an admin (admin panel → Webinars). Anyone can register without a login: name and e-mail must be
+   filled, phone / WhatsApp and district may be left empty.
    The joining link is never in the public list: a registered person gets it by e-mail before the start, and from then on
    also sees it here. Server: server/webinar.js, api/public.js (?webinars=1), api/me.js (?webinars=1, op 'webreg'). */
 (function () {
@@ -60,29 +59,28 @@
     return call('/api/me?webinars=1').then(function (r) { if (r.status === 200 && r.j && r.j.ok) { MINE = r.j.mine || {}; ME = { name: r.j.name || u.name || '', phone: r.j.phone || '' }; MKEY = u.id; } });
   }
 
-  /* ---- the mentor's own questions (server/webquestions.js). Everyone sees them on the webinar's page; they can be answered only
-     with the registration form, so only after the Google login. `off` = shown but not yet answerable. ---- */
+  /* ---- the mentor's own questions (server/webquestions.js). Everyone sees them on the webinar's page and answers them
+     with the registration form. ---- */
   function qs(w) { return w && Array.isArray(w.questions) ? w.questions : []; }
   function wordCount(v) { v = String(v || '').trim(); return v ? v.split(/\s+/).length : 0; }
-  function qField(q, i, val, off) {
-    var nm = 'q_' + q.id, dis = off ? ' disabled' : '', req = q.required ? ' <i aria-hidden="true">*</i>' : '', lab = '<span>' + num(i + 1) + '. ' + esc(q.text) + req + '</span>', h = '';
-    if (q.type === 'short') h = '<input name="' + nm + '" maxlength="200"' + dis + ' value="' + esc(val || '') + '"><small>' + T('সর্বোচ্চ ২০ শব্দ', 'Up to 20 words') + '</small>';
-    else if (q.type === 'long') h = '<textarea name="' + nm + '" maxlength="1000" rows="4"' + dis + '>' + esc(val || '') + '</textarea><small>' + T('সর্বোচ্চ ১০০ শব্দ', 'Up to 100 words') + '</small>';
-    else if (q.type === 'number') h = '<input name="' + nm + '" inputmode="decimal" maxlength="12"' + dis + ' value="' + esc(val === undefined || val === null ? '' : val) + '"><small>' + T('শুধু সংখ্যা লিখুন', 'Numbers only') + '</small>';
+  function qField(q, i, val) {
+    var nm = 'q_' + q.id, req = q.required ? ' <i aria-hidden="true">*</i>' : '', lab = '<span>' + num(i + 1) + '. ' + esc(q.text) + req + '</span>', h = '';
+    if (q.type === 'short') h = '<input name="' + nm + '" maxlength="200" value="' + esc(val || '') + '"><small>' + T('সর্বোচ্চ ২০ শব্দ', 'Up to 20 words') + '</small>';
+    else if (q.type === 'long') h = '<textarea name="' + nm + '" maxlength="1000" rows="4">' + esc(val || '') + '</textarea><small>' + T('সর্বোচ্চ ১০০ শব্দ', 'Up to 100 words') + '</small>';
+    else if (q.type === 'number') h = '<input name="' + nm + '" inputmode="decimal" maxlength="12" value="' + esc(val === undefined || val === null ? '' : val) + '"><small>' + T('শুধু সংখ্যা লিখুন', 'Numbers only') + '</small>';
     else if (q.type === 'scale5' || q.type === 'scale10') { var top = q.type === 'scale5' ? 5 : 10, o = '<option value="">' + T('বেছে নিন', 'Choose') + '</option>';
       for (var k = 1; k <= top; k++) o += '<option value="' + k + '"' + (Number(val) === k ? ' selected' : '') + '>' + num(k) + '</option>';
-      h = '<select name="' + nm + '"' + dis + '>' + o + '</select><small>' + T('১ = সবচেয়ে কম, ', '1 = lowest, ') + num(top) + T(' = সবচেয়ে বেশি', ' = highest') + '</small>'; }
-    else if (q.type === 'choice') h = '<select name="' + nm + '"' + dis + '><option value="">' + T('বেছে নিন', 'Choose') + '</option>' + (q.options || []).map(function (x) { return '<option value="' + esc(x) + '"' + (val === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
+      h = '<select name="' + nm + '">' + o + '</select><small>' + T('১ = সবচেয়ে কম, ', '1 = lowest, ') + num(top) + T(' = সবচেয়ে বেশি', ' = highest') + '</small>'; }
+    else if (q.type === 'choice') h = '<select name="' + nm + '"><option value="">' + T('বেছে নিন', 'Choose') + '</option>' + (q.options || []).map(function (x) { return '<option value="' + esc(x) + '"' + (val === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
     else if (q.type === 'multi') { var got = Array.isArray(val) ? val : [];
-      return '<fieldset class="af-f wb-q" data-wbq="' + esc(q.id) + '"><legend>' + lab + '</legend>' + (q.options || []).map(function (x) { return '<label class="wb-opt"><input type="checkbox" name="' + nm + '" value="' + esc(x) + '"' + (got.indexOf(x) >= 0 ? ' checked' : '') + dis + '> ' + esc(x) + '</label>'; }).join('') + '<small>' + T('একাধিক বেছে নিতে পারেন', 'You can choose more than one') + '</small></fieldset>'; }
-    else if (q.type === 'yesno') return '<fieldset class="af-f wb-q" data-wbq="' + esc(q.id) + '"><legend>' + lab + '</legend>' + [['yes', T('হ্যাঁ', 'Yes')], ['no', T('না', 'No')]].map(function (x) { return '<label class="wb-opt"><input type="radio" name="' + nm + '" value="' + x[0] + '"' + (val === x[0] ? ' checked' : '') + dis + '> ' + x[1] + '</label>'; }).join('') + '</fieldset>';
+      return '<fieldset class="af-f wb-q" data-wbq="' + esc(q.id) + '"><legend>' + lab + '</legend>' + (q.options || []).map(function (x) { return '<label class="wb-opt"><input type="checkbox" name="' + nm + '" value="' + esc(x) + '"' + (got.indexOf(x) >= 0 ? ' checked' : '') + '> ' + esc(x) + '</label>'; }).join('') + '<small>' + T('একাধিক বেছে নিতে পারেন', 'You can choose more than one') + '</small></fieldset>'; }
+    else if (q.type === 'yesno') return '<fieldset class="af-f wb-q" data-wbq="' + esc(q.id) + '"><legend>' + lab + '</legend>' + [['yes', T('হ্যাঁ', 'Yes')], ['no', T('না', 'No')]].map(function (x) { return '<label class="wb-opt"><input type="radio" name="' + nm + '" value="' + x[0] + '"' + (val === x[0] ? ' checked' : '') + '> ' + x[1] + '</label>'; }).join('') + '</fieldset>';
     return '<label class="af-f wb-q" data-wbq="' + esc(q.id) + '">' + lab + h + '</label>';
   }
-  function qBlock(w, vals, off) {
+  function qBlock(w, vals) {
     var list = qs(w); if (!list.length) return '';
-    return '<div class="wb-qs" data-wb-qs' + (off ? ' data-wb-qs-off' : '') + '><h3>' + T('মেন্টরের প্রশ্ন', 'Questions from the mentor') + '</h3>'
-      + (off ? '<p class="mute">' + T('রেজিস্ট্রেশনের সময় এই প্রশ্নগুলোর উত্তর দিতে হবে। উত্তর দিতে আগে Google দিয়ে লগইন করুন।', 'You answer these questions when you register. Log in with Google first to answer them.') + '</p>' : '')
-      + list.map(function (q, i) { return qField(q, i, (vals || {})[q.id], off); }).join('') + '</div>';
+    return '<div class="wb-qs" data-wb-qs><h3>' + T('মেন্টরের প্রশ্ন', 'Questions from the mentor') + '</h3>'
+      + list.map(function (q, i) { return qField(q, i, (vals || {})[q.id]); }).join('') + '</div>';
   }
   /* what the form holds for the questions -> { answers } or { bad: 'the message' } */
   function qCollect(f, w) {
@@ -112,24 +110,23 @@
   /* registration closes by itself when the webinar starts; the webinar stays on the website */
   function shut(w) { return !!w.over || w.accepting === false && w.status === 'open' || Date.now() >= new Date(w.start).getTime(); }
   function noMore() { return T('আর কোনো রেজিস্ট্রেশন নেওয়া হচ্ছে না', 'Not accepting any responses'); }
-  /* registration WITHOUT logging in: the same form, plus an e-mail box that must be filled (server/webinar.js registerGuest) */
-  function googleBtn(w) { return '<div class="wb-alt" data-wb-alt><button type="button" class="btn btn-o btn-sm" data-google data-wb-login="' + esc(w.id) + '">' + T('Google দিয়ে লগইন করুন', 'Log in with Google') + '</button><small>' + T('Google দিয়ে লগইন করলে ইমেইল লিখতে হবে না। লগইন না করতে চাইলে নিচের ফর্মটি পূরণ করুন।', 'With Google you do not have to type your e-mail. Or fill in the form below without logging in.') + '</small></div>'; }
+  /* ONE form for everybody: name and e-mail must be filled, phone / WhatsApp and district may be left empty, then the mentor's
+     own questions. No login is asked for; a person who is already logged in finds the name and address filled in. */
   function form(w) {
-    var u = who(), guest = !u, m = MINE[w.id] || {}, nm = m.name || ME.name || (u && u.name) || '', ph = m.phone || ME.phone || '';
-    var pic = u && u.avatar ? '<img class="wb-pic" src="' + esc(u.avatar) + '" alt="" referrerpolicy="no-referrer" width="56" height="56">' : '<span class="wb-pic wb-ini" aria-hidden="true">' + esc(String(nm || '?').trim().charAt(0).toUpperCase()) + '</span>';
+    var u = who(), guest = !u, m = MINE[w.id] || {}, nm = m.name || ME.name || (u && u.name) || '', ph = m.phone || ME.phone || '', em = m.email || (u && u.email) || '';
+    var opt = ' <small class="wb-optional">' + T('(ঐচ্ছিক)', '(optional)') + '</small>';
     return '<form class="wb-form" data-wb-form="' + esc(w.id) + '"' + (guest ? ' data-wb-guest' : '') + ' novalidate>'
-      + (guest ? googleBtn(w) : '<div class="wb-me">' + pic + '<div><small>' + T('Google অ্যাকাউন্ট', 'Google account') + '</small><b>' + esc(u.email) + '</b></div></div>')
-      + '<label class="af-f"><span>' + T('আপনার নাম', 'Your name') + ' <i aria-hidden="true">*</i></span><input name="name" required maxlength="80" autocomplete="name" value="' + esc(nm) + '">' + (guest ? '' : '<small>' + T('Google থেকে নেওয়া। ভুল থাকলে ঠিক করে নিন।', 'Taken from Google. Correct it if it is not right.') + '</small>') + '</label>'
-      + (guest ? '<label class="af-f"><span>' + T('ইমেইল ঠিকানা', 'E-mail address') + ' <i aria-hidden="true">*</i></span><input name="email" type="email" required maxlength="200" autocomplete="email" inputmode="email"><small>' + T('যোগ দেওয়ার লিংক এই ঠিকানায় যাবে।', 'The joining link is sent to this address.') + '</small></label>'
-        + '<input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="wb-hp">' : '')
-      + '<label class="af-f"><span>' + T('মোবাইল নম্বর', 'Mobile number') + ' <i aria-hidden="true">*</i></span><input name="phone" required inputmode="tel" autocomplete="tel" maxlength="16" placeholder="01XXXXXXXXX" value="' + esc(ph) + '"></label>'
-      + '<label class="af-f"><span>' + T('জেলা', 'District') + ' <i aria-hidden="true">*</i></span><select name="district" required><option value="">' + T('জেলা বেছে নিন', 'Select your district') + '</option>'
+      + '<label class="af-f"><span>' + T('আপনার নাম', 'Your name') + ' <i aria-hidden="true">*</i></span><input name="name" required maxlength="80" autocomplete="name" value="' + esc(nm) + '"></label>'
+      + '<label class="af-f"><span>' + T('ইমেইল ঠিকানা', 'E-mail address') + ' <i aria-hidden="true">*</i></span><input name="email" type="email" required maxlength="200" autocomplete="email" inputmode="email" value="' + esc(em) + '"><small>' + T('যোগ দেওয়ার লিংক এই ঠিকানায় যাবে।', 'The joining link is sent to this address.') + '</small></label>'
+      + (guest ? '<input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="wb-hp">' : '')
+      + '<label class="af-f"><span>' + T('ফোন / WhatsApp নম্বর', 'Phone / WhatsApp number') + opt + '</span><input name="phone" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="01XXXXXXXXX" value="' + esc(ph) + '"></label>'
+      + '<label class="af-f"><span>' + T('জেলা', 'District') + opt + '</span><select name="district"><option value="">' + T('জেলা বেছে নিন', 'Select your district') + '</option>'
       + DIS.map(function (d) { return '<option value="' + esc(d[1]) + '"' + (m.district === d[1] ? ' selected' : '') + '>' + esc(B() ? d[0] : d[1]) + '</option>'; }).join('') + '</select></label>'
       + qBlock(w, DRAFT[w.id] || m.answers)
       + '<p class="err" data-wb-err role="alert">' + esc(NOTE[w.id] || '') + '</p>'
       + '<div class="wb-acts"><button type="submit" class="btn btn-p"' + (BUSY === w.id ? ' disabled' : '') + '>' + (BUSY === w.id ? T('সেভ হচ্ছে…', 'Saving…') : MINE[w.id] ? T('সেভ করুন', 'Save') : T('রেজিস্ট্রেশন সম্পন্ন করুন', 'Complete registration')) + '</button>'
       + (guest ? '' : '<button type="button" class="btn btn-o" data-wb-close>' + T('থাক', 'Cancel') + '</button>') + '</div>'
-      + '<p class="af-note">' + (qs(w).length ? T('আপনার ফোন নম্বর ও ইমেইল শুধু ছাত্র.com দেখে। ওয়েবিনারের মেন্টর আপনার নাম আর উপরের প্রশ্নগুলোর উত্তর দেখেন।', 'Only Chaatro.com sees your phone number and e-mail. The webinar\'s mentor sees your name and your answers to the questions above.') : T('আপনার ফোন নম্বর ও ইমেইল শুধু ছাত্র.com দেখে। ওয়েবিনারের মেন্টর শুধু আপনার নাম দেখেন।', 'Only Chaatro.com sees your phone number and e-mail. The webinar\'s mentor sees your name only.')) + '</p></form>';
+      + '<p class="af-note">' + (qs(w).length ? T('আপনার ইমেইল, ফোন নম্বর ও জেলা শুধু ছাত্র.com দেখে। ওয়েবিনারের মেন্টর আপনার নাম আর উপরের প্রশ্নগুলোর উত্তর দেখেন।', 'Only Chaatro.com sees your e-mail, phone number and district. The webinar\'s mentor sees your name and your answers to the questions above.') : T('আপনার ইমেইল, ফোন নম্বর ও জেলা শুধু ছাত্র.com দেখে। ওয়েবিনারের মেন্টর শুধু আপনার নাম দেখেন।', 'Only Chaatro.com sees your e-mail, phone number and district. The webinar\'s mentor sees your name only.')) + '</p></form>';
   }
   function action(w) {
     var u = who(), m = MINE[w.id];
@@ -141,7 +138,7 @@
     if (m) {
       return '<div class="wb-done"><p class="wb-ok">✓ ' + T('আপনি রেজিস্ট্রেশন করেছেন', 'You are registered') + '</p>'
         + (m.link ? '<a class="btn btn-p btn-lg" href="' + esc(m.link) + '" target="_blank" rel="noopener noreferrer" data-wb-join>' + T('ওয়েবিনারে যোগ দিন', 'Join the webinar') + '</a>'
-          : '<p class="mute">' + T('শুরুর আগে যোগ দেওয়ার লিংক আপনার ইমেইলে (' + esc(u ? u.email : '') + ') পাঠানো হবে, আর এখানেও দেখাবে।', 'Before it starts, the joining link will be e-mailed to you (' + esc(u ? u.email : '') + ') and will also show here.') + '</p>')
+          : '<p class="mute">' + T('শুরুর আগে যোগ দেওয়ার লিংক আপনার ইমেইলে (' + esc(m.email || (u ? u.email : '')) + ') পাঠানো হবে, আর এখানেও দেখাবে।', 'Before it starts, the joining link will be e-mailed to you (' + esc(m.email || (u ? u.email : '')) + ') and will also show here.') + '</p>')
         + '<p><button type="button" class="btn btn-o btn-sm" data-wb-open="' + esc(w.id) + '">' + T('আমার তথ্য ঠিক করুন', 'Correct my details') + '</button></p></div>';
     }
     if (w.status !== 'open') return '<p class="mute">' + errText('CLOSED') + '</p>';
@@ -211,7 +208,7 @@
   function paint() {
     var r = root(); if (!r) return;
     if (oneKey()) { drawOne(); return; }
-    var head = '<h1>' + T('ফ্রি ওয়েবিনার', 'Free webinars') + '</h1><p class="af-lead">' + T('আমাদের মেন্টরদের সাথে লাইভ সেশন। পছন্দের ওয়েবিনারে ঢুকে Google দিয়ে লগইন করে, অথবা ইমেইল ঠিকানা দিয়ে, ফোন নম্বর ও জেলা লিখলেই রেজিস্ট্রেশন হয়ে যাবে। শুরুর আগে যোগ দেওয়ার লিংক ইমেইলে পাবেন।', 'Live sessions with our mentors. Open a webinar, log in with Google or give your e-mail address, add your phone number and district, and you are registered. The joining link is e-mailed to you before the start.') + '</p>';
+    var head = '<h1>' + T('ফ্রি ওয়েবিনার', 'Free webinars') + '</h1><p class="af-lead">' + T('আমাদের মেন্টরদের সাথে লাইভ সেশন। পছন্দের ওয়েবিনারে ঢুকে নাম আর ইমেইল ঠিকানা লিখলেই রেজিস্ট্রেশন হয়ে যাবে। শুরুর আগে যোগ দেওয়ার লিংক ইমেইলে পাবেন।', 'Live sessions with our mentors. Open a webinar, enter your name and e-mail address, and you are registered. The joining link is e-mailed to you before the start.') + '</p>';
     setHead(T('ফ্রি ওয়েবিনার – মেন্টরদের লাইভ সেশন', 'Free webinars: live sessions with mentors'), T('ছাত্র.com-এর মেন্টরদের সাথে ফ্রি লাইভ ওয়েবিনার। ফ্রি রেজিস্ট্রেশন করুন।', 'Free live webinars with Chaatro.com mentors. Register free and get the joining link by e-mail before the start.'));
     if (LIST === null) { r.innerHTML = '<div class="wb-page wb-all">' + head + '<p class="mute">' + T('লোড হচ্ছে…', 'Loading…') + '</p></div>'; return; }
     var old = PAST.length ? '<h2 class="wb-pasth">' + T('আগের ওয়েবিনার', 'Past webinars') + '</h2><p class="mute">' + T('এগুলো শেষ হয়ে গেছে; আর রেজিস্ট্রেশন নেওয়া হচ্ছে না।', 'These are finished and are not accepting any responses.') + '</p><div class="wbn-grid wb-past" data-wb-past>' + PAST.map(function (w) { return card(w); }).join('') + '</div>' : '';
@@ -234,9 +231,6 @@
     draw();
     Promise.all([key ? loadOne(key) : loadList(true), loadMine()]).then(function () {
       if (!root() || oneKey() !== key) return;
-      /* came back from the Google login that was started on a card: open that card's form */
-      var want = ''; try { want = sessionStorage.getItem('chaatro_wb') || ''; } catch (e) { /* ignore */ }
-      if (want && who()) { try { sessionStorage.removeItem('chaatro_wb'); } catch (e) { /* ignore */ } if (!MINE[want] && key === want && ONE && ONE.status === 'open' && !ONE.over) OPEN = want; }
       draw();
     });
   }
@@ -268,9 +262,7 @@
       });
   }
   document.addEventListener('click', function (e) {
-    var c = e.target.closest && e.target.closest('[data-wb-login]');
-    if (c) { try { sessionStorage.setItem('chaatro_wb', c.getAttribute('data-wb-login')); } catch (x) { /* ignore */ } return; }   /* the Google button itself is handled by the site */
-    c = e.target.closest && e.target.closest('[data-wb-open]');
+    var c = e.target.closest && e.target.closest('[data-wb-open]');
     if (c) { OPEN = c.getAttribute('data-wb-open'); SHUT = ''; NOTE = {}; draw(); var f = document.querySelector('form[data-wb-form] input[name=phone]'); if (f && !f.value) f.focus(); return; }
     c = e.target.closest && e.target.closest('[data-wb-slide]');
     if (c) { var sl = document.querySelector('[data-wb-slider]'), one = sl && sl.querySelector('.wb-card'); if (sl && one) sl.scrollBy({ left: Number(c.getAttribute('data-wb-slide')) * (one.getBoundingClientRect().width + 18), behavior: 'smooth' }); return; }
@@ -284,17 +276,17 @@
     var f = e.target.closest && e.target.closest('form[data-wb-form]'); if (!f) return;
     e.preventDefault(); if (BUSY) return;
     var id = f.getAttribute('data-wb-form'), v = f.elements, name = v.name.value.trim(), phone = v.phone.value.replace(/[\s-]/g, ''), district = v.district.value;
-    var guest = f.hasAttribute('data-wb-guest'), email = guest ? v.email.value.trim() : '';
-    var bad = name.length < 2 ? 'BAD_NAME' : guest && !/^[^\s@<>"',;:]+@[^\s@<>"',;:]+\.[a-z]{2,}$/i.test(email) ? 'BAD_EMAIL' : !/^(?:\+?88)?01[3-9]\d{8}$/.test(phone) ? 'BAD_PHONE' : !district ? 'BAD_DISTRICT' : '';
+    var guest = f.hasAttribute('data-wb-guest'), email = v.email.value.trim();
+    var bad = name.length < 2 ? 'BAD_NAME' : !/^[^\s@<>"',;:]+@[^\s@<>"',;:]+\.[a-z]{2,}$/i.test(email) ? 'BAD_EMAIL' : phone && !/^(?:\+?88)?01[3-9]\d{8}$/.test(phone) && !/^\+(?!880)[1-9]\d{7,14}$/.test(phone) ? 'BAD_PHONE' : '';
     if (bad) { NOTE[id] = errText(bad); f.querySelector('[data-wb-err]').textContent = NOTE[id]; return; }
     var card = (ONE && ONE.id === id ? ONE : null) || (LIST || []).filter(function (w) { return w.id === id; })[0] || null, qa = qCollect(f, card);
     if (qa.bad) { NOTE[id] = qa.bad; f.querySelector('[data-wb-err]').textContent = NOTE[id]; return; }
     DRAFT[id] = qa.answers;   /* what was answered stays in the form if the save fails */
     if (guest) { sendGuest(f, id, { wid: id, name: name, email: email, phone: phone, district: district, answers: qa.answers, website: v.website.value }, card); return; }
     /* keep what was typed if the save fails */
-    MINE[id] = MINE[id] || null; ME = { name: name, phone: phone }; var keep = { name: name, phone: phone, district: district };
+    MINE[id] = MINE[id] || null; ME = { name: name, phone: phone }; var keep = { name: name, email: email, phone: phone, district: district };
     BUSY = id; NOTE = {}; f.querySelector('button[type=submit]').disabled = true;
-    call('/api/me', { op: 'webreg', wid: id, name: name, phone: phone, district: district, answers: qa.answers }).then(function (r) {
+    call('/api/me', { op: 'webreg', wid: id, name: name, email: email, phone: phone, district: district, answers: qa.answers }).then(function (r) {
       BUSY = '';
       if (r.status === 200 && r.j && r.j.ok) {
         var fresh = !MINE[id]; MINE[id] = r.j.reg; OPEN = ''; delete DRAFT[id];
@@ -304,7 +296,7 @@
       }
       if (!MINE[id]) delete MINE[id];
       NOTE[id] = r.j && r.j.code === 'BAD_ANSWER' ? qErr(r.j, card) : errText(r.j && r.j.code); draw();
-      var g = document.querySelector('form[data-wb-form="' + id + '"]'); if (g) { g.elements.name.value = keep.name; g.elements.phone.value = keep.phone; g.elements.district.value = keep.district; }
+      var g = document.querySelector('form[data-wb-form="' + id + '"]'); if (g) { g.elements.name.value = keep.name; g.elements.email.value = keep.email; g.elements.phone.value = keep.phone; g.elements.district.value = keep.district; }
     });
   });
   window.addEventListener('chauth', function () { var u = who(); if ((u ? u.id : '') !== MKEY) { if (!u) { MINE = {}; MKEY = ''; OPEN = ''; } if (root()) mount(); else loadMine(); } });
