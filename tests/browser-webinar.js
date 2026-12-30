@@ -1,9 +1,9 @@
 /* Webinars in a real browser:
    - the menu always has "Webinars"; /webinars lists the live webinars as cards with their thumbnails;
    - each webinar has its own page (/webinar/<name>-<id>) with the thumbnail, the details, the registration form and share buttons;
-   - never the joining link in public; a visitor is asked to log in with Google;
+   - never the joining link in public; a visitor registers without any login;
    - the home page strip appears only when a webinar is coming;
-   - registering: the Google name is in the box and can be corrected, phone and district are asked, mistakes are explained;
+   - registering: name and e-mail are in the boxes when logged in, phone and district are optional, mistakes are explained;
    - a registered person sees "You are registered", and the Join button once the link is out;
    - the mentor's portal lists names only; the admin's page creates a card, lists everyone, downloads the list, sends the link. */
 const { chromium } = require('playwright');
@@ -92,7 +92,8 @@ const api = (u, rq) => {
   ok('…with the thumbnail large at the top, the title as the heading, time, mentor, description', await pg.locator('.wb-one img.wb-hero').getAttribute('src') === S.list[0].thumb && await pg.locator('.wb-one img.wb-hero').getAttribute('alt') === 'SSC 2027 Physics roadmap' && await pg.locator('.wb-one h1').innerText() === 'SSC 2027 Physics roadmap' && /\(Bangladesh time\)/.test(t) && /60 min/.test(t) && /Mentor: Asif Hossain/.test(t) && /What we will cover\./.test(t) && /12 people registered/.test(t), t.slice(0, 400));
   ok('…the browser title and description are this webinar\'s', /SSC 2027 Physics roadmap – Free webinar/.test(await pg.title()) && /Asif Hossain/.test(await pg.locator('meta[name="description"]').getAttribute('content')));
   ok('NO joining link anywhere in public', !/meet\.google|zoom\.us/.test(await pg.content()));
-  ok('a visitor sees the form at once, with a "Log in with Google" button above it', await pg.locator('.wb-one [data-google][data-wb-login="wb_' + A1 + '"]').count() === 1 && await pg.locator('form[data-wb-guest]').count() === 1);
+  ok('a visitor sees the form at once, with no Google login anywhere on it', await pg.locator('.wb-one [data-google], .wb-one [data-wb-login]').count() === 0 && await pg.locator('form[data-wb-guest]').count() === 1 && !/Google/.test(await pg.locator('.wb-one').innerText()));
+  ok('…only name and e-mail are required; phone and district are marked optional', await pg.locator('form[data-wb-guest] [required]').count() === 2 && await pg.locator('form[data-wb-guest] .wb-optional').count() === 2);
   ok('…without a login there is an e-mail box, and it must be filled', await pg.locator('form[data-wb-guest] input[name=email][type=email][required]').count() === 1 && !(await pg.locator('form[data-wb-guest] input[name=website]').boundingBox().then(b => b && b.x > 0)));
   await pg.fill('form[data-wb-guest] input[name=name]', 'Rima Akter'); await pg.fill('form[data-wb-guest] input[name=phone]', '01612345678'); await pg.selectOption('form[data-wb-guest] select[name=district]', 'Khulna');
   await pg.click('form[data-wb-guest] button[type=submit]'); await pg.waitForTimeout(300);
@@ -174,18 +175,18 @@ const api = (u, rq) => {
   await pg.waitForSelector('[data-wb-open="' + WID + '"]', { timeout: 8000 });
   ok('signed in: a "Register for free" button, no form yet', /Register for free/.test(await pg.locator('[data-wb-open="' + WID + '"]').innerText()) && await pg.locator('form[data-wb-form]').count() === 0);
   await pg.click('[data-wb-open="' + WID + '"]'); await pg.waitForSelector('form[data-wb-form="' + WID + '"]');
-  ok('the form: the Google name is filled in and can be changed, the Google e-mail is shown, phone and district are asked', await pg.locator('form[data-wb-form] input[name=name]').inputValue() === 'Sadia Islam (Google)' && await pg.locator('form[data-wb-form] input[name=name]').isEditable() && /sadia@example\.com/.test(await pg.locator('.wb-me').innerText()) && await pg.locator('form[data-wb-form] input[name=phone]').count() === 1 && await pg.locator('form[data-wb-form] select[name=district] option').count() === 65);
-  ok('…no e-mail box to type (it comes from Google), and the form says who sees what', await pg.locator('form[data-wb-form] input[type=email]').count() === 0 && /mentor sees your name only/.test(await pg.locator('form[data-wb-form]').innerText()));
+  ok('the form: the account name and e-mail are filled in and can be changed, phone and district are there', await pg.locator('form[data-wb-form] input[name=name]').inputValue() === 'Sadia Islam (Google)' && await pg.locator('form[data-wb-form] input[name=name]').isEditable() && await pg.locator('form[data-wb-form] input[name=email]').inputValue() === 'sadia@example.com' && await pg.locator('form[data-wb-form] input[name=phone]').count() === 1 && await pg.locator('form[data-wb-form] select[name=district] option').count() === 65);
+  ok('…no Google block, and the form says who sees what', await pg.locator('.wb-me').count() === 0 && /mentor sees your name only/.test(await pg.locator('form[data-wb-form]').innerText()));
   ok('…the thumbnail stays on the page above the form', await pg.locator('.wb-one img.wb-hero').isVisible());
-  await pg.click('form[data-wb-form] button[type=submit]'); await pg.waitForTimeout(300);
-  ok('an empty phone is explained, nothing is sent', /valid mobile number/.test(await pg.locator('[data-wb-err]').innerText()) && S.posts.length === 0);
-  await pg.fill('form[data-wb-form] input[name=phone]', '01712-345678'); await pg.click('form[data-wb-form] button[type=submit]'); await pg.waitForTimeout(300);
-  ok('a missing district is explained, nothing is sent', /choose your district/.test(await pg.locator('[data-wb-err]').innerText()) && S.posts.length === 0);
+  ok('an empty e-mail address is explained, nothing is sent', await pg.locator('form[data-wb-form] input[name=email]').fill('').then(async () => { await pg.click('form[data-wb-form] button[type=submit]'); await pg.waitForTimeout(300); return /valid e-mail address/.test(await pg.locator('[data-wb-err]').innerText()) && S.posts.length === 0; }));
+  await pg.fill('form[data-wb-form] input[name=email]', 'sadia@example.com'); await pg.fill('form[data-wb-form] input[name=phone]', '123'); await pg.click('form[data-wb-form] button[type=submit]'); await pg.waitForTimeout(300);
+  ok('a wrong phone number is explained, nothing is sent', /valid mobile number/.test(await pg.locator('[data-wb-err]').innerText()) && S.posts.length === 0);
+  await pg.fill('form[data-wb-form] input[name=phone]', '01712-345678');
   await pg.fill('form[data-wb-form] input[name=name]', 'Sadia Islam'); await pg.selectOption('form[data-wb-form] select[name=district]', 'Rajshahi');
   S.fail = 'CLOSED'; await pg.click('form[data-wb-form] button[type=submit]'); await pg.waitForTimeout(900);
   ok('a refusal from the server is explained and what was typed stays', /Registration for this webinar is closed/.test(await pg.locator('[data-wb-err]').innerText()) && await pg.locator('form[data-wb-form] input[name=name]').inputValue() === 'Sadia Islam' && await pg.locator('form[data-wb-form] input[name=phone]').inputValue() === '01712345678' && await pg.locator('form[data-wb-form] select[name=district]').inputValue() === 'Rajshahi');
   S.fail = ''; S.posts.length = 0; await pg.click('form[data-wb-form] button[type=submit]'); await pg.waitForTimeout(1000);
-  ok('registering sends the corrected name, the phone without spaces and the district', S.posts.length === 1 && S.posts[0].wid === WID && S.posts[0].name === 'Sadia Islam' && S.posts[0].phone === '01712345678' && S.posts[0].district === 'Rajshahi' && !('email' in S.posts[0]), S.posts);
+  ok('registering sends the corrected name, the phone without spaces and the e-mail', S.posts.length === 1 && S.posts[0].wid === WID && S.posts[0].name === 'Sadia Islam' && S.posts[0].phone === '01712345678' && S.posts[0].district === 'Rajshahi' && S.posts[0].email === 'sadia@example.com', S.posts);
   t = await pg.locator('.wb-one').innerText();
   ok('then the page says "You are registered", that the link comes by e-mail, and the count goes up', /You are registered/.test(t) && /joining link will be e-mailed to you \(sadia@example\.com\)/.test(t) && /13 people registered/.test(t) && await pg.locator('.wb-one form').count() === 0 && await pg.locator('[data-wb-join]').count() === 0, t.slice(0, 400));
   await pg.click('.wb-one [data-wb-open="' + WID + '"]'); await pg.waitForSelector('form[data-wb-form="' + WID + '"]');

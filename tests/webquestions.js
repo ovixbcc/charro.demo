@@ -117,7 +117,7 @@ const Q = (text, type, more) => Object.assign({ text, type }, more || {});
   const r1 = await WB.register(user(S1), hw.id, Object.assign({ answers: { [qq[0].id]: 'Class 10', [qq[1].id]: 'Vectors and motion' } }, base));
   ok('with good answers the registration is saved with them', r1.fresh === true && r1.answers[qq[0].id] === 'Class 10' && regs().length === 1 && regs()[0].answers[qq[1].id] === 'Vectors and motion' && regs()[0].phone === '01712345678', r1);
   await WB.register(user(S2), hw.id, { phone: '01812345678', district: 'Bogura', answers: { [qq[0].id]: 'Class 9' } });
-  ok('the phone number is still required', (await code(() => WB.register(user(S3), hw.id, { name: 'Shuvo', phone: '', district: 'Dhaka', answers: { [qq[0].id]: 'Class 9' } }))) === 'BAD_PHONE');
+  ok('a wrong phone number is still refused', (await code(() => WB.register(user(S3), hw.id, { name: 'Shuvo', phone: '123', district: 'Dhaka', answers: { [qq[0].id]: 'Class 9' } }))) === 'BAD_PHONE');
   ok('a registered person gets their own answers back, and can correct them', (await WB.mine(S1))[hw.id].answers[qq[1].id] === 'Vectors and motion' && (await WB.register(user(S1), hw.id, Object.assign({ answers: { [qq[0].id]: 'Class 9' } }, base))).fresh === false && regs().find(r => r.uid === S1).answers[qq[0].id] === 'Class 9' && !(qq[1].id in regs().find(r => r.uid === S1).answers));
 
   /* ---- who sees what ---- */
