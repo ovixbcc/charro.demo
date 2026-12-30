@@ -57,8 +57,7 @@ const blogs = async () => (await records('blog_posts')).filter(p => p && p.statu
        so nothing is hidden, only ordered;
      - it is one of the newest, and one per student per course, so a single happy student cannot fill the row.
    If there are fewer than the row wants, fewer are shown; the section hides itself when there are none. */
-const publicReviews = async (limit) => {
-  const take = Math.min(80, Math.max(1, limit || 60));
+const studentReviews = async (take, courses) => {
   const rv = await SB.rest('session_reviews?review_status=eq.approved&rating=eq.5&text=not.is.null&select=session_id,student_id,rating,text,created_at&order=created_at.desc&limit=300');
   if (!Array.isArray(rv) || !rv.length) return [];
   const withText = rv.filter(r => String(r.text || '').trim().length > 2);
@@ -67,7 +66,6 @@ const publicReviews = async (limit) => {
   if (!sids.length) return [];
   const ss = await SB.rest('class_sessions?id=in.(' + sids.join(',') + ')&select=id,course_id');
   const byS = {}; (Array.isArray(ss) ? ss : []).forEach(x => { byS[x.id] = x.course_id; });
-  const courses = await records('courses');
   const byC = {}; courses.forEach(c => { if (c && c.id) byC[c.id] = c; });
   const uids = [...new Set(withText.map(r => r.student_id))].filter(x => /^[0-9a-f-]{36}$/i.test(x || '')).slice(0, 120);
   const names = {}, pics = {};
@@ -90,6 +88,22 @@ const publicReviews = async (limit) => {
     if (out.length >= take) break;
   }
   return out;
+};
+
+/* Reviews the admin has typed in (admin panel → Reviews → Add review): real words of a student or guardian collected outside
+   the site. All star ratings are sent (the home page itself shows five stars only). They never change a course's or a
+   mentor's star average, which comes from class reviews alone. */
+const adminReviews = async courses => {
+  const off = new Set(courses.filter(c => c && c.state === 'off').map(c => c.id));
+  const txt = v => String((v && (v.bn || v.en)) || '').trim();
+  const pic = x => /^data:image\//.test(x.photo || '') && /^[A-Za-z0-9_-]{1,80}$/.test(String(x.id || '')) ? '/api/public?thumb=reviews.' + x.id + '&v=' + require('./catalog').picHash(x.photo) : '';
+  return (await records('reviews')).filter(x => x && x.by === 'a' && x.teacher && txt(x.text) && !off.has(x.course)).reverse()
+    .map(x => ({ rating: Math.min(5, Math.max(1, Math.round(+x.rating) || 0)), text: txt(x.text).slice(0, 600), name: txt(x.name), from: txt(x.from), photo: pic(x), course: x.course || '', teacher: x.teacher, date: String(x.date || '').slice(0, 10) }));
+};
+const publicReviews = async (limit) => {
+  const take = Math.min(80, Math.max(1, limit || 60)), courses = await records('courses');
+  const [own, students] = await Promise.all([adminReviews(courses), studentReviews(take, courses)]);
+  return own.concat(students).sort((a, b) => b.date.localeCompare(a.date)).slice(0, take);
 };
 
 /* everything the public endpoint serves in one shot (cached briefly upstream) */

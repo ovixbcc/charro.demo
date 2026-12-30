@@ -58,6 +58,14 @@
      the server again when the payment starts. */
   /* the newest student reviews, for the home page carousel. Loaded on its own so the rest of the catalog is not
      held up by it, and a failure here simply leaves the section out. */
+  let revs = null;
+  /* while the admin's Reviews page holds the saved list (CH_ADMIN_REVIEWS), the public list must not be laid over it:
+     the panel would read that as a change and save it */
+  const applyReviews = () => {
+    if (!revs || window.CH_ADMIN_REVIEWS || typeof REVIEWS === 'undefined') return;
+    REVIEWS.length = 0;
+    revs.forEach(x => REVIEWS.push({ rating: x.rating, text: { bn: x.text, en: x.text }, name: { bn: x.name, en: x.name }, from: { bn: x.from || '', en: x.from || '' }, course: x.course, teacher: x.teacher, photo: /^(https:\/\/[a-z0-9-]+\.googleusercontent\.com\/|\/api\/public\?(avatar=|thumb=reviews\.))/i.test(x.photo || '') ? x.photo : '' }));
+  };
   const loadReviews = async () => {
     if (typeof REVIEWS === 'undefined') return;
     try {
@@ -65,8 +73,7 @@
       if (!r.ok) return;
       const j = await r.json();
       if (!j || !j.ok || !Array.isArray(j.reviews) || !j.reviews.length) return;
-      REVIEWS.length = 0;
-      j.reviews.forEach(x => REVIEWS.push({ rating: x.rating, text: { bn: x.text, en: x.text }, name: { bn: x.name, en: x.name }, from: { bn: '', en: '' }, course: x.course, teacher: x.teacher, photo: /^(https:\/\/[a-z0-9-]+\.googleusercontent\.com\/|\/api\/public\?avatar=)/i.test(x.photo || '') ? x.photo : '' }));
+      revs = j.reviews; applyReviews();
       if (window.CH && CH.rerender && /^#?(home)?$/.test(location.hash)) CH.rerender();
     } catch (e) { /* the home page works without the reviews */ }
   };
@@ -86,7 +93,7 @@
     return CPC[k];
   };
   const couponOf = (code, o) => CPC[ck(code, o)] || null;   /* what the server already said about this code */
-  window.CHCAT = { ready: Promise.race([ready, new Promise(r => setTimeout(r, 3000))]), hooks, apply, reloadMine: loadMine, loaded: () => !!pub, notices: () => mine.notices || [], coupon: couponOf, checkCoupon };
+  window.CHCAT = { reviews: applyReviews, ready: Promise.race([ready, new Promise(r => setTimeout(r, 3000))]), hooks, apply, reloadMine: loadMine, loaded: () => !!pub, notices: () => mine.notices || [], coupon: couponOf, checkCoupon };
   window.CHCAT.ready.then(() => { drawn = true; });
   loadPublic();
   window.addEventListener('chauth', loadMine);

@@ -7,7 +7,7 @@ const ok = (n, c, got) => { if (c) { pass++; console.log('PASS ' + n); } else { 
 const T1 = '11111111-1111-4111-8111-111111111111';
 const stu = i => 'cccc' + String(i).padStart(4, '0') + '-0000-4000-8000-000000000000';
 const ses = i => 'dddd' + String(i).padStart(4, '0') + '-0000-4000-8000-000000000000';
-let REVIEWS = [], QUERIES = [];
+let REVIEWS = [], QUERIES = [], OWN = [];
 const COURSE = { id: 'c1', teacher: T1, state: 'live' };
 const COURSE2 = { id: 'c2', teacher: T1, state: 'off' };
 
@@ -28,7 +28,7 @@ require.cache[sbPath] = { id: sbPath, filename: sbPath, loaded: true, exports: {
     if (p.startsWith('profiles?')) return [...new Set(REVIEWS.map(x => x.student_id))].map((id, i) => ({ id, full_name: 'Student' + i + ' Rahman' }));
     return [];
   },
-  restPage: async p => ({ rows: p.indexOf('collection=eq.courses') >= 0 ? [{ id: 'c1', data: COURSE }, { id: 'c2', data: COURSE2 }] : [], total: 0 }),
+  restPage: async p => ({ rows: p.indexOf('collection=eq.courses') >= 0 ? [{ id: 'c1', data: COURSE }, { id: 'c2', data: COURSE2 }] : p.indexOf('collection=eq.reviews') >= 0 ? OWN.map(data => ({ id: data.id, data })) : [], total: 0 }),
   write: async () => ({ ok: true }), patchRows: async () => ({ ok: true }), insertRow: async () => ({ ok: true, rows: [] }), verifyUser: async () => null } };
 
 const C = require(path.join(ROOT, 'server/content.js'));
@@ -76,6 +76,15 @@ const mk = (i, o) => Object.assign({ session_id: ses(i), student_id: stu(i), cou
   REVIEWS = [];
   r = await C.publicReviews(30);
   ok('no reviews yet means an empty list, not an error', Array.isArray(r) && r.length === 0, r);
+
+  /* reviews the admin typed in */
+  const own = (id, o) => Object.assign({ id, by: 'a', name: { bn: 'Rahima Begum', en: 'Rahima Begum' }, from: { bn: 'Parent, Dhaka', en: 'Parent, Dhaka' }, course: '', teacher: T1, rating: 5, text: { bn: 'My son likes the classes.', en: 'My son likes the classes.' }, date: '2026-12-30', photo: '' }, o || {});
+  OWN = [own('rva1'), own('rva2', { rating: 4, photo: 'data:image/png;base64,AAAA' }), own('rvs3', { by: 's' }), own('rva4', { course: 'c2' })];
+  REVIEWS = [mk(1)];
+  r = await C.publicReviews(30);
+  ok('admin-added reviews are public, with the student ones', r.length === 3 && r.filter(x => x.name === 'Rahima Begum').length === 2 && r[0].from === 'Parent, Dhaka' && r[0].teacher === T1, r);
+  ok('…their picture is a short address, never the stored data; other kinds and switched-off courses are left out', r.some(x => /^\/api\/public\?thumb=reviews\.rva2&v=/.test(x.photo)) && !/base64/.test(JSON.stringify(r)), r);
+  OWN = []; REVIEWS = [];
 
   /* the column not being there yet must show nothing, never everything */
   require.cache[sbPath].exports.rest = async p => (p.startsWith('session_reviews?') ? null : []);
