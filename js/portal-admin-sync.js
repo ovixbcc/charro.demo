@@ -101,7 +101,7 @@
     bundles: { list: () => BUNDLES, put: rows => fill(BUNDLES, copies(rows).reverse()), canDelete: true },
     announcements: { list: () => DB.announcements, put: rows => { DB.announcements = DB.announcements || []; fill(DB.announcements, copies(rows).reverse()); }, canDelete: true },
     featured: { list: () => [{ id: 'home', courses: COURSES.filter(c => c.featured).map(c => c.id) }], put: rows => { const ids = (rows[0] && rows[0].data.courses) || []; COURSES.forEach(c => { c.featured = ids.includes(c.id); }); } },
-    reviews: { list: () => REVIEWS, put: rows => fill(REVIEWS, copies(rows).reverse()), canDelete: true },
+    reviews: { list: () => REVIEWS, put: rows => { window.CH_ADMIN_REVIEWS = true; fill(REVIEWS, copies(rows).reverse()); }, canDelete: true },
     blog_posts: { list: () => DB.blogReq, put: rows => fill(DB.blogReq, copies(rows).reverse()), canDelete: true },
     site: { list: siteList, put: sitePut },
     policies: { list: () => withRemoved(DB.policies, DEF.policies), put: rows => { DB.policies = kept(DEF.policies, rows); }, canDelete: true },
@@ -224,9 +224,9 @@
     reset(); S.leaving = false;
     if (!S.dirty) return; S.dirty = false;   /* nothing was loaded, so there is nothing to put back */
     fill(PROGRAMS, clone(BUILTIN.programs)); fill(CTYPES, clone(BUILTIN.course_types)); fill(SUBJECTS, clone(BUILTIN.subjects)); fill(COURSES, clone(BUILTIN.courses)); fill(BUNDLES, clone(BUILTIN.bundles));
-    fill(REVIEWS, clone(BUILTIN.reviews)); fill(BLOG, clone(BUILTIN.posts)); fill(DB.newCourses, []); if (DB.offList) fill(DB.offList, []); fill(TEACHERS, []);
+    window.CH_ADMIN_REVIEWS = false; fill(REVIEWS, clone(BUILTIN.reviews)); fill(BLOG, clone(BUILTIN.posts)); fill(DB.newCourses, []); if (DB.offList) fill(DB.offList, []); fill(TEACHERS, []);
     if (DB.announcements) fill(DB.announcements, []); if (DB.blogReq) fill(DB.blogReq, []);
-    if (window.CHCAT) CHCAT.apply(true);   /* the public site shows the live catalog (courses and teachers from the database) */
+    if (window.CHCAT) { CHCAT.apply(true); if (CHCAT.reviews) CHCAT.reviews(); }   /* the public site shows the live catalog (courses and teachers from the database) */
     SITE.noStore = false; SITE.use(BUILTIN_SITE);
     emptyLists();
     DB.policies = clone(DEF.policies); DB.badges = []; DB.coupons = []; DB.employees = []; DB.history = [];
