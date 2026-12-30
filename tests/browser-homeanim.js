@@ -1,4 +1,4 @@
-/* The home page animation in a real browser: it replaces the old two-banner strip, moves by itself, shows one caption
+/* The home page animation is switched off for now; switched on here, so it keeps working. In a real browser: it replaces the old two-banner strip, moves by itself, shows one caption
    at a time in the chosen language, and stands still on its last scene for anyone who asks for less motion. */
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -17,6 +17,9 @@ const C = { id: 'c1', pid: '100001', teacher: T.id, state: 'live', subject: 'mat
     await ctx.route('**/*', rt => { const u = new URL(rt.request().url()); if (u.hostname !== '127.0.0.1') return rt.abort(); if (!u.pathname.startsWith('/api/')) return rt.continue();
       const a = u.pathname === '/api/catalog' ? { ok: true, courses: [C], teachers: [T], sections: [] } : { ok: true, site: [], holidays: [], reviews: [], blogs: [], webinars: [] };
       return rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(a) }); });
+    const off = await ctx.newPage(); await off.goto(base + '/#home'); await off.waitForTimeout(1500);
+    ok(w + ': the section is switched off: the home page has no animation', await off.evaluate(() => !!document.querySelector('#filter') && !document.querySelector('.ha, .ha-sec')));
+    await off.close(); await ctx.addInitScript(() => { window.CHAATRO_HOME_ANIM = true; });
     const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.goto(base + '/#home'); await pg.waitForTimeout(1800); await pg.locator('.ha').scrollIntoViewIfNeeded(); await pg.waitForTimeout(400);
     const look = () => pg.evaluate(() => ({ on: [...document.querySelectorAll('.ha-cap.on')].map(e => e.textContent), dots: [...document.querySelectorAll('.ha svg circle')].length, html: document.querySelector('.ha svg').innerHTML, old: !!document.querySelector('.hw-w'), bg: getComputedStyle(document.querySelector('.ha-sec')).backgroundColor, wide: document.documentElement.scrollWidth - innerWidth }));

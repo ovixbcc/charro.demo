@@ -689,6 +689,8 @@
 
   /* ---------- the home page animation, just before the course section ---------- */
   /* the home page animation (js/homeanim.js moves it): the words are here so that they follow the language button */
+  /* The animation section is switched off (owner's request, 30 Dec 2026). Set this to true to show it again. */
+  const HOME_ANIM = !!window.CHAATRO_HOME_ANIM;   /* the tests switch it on to keep it working */
   const hwStrip = () => `<section class="sec ha-sec"><div class="wrap">
     <div class="ha" lang="bn" data-child="${esc(t('ha_child'))}" data-parent="${esc(t('ha_parent'))}" data-mentor="${esc(t('ha_mentor'))}">
       <div class="ha-caps">${[1, 2, 3, 4, 5].map(i => `<p class="ha-cap${i === 1 ? ' on' : ''}">${esc(t('ha_' + i))}</p>`).join('')}</div>
@@ -723,7 +725,7 @@
       return `<button class="scr-i pcard" data-pick="program" data-val="${p.id}" data-go="1">${p.thumb ? `<img class="pc-thumb" src="${p.thumb}" alt="" loading="lazy" decoding="async">` : progArt(p.id)}<span class="pc-shade"></span><span class="pc-code">${esc(p.code)}</span><span class="pc-t">${esc(L(p))}</span><span class="pc-d">${esc(L(p.d))}</span><span class="pc-n">${num(n)} ${t('courses_n')}${ic('arrow')}</span></button>`;
     }).join(''), 'programs'))}
 
-    ${none ? '' : hwStrip()}
+    ${none || !HOME_ANIM ? '' : hwStrip()}
 
     ${none ? '' : sec('sec-filter', '', `${filterBar(true)}<div class="grid grid-c" id="results"></div>
       <div class="more" id="rmore" hidden><a class="btn btn-o" href="#courses">${t('see_all_courses')}${ic('arrow')}</a></div>`)}
