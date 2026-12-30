@@ -163,12 +163,29 @@
   function setHead(title, desc) {
     try { if (title) document.title = title + ' | ' + (B() ? 'ছাত্র.com' : 'ছাত্র.com'); var md = document.querySelector('meta[name="description"]'); if (md && desc) md.content = desc; } catch (e) { /* ignore */ }
   }
+  /* share buttons are icons; the Facebook and WhatsApp marks are the ones the footer uses */
+  var SH_ICO = {
+    copy: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    done: '<path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>',
+    facebook: '<path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.8v3h2.6V21z"/>',
+    whatsapp: '<path d="M12 3.2a8.7 8.7 0 00-7.5 13.1L3.2 20.8l4.6-1.2A8.7 8.7 0 1012 3.2zm0 1.6a7.1 7.1 0 11-3.7 13.2l-.3-.2-2.1.6.6-2-.2-.3A7.1 7.1 0 0112 4.8zM9 8.4c-.2 0-.5.1-.7.4-.3.3-.9 1-.9 2.2s.9 2.5 1 2.6c.1.2 1.8 2.8 4.4 3.8 2.2.8 2.6.6 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2-.1-.1-.2-.2-.5-.3l-1.5-.7c-.2-.1-.4-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1-.8-.4-1.6-.9-2.3-1.6-.6-.6-1-1.2-1.2-1.5-.1-.2 0-.3.1-.4l.4-.5c.1-.1.2-.3.2-.4.1-.1 0-.3 0-.4l-.7-1.6c-.2-.4-.4-.4-.5-.4z"/>'
+  };
+  function shIco(k) { return '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">' + SH_ICO[k] + '</svg>'; }
+  function shName(label) { return ' aria-label="' + label + '" title="' + label + '"'; }
   function share(w) {
     var url = location.origin + (B() ? '/bn' : '') + w.path, text = w.title;
     return '<div class="wb-share"><small>' + T('শেয়ার করুন', 'Share') + '</small>'
-      + '<button type="button" class="btn btn-o btn-sm" data-wb-copy="' + esc(url) + '">' + T('লিংক কপি', 'Copy link') + '</button>'
-      + '<a class="btn btn-o btn-sm" target="_blank" rel="noopener noreferrer" href="https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url) + '">Facebook</a>'
-      + '<a class="btn btn-o btn-sm" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=' + encodeURIComponent(text + ' ' + url) + '">WhatsApp</a></div>';
+      + '<button type="button" class="wb-sh" data-wb-copy="' + esc(url) + '"' + shName(T('লিংক কপি', 'Copy link')) + '>' + shIco('copy') + '</button>'
+      + '<a class="wb-sh" target="_blank" rel="noopener noreferrer" href="https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url) + '"' + shName('Facebook') + '>' + shIco('facebook') + '</a>'
+      + '<a class="wb-sh" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=' + encodeURIComponent(text + ' ' + url) + '"' + shName('WhatsApp') + '>' + shIco('whatsapp') + '</a></div>';
+  }
+  /* the host on the webinar's own page: a square picture (or the first letter), the name and both institutions */
+  function hostBlock(w) {
+    if (!w.mentorName) return '';
+    return '<div class="wb-who"><span class="wb-face" aria-hidden="true">' + esc(w.mentorName.trim().charAt(0))
+      + (w.mentorPhoto ? '<img src="' + esc(w.mentorPhoto) + '" alt="" onerror="this.remove()">' : '') + '</span>'
+      + '<div><p class="wb-host">' + T('মেন্টর: ', 'Mentor: ') + '<b>' + esc(w.mentorName) + '</b></p>'
+      + (w.mentorInsts || []).map(function (x) { return '<small class="wb-inst">' + esc(x) + '</small>'; }).join('') + '</div></div>';
   }
   /* one webinar's own page: the thumbnail, the details, the registration form, sharing */
   function drawOne() {
@@ -183,10 +200,11 @@
       + (w.state === 'live' && !gone ? '<span class="wb-live">' + T('এখন চলছে', 'Live now') + '</span>' : '<span class="wb-free">' + T('ফ্রি ওয়েবিনার', 'Free webinar') + '</span>')
       + '<h1>' + esc(w.title) + '</h1>'
       + '<p class="wb-meta">' + esc(t.full) + ' · <b>' + esc(t.time) + '</b> ' + T('(বাংলাদেশ সময়)', '(Bangladesh time)') + ' · ' + num(w.dur) + ' ' + T('মিনিট', 'min') + '</p>'
-      + (w.mentorName ? '<p class="wb-host">' + T('মেন্টর: ', 'Mentor: ') + '<b>' + esc(w.mentorName) + '</b></p>' : '')
+      + hostBlock(w)
       + '<p class="wb-n">' + (w.regs > 0 ? num(w.regs) + ' ' + T('জন রেজিস্ট্রেশন করেছেন', w.regs === 1 ? 'person registered' : 'people registered') : T('প্রথম রেজিস্ট্রেশনটি আপনার হোক', 'Be the first to register')) + '</p>'
+      + (w.desc ? '<div class="wb-about"><h2>' + T('এই ওয়েবিনারে যা থাকছে', 'About this webinar') + '</h2><p class="wb-desc">' + esc(w.desc).replace(/\n/g, '<br>') + '</p></div>' : '')
+      + (w.video && window.CH && CH.player ? '<div class="wb-video">' + CH.player('https://youtu.be/' + w.video, '', '') + '</div>' : '')
       + '<div class="wb-act" data-wb-act>' + (gone ? '<p class="wb-gone">' + esc(gone) + '</p>' + (w.status === 'cancelled' ? '' : '<p class="wb-shut" data-wb-shut>' + noMore() + '</p>') + '<p><a class="btn btn-p" href="/webinars">' + T('অন্য ওয়েবিনার দেখুন', 'See other webinars') + '</a></p>' : action(w)) + '</div>'
-      + (w.desc ? '<h2>' + T('এই ওয়েবিনারে যা থাকছে', 'About this webinar') + '</h2><p class="wb-desc">' + esc(w.desc).replace(/\n/g, '<br>') + '</p>' : '')
       + share(w) + '</div>';
   }
   /* a redraw (the list arriving, the login settling) must not wipe what a visitor has already typed */
@@ -264,7 +282,7 @@
     c = e.target.closest && e.target.closest('[data-wb-slide]');
     if (c) { var sl = document.querySelector('[data-wb-slider]'), one = sl && sl.querySelector('.wb-card'); if (sl && one) sl.scrollBy({ left: Number(c.getAttribute('data-wb-slide')) * (one.getBoundingClientRect().width + 18), behavior: 'smooth' }); return; }
     c = e.target.closest && e.target.closest('[data-wb-copy]');
-    if (c) { var url = c.getAttribute('data-wb-copy'), done = function () { c.textContent = T('কপি হয়েছে ✓', 'Copied ✓'); setTimeout(function () { c.textContent = T('লিংক কপি', 'Copy link'); }, 1800); };
+    if (c) { var url = c.getAttribute('data-wb-copy'), mark = function (k, l) { c.innerHTML = shIco(k); c.setAttribute('aria-label', l); c.title = l; }, done = function () { mark('done', T('কপি হয়েছে', 'Copied')); setTimeout(function () { mark('copy', T('লিংক কপি', 'Copy link')); }, 1800); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, done); else done(); return; }
     c = e.target.closest && e.target.closest('[data-wb-close]');
     if (c) { var cf = c.closest('form[data-wb-form]'); SHUT = cf ? cf.getAttribute('data-wb-form') : ''; OPEN = ''; NOTE = {}; DRAFT = {}; draw(); }

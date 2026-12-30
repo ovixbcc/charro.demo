@@ -12,7 +12,7 @@
 
    admin_records collection 'webinars', id 'wb_' + 10 hex:
      { id, title, desc, date 'YYYY-MM-DD', time 'HH:MM' (Asia/Dhaka), dur (minutes), mentor (the host's account id), mentorName,
-       link, mailMin, status 'pending' | 'rejected' | 'open' | 'closed' (no new registrations) | 'cancelled', reason, thumbV,
+       link, video (an optional YouTube link shown on the webinar's page), mailMin, status 'pending' | 'rejected' | 'open' | 'closed' (no new registrations) | 'cancelled', reason, thumbV,
        hostMailed, created, by, byMentor, deleted }
    admin_records collection 'webinar_thumbs', id = the webinar id: { id, thumb }   the cover picture (a small JPEG / PNG / WebP kept
        as text), apart from the card so that the lists stay small. It is served as a real picture at /webinar-img/<id>.
@@ -107,7 +107,7 @@ const idFrom = param => { const m = /(?:^|-)([0-9a-f]{10})$/.exec(String(param |
 const picHash = v => { let h = 5381; for (let i = 0; i < v.length; i++) h = ((h << 5) + h + v.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const thumbOf = w => (w.thumbV ? '/webinar-img/' + String(w.id).replace(/^wb_/, '') + '?v=' + w.thumbV : '');
 const pub = (w, n, now) => ({ path: pathOf(w), thumb: thumbOf(w), id: w.id, title: w.title, desc: w.desc || '', date: w.date, time: w.time, dur: w.dur, mentorName: w.mentorName || '', mentor: w.mentor || '',
-  status: w.status, accepting: w.status === 'open' && (now || Date.now()) < startOf(w), questions: WQ.pub(w.questions), regs: n || 0, start: new Date(startOf(w)).toISOString(), state: (now || Date.now()) >= startOf(w) ? 'live' : 'upcoming' });
+  status: w.status, video: ytIdOf(w.video), accepting: w.status === 'open' && (now || Date.now()) < startOf(w), questions: WQ.pub(w.questions), regs: n || 0, start: new Date(startOf(w)).toISOString(), state: (now || Date.now()) >= startOf(w) ? 'live' : 'upcoming' });
 
 /* the public list: webinars that are not over yet and not cancelled, the nearest first; and, apart from them, the finished
    ones (the newest first), which stay on the website and take no more registrations */
@@ -120,13 +120,22 @@ const publicList = async () => {
   return { webinars: ws.map(w => pub(w, c[w.id], now)), past: old.map(w => Object.assign(pub(w, c[w.id], now), { over: true })) };
 };
 
+/* the host's picture and institutions (both of the application), the same public facts the mentor's card shows.
+   A failed lookup only leaves them out: the webinar page must still open. */
+const hostFacts = async id => {
+  try {
+    const t = id ? (await require('./catalog').publicTeachers([id], []))[id] : null;
+    return { mentorPhoto: (t && t.photo) || '', mentorInsts: t ? [t.inst.en, t.inst2.en].filter(Boolean) : [] };
+  } catch (e) { return { mentorPhoto: '', mentorInsts: [] }; }
+};
+
 /* one webinar's public card for its own page. A finished or cancelled one still answers (the shared link must not break);
    one that is waiting for approval, was rejected or was deleted does not exist for the public. */
 const publicOne = async param => {
   const id = idFrom(param); if (!id) return null;
   const w = await getRow(COL, id); if (!live(w) || !(PUBLIC.includes(w.status) || w.status === 'cancelled')) return null;
   const n = (await listOf(REG, '&data->>wid=eq.' + enc(id))).length, now = Date.now();
-  return Object.assign(pub(w, n, now), { over: over(w, now), end: new Date(endOf(w)).toISOString() });
+  return Object.assign(pub(w, n, now), { over: over(w, now), end: new Date(endOf(w)).toISOString() }, await hostFacts(w.mentor));
 };
 /* the cover picture itself: { mime, buf, v } or null */
 const thumbFile = async param => {
@@ -249,11 +258,11 @@ const hostList = async uid => {
   const regs = await listOf(REG), now = Date.now(), pol = await VID.settings();
   return { room: VID.webinarMode(pol) === 'room', zoom: VID.webinarChoice(pol) === 'zoom', webinars: ws.sort((a, b) => startOf(b) - startOf(a)).map(w => {
     const mine = regs.filter(r => r.wid === w.id).sort((a, b) => String(a.at).localeCompare(String(b.at)));
-    return Object.assign(pub(w, mine.length, now), { over: over(w, now), link: w.link || '', join: joinOf(w, pol), reason: w.reason || '', mailMin: Number(w.mailMin) || 60, names: mine.map(r => r.name), people: mine.map(r => ({ name: r.name, answers: WQ.show(w.questions, r.answers) })) }); }) };
+    return Object.assign(pub(w, mine.length, now), { over: over(w, now), link: w.link || '', videoUrl: w.video || '', join: joinOf(w, pol), reason: w.reason || '', mailMin: Number(w.mailMin) || 60, names: mine.map(r => r.name), people: mine.map(r => ({ name: r.name, answers: WQ.show(w.questions, r.answers) })) }); }) };
 };
 
 /* ---------- the admin ---------- */
-const adminView = (w, n, now, pol) => Object.assign(pub(w, n, now), { reason: w.reason || '', byMentor: w.byMentor === true, link: w.link || '', join: joinOf(w, pol), mailMin: Number(w.mailMin) || 60, over: over(w, now), linkOut: linkOut(w, now, pol), hostMailed: w.hostMailed || '', created: w.created || '' });
+const adminView = (w, n, now, pol) => Object.assign(pub(w, n, now), { reason: w.reason || '', byMentor: w.byMentor === true, link: w.link || '', videoUrl: w.video || '', join: joinOf(w, pol), mailMin: Number(w.mailMin) || 60, over: over(w, now), linkOut: linkOut(w, now, pol), hostMailed: w.hostMailed || '', created: w.created || '' });
 const mentors = async () => {
   const r = await SB.rest('profiles?role=eq.teacher&select=id,full_name&limit=2000'); if (r === null) throw fail(503, 'DB_ERROR');
   return r.map(x => ({ id: x.id, name: x.full_name || '' })).filter(x => x.name).sort((a, b) => a.name.localeCompare(b.name));
@@ -269,6 +278,8 @@ const adminRegs = async wid => {
   const regs = (await listOf(REG, '&data->>wid=eq.' + enc(w.id))).sort((a, b) => String(a.at).localeCompare(String(b.at)));
   return { id: w.id, title: w.title, questions: WQ.pub(w.questions), regs: regs.map(r => ({ uid: r.uid, guest: !!r.guest, name: r.name, email: r.email, phone: r.phone, district: r.district, avatar: r.avatar || '', at: r.at, mailed: r.mailed || '', answers: WQ.show(w.questions, r.answers) })) };
 };
+/* the id inside a YouTube link ('' = not a YouTube video link). The public page gets the id only. */
+const ytIdOf = u => { const m = String(u || '').trim().match(/^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[?&#/].*)?$/); return m ? m[1] : ''; };
 /* the fields of a card, checked. `old` = the card being changed (null for a new one). */
 function fields(d, old, room) {
   const title = str(d.title, 140), desc = str(d.desc, 1200), date = str(d.date, 10), time = str(d.time, 5), dur = Math.round(Number(d.dur)), link = str(d.link, 500);
@@ -285,7 +296,10 @@ function fields(d, old, room) {
   if (!pic && !(old && old.thumbV)) throw fail(400, 'NEEDS_THUMB');
   /* the custom questions: a form that does not send them leaves the saved ones as they are */
   const questions = d.questions === undefined ? (old && Array.isArray(old.questions) ? old.questions : []) : WQ.clean(d.questions);
-  return { title, desc, date, time, dur, link, mailMin, pic, questions };
+  /* the video: a form that does not send it leaves the saved one as it is; an empty box removes it */
+  const video = d.video === undefined ? (old && old.video) || '' : str(d.video, 300);
+  if (video && !ytIdOf(video)) throw fail(400, 'BAD_VIDEO');
+  return { title, desc, date, time, dur, link, mailMin, pic, questions, video };
 }
 const mentorName = async id => {
   const p = await SB.rest('profiles?id=eq.' + enc(id) + '&select=role,full_name,email&limit=1'); if (p === null) throw fail(503, 'DB_ERROR');
@@ -306,7 +320,7 @@ const save = async (raw, by) => {
   const m = await mentorName(mentor);
   /* the status box changes open / closed / cancelled; a card that waits for approval is decided with decide(), not here */
   const status = old && (old.status === 'pending' || old.status === 'rejected') ? old.status : ['open', 'closed', 'cancelled'].includes(d.status) ? d.status : (old ? old.status : 'open');
-  const w = Object.assign({}, old || {}, { id: old ? old.id : 'wb_' + crypto.randomBytes(5).toString('hex'), title: f.title, desc: f.desc, date: f.date, time: f.time, dur: f.dur, link: f.link, mentor, mentorName: m.name, mailMin: f.mailMin, status, questions: f.questions });
+  const w = Object.assign({}, old || {}, { id: old ? old.id : 'wb_' + crypto.randomBytes(5).toString('hex'), title: f.title, desc: f.desc, date: f.date, time: f.time, dur: f.dur, link: f.link, mentor, mentorName: m.name, mailMin: f.mailMin, status, questions: f.questions, video: f.video });
   if (!old) { w.created = new Date().toISOString(); w.by = by; w.hostMailed = ''; if (endOf(w) <= Date.now()) throw fail(400, 'IN_PAST'); }
   const changed = old && PUBLIC.includes(old.status) && (old.date !== f.date || old.time !== f.time || old.link !== f.link);
   await saveThumb(w, f.pic, by);
@@ -321,13 +335,13 @@ const hostSave = async (uid, raw) => {
   if (id && (!live(old) || old.mentor !== uid)) throw fail(404, 'NOT_FOUND');
   if (old && !(old.status === 'pending' || old.status === 'rejected')) throw fail(409, 'LOCKED');   /* approved: only an admin changes it now */
   const pol = await VID.settings(), m = await mentorName(uid), f = fields(d, old, VID.webinarMode(pol) === 'room');
-  const w = Object.assign({}, old || {}, { id: old ? old.id : 'wb_' + crypto.randomBytes(5).toString('hex'), title: f.title, desc: f.desc, date: f.date, time: f.time, dur: f.dur, link: f.link, mentor: uid, mentorName: m.name, mailMin: f.mailMin, status: 'pending', reason: '', byMentor: true, questions: f.questions });
+  const w = Object.assign({}, old || {}, { id: old ? old.id : 'wb_' + crypto.randomBytes(5).toString('hex'), title: f.title, desc: f.desc, date: f.date, time: f.time, dur: f.dur, link: f.link, mentor: uid, mentorName: m.name, mailMin: f.mailMin, status: 'pending', reason: '', byMentor: true, questions: f.questions, video: f.video });
   if (endOf(w) <= Date.now()) throw fail(400, 'IN_PAST');
   if (!old) { w.created = new Date().toISOString(); w.by = uid; w.hostMailed = ''; }
   await saveThumb(w, f.pic, uid);
   await putRow(COL, w.id, w, uid);
   await mail('asked', Object.assign({ id: w.id + '-' + (old ? Date.now() : 'new'), name: m.name }, cardOf(w)));
-  return Object.assign(pub(w, 0, Date.now()), { over: false, link: w.link, join: joinOf(w, pol), reason: '', mailMin: w.mailMin, names: [], people: [] });
+  return Object.assign(pub(w, 0, Date.now()), { over: false, link: w.link, videoUrl: w.video || '', join: joinOf(w, pol), reason: '', mailMin: w.mailMin, names: [], people: [] });
 };
 /* admin: approve a waiting webinar (it becomes public) or reject it with a reason */
 const decide = async (id, what, reason, by) => {

@@ -19,10 +19,12 @@ const S = { list: [W(A1, 'SSC 2027 Physics roadmap', 30), W(A2, 'Idea to product
 const OVERW = W(OLD, 'An old webinar', -50, { over: true, end: start(-49) });
 let ROLE = 'student', LEVEL = null;
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+/* the webinar page with a video, the host's picture and institutions */
+const EXTRA = { video: 'dQw4w9WgXcQ', mentorPhoto: '', mentorInsts: ['First University', 'Second College'] };
 const AROW = (w, o) => Object.assign({}, w, { link: 'https://meet.google.com/abc-defg-hij', mailMin: 60, over: false, linkOut: false, hostMailed: '', created: '', mailed: 0, reason: '', byMentor: false }, o || {});
 const api = (u, rq) => {
   const post = rq.method() === 'POST' ? JSON.parse(rq.postData() || '{}') : {}, q = u.searchParams;
-  if (u.pathname === '/api/public' && q.get('webinars') !== null && q.get('one') !== null) { const w = S.list.concat([OVERW]).find(x => x.id === 'wb_' + q.get('one')); return { ok: true, webinar: w ? Object.assign({ over: false, end: start(31) }, w) : null }; }
+  if (u.pathname === '/api/public' && q.get('webinars') !== null && q.get('one') !== null) { const w = S.list.concat([OVERW]).find(x => x.id === 'wb_' + q.get('one')); return { ok: true, webinar: w ? Object.assign({ over: false, end: start(31) }, w, w.id === 'wb_' + A1 ? EXTRA : {}) : null }; }
   if (u.pathname === '/api/public' && q.get('webinars') !== null) return { ok: true, webinars: S.list };
   if (u.pathname === '/api/me' && q.get('webinars')) return { ok: true, mine: S.mine, name: 'Sadia Islam (Google)', phone: '' };
   if (u.pathname === '/api/me' && q.get('webhost')) return { ok: true, webinars: [Object.assign({}, S.list[0], { over: false, link: 'https://meet.google.com/abc-defg-hij', names: ['Sadia Islam', 'Sakib Hasan', 'Shuvo Roy'], regs: 3, reason: '', mailMin: 60 }),
@@ -91,6 +93,9 @@ const api = (u, rq) => {
   t = await txt(pg);
   ok('a webinar\'s own page opens at its own address', await pg.evaluate(() => location.pathname) === P1);
   ok('…with the thumbnail large at the top, the title as the heading, time, mentor, description', await pg.locator('.wb-one img.wb-hero').getAttribute('src') === S.list[0].thumb && await pg.locator('.wb-one img.wb-hero').getAttribute('alt') === 'SSC 2027 Physics roadmap' && await pg.locator('.wb-one h1').innerText() === 'SSC 2027 Physics roadmap' && /\(Bangladesh time\)/.test(t) && /60 min/.test(t) && /Mentor: Asif Hossain/.test(t) && /What we will cover\./.test(t) && /12 people registered/.test(t), t.slice(0, 400));
+  ok('…the host with a square picture box, the name and both institutions', await pg.locator('.wb-one .wb-face').evaluate(e => e.offsetWidth === e.offsetHeight) && (await pg.locator('.wb-one .wb-inst').allInnerTexts()).join('|') === 'First University|Second College');
+  ok('…in this order: picture, host, about card, video, form, share', await pg.evaluate(() => { const y = ['.wb-hero', '.wb-who', '.wb-about', '.wb-video', '[data-wb-act]', '.wb-share'].map(s => document.querySelector('.wb-one ' + s).getBoundingClientRect().top); return y.every((v, i) => !i || v > y[i - 1]); }));
+  ok('…the YouTube video is as wide as the picture and plays only when pressed', await pg.locator('.wb-one iframe').count() === 0 && await pg.evaluate(() => Math.abs(document.querySelector('.wb-video .vp').offsetWidth - document.querySelector('.wb-hero').offsetWidth) < 4));
   ok('…the browser title and description are this webinar\'s', /SSC 2027 Physics roadmap – Free webinar/.test(await pg.title()) && /Asif Hossain/.test(await pg.locator('meta[name="description"]').getAttribute('content')));
   ok('NO joining link anywhere in public', !/meet\.google|zoom\.us/.test(await pg.content()));
   ok('a visitor sees the form at once, with no Google login anywhere on it', await pg.locator('.wb-one [data-google], .wb-one [data-wb-login]').count() === 0 && await pg.locator('form[data-wb-guest]').count() === 1 && !/Google/.test(await pg.locator('.wb-one').innerText()));
@@ -110,7 +115,8 @@ const api = (u, rq) => {
   const shareHref = await pg.locator('.wb-share a >> nth=0').getAttribute('href'), wa = await pg.locator('.wb-share a >> nth=1').getAttribute('href');
   ok('share buttons carry this webinar\'s full address (Facebook, WhatsApp, copy)', shareHref === 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(base + P1) && wa.includes(encodeURIComponent('SSC 2027 Physics roadmap ' + base + P1)) && await pg.locator('[data-wb-copy]').getAttribute('data-wb-copy') === base + P1, [shareHref, wa]);
   await pg.click('[data-wb-copy]'); await pg.waitForTimeout(300);
-  ok('"Copy link" says it copied', /Copied/.test(await pg.locator('[data-wb-copy]').innerText()));
+  ok('"Copy link" says it copied', await pg.locator('[data-wb-copy]').getAttribute('aria-label') === 'Copied');
+  ok('the share buttons are icons with names', await pg.locator('.wb-share .wb-sh svg').count() === 3 && (await pg.locator('.wb-share .wb-sh').evaluateAll(e => e.map(x => x.textContent.trim()))).join('') === '');
   ok('the thumbnail pictures were really requested from /webinar-img/', S.imgs >= 2, S.imgs);
   ok('no sideways scroll (1280)', await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   await pg.click('.wb-back a'); await pg.waitForSelector('#web-root .wbn-grid', { timeout: 8000 });
@@ -223,7 +229,7 @@ const api = (u, rq) => {
   ok('mentor portal: a waiting webinar says it waits (no page link, no list); a rejected one shows the reason and "Correct and send again"', /Waiting for approval/.test(pe) && !pe.includes('/webinar/') && await pg.locator('[data-wbm="wb_' + PEN + '"] [data-wbm-open]').count() === 0 && await pg.locator('[data-wbm="wb_' + PEN + '"] [data-wbm-edit]').count() === 1 && /Not approved/.test(rj) && /Please use a clearer thumbnail\./.test(rj) && /Correct and send again/.test(rj), [pe, rj]);
   ok('mentor portal: an approved webinar has no Edit button', await pg.locator('[data-wbm="' + WID + '"] [data-wbm-edit]').count() === 0);
   await pg.click('[data-wbm-new]'); await pg.waitForSelector('form[data-wbmf]');
-  ok('mentor portal: "Create a webinar" opens a form: title, description, thumbnail, date, time, length, link (no mentor or status box)', (await pg.locator('form[data-wbmf] [name]').evaluateAll(els => els.map(e => e.name))).join() === 'title,desc,thumb,date,time,dur,link' && await pg.locator('form[data-wbmf] [data-wbthumb]').count() === 1 && /Send for approval/.test(await pg.locator('form[data-wbmf] button[type=submit]').innerText()));
+  ok('mentor portal: "Create a webinar" opens a form: title, description, thumbnail, date, time, length, link (no mentor or status box)', (await pg.locator('form[data-wbmf] [name]').evaluateAll(els => els.map(e => e.name))).join() === 'title,desc,thumb,video,date,time,dur,link' && await pg.locator('form[data-wbmf] [data-wbthumb]').count() === 1 && /Send for approval/.test(await pg.locator('form[data-wbmf] button[type=submit]').innerText()));
   await pg.fill('form[data-wbmf] [name=title]', 'Admission maths shortcuts'); await pg.fill('form[data-wbmf] [name=desc]', 'Fast methods.'); await pg.fill('form[data-wbmf] [name=date]', '2027-03-01'); await pg.fill('form[data-wbmf] [name=time]', '21:00'); await pg.fill('form[data-wbmf] [name=link]', 'https://meet.google.com/new-abcd-xyz');
   await pg.click('form[data-wbmf] button[type=submit]'); await pg.waitForTimeout(800);
   ok('mentor portal: without a thumbnail the form explains and keeps what was typed', /thumbnail picture \(required\)/.test(await pg.locator('form[data-wbmf] [data-wbmsg]').innerText()) && await pg.locator('form[data-wbmf] [name=title]').inputValue() === 'Admission maths shortcuts');
@@ -259,7 +265,7 @@ const api = (u, rq) => {
   ok('admin: coming and finished webinars, with thumbnail, page link, Meet link, mentor, registrations and how many got the link', /Coming webinars/.test(t) && /Finished, cancelled and not approved/.test(t) && (x => /SSC 2027 Physics roadmap/.test(x) && /Mentor: Asif Hossain/.test(x) && /meet\.google\.com\/abc-defg-hij/.test(x) && x.includes(base + P1) && /2 registered/.test(x) && /Link e-mailed to: 1 · left 1/.test(x))(await pg.locator('[data-wbrow="' + WID + '"]').innerText()) && await pg.locator('[data-wbrow="' + WID + '"] img.wbp-thumb').count() === 1, await pg.locator('[data-wbrow="' + WID + '"]').innerText());
   ok('admin: a finished webinar cannot be edited or mailed', await pg.locator('[data-wbrow="wb_' + OLD + '"] [data-wba=edit]').count() === 0 && await pg.locator('[data-wbrow="wb_' + OLD + '"] [data-wba=mail]').count() === 0 && await pg.locator('[data-wbrow="wb_' + OLD + '"] [data-wba=regs]').count() === 1);
   await pg.click('[data-wba=new]'); await pg.waitForSelector('form[data-wbf]');
-  ok('admin: the new-webinar form asks title, description, thumbnail, date, time, length, mentor, link, minutes before, status', (await pg.locator('form[data-wbf] [name]').evaluateAll(els => els.map(e => e.name))).join() === 'title,desc,thumb,date,time,dur,mentor,link,mailMin,status' && (await pg.locator('form[data-wbf] select[name=mentor] option').allInnerTexts()).join('|') === 'Choose a mentor|Asif Hossain|Sabuj K Mandal');
+  ok('admin: the new-webinar form asks title, description, thumbnail, date, time, length, mentor, link, minutes before, status', (await pg.locator('form[data-wbf] [name]').evaluateAll(els => els.map(e => e.name))).join() === 'title,desc,thumb,video,date,time,dur,mentor,link,mailMin,status' && (await pg.locator('form[data-wbf] select[name=mentor] option').allInnerTexts()).join('|') === 'Choose a mentor|Asif Hossain|Sabuj K Mandal');
   await pg.fill('form[data-wbf] [name=title]', 'HSC Chemistry: organic in one hour'); await pg.fill('form[data-wbf] [name=desc]', 'For HSC 2027.'); await pg.fill('form[data-wbf] [name=date]', '2027-02-01'); await pg.fill('form[data-wbf] [name=time]', '19:30');
   await pg.selectOption('form[data-wbf] [name=mentor]', 'm2'); await pg.fill('form[data-wbf] [name=link]', 'https://example.com/room');
   await pg.click('form[data-wbf] button[type=submit]'); await pg.waitForTimeout(800);

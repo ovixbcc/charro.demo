@@ -25,6 +25,7 @@
     BAD_DURATION: ['সময়কাল ১৫ থেকে ৪৮০ মিনিটের মধ্যে দিন।', 'The length must be between 15 and 480 minutes.'],
     BAD_MAILMIN: ['লিংক কত মিনিট আগে যাবে: ৫ থেকে ২৮৮০ এর মধ্যে দিন।', 'Minutes before the start for the link e-mail: between 5 and 2880.'],
     BAD_LINK: ['Google Meet বা Zoom-এর পুরো লিংক দিন (https://meet.google.com/… অথবা https://…zoom.us/…)।', 'Paste the full Google Meet or Zoom link (https://meet.google.com/… or https://…zoom.us/…).'],
+    BAD_VIDEO: ['ইউটিউব ভিডিওর সঠিক লিংক দিন, অথবা ঘরটি খালি রাখুন।', 'Give a correct YouTube video link, or leave the box empty.'],
     NEEDS_THUMB: ['ওয়েবিনারের থাম্বনেইল ছবি দিন (বাধ্যতামূলক)।', 'Add the webinar thumbnail picture (required).'],
     BAD_THUMB: ['ছবিটি নেওয়া গেল না। JPG, PNG বা WebP ছবি দিন।', 'That picture could not be used. Choose a JPG, PNG or WebP picture.'],
     LOCKED: ['অনুমোদিত ওয়েবিনার আপনি বদলাতে পারবেন না। পরিবর্তন দরকার হলে সাপোর্টে জানান।', 'An approved webinar cannot be changed by you. Tell Support if it needs a change.'],
@@ -45,6 +46,8 @@
   const stamp = iso => (iso ? new Date(iso).toLocaleString(T('bn-BD', 'en-GB'), { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }) : '');
   const chip = w => (w.status === 'pending' ? UI.chip(T('অনুমোদনের অপেক্ষায়', 'Waiting for approval'), 'warn') : w.status === 'rejected' ? UI.chip(T('অনুমোদিত হয়নি', 'Not approved'), 'bad') : w.status === 'cancelled' ? UI.chip(T('বাতিল', 'Cancelled'), 'bad') : w.over ? UI.chip(T('শেষ', 'Over'), '') : w.state === 'live' ? UI.chip(T('এখন চলছে', 'Live now'), 'bad') : w.status === 'closed' ? UI.chip(T('রেজিস্ট্রেশন বন্ধ', 'Registration closed'), 'warn') : UI.chip(T('রেজিস্ট্রেশন চলছে', 'Open'), 'ok'));
 
+  /* an optional YouTube video, shown on the webinar's own page */
+  const videoFld = w => `<label class="tfl wide"><small>${T('ইউটিউব ভিডিও লিংক (ঐচ্ছিক)', 'YouTube video link (optional)')}</small><input name="video" type="url" maxlength="300" value="${esc(w.videoUrl || '')}" placeholder="https://www.youtube.com/watch?v=..."><small class="soft">${T('দিলে ওয়েবিনারের পাতায় ভিডিওটি দেখাবে।', 'If given, the video shows on the webinar page.')}</small></label>`;
   /* the thumbnail box of a webinar form: the picture is made smaller in the browser and kept in a hidden field until the form is saved */
   const thumbPick = cur => `<div class="wide"><small style="display:block;margin-bottom:.3rem">${T('ওয়েবিনারের থাম্বনেইল', 'Webinar thumbnail')} <b class="rq">*</b></small><div class="wbp-pick"><img class="wbp-thumb" data-wbthp ${cur ? `src="${esc(cur)}"` : 'hidden'} alt="">
       <div><label class="btn btn-o btn-sm upl">${T('ছবি বাছুন', 'Choose picture')}<input type="file" accept="image/png,image/jpeg,image/webp" data-wbthumb hidden></label>
@@ -127,6 +130,7 @@
       ${fld('title', T('ওয়েবিনারের নাম', 'Webinar title'), `<input name="title" maxlength="140" required value="${esc(w.title)}" placeholder="${T('যেমন: এসএসসি ২০২৭ পদার্থবিজ্ঞান প্রস্তুতির রোডম্যাপ', 'e.g. SSC 2027 Physics: a preparation roadmap')}">`, true)}
       ${fld('desc', T('সংক্ষিপ্ত বর্ণনা (ঐচ্ছিক)', 'Short description (optional)'), `<textarea name="desc" maxlength="1200" placeholder="${T('কী শেখানো হবে, কাদের জন্য', 'What it covers and who it is for')}">${esc(w.desc || '')}</textarea>`, true)}
       ${thumbPick(w.thumb)}
+      ${videoFld(w)}
       ${fld('date', T('তারিখ', 'Date'), `<input type="date" name="date" required value="${esc(w.date)}">`)}
       ${fld('time', T('সময় (বাংলাদেশ সময়)', 'Time (Bangladesh time)'), `<input type="time" name="time" required value="${esc(w.time)}">`)}
       ${fld('dur', T('সময়কাল (মিনিট)', 'Length (minutes)'), `<input type="number" name="dur" min="15" max="480" step="5" required value="${esc(w.dur)}">`)}
@@ -174,7 +178,7 @@
     if (D.err) return UI.card(T('ওয়েবিনার', 'Webinars'), `<p class="err">${esc(D.err)}</p><button type="button" class="btn btn-o btn-sm" data-wba="reload">${T('আবার চেষ্টা', 'Try again')}</button>`);
     const waiting = D.rows.filter(w => w.status === 'pending'), coming = D.rows.filter(w => !w.over && (w.status === 'open' || w.status === 'closed')), past = D.rows.filter(w => w.status !== 'pending' && (w.over || w.status === 'cancelled' || w.status === 'rejected'));
     const pend = waiting.length ? UI.card(T('অনুমোদনের অপেক্ষায়', 'Waiting for approval') + ' (' + n(waiting.length) + ')', waiting.map(w => `<div class="wbp-pend" data-wbpend="${esc(w.id)}">${w.thumb ? `<img class="wbp-thumb" src="${esc(w.thumb)}" alt="">` : '<span></span>'}<div><h4>${esc(w.title)}</h4>
-        <small>${T('মেন্টর', 'Mentor')}: <b>${esc(w.mentorName || '—')}</b> · ${esc(when(w))} · ${n(w.dur)} ${T('মিনিট', 'min')}</small><small>${T('লিংক', 'Link')}: <a href="${esc(w.link)}" target="_blank" rel="noopener noreferrer">${esc(w.link)}</a></small>${w.desc ? `<small>${esc(w.desc)}</small>` : ''}${qList(w)}
+        <small>${T('মেন্টর', 'Mentor')}: <b>${esc(w.mentorName || '—')}</b> · ${esc(when(w))} · ${n(w.dur)} ${T('মিনিট', 'min')}</small><small>${T('লিংক', 'Link')}: <a href="${esc(w.link)}" target="_blank" rel="noopener noreferrer">${esc(w.link)}</a></small>${w.videoUrl ? `<small>${T('ভিডিও', 'Video')}: <a href="${esc(w.videoUrl)}" target="_blank" rel="noopener noreferrer">${esc(w.videoUrl)}</a></small>` : ''}${w.desc ? `<small>${esc(w.desc)}</small>` : ''}${qList(w)}
         ${w.over ? `<small class="err">${T('সময় পার হয়ে গেছে; অনুমোদন দেওয়া যাবে না।', 'The time has passed; it cannot be approved.')}</small>` : ''}
         ${D.rej === w.id ? `<textarea data-wbreason maxlength="400" placeholder="${T('কেন অনুমোদন দেওয়া হলো না (মেন্টরকে জানানো হবে)', 'Why it is not approved (the mentor is told)')}"></textarea>` : ''}
         <div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem">${D.rej === w.id ? `<button type="button" class="btn btn-p btn-sm" data-wba="reject" data-id="${esc(w.id)}">${T('বাতিল নিশ্চিত করুন', 'Confirm rejection')}</button><button type="button" class="btn btn-o btn-sm" data-wba="rejcancel">${T('থাক', 'Cancel')}</button>`
@@ -229,7 +233,7 @@
   document.addEventListener('submit', async e => {
     const f = e.target.closest && e.target.closest('form[data-wbf]'); if (!f) return;
     e.preventDefault();
-    const v = f.elements, body = { op: 'save', id: f.getAttribute('data-wbf') || undefined, title: v.title.value.trim(), desc: v.desc.value.trim(), date: v.date.value, time: v.time.value, dur: v.dur.value, mentor: v.mentor.value, link: v.link.value.trim(), mailMin: v.mailMin.value, status: v.status.value || undefined, thumb: v.thumb.value || undefined, questions: qRead(f) };
+    const v = f.elements, body = { op: 'save', id: f.getAttribute('data-wbf') || undefined, title: v.title.value.trim(), desc: v.desc.value.trim(), date: v.date.value, time: v.time.value, dur: v.dur.value, mentor: v.mentor.value, link: v.link.value.trim(), video: v.video.value.trim(), mailMin: v.mailMin.value, status: v.status.value || undefined, thumb: v.thumb.value || undefined, questions: qRead(f) };
     const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
     const r = await call('/api/admin/webinars', body);
     if (r.status === 200 && r.j && r.j.ok) { D.edit = ''; D.msg = ''; D.loaded = false; if (PX.toast) PX.toast(T('সেভ হয়েছে', 'Saved')); load(); return; }
@@ -253,6 +257,7 @@
       ${fld('title', T('ওয়েবিনারের নাম', 'Webinar title'), `<input name="title" maxlength="140" required value="${esc(w.title)}" placeholder="${T('যেমন: এসএসসি ২০২৭ পদার্থবিজ্ঞান প্রস্তুতির রোডম্যাপ', 'e.g. SSC 2027 Physics: a preparation roadmap')}">`, true)}
       ${fld('desc', T('সংক্ষিপ্ত বর্ণনা', 'Short description'), `<textarea name="desc" maxlength="1200" placeholder="${T('কী শেখানো হবে, কাদের জন্য', 'What it covers and who it is for')}">${esc(w.desc || '')}</textarea>`, true)}
       ${thumbPick(w.thumb)}
+      ${videoFld(w)}
       ${fld('date', T('তারিখ', 'Date'), `<input type="date" name="date" required value="${esc(w.date)}">`)}
       ${fld('time', T('সময় (বাংলাদেশ সময়)', 'Time (Bangladesh time)'), `<input type="time" name="time" required value="${esc(w.time)}">`)}
       ${fld('dur', T('সময়কাল (মিনিট)', 'Length (minutes)'), `<input type="number" name="dur" min="15" max="480" step="5" required value="${esc(w.dur)}">`)}
@@ -289,7 +294,7 @@
   document.addEventListener('submit', async e => {
     const f = e.target.closest && e.target.closest('form[data-wbmf]'); if (!f) return;
     e.preventDefault();
-    const v = f.elements, body = { op: 'websave', id: f.getAttribute('data-wbmf') || undefined, title: v.title.value.trim(), desc: v.desc.value.trim(), date: v.date.value, time: v.time.value, dur: v.dur.value, link: v.link.value.trim(), thumb: v.thumb.value || undefined, questions: qRead(f) };
+    const v = f.elements, body = { op: 'websave', id: f.getAttribute('data-wbmf') || undefined, title: v.title.value.trim(), desc: v.desc.value.trim(), date: v.date.value, time: v.time.value, dur: v.dur.value, link: v.link.value.trim(), video: v.video.value.trim(), thumb: v.thumb.value || undefined, questions: qRead(f) };
     const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
     const r = await call('/api/me', body);
     if (r.status === 200 && r.j && r.j.ok) { M.edit = ''; M.msg = ''; M.loaded = false; if (PX.toast) PX.toast(T('অনুমোদনের জন্য পাঠানো হয়েছে', 'Sent for approval')); loadM(); return; }
