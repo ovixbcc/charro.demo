@@ -3,7 +3,7 @@
    - each webinar has its own page (/webinar/<name>-<id>) with the thumbnail, the details, the registration form and share buttons;
    - never the joining link in public; a visitor registers without any login;
    - the home page strip appears only when a webinar is coming;
-   - registering: name and e-mail are in the boxes when logged in, phone and district are optional, mistakes are explained;
+   - registering: name and e-mail are in the boxes when logged in, phone and location are optional, mistakes are explained;
    - a registered person sees "You are registered", and the Join button once the link is out;
    - the mentor's portal lists names only; the admin's page creates a card, lists everyone, downloads the list, sends the link. */
 const { chromium } = require('playwright');
@@ -32,7 +32,7 @@ const api = (u, rq) => {
   if (u.pathname === '/api/forms' && post.type === 'webreg') { S.guest.push(post.data); if (S.fail) return { ok: false, code: S.fail, __s: 400 }; return { ok: true }; }
   if (u.pathname === '/api/me' && post.op === 'webreg') { S.posts.push(post); if (S.fail) return { ok: false, code: S.fail, __s: 400 }; S.mine[post.wid] = { name: post.name, phone: post.phone, district: post.district, at: new Date().toISOString(), link: '' }; return { ok: true, reg: Object.assign({ fresh: true }, S.mine[post.wid]) }; }
   if (u.pathname === '/api/admin/webinars' && rq.method() === 'GET' && q.get('regs')) return { ok: true, id: q.get('regs'), title: 'x', regs: [{ uid: 'u1', name: 'Sadia Islam', email: 'sadia@example.com', phone: '01712345678', district: 'Rajshahi', avatar: '', at: start(-5), mailed: '' }, { uid: 'u2', name: 'Sakib, "the" Hasan', email: 'sakib@example.com', phone: '01812345678', district: 'Dhaka', avatar: '', at: start(-4), mailed: start(-1) }] };
-  if (u.pathname === '/api/admin/webinars' && rq.method() === 'GET') return { ok: true, rows: [AROW(S.list[0], { regs: 2, mailed: 1 }), AROW(OVERW, { over: true, regs: 40, mailed: 40 }), AROW(W(PEN, 'Mentor made webinar', 100, { mentorName: 'Sabuj K Mandal' }), { status: 'pending', byMentor: true, regs: 0 })], mentors: [{ id: 'm1', name: 'Asif Hossain' }, { id: 'm2', name: 'Sabuj K Mandal' }], districts: [] };
+  if (u.pathname === '/api/admin/webinars' && rq.method() === 'GET') return { ok: true, rows: [AROW(S.list[0], { regs: 2, mailed: 1 }), AROW(OVERW, { over: true, regs: 40, mailed: 40 }), AROW(W(PEN, 'Mentor made webinar', 100, { mentorName: 'Sabuj K Mandal' }), { status: 'pending', byMentor: true, regs: 0 })], mentors: [{ id: 'm1', name: 'Asif Hossain' }, { id: 'm2', name: 'Sabuj K Mandal' }] };
   if (u.pathname === '/api/admin/webinars') { S.admin.push(post);
     if (post.op === 'save' && !/^https:\/\/(meet\.google\.com|([a-z0-9-]+\.)?zoom\.us)\//.test(post.link || '')) return { ok: false, code: 'BAD_LINK', __s: 400 };
     if (post.op === 'save' && !post.id && !post.thumb) return { ok: false, code: 'NEEDS_THUMB', __s: 400 };
@@ -94,13 +94,13 @@ const api = (u, rq) => {
   ok('…the browser title and description are this webinar\'s', /SSC 2027 Physics roadmap – Free webinar/.test(await pg.title()) && /Asif Hossain/.test(await pg.locator('meta[name="description"]').getAttribute('content')));
   ok('NO joining link anywhere in public', !/meet\.google|zoom\.us/.test(await pg.content()));
   ok('a visitor sees the form at once, with no Google login anywhere on it', await pg.locator('.wb-one [data-google], .wb-one [data-wb-login]').count() === 0 && await pg.locator('form[data-wb-guest]').count() === 1 && !/Google/.test(await pg.locator('.wb-one').innerText()));
-  ok('…only name and e-mail are required; phone and district are marked optional', await pg.locator('form[data-wb-guest] [required]').count() === 2 && await pg.locator('form[data-wb-guest] .wb-optional').count() === 2);
+  ok('…only name and e-mail are required; phone and location are marked optional', await pg.locator('form[data-wb-guest] [required]').count() === 2 && await pg.locator('form[data-wb-guest] .wb-optional').count() === 2);
   ok('…without a login there is an e-mail box, and it must be filled', await pg.locator('form[data-wb-guest] input[name=email][type=email][required]').count() === 1 && !(await pg.locator('form[data-wb-guest] input[name=website]').boundingBox().then(b => b && b.x > 0)));
-  await pg.fill('form[data-wb-guest] input[name=name]', 'Rima Akter'); await pg.fill('form[data-wb-guest] input[name=phone]', '01612345678'); await pg.selectOption('form[data-wb-guest] select[name=district]', 'Khulna');
+  await pg.fill('form[data-wb-guest] input[name=name]', 'Rima Akter'); await pg.fill('form[data-wb-guest] input[name=phone]', '01612345678'); await pg.fill('form[data-wb-guest] input[name=district]', 'Khulna');
   await pg.click('form[data-wb-guest] button[type=submit]'); await pg.waitForTimeout(300);
   ok('…without the e-mail address nothing is sent, and it says why', S.guest.length === 0 && /valid e-mail address/.test(await pg.locator('[data-wb-err]').innerText()));
   await pg.evaluate(() => window.dispatchEvent(new Event('chauth'))); await pg.waitForTimeout(700);
-  ok('…a redraw keeps what was typed', await pg.locator('form[data-wb-guest] input[name=name]').inputValue() === 'Rima Akter' && await pg.locator('form[data-wb-guest] input[name=phone]').inputValue() === '01612345678' && await pg.locator('form[data-wb-guest] select[name=district]').inputValue() === 'Khulna');
+  ok('…a redraw keeps what was typed', await pg.locator('form[data-wb-guest] input[name=name]').inputValue() === 'Rima Akter' && await pg.locator('form[data-wb-guest] input[name=phone]').inputValue() === '01612345678' && await pg.locator('form[data-wb-guest] input[name=district]').inputValue() === 'Khulna');
   await pg.fill('form[data-wb-guest] input[name=email]', 'rima@example.com');
   S.fail = 'BUSY'; await pg.click('form[data-wb-guest] button[type=submit]'); await pg.waitForTimeout(600);
   ok('…a refusal is explained and what was typed stays', /Many people are registering/.test(await pg.locator('[data-wb-err]').innerText()) && await pg.locator('form[data-wb-guest] input[name=email]').inputValue() === 'rima@example.com' && await pg.locator('form[data-wb-guest] button[type=submit]').isEnabled());
@@ -176,22 +176,22 @@ const api = (u, rq) => {
   await pg.waitForSelector('[data-wb-open="' + WID + '"]', { timeout: 8000 });
   ok('signed in: a "Register for free" button, no form yet', /Register for free/.test(await pg.locator('[data-wb-open="' + WID + '"]').innerText()) && await pg.locator('form[data-wb-form]').count() === 0);
   await pg.click('[data-wb-open="' + WID + '"]'); await pg.waitForSelector('form[data-wb-form="' + WID + '"]');
-  ok('the form: the account name and e-mail are filled in and can be changed, phone and district are there', await pg.locator('form[data-wb-form] input[name=name]').inputValue() === 'Sadia Islam (Google)' && await pg.locator('form[data-wb-form] input[name=name]').isEditable() && await pg.locator('form[data-wb-form] input[name=email]').inputValue() === 'sadia@example.com' && await pg.locator('form[data-wb-form] input[name=phone]').count() === 1 && await pg.locator('form[data-wb-form] select[name=district] option').count() === 65);
+  ok('the form: the account name and e-mail are filled in and can be changed, phone and location are there', await pg.locator('form[data-wb-form] input[name=name]').inputValue() === 'Sadia Islam (Google)' && await pg.locator('form[data-wb-form] input[name=name]').isEditable() && await pg.locator('form[data-wb-form] input[name=email]').inputValue() === 'sadia@example.com' && await pg.locator('form[data-wb-form] input[name=phone]').count() === 1 && await pg.locator('form[data-wb-form] input[name=district]').count() === 1 && await pg.locator('form[data-wb-form] select[name=district]').count() === 0);
   ok('…no Google block, and the form says who sees what', await pg.locator('.wb-me').count() === 0 && /mentor sees your name only/.test(await pg.locator('form[data-wb-form]').innerText()));
   ok('…the thumbnail stays on the page above the form', await pg.locator('.wb-one img.wb-hero').isVisible());
   ok('an empty e-mail address is explained, nothing is sent', await pg.locator('form[data-wb-form] input[name=email]').fill('').then(async () => { await pg.click('form[data-wb-form] button[type=submit]'); await pg.waitForTimeout(300); return /valid e-mail address/.test(await pg.locator('[data-wb-err]').innerText()) && S.posts.length === 0; }));
   await pg.fill('form[data-wb-form] input[name=email]', 'sadia@example.com'); await pg.fill('form[data-wb-form] input[name=phone]', '123'); await pg.click('form[data-wb-form] button[type=submit]'); await pg.waitForTimeout(300);
   ok('a wrong phone number is explained, nothing is sent', /valid mobile number/.test(await pg.locator('[data-wb-err]').innerText()) && S.posts.length === 0);
   await pg.fill('form[data-wb-form] input[name=phone]', '01712-345678');
-  await pg.fill('form[data-wb-form] input[name=name]', 'Sadia Islam'); await pg.selectOption('form[data-wb-form] select[name=district]', 'Rajshahi');
+  await pg.fill('form[data-wb-form] input[name=name]', 'Sadia Islam'); await pg.fill('form[data-wb-form] input[name=district]', 'Rajshahi');
   S.fail = 'CLOSED'; await pg.click('form[data-wb-form] button[type=submit]'); await pg.waitForTimeout(900);
-  ok('a refusal from the server is explained and what was typed stays', /Registration for this webinar is closed/.test(await pg.locator('[data-wb-err]').innerText()) && await pg.locator('form[data-wb-form] input[name=name]').inputValue() === 'Sadia Islam' && await pg.locator('form[data-wb-form] input[name=phone]').inputValue() === '01712345678' && await pg.locator('form[data-wb-form] select[name=district]').inputValue() === 'Rajshahi');
+  ok('a refusal from the server is explained and what was typed stays', /Registration for this webinar is closed/.test(await pg.locator('[data-wb-err]').innerText()) && await pg.locator('form[data-wb-form] input[name=name]').inputValue() === 'Sadia Islam' && await pg.locator('form[data-wb-form] input[name=phone]').inputValue() === '01712345678' && await pg.locator('form[data-wb-form] input[name=district]').inputValue() === 'Rajshahi');
   S.fail = ''; S.posts.length = 0; await pg.click('form[data-wb-form] button[type=submit]'); await pg.waitForTimeout(1000);
   ok('registering sends the corrected name, the phone without spaces and the e-mail', S.posts.length === 1 && S.posts[0].wid === WID && S.posts[0].name === 'Sadia Islam' && S.posts[0].phone === '01712345678' && S.posts[0].district === 'Rajshahi' && S.posts[0].email === 'sadia@example.com', S.posts);
   t = await pg.locator('.wb-one').innerText();
   ok('then the page says "You are registered", that the link comes by e-mail, and the count goes up', /You are registered/.test(t) && /joining link will be e-mailed to you \(sadia@example\.com\)/.test(t) && /13 people registered/.test(t) && await pg.locator('.wb-one form').count() === 0 && await pg.locator('[data-wb-join]').count() === 0, t.slice(0, 400));
   await pg.click('.wb-one [data-wb-open="' + WID + '"]'); await pg.waitForSelector('form[data-wb-form="' + WID + '"]');
-  ok('"Correct my details" opens the form with what was saved', await pg.locator('form[data-wb-form] input[name=phone]').inputValue() === '01712345678' && await pg.locator('form[data-wb-form] select[name=district]').inputValue() === 'Rajshahi' && /Save/.test(await pg.locator('form[data-wb-form] button[type=submit]').innerText()));
+  ok('"Correct my details" opens the form with what was saved', await pg.locator('form[data-wb-form] input[name=phone]').inputValue() === '01712345678' && await pg.locator('form[data-wb-form] input[name=district]').inputValue() === 'Rajshahi' && /Save/.test(await pg.locator('form[data-wb-form] button[type=submit]').innerText()));
   await pg.click('.wb-back a'); await pg.waitForSelector('#web-root .wbn-grid', { timeout: 8000 });
   ok('on the list the card of a registered webinar says so; the other still offers registration', /Registered/.test(await pg.locator('[data-wb="' + WID + '"] a.btn').innerText()) && /Register for free/.test(await pg.locator('[data-wb="wb_' + A2 + '"] a.btn').innerText()));
   ok('no page errors (registering)', !errs.length, [...new Set(errs)].slice(0, 3)); await ctx.close();
@@ -279,7 +279,7 @@ const api = (u, rq) => {
   ok('admin: "Who registered" shows name, phone, e-mail and district for everyone', /Sadia Islam/.test(t) && /01712345678/.test(t) && /sadia@example\.com/.test(t) && /Rajshahi/.test(t) && /Not yet/.test(t) && /2 registered/.test(t), t.slice(0, 300));
   const [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 15000 }), pg.click('[data-wba=csv]')]);
   const csvText = fs.readFileSync(await dl.path(), 'utf8');
-  ok('admin: the list downloads as a CSV with every column, quotes kept safe', dl.suggestedFilename() === 'webinar-' + WID + '-registrations.csv' && /"Name","Phone","E-mail","District"/.test(csvText) && /"Sadia Islam","01712345678","sadia@example\.com","Rajshahi"/.test(csvText) && /"Sakib, ""the"" Hasan"/.test(csvText), csvText.slice(0, 200));
+  ok('admin: the list downloads as a CSV with every column, quotes kept safe', dl.suggestedFilename() === 'webinar-' + WID + '-registrations.csv' && /"Name","Phone","E-mail","Location"/.test(csvText) && /"Sadia Islam","01712345678","sadia@example\.com","Rajshahi"/.test(csvText) && /"Sakib, ""the"" Hasan"/.test(csvText), csvText.slice(0, 200));
   await pg.click('[data-wbrow="' + WID + '"] [data-wba=mail]'); await pg.waitForTimeout(300);
   ok('admin: "E-mail the link now" asks to press again first', S.mailCalls === 0 && /Press again/.test(await pg.locator('[data-wbrow="' + WID + '"] [data-wba=mail]').innerText()));
   await pg.click('[data-wbrow="' + WID + '"] [data-wba=mail]'); await pg.waitForTimeout(2500);

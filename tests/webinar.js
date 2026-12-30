@@ -66,7 +66,7 @@ const rd0 = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
   /* ---- registering ---- */
   ok('a bad phone number is refused', (await code(() => WB.register(user(S1), w1.id, { name: 'Sadia', phone: '12345', district: 'Dhaka' }))) === 'BAD_PHONE');
-  ok('a district must be one of the 64', (await code(() => WB.register(user(S1), w1.id, { name: 'Sadia', phone: '01712345678', district: 'Atlantis' }))) === 'BAD_DISTRICT' && WB.DISTRICTS.length === 64 && new Set(WB.DISTRICTS).size === 64);
+  ok('location is free text, so a bad phone is still the only refusal here', (await code(() => WB.register(user(S1), w1.id, { name: 'Sadia', phone: '12345', district: 'Mirpur, Dhaka' }))) === 'BAD_PHONE');
   ok('an unknown webinar is refused', (await code(() => WB.register(user(S1), 'wb_nope', { phone: '01712345678', district: 'Dhaka' }))) === 'NOT_FOUND');
   const m0 = MAILS.length, r1 = await WB.register(user(S1), w1.id, { name: '  Sadia Islam ', phone: '017-1234 5678', district: 'Rajshahi' });
   ok('registering saves the corrected name, the phone, the district, the Google e-mail and picture', (d => d.name === 'Sadia Islam' && d.phone === '01712345678' && d.district === 'Rajshahi' && d.email === 's1@x.com' && d.avatar === user(S1).avatar && d.wid === w1.id && d.uid === S1 && d.mailed === '')(regs()[0]), regs()[0]);
@@ -86,7 +86,7 @@ const rd0 = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
   /* ---- what the admin sees ---- */
   const al = await WB.adminList(), ar = await WB.adminRegs(w1.id);
-  ok('the admin list: every webinar with link, counts and the mentors to choose from', al.rows.length === 2 && al.rows.find(x => x.id === w1.id).regs === 2 && al.rows.find(x => x.id === w1.id).mailed === 0 && al.mentors.length === 2 && al.mentors[0].name === 'Asif Hossain' && al.districts.length === 64);
+  ok('the admin list: every webinar with link, counts and the mentors to choose from', al.rows.length === 2 && al.rows.find(x => x.id === w1.id).regs === 2 && al.rows.find(x => x.id === w1.id).mailed === 0 && al.mentors.length === 2 && al.mentors[0].name === 'Asif Hossain');
   ok('the admin sees everyone with name, phone, e-mail, district and picture', ar.regs.length === 2 && ar.regs[0].phone === '01712345678' && ar.regs[0].email === 's1@x.com' && ar.regs[0].district === 'Bogura' && !!ar.regs[0].avatar && !!ar.regs[0].at, ar.regs[0]);
 
   /* ---- the reminder run ---- */
@@ -204,7 +204,6 @@ const rd0 = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
   ok('registering needs a login, uses the verified account, and is refused in "View as"', /op === 'webreg'[\s\S]{0,160}w\.viewAs[\s\S]{0,300}register\(\{ id: w\.user\.id, email: w\.user\.email/.test(rd('api/me.js')));
   ok('the public endpoint serves only the public list and one public card', /req\.query\.webinars != null[\s\S]{0,700}publicList\(\)/.test(rd('api/public.js')) && /publicOne\(/.test(rd('api/public.js')) && !/adminRegs|hostList|mine\(/.test(rd('api/public.js')));
   ok('the reminder run is part of the existing 5-minute job', /require\('\.\.\/webinar'\)\.tick\(\)/.test(rd('server/admin/mailcron.js')));
-  ok('the page script and the server use the same 64 districts', (() => { const m = /var DIS = (\[\[.*?\]\]);/.exec(rd('js/webinar.js')); const l = JSON.parse(m[1]); return l.length === 64 && l.map(x => x[1]).sort().join() === WB.DISTRICTS.slice().sort().join() && l.every(x => x[0] && x[0] !== x[1]); })());
   ok('the webinar e-mails do not use the old word for a mentor', !/teacher/i.test((rd('server/mail.js').match(/const webinarMail = [\s\S]*?\n};\n/) || [''])[0]));
   ok('the page script is loaded, the portal script is in the on-demand list', /<script src="js\/webinar\.js"><\/script>/.test(rd('index.html')) && /"js\/portal-webinar\.js"/.test(rd('js/portal-loader.js')));
   ok('still at most 12 serverless functions', (() => { const walk = d => fs.readdirSync(d, { withFileTypes: true }).reduce((a, e) => a + (e.isDirectory() ? walk(path.join(d, e.name)) : (/^_/.test(e.name) || !/\.js$/.test(e.name) ? 0 : 1)), 0); return walk(path.join(ROOT, 'api')); })() <= 12);
@@ -268,7 +267,7 @@ const rd0 = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
     const mineOf = (w, em) => regs().filter(r => r.wid === w.id && r.email === em);
     const w = await WB.save(card(Object.assign({ title: 'Open to guests' }, at(24 * 60))), ADM);
     ok('without an e-mail address, or with a bad one, nothing is saved', (await code(() => WB.registerGuest(gd(w, { email: '' })))) === 'BAD_EMAIL' && (await code(() => WB.registerGuest(gd(w, { email: 'abc@x' })))) === 'BAD_EMAIL' && (await code(() => WB.registerGuest(gd(w, { email: 'a b@x.com' })))) === 'BAD_EMAIL' && !regs().some(r => r.wid === w.id));
-    ok('name, phone and district are checked as before; a name with a web address is refused', (await code(() => WB.registerGuest(gd(w, { name: 'x' })))) === 'BAD_NAME' && (await code(() => WB.registerGuest(gd(w, { name: 'Win money www.spam.example' })))) === 'BAD_NAME' && (await code(() => WB.registerGuest(gd(w, { phone: '123' })))) === 'BAD_PHONE' && (await code(() => WB.registerGuest(gd(w, { district: 'Atlantis' })))) === 'BAD_DISTRICT');
+    ok('name and phone are checked as before; a name with a web address is refused', (await code(() => WB.registerGuest(gd(w, { name: 'x' })))) === 'BAD_NAME' && (await code(() => WB.registerGuest(gd(w, { name: 'Win money www.spam.example' })))) === 'BAD_NAME' && (await code(() => WB.registerGuest(gd(w, { phone: '123' })))) === 'BAD_PHONE');
     const m = MAILS.length; await WB.registerGuest(gd(w, { email: 'Guest.One@Example.com ' }));
     ok('a visitor registers with their e-mail address; the confirmation goes to it', mineOf(w, GM).length === 1 && mineOf(w, GM)[0].guest === true && mineOf(w, GM)[0].uid === '' && MAILS.length === m + 1 && MAILS[m].to === GM && /You are registered/.test(MAILS[m].subject), MAILS[m]);
     await WB.registerGuest(gd(w, { name: 'Somebody Else', phone: '01912345678' }));
@@ -306,7 +305,9 @@ const rd0 = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
     /* only the name and the e-mail address must be filled */
     const bare = await WB.save(card(Object.assign({ title: 'Name and e-mail only', link: '' }, at(10))), ADM);
     await WB.registerGuest({ wid: bare.id, name: 'No Phone', email: 'np@example.com' });
-    ok('a visitor may leave phone and district empty', (r => !!r && r.phone === '' && r.district === '')(mineOf(bare, 'np@example.com')[0]));
+    ok('a visitor may leave phone and location empty', (r => !!r && r.phone === '' && r.district === '')(mineOf(bare, 'np@example.com')[0]));
+    await WB.registerGuest({ wid: bare.id, name: 'Typed Place', email: 'place@example.com', district: '  =Mirpur 10, Dhaka ' });
+    ok('a typed location is kept as written, without a leading formula sign', mineOf(bare, 'place@example.com')[0].district === 'Mirpur 10, Dhaka');
     await WB.registerGuest({ wid: bare.id, name: 'No Phone Two', email: 'np2@example.com' }); await WB.registerGuest({ wid: bare.id, name: 'No Phone Three', email: 'np3@example.com' }); await WB.registerGuest({ wid: bare.id, name: 'No Phone Four', email: 'np4@example.com' });
     ok('…and empty phones are not counted as one and the same number', mineOf(bare, 'np4@example.com').length === 1);
     await WB.registerGuest({ wid: bare.id, name: 'Abroad', email: 'uk@example.com', phone: '+447911123456' });

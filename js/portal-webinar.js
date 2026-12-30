@@ -1,6 +1,6 @@
 /* Webinars in the portals.
      PX.webAdmin()  -> admin panel → Webinars: make and change the webinar cards (title, date and time, host mentor, Meet / Zoom link),
-                       see everyone who registered (name, phone, e-mail, district), download the list, send the joining link now.
+                       see everyone who registered (name, phone, e-mail, location), download the list, send the joining link now.
      PX.webMentor() -> mentor portal → Webinars: the mentor's own webinars, the link, how many registered and their NAMES only.
    Server: /api/admin/webinars (super and academic), /api/me?webhost=1. Rules in server/webinar.js. */
 (function () {
@@ -144,7 +144,7 @@
     const d = D.regs; if (!d || !d.regs) return;
     const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
     const qs = d.questions || [];
-    const rows = [['Name', 'Phone', 'E-mail', 'District', 'Registered at', 'Link e-mailed at'].concat(qs.map(q => q.text))].concat(d.regs.map(r => [r.name, r.phone, r.email, r.district, r.at, r.mailed].concat(qs.map((q, i) => (r.answers || [])[i] || ''))));
+    const rows = [['Name', 'Phone', 'E-mail', 'Location', 'Registered at', 'Link e-mailed at'].concat(qs.map(q => q.text))].concat(d.regs.map(r => [r.name, r.phone, r.email, r.district, r.at, r.mailed].concat(qs.map((q, i) => (r.answers || [])[i] || ''))));
     const blob = new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'webinar-' + d.id + '-registrations.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
@@ -154,7 +154,7 @@
     if (!d.regs.length) return UI.empty(T('এখনো কেউ রেজিস্ট্রেশন করেনি।', 'Nobody has registered yet.'));
     const hasQ = !!(d.questions && d.questions.length);
     return `<div style="display:flex;gap:.5rem;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-bottom:.6rem"><b>${n(d.regs.length)} ${T('জন রেজিস্ট্রেশন করেছেন', 'registered')}</b><button type="button" class="btn btn-o btn-sm" data-wba="csv">${T('তালিকা ডাউনলোড (CSV)', 'Download list (CSV)')}</button></div>`
-      + UI.tbl([T('নাম', 'Name'), T('ফোন', 'Phone'), T('ইমেইল', 'E-mail'), T('জেলা', 'District'), T('রেজিস্ট্রেশন', 'Registered'), T('লিংক ইমেইল', 'Link e-mailed')].concat(hasQ ? [T('প্রশ্নের উত্তর', 'Answers')] : []),
+      + UI.tbl([T('নাম', 'Name'), T('ফোন', 'Phone'), T('ইমেইল', 'E-mail'), T('লোকেশন', 'Location'), T('রেজিস্ট্রেশন', 'Registered'), T('লিংক ইমেইল', 'Link e-mailed')].concat(hasQ ? [T('প্রশ্নের উত্তর', 'Answers')] : []),
         d.regs.map(r => [`${r.avatar ? `<img class="wbp-av" src="${esc(r.avatar)}" alt="" referrerpolicy="no-referrer">` : ''}<b>${esc(r.name)}</b>${r.guest ? `<small class="soft" data-wb-guest>${T('লগইন ছাড়া', 'Without login')}</small>` : ''}`, esc(r.phone), esc(r.email), esc(r.district), esc(stamp(r.at)), r.mailed ? esc(stamp(r.mailed)) : `<small class="soft">${T('এখনো যায়নি', 'Not yet')}</small>`].concat(hasQ ? [qAnswers(d.questions, r.answers) || `<small class="soft">${T('উত্তর নেই', 'No answer')}</small>`] : [])));
   };
   const row = w => {
