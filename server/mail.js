@@ -314,8 +314,12 @@ const webinarMail = async (kind, d) => {
     const before = Number(d.mailMin) >= 120 ? Math.round(Number(d.mailMin) / 60) + ' hours' : (Number(d.mailMin) || 60) + ' minutes';
     /* a webinar held in the site's own classroom: the link opens it after login, from 15 minutes before the start */
     const ownRoom = /\/classroom\?w=/.test(String(d.link || ''));
+    const roomNote = !ownRoom ? '' : d.zoom
+      ? 'The webinar runs on Zoom. Open the link' + (d.guest ? '' : ' and log in with the same account you registered with') + ', and it takes you there. The link works from 15 minutes before the start.'
+      : d.guest ? 'The webinar runs on our own website, so you need no other app and no login. The room opens 15 minutes before the start. This link is personal: please do not forward it.'
+        : 'The webinar runs on our own website, so you need no other app. Open the link and log in with the same account you registered with. The room opens 15 minutes before the start.';
     const join = d.link ? btn(d.link, 'Join the webinar') + p(`If the button does not open, copy this link: <br><span style="word-break:break-all">${esc(d.link)}</span>`)
-      + (ownRoom ? p('The webinar runs on our own website, so you need no other app. Open the link and log in with the same account you registered with. The room opens 15 minutes before the start.') : '') : '';
+      + (roomNote ? p(roomNote) : '') : '';
     const U = {
       registered: { sub: 'You are registered: ' + String(d.title || '').slice(0, 90), head: 'You are registered',
         html: p(`Hi ${nm}, your place in this free webinar is confirmed.`) + card + p(`We will e-mail you the joining link about <b>${esc(before)}</b> before it starts. Please keep an eye on this inbox (and the spam folder).`) + btn(page, 'See the webinar') },

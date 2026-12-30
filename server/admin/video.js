@@ -1,6 +1,6 @@
-/* /api/admin/video   (admin) — where classes happen. See server/video.js for the rules.
-   GET                                   -> { ok, settings:{ one, group, webinar, engine }, engines:[{ id, label, on }], test }   (super and academic)
-   POST { op:'save', one, group, webinar, engine }   the site-wide choice (super admin only)
+/* /api/admin/video   (admin) — "Class settings": where classes happen. See server/video.js for the rules.
+   GET                                   -> { ok, settings:{ types, webinar }, types:[{ id, bn, en, seats, choice }], engines:[{ id, label, on }], test }   (super and academic)
+   POST { op:'save', types:{ <type id>: 'daily'|'zoom'|'link' }, webinar }   the site-wide choice (super admin only)
    POST { op:'course', id, video:'room'|'link'|'' }  one course's own choice; '' = follow the site-wide choice (super and academic) */
 const { requireRole } = require('../../api/_auth');
 const VID = require('../video');
@@ -12,7 +12,7 @@ module.exports = async (req, res) => {
   try {
     if (req.method === 'GET') {
       const pol = await VID.settings();
-      return res.status(200).json({ ok: true, settings: pol, engines: VID.engines(), ready: VID.ready(pol), test: VID.ready(pol) && !isProd(), canSave: who.level === 'super' });
+      return res.status(200).json({ ok: true, settings: pol, types: await VID.typeList(pol), engines: VID.engines(), ready: VID.ready(), test: VID.on('daily') && !isProd(), canSave: who.level === 'super' });
     }
     if (req.method !== 'POST') return res.status(405).json({ ok: false, code: 'METHOD' });
     if (who.viewAs) return res.status(403).json({ ok: false, code: 'VIEW_ONLY' });

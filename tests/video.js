@@ -36,10 +36,12 @@ const R = (o) => Object.assign({ id: 's1', course_id: 'c1', status: 'scheduled',
   /* ---- no engine key: everything stays on the mentor's own link ---- */
   delete process.env.DAILY_API_KEY;
   let pol = await VID.settings();
-  ok('first run: 1-to-1 on the mentor\'s link, group and webinars in the classroom, Daily.co engine', pol.one === 'link' && pol.group === 'room' && pol.webinar === 'room' && pol.engine === 'daily', pol);
+  const S = (o, g, w) => ({ types: { one: o, group: g }, webinar: w });
+  ok('first run: 1-to-1 on the mentor\'s link, group and webinars in the classroom (Daily.co)', pol.types.one === 'link' && pol.types.group === 'daily' && pol.webinar === 'daily', pol);
+  ok('settings saved in the earlier shape are still understood', await (async () => { ROWS.push({ collection: 'video_settings', id: 'main', data: { one: 'room', group: 'link', webinar: 'room', engine: 'daily' }, version: 1 }); const p = await VID.settings(); ROWS.pop(); return p.types.one === 'daily' && p.types.group === 'link' && p.webinar === 'daily'; })());
   ok('without the engine\'s key no class is sent to the classroom', VID.modeOf(grp, pol) === 'link' && VID.webinarMode(pol) === 'link' && !VID.ready(pol));
   ok('...and the saved link is shown untouched', VID.apply([R()], { c1: grp }, pol)[0].join_url === 'https://meet.google.com/abc');
-  ok('...and the engine cannot be saved', await code(() => VID.saveSettings({ one: 'link', group: 'room', webinar: 'room', engine: 'daily' }, 'u1')) === 'ENGINE_OFF');
+  ok('...and a platform with no key cannot be newly picked', await code(() => VID.saveSettings(S('daily', 'daily', 'daily'), 'u1')) === 'ENGINE_OFF');
 
   /* ---- the key is in: the defaults apply ---- */
   process.env.DAILY_API_KEY = 'k';
@@ -55,17 +57,37 @@ const R = (o) => Object.assign({ id: 's1', course_id: 'c1', status: 'scheduled',
   ok('a course\'s own choice wins both ways', VID.modeOf(Object.assign({ video: 'link' }, grp), pol) === 'link' && VID.modeOf(Object.assign({ video: 'room' }, one), pol) === 'room');
 
   /* ---- saving ---- */
-  ok('a strange value is refused', await code(() => VID.saveSettings({ one: 'x', group: 'room', webinar: 'room', engine: 'daily' })) === 'BAD_MODE' && await code(() => VID.saveSettings({ one: 'link', group: 'room', webinar: 'room', engine: 'meet' })) === 'BAD_ENGINE');
-  ok('Zoom cannot be picked while it is not connected', await code(() => VID.saveSettings({ one: 'link', group: 'room', webinar: 'room', engine: 'zoom' })) === 'ENGINE_OFF');
-  ok('the engines list says which is connected', (() => { const e = VID.engines(); return e.find(x => x.id === 'daily').on === true && e.find(x => x.id === 'zoom').on === false; })());
-  await VID.saveSettings({ one: 'room', group: 'link', webinar: 'link', engine: 'daily' }, 'u1'); pol = await VID.settings();
-  ok('a saved choice is read back', pol.one === 'room' && pol.group === 'link' && pol.webinar === 'link', pol);
+  ok('a strange value is refused', await code(() => VID.saveSettings(S('x', 'daily', 'daily'))) === 'BAD_MODE' && await code(() => VID.saveSettings(S('link', 'daily', 'meet'))) === 'BAD_MODE' && await code(() => VID.saveSettings({ types: { one: 'link' }, webinar: 'daily' })) === 'BAD_MODE' && await code(() => VID.saveSettings({ types: { one: 'link', group: 'daily', '../x': 'link' }, webinar: 'daily' })) === 'BAD_MODE');
+  ok('Zoom cannot be picked while it is not connected', await code(() => VID.saveSettings(S('link', 'zoom', 'daily'))) === 'ENGINE_OFF' && await code(() => VID.saveSettings(S('link', 'daily', 'zoom'))) === 'ENGINE_OFF');
+  ok('the platforms list says which is connected', (() => { const e = VID.engines(); return e.find(x => x.id === 'daily').on === true && e.find(x => x.id === 'zoom').on === false; })());
+  await VID.saveSettings(S('daily', 'link', 'link'), 'u1'); pol = await VID.settings();
+  ok('a saved choice is read back', pol.types.one === 'daily' && pol.types.group === 'link' && pol.webinar === 'link', pol);
   ok('...and applies at once: group back on the mentor\'s link, 1-to-1 in the classroom', VID.modeOf(grp, pol) === 'link' && VID.modeOf(one, pol) === 'room' && VID.webinarMode(pol) === 'link');
   ok('...with the mentor\'s saved link shown again, nothing lost', VID.apply([R()], { c1: grp }, pol)[0].join_url === 'https://meet.google.com/abc');
-  await VID.saveSettings({ one: 'link', group: 'room', webinar: 'room', engine: 'daily' }, 'u1');
+  await VID.saveSettings(S('link', 'daily', 'daily'), 'u1');
   ok('saving twice keeps one settings row', ROWS.filter(r => r.collection === 'video_settings').length === 1);
   dbDown = true; pol = await VID.settings(); dbDown = false;
-  ok('settings that cannot be read fall back to the defaults (a class is never lost over it)', pol.group === 'room' && pol.one === 'link');
+  ok('settings that cannot be read fall back to the defaults (a class is never lost over it)', pol.types.group === 'daily' && pol.types.one === 'link');
+
+  /* ---- class types the admin added ---- */
+  ROWS.push({ collection: 'course_types', id: 'ct1', data: { id: 'ct1', bn: 'গ্রুপ অফ ৩', en: 'Group of 3', seats: 3 }, version: 1 }, { collection: 'course_types', id: 'ct2', data: { id: 'ct2', en: 'Gone', seats: 5, removed: true }, version: 1 });
+  let list = await VID.typeList(await VID.settings());
+  ok('every class type is listed, with the ones the admin added and without removed ones', JSON.stringify(list.map(x => x.id)) === '["one","group","ct1"]' && list[2].en === 'Group of 3' && list[2].choice === 'daily', list);
+  await VID.saveSettings({ types: { one: 'link', group: 'daily', ct1: 'link' }, webinar: 'daily' }, 'u1'); pol = await VID.settings();
+  const three = { formats: ['ct1'], seats: 3 };
+  ok('an added type can have its own platform', VID.modeOf(three, pol) === 'link' && VID.modeOf(grp, pol) === 'room', pol);
+  ok('...and one with none saved follows group or 1-to-1 by its number of seats', VID.modeOf({ formats: ['ct9'], seats: 4 }, pol) === 'room');
+
+  /* ---- Zoom, once the company keys are in ---- */
+  Object.assign(process.env, { ZOOM_ACCOUNT_ID: 'a', ZOOM_CLIENT_ID: 'b', ZOOM_CLIENT_SECRET: 'c', ZOOM_HOST_EMAIL: 'host@x.com' });
+  ok('with its four keys Zoom is connected', VID.engines().find(x => x.id === 'zoom').on === true);
+  await VID.saveSettings({ types: { one: 'zoom', group: 'daily' }, webinar: 'zoom' }, 'u1'); pol = await VID.settings();
+  ok('a type set to Zoom goes through /classroom, on Zoom; the others are as they were', VID.modeOf(one, pol) === 'room' && VID.engineFor(one, pol).name === 'zoom' && VID.engineFor(grp, pol).name === 'daily' && VID.webinarChoice(pol) === 'zoom', pol);
+  ok('the class button leads to /classroom, not straight to Zoom', VID.apply([R()], { c1: one }, pol)[0].join_url === '/classroom?c=c1');
+  delete process.env.ZOOM_HOST_EMAIL;
+  ok('if the keys are taken out again, those classes fall back to the mentor\'s own link', VID.modeOf(one, pol) === 'link' && VID.webinarMode(pol) === 'link' && VID.apply([R()], { c1: one }, pol)[0].join_url === 'https://meet.google.com/abc');
+  delete process.env.ZOOM_ACCOUNT_ID; delete process.env.ZOOM_CLIENT_ID; delete process.env.ZOOM_CLIENT_SECRET;
+  await VID.saveSettings({ types: { one: 'link', group: 'daily' }, webinar: 'daily' }, 'u1');
 
   /* ---- one course's own choice ---- */
   ROWS.push({ collection: 'courses', id: 'c1', data: { title: 'Math', teacher: 't1', formats: ['g7'] }, version: 3 });
@@ -77,22 +99,22 @@ const R = (o) => Object.assign({ id: 's1', course_id: 'c1', status: 'scheduled',
 
   /* ---- who may do what ---- */
   WHO = aca; let r = await call('GET');
-  ok('an academic admin can read the page but is told saving is not theirs', r.s === 200 && r.j.settings.group === 'room' && r.j.canSave === false && Array.isArray(r.j.engines), r);
-  r = await call('POST', { op: 'save', one: 'room', group: 'room', webinar: 'room', engine: 'daily' }); ok('...and cannot save the site-wide choice', r.s === 403 && r.j.code === 'FORBIDDEN', r);
+  ok('an academic admin can read the page but is told saving is not theirs', r.s === 200 && r.j.settings.types.group === 'daily' && Array.isArray(r.j.types) && r.j.canSave === false && Array.isArray(r.j.engines), r);
+  r = await call('POST', { op: 'save', types: { one: 'daily', group: 'daily' }, webinar: 'daily' }); ok('...and cannot save the site-wide choice', r.s === 403 && r.j.code === 'FORBIDDEN', r);
   r = await call('POST', { op: 'course', id: 'c1', video: 'room' }); ok('...but can set one course', r.s === 200 && c1().data.video === 'room', r);
   WHO = acc; r = await call('GET'); ok('an accounts admin has no access', r.s === 403);
-  WHO = sup; r = await call('POST', { op: 'save', one: 'room', group: 'room', webinar: 'link', engine: 'daily' }); ok('a super admin saves', r.s === 200 && r.j.settings.one === 'room' && r.j.settings.webinar === 'link', r);
-  r = await call('POST', { op: 'save', one: 'room', group: 'room', webinar: 'link', engine: 'zoom' }); ok('...but not an engine that is not connected', r.s === 400 && r.j.code === 'ENGINE_OFF', r);
-  WHO = Object.assign({ viewAs: { by: 'x' } }, sup); r = await call('POST', { op: 'save', one: 'link', group: 'link', webinar: 'link', engine: 'daily' }); ok('nothing is saved while "viewing as" someone', r.s === 403 && r.j.code === 'VIEW_ONLY');
+  WHO = sup; r = await call('POST', { op: 'save', types: { one: 'daily', group: 'daily' }, webinar: 'link' }); ok('a super admin saves', r.s === 200 && r.j.settings.types.one === 'daily' && r.j.settings.webinar === 'link', r);
+  r = await call('POST', { op: 'save', types: { one: 'zoom', group: 'daily' }, webinar: 'link' }); ok('...but not a platform that is not connected', r.s === 400 && r.j.code === 'ENGINE_OFF', r);
+  WHO = Object.assign({ viewAs: { by: 'x' } }, sup); r = await call('POST', { op: 'save', types: { one: 'link', group: 'link' }, webinar: 'link' }); ok('nothing is saved while "viewing as" someone', r.s === 403 && r.j.code === 'VIEW_ONLY');
   WHO = sup; r = await call('GET'); process.env.VERCEL_ENV = 'production'; const live = await call('GET'); delete process.env.VERCEL_ENV;
   ok('the test room is offered on staging only', r.j.test === true && live.j.test === false);
 
   /* ---- wiring ---- */
   const rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
   ok('the admin endpoint is registered without a new serverless function', /video: require\('\.\.\/\.\.\/server\/admin\/video'\)/.test(rd('api/admin/[op].js')) && fs.readdirSync(path.join(ROOT, 'api')).filter(f => f.endsWith('.js') && !f.startsWith('_')).length + fs.readdirSync(path.join(ROOT, 'api/admin')).length <= 12);
-  ok('the page script is in the on-demand list and the admin menu', /"js\/portal-video\.js"/.test(rd('js/portal-loader.js')) && /\['video', '[^']+', 'Class video'/.test(rd('js/portal-admin.js')) && /sec === 'video' \? \(PX\.videoAdmin/.test(rd('js/portal-admin-live.js')));
+  ok('the page script is in the on-demand list and the admin menu', /"js\/portal-video\.js"/.test(rd('js/portal-loader.js')) && /\['video', '[^']+', 'Class settings'/.test(rd('js/portal-admin.js')) && /sec === 'video' \? \(PX\.videoAdmin/.test(rd('js/portal-admin-live.js')));
   ok('the student schedule and the mentor/admin schedule both go through the rule', /VID\.apply\(rows, await CLS\.coursesById\(cids\), await VID\.settings\(\)\)/.test(rd('api/me.js')) && /shown = VID\.apply\(rows, cmap, pol\)/.test(rd('server/admin/sessions.js')));
-  ok('the classroom asks the rule, and the engine by name', /VID\.inRoom\(/.test(rd('server/classroom.js')) && /VID\.engineOf\(pol\)/.test(rd('server/classroom.js')) && !/api\.daily\.co/.test(rd('server/classroom.js')) && !/api\.daily\.co/.test(rd('server/video.js')));
+  ok('the classroom asks the rule, and the engine by name', /VID\.inRoom\(/.test(rd('server/classroom.js')) && /VID\.engineFor\(c, pol\)/.test(rd('server/classroom.js')) && !/api\.daily\.co/.test(rd('server/classroom.js')) && !/api\.daily\.co/.test(rd('server/video.js')));
   ok('the engine is never named to mentors or students', !/Daily/i.test(rd('js/portal-classlink.js').replace(/\/\*[\s\S]*?\*\//g, '')) && !/Daily\.co|Zoom/.test(rd('js/portal-student-live.js')));
   console.log('\n' + pass + ' passed, ' + bad + ' failed'); process.exit(bad ? 1 : 0);
 })();

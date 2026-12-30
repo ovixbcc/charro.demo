@@ -18,13 +18,14 @@ const td = new Date(Date.now() + 6 * 3600000 + 86400000).toISOString().slice(0, 
     const ctx = await br.newContext({ viewport: vp || { width: 1280, height: 800 } });
     await ctx.route('**/*', rt => { const rq = rt.request(), u = new URL(rq.url()), js = (b, s) => rt.fulfill({ status: s || 200, contentType: 'application/json', body: JSON.stringify(b) });
       if (/supabase-js/.test(u.href)) return rt.fulfill({ contentType: 'text/javascript', body: SUPA(signed) });
+      if (u.hostname === 'zoom.us') return rt.fulfill({ contentType: 'text/html', body: '<p>zoom stand-in</p>' });
       if (u.hostname !== '127.0.0.1') return rt.abort();
       if (u.pathname.startsWith('/js/vendor/daily-')) return rt.fulfill({ contentType: 'text/javascript', body: DAILY });
       if (!u.pathname.startsWith('/api/')) return rt.continue();
       const post = rq.method() === 'POST' ? JSON.parse(rq.postData() || '{}') : null; if (post) S.posts.push(post);
       if (u.pathname === '/api/config') return js({ ok: true, url: 'https://s.example', anonKey: 'k', env: 'preview' });
       if (post && post.op === 'classroom') return js(S.room.body, S.room.status);
-      if (u.pathname === '/api/admin/video') return js(post ? { ok: true, settings: { one: post.one, group: post.group, webinar: post.webinar, engine: post.engine } } : { ok: true, settings: { one: 'link', group: 'room', webinar: 'room', engine: 'daily' }, engines: [{ id: 'daily', label: 'Daily.co', on: true }, { id: 'zoom', label: 'Zoom', on: false }], ready: true, test: true, canSave: true });
+      if (u.pathname === '/api/admin/video') return js(post ? { ok: true, settings: { types: post.types, webinar: post.webinar } } : { ok: true, settings: { types: { one: 'link', group: 'daily' }, webinar: 'daily' }, types: [{ id: 'one', bn: '১-টু-১', en: '1-to-1', seats: 1, choice: 'link' }, { id: 'group', bn: 'গ্রুপ অফ ৭', en: 'Group of 7', seats: 7, choice: 'daily' }, { id: 'ct1', bn: 'গ্রুপ অফ ৩', en: 'Group of 3', seats: 3, choice: 'daily' }], engines: [{ id: 'daily', label: 'Daily.co', on: true }, { id: 'zoom', label: 'Zoom', on: S.zoom === true }], ready: true, test: true, canSave: true });
       if (u.pathname === '/api/admin/sessions') { if (post) { if (post.join_url) S.link = { mode: 'shared', url: post.join_url }; return js({ ok: true }); }
         if (u.searchParams.get('zoom')) return js({ ok: true, configured: false, classroom: S.on, classroomTest: S.on });
         return js({ ok: true, links: { c1: S.link }, video: { c1: S.video }, sessions: [{ id: 's1', course_id: 'c1', date: td, start_time: '19:00', status: 'scheduled', join_url: S.link.url || null }] }); }
@@ -69,11 +70,21 @@ const td = new Date(Date.now() + 6 * 3600000 + 86400000).toISOString().slice(0, 
   ok('a mentor whose course already runs on Zoom auto still sees that form', await pg.locator('[data-cl-form="zoom"]').count() === 1); await pg.context().close();
   /* the admin's Class video page */
   S.posts = []; pg = await pick('admin'); await pg.waitForSelector('[data-vid-form]');
-  ok('Class video: three kinds of class and the engine, with what is saved ticked', await pg.locator('.vid-row').count() === 4 && await pg.isChecked('input[name="v_one"][value="link"]') && await pg.isChecked('input[name="v_group"][value="room"]') && await pg.isChecked('input[name="v_webinar"][value="room"]') && await pg.isChecked('input[name="v_engine"][value="daily"]'));
-  ok('...an engine that is not connected cannot be picked', await pg.isDisabled('input[name="v_engine"][value="zoom"]') && /Not connected yet/.test(await pg.locator('.vid-row').nth(3).innerText()));
-  await pg.check('input[name="v_one"][value="room"]'); await pg.click('[data-vid-form] button[type=submit]'); await pg.waitForSelector('[data-vid-note]');
-  ok('...saving sends all four choices', S.posts.some(p => p.op === 'save' && p.one === 'room' && p.group === 'room' && p.webinar === 'room' && p.engine === 'daily'), S.posts);
+  ok('Class settings: every class type and webinars, each with three choices, what is saved ticked', await pg.locator('.vid-row').count() === 4 && await pg.locator('.vid-row input[type=radio]').count() === 12 && await pg.isChecked('input[name="v_t_one"][value="link"]') && await pg.isChecked('input[name="v_t_group"][value="daily"]') && await pg.isChecked('input[name="v_t_ct1"][value="daily"]') && await pg.isChecked('input[name="v_webinar"][value="daily"]') && /Group of 3/.test(await pg.locator('.pt-body').innerText()));
+  ok('...Zoom that is not connected cannot be picked', await pg.isDisabled('input[name="v_t_one"][value="zoom"]') && /not connected yet/i.test(await pg.locator('.pt-body').innerText()));
+  await pg.check('input[name="v_t_one"][value="daily"]'); await pg.check('input[name="v_t_ct1"][value="link"]'); await pg.click('[data-vid-form] button[type=submit]'); await pg.waitForSelector('[data-vid-note]');
+  ok('...saving sends every choice', S.posts.some(p => p.op === 'save' && p.types.one === 'daily' && p.types.group === 'daily' && p.types.ct1 === 'link' && p.webinar === 'daily'), S.posts);
   ok('...and it fits a phone screen', await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   ok('no page errors on the admin page', !pg.errs.length, pg.errs); await shot(pg, 'video-admin.png'); await pg.context().close();
+  S.zoom = true; pg = await pick('admin'); await pg.waitForSelector('[data-vid-form]');
+  ok('with the Zoom keys in, Zoom can be picked for any type', await pg.isEnabled('input[name="v_t_one"][value="zoom"]') && await pg.isEnabled('input[name="v_webinar"][value="zoom"]'));
+  await pg.setViewportSize({ width: 390, height: 800 }); await pg.waitForTimeout(300); ok('...and the three choices stack on a phone', await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)); await shot(pg, 'video-admin-m.png'); await pg.context().close(); S.zoom = false;
+  S.video = { mode: 'room', platform: 'zoom', one: false, own: '' }; S.link = { mode: '', url: '' }; pg = await pick('teacher'); await pg.waitForSelector('[data-cl-room]');
+  ok('a course on Zoom: the mentor is told there is nothing to set', /held on Zoom/.test(await pg.locator('.pt-body').innerText()) && await pg.locator('input[name="url"]').count() === 0 && await pg.locator('text=Active now: Zoom').count() === 1); await pg.context().close();
+  S.room = { status: 200, body: { ok: true, engine: 'zoom', redirect: 'https://zoom.us/j/999', host: false, session: 's1' } }; S.posts = []; pg = await open('/classroom?c=c1', true, 'student'); await pg.waitForSelector('text=zoom stand-in');
+  ok('a Zoom class: the page counts the student present and passes them on to Zoom', pg.url() === 'https://zoom.us/j/999' && S.posts.some(p => p.op === 'room' && p.act === 'attend' && p.session_id === 's1'), [pg.url(), S.posts]); await pg.context().close();
+  S.room = { status: 200, body: { ok: true, url: 'https://x.daily.co/w-1', token: 'tok', host: false, webinar: true, title: { bn: 'ক', en: 'Guest classroom' } } }; S.posts = [];
+  pg = await open('/classroom?w=wb_0123456789&k=g' + 'a'.repeat(24) + '.' + 'b'.repeat(32), false, 'student'); await pg.waitForFunction(() => window.__join);
+  ok('a personal webinar link needs no login: the key is sent to the public endpoint', S.posts.length === 1 && S.posts[0].type === 'webjoin' && S.posts[0].data.wid === 'wb_0123456789' && /^g/.test(S.posts[0].data.k), S.posts); await pg.context().close();
   await br.close(); srv.close(); console.log((n - bad) + ' passed, ' + bad + ' failed'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log(e.message); console.log('0 passed, 1 failed'); process.exit(1); });

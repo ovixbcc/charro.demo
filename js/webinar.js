@@ -1,6 +1,7 @@
 /* Webinars: the list page (/webinars), each webinar's own page with its registration form (/webinar/<name>-<id>),
    the strip on the home page, and registering.
-   A webinar card is made by an admin (admin panel → Webinars). Anyone can register with a Google login: the name comes from
+   A webinar card is made by an admin (admin panel → Webinars). Anyone can register: without logging in (an e-mail address is then
+   required), or with a Google login: the name comes from
    Google and can be corrected, the picture is the Google picture, and the person adds a phone number and a district.
    The joining link is never in the public list: a registered person gets it by e-mail before the start, and from then on
    also sees it here. Server: server/webinar.js, api/public.js (?webinars=1), api/me.js (?webinars=1, op 'webreg'). */
@@ -8,7 +9,7 @@
   'use strict';
   var A = window.CHAUTH;
   var DIS = [["বাগেরহাট", "Bagerhat"], ["বান্দরবান", "Bandarban"], ["বরগুনা", "Barguna"], ["বরিশাল", "Barishal"], ["ভোলা", "Bhola"], ["বগুড়া", "Bogura"], ["ব্রাহ্মণবাড়িয়া", "Brahmanbaria"], ["চাঁদপুর", "Chandpur"], ["চাঁপাইনবাবগঞ্জ", "Chapainawabganj"], ["চট্টগ্রাম", "Chattogram"], ["চুয়াডাঙ্গা", "Chuadanga"], ["কক্সবাজার", "Cox's Bazar"], ["কুমিল্লা", "Cumilla"], ["ঢাকা", "Dhaka"], ["দিনাজপুর", "Dinajpur"], ["ফরিদপুর", "Faridpur"], ["ফেনী", "Feni"], ["গাইবান্ধা", "Gaibandha"], ["গাজীপুর", "Gazipur"], ["গোপালগঞ্জ", "Gopalganj"], ["হবিগঞ্জ", "Habiganj"], ["জামালপুর", "Jamalpur"], ["যশোর", "Jashore"], ["ঝালকাঠি", "Jhalokathi"], ["ঝিনাইদহ", "Jhenaidah"], ["জয়পুরহাট", "Joypurhat"], ["খাগড়াছড়ি", "Khagrachhari"], ["খুলনা", "Khulna"], ["কিশোরগঞ্জ", "Kishoreganj"], ["কুড়িগ্রাম", "Kurigram"], ["কুষ্টিয়া", "Kushtia"], ["লক্ষ্মীপুর", "Lakshmipur"], ["লালমনিরহাট", "Lalmonirhat"], ["মাদারীপুর", "Madaripur"], ["মাগুরা", "Magura"], ["মানিকগঞ্জ", "Manikganj"], ["মেহেরপুর", "Meherpur"], ["মৌলভীবাজার", "Moulvibazar"], ["মুন্সিগঞ্জ", "Munshiganj"], ["ময়মনসিংহ", "Mymensingh"], ["নওগাঁ", "Naogaon"], ["নড়াইল", "Narail"], ["নারায়ণগঞ্জ", "Narayanganj"], ["নরসিংদী", "Narsingdi"], ["নাটোর", "Natore"], ["নেত্রকোণা", "Netrokona"], ["নীলফামারী", "Nilphamari"], ["নোয়াখালী", "Noakhali"], ["পাবনা", "Pabna"], ["পঞ্চগড়", "Panchagarh"], ["পটুয়াখালী", "Patuakhali"], ["পিরোজপুর", "Pirojpur"], ["রাজবাড়ী", "Rajbari"], ["রাজশাহী", "Rajshahi"], ["রাঙ্গামাটি", "Rangamati"], ["রংপুর", "Rangpur"], ["সাতক্ষীরা", "Satkhira"], ["শরীয়তপুর", "Shariatpur"], ["শেরপুর", "Sherpur"], ["সিরাজগঞ্জ", "Sirajganj"], ["সুনামগঞ্জ", "Sunamganj"], ["সিলেট", "Sylhet"], ["টাঙ্গাইল", "Tangail"], ["ঠাকুরগাঁও", "Thakurgaon"]];   /* [Bangla, English] for the 64 districts; the English name is what is saved (same list as server/webinar.js) */
-  var LIST = null, PAST = [], MINE = {}, ME = { name: '', phone: '' }, OPEN = '', NOTE = {}, BUSY = '', MKEY = '', ONE = null, ONEKEY = '', DRAFT = {}, SHUT = '';   /* SHUT: the webinar whose form the visitor closed with Cancel */   /* ONE: the webinar whose own page is open (it may be over, so it is not always in LIST) */
+  var LIST = null, PAST = [], MINE = {}, ME = { name: '', phone: '' }, OPEN = '', NOTE = {}, BUSY = '', MKEY = '', ONE = null, ONEKEY = '', DRAFT = {}, SHUT = '', GUEST = {};   /* SHUT: the webinar whose form the visitor closed with Cancel */   /* ONE: the webinar whose own page is open (it may be over, so it is not always in LIST) */
   function B() { return window.CH && CH.lang() === 'bn'; }
   function T(bn, en) { return B() ? bn : en; }
   function esc(s) { return window.CH ? CH.esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -16,6 +17,9 @@
   function who() { return A && A.user && !A.provisional ? A.user : null; }
   function root() { return document.getElementById('web-root'); }
   var ERR = {
+    BAD_EMAIL: ['সঠিক ইমেইল ঠিকানা দিন।', 'Please enter a valid e-mail address.'],
+    TOO_MANY: ['অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।', 'Too many tries. Please wait a while and try again.'],
+    BUSY: ['এই মুহূর্তে অনেকে রেজিস্ট্রেশন করছেন। কয়েক মিনিট পরে আবার চেষ্টা করুন।', 'Many people are registering right now. Please try again in a few minutes.'],
     BAD_NAME: ['আপনার নাম লিখুন।', 'Please enter your name.'],
     BAD_PHONE: ['সঠিক মোবাইল নম্বর দিন (যেমন 01712345678)।', 'Please enter a valid mobile number (e.g. 01712345678).'],
     BAD_DISTRICT: ['তালিকা থেকে আপনার জেলা বেছে নিন।', 'Please choose your district from the list.'],
@@ -108,23 +112,28 @@
   /* registration closes by itself when the webinar starts; the webinar stays on the website */
   function shut(w) { return !!w.over || w.accepting === false && w.status === 'open' || Date.now() >= new Date(w.start).getTime(); }
   function noMore() { return T('আর কোনো রেজিস্ট্রেশন নেওয়া হচ্ছে না', 'Not accepting any responses'); }
+  /* registration WITHOUT logging in: the same form, plus an e-mail box that must be filled (server/webinar.js registerGuest) */
+  function googleBtn(w) { return '<div class="wb-alt" data-wb-alt><button type="button" class="btn btn-o btn-sm" data-google data-wb-login="' + esc(w.id) + '">' + T('Google দিয়ে লগইন করুন', 'Log in with Google') + '</button><small>' + T('Google দিয়ে লগইন করলে ইমেইল লিখতে হবে না। লগইন না করতে চাইলে নিচের ফর্মটি পূরণ করুন।', 'With Google you do not have to type your e-mail. Or fill in the form below without logging in.') + '</small></div>'; }
   function form(w) {
-    var u = who(), m = MINE[w.id] || {}, nm = m.name || ME.name || (u && u.name) || '', ph = m.phone || ME.phone || '';
+    var u = who(), guest = !u, m = MINE[w.id] || {}, nm = m.name || ME.name || (u && u.name) || '', ph = m.phone || ME.phone || '';
     var pic = u && u.avatar ? '<img class="wb-pic" src="' + esc(u.avatar) + '" alt="" referrerpolicy="no-referrer" width="56" height="56">' : '<span class="wb-pic wb-ini" aria-hidden="true">' + esc(String(nm || '?').trim().charAt(0).toUpperCase()) + '</span>';
-    return '<form class="wb-form" data-wb-form="' + esc(w.id) + '" novalidate>'
-      + '<div class="wb-me">' + pic + '<div><small>' + T('Google অ্যাকাউন্ট', 'Google account') + '</small><b>' + esc(u ? u.email : '') + '</b></div></div>'
-      + '<label class="af-f"><span>' + T('আপনার নাম', 'Your name') + ' <i aria-hidden="true">*</i></span><input name="name" required maxlength="80" autocomplete="name" value="' + esc(nm) + '"><small>' + T('Google থেকে নেওয়া। ভুল থাকলে ঠিক করে নিন।', 'Taken from Google. Correct it if it is not right.') + '</small></label>'
+    return '<form class="wb-form" data-wb-form="' + esc(w.id) + '"' + (guest ? ' data-wb-guest' : '') + ' novalidate>'
+      + (guest ? googleBtn(w) : '<div class="wb-me">' + pic + '<div><small>' + T('Google অ্যাকাউন্ট', 'Google account') + '</small><b>' + esc(u.email) + '</b></div></div>')
+      + '<label class="af-f"><span>' + T('আপনার নাম', 'Your name') + ' <i aria-hidden="true">*</i></span><input name="name" required maxlength="80" autocomplete="name" value="' + esc(nm) + '">' + (guest ? '' : '<small>' + T('Google থেকে নেওয়া। ভুল থাকলে ঠিক করে নিন।', 'Taken from Google. Correct it if it is not right.') + '</small>') + '</label>'
+      + (guest ? '<label class="af-f"><span>' + T('ইমেইল ঠিকানা', 'E-mail address') + ' <i aria-hidden="true">*</i></span><input name="email" type="email" required maxlength="200" autocomplete="email" inputmode="email"><small>' + T('যোগ দেওয়ার লিংক এই ঠিকানায় যাবে।', 'The joining link is sent to this address.') + '</small></label>'
+        + '<input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="wb-hp">' : '')
       + '<label class="af-f"><span>' + T('মোবাইল নম্বর', 'Mobile number') + ' <i aria-hidden="true">*</i></span><input name="phone" required inputmode="tel" autocomplete="tel" maxlength="16" placeholder="01XXXXXXXXX" value="' + esc(ph) + '"></label>'
       + '<label class="af-f"><span>' + T('জেলা', 'District') + ' <i aria-hidden="true">*</i></span><select name="district" required><option value="">' + T('জেলা বেছে নিন', 'Select your district') + '</option>'
       + DIS.map(function (d) { return '<option value="' + esc(d[1]) + '"' + (m.district === d[1] ? ' selected' : '') + '>' + esc(B() ? d[0] : d[1]) + '</option>'; }).join('') + '</select></label>'
       + qBlock(w, DRAFT[w.id] || m.answers)
       + '<p class="err" data-wb-err role="alert">' + esc(NOTE[w.id] || '') + '</p>'
       + '<div class="wb-acts"><button type="submit" class="btn btn-p"' + (BUSY === w.id ? ' disabled' : '') + '>' + (BUSY === w.id ? T('সেভ হচ্ছে…', 'Saving…') : MINE[w.id] ? T('সেভ করুন', 'Save') : T('রেজিস্ট্রেশন সম্পন্ন করুন', 'Complete registration')) + '</button>'
-      + '<button type="button" class="btn btn-o" data-wb-close>' + T('থাক', 'Cancel') + '</button></div>'
+      + (guest ? '' : '<button type="button" class="btn btn-o" data-wb-close>' + T('থাক', 'Cancel') + '</button>') + '</div>'
       + '<p class="af-note">' + (qs(w).length ? T('আপনার ফোন নম্বর ও ইমেইল শুধু ছাত্র.com দেখে। ওয়েবিনারের মেন্টর আপনার নাম আর উপরের প্রশ্নগুলোর উত্তর দেখেন।', 'Only Chaatro.com sees your phone number and e-mail. The webinar\'s mentor sees your name and your answers to the questions above.') : T('আপনার ফোন নম্বর ও ইমেইল শুধু ছাত্র.com দেখে। ওয়েবিনারের মেন্টর শুধু আপনার নাম দেখেন।', 'Only Chaatro.com sees your phone number and e-mail. The webinar\'s mentor sees your name only.')) + '</p></form>';
   }
   function action(w) {
     var u = who(), m = MINE[w.id];
+    if (!u && GUEST[w.id]) return '<div class="wb-done" data-wb-guest-done><p class="wb-ok">✓ ' + T('রেজিস্ট্রেশন হয়ে গেছে', 'You are registered') + '</p><p class="mute">' + T('যোগ দেওয়ার লিংক শুরুর আগে আপনার ইমেইলে (' + esc(GUEST[w.id]) + ') যাবে। স্প্যাম ফোল্ডারও দেখবেন।', 'The joining link will be e-mailed to you (' + esc(GUEST[w.id]) + ') before the start. Please check your spam folder too.') + '</p></div>';
     if (!m && shut(w)) return '<p class="wb-shut" data-wb-shut>' + noMore() + '</p><p class="mute">' + T('ওয়েবিনারটি শুরু হয়ে গেছে, তাই নতুন রেজিস্ট্রেশন বন্ধ।', 'The webinar has started, so registration is closed.') + '</p>';
     if (OPEN === w.id && u) return form(w);
     /* a webinar with questions: a logged-in visitor sees them at once, in the form itself */
@@ -136,7 +145,7 @@
         + '<p><button type="button" class="btn btn-o btn-sm" data-wb-open="' + esc(w.id) + '">' + T('আমার তথ্য ঠিক করুন', 'Correct my details') + '</button></p></div>';
     }
     if (w.status !== 'open') return '<p class="mute">' + errText('CLOSED') + '</p>';
-    if (!u) return qBlock(w, null, true) + '<button type="button" class="btn btn-p btn-lg" data-google data-wb-login="' + esc(w.id) + '">' + T('Google দিয়ে লগইন করে রেজিস্ট্রেশন করুন', 'Log in with Google to register') + '</button>';
+    if (!u) return form(w);
     return '<button type="button" class="btn btn-p btn-lg" data-wb-open="' + esc(w.id) + '">' + T('ফ্রি রেজিস্ট্রেশন করুন', 'Register for free') + '</button>';
   }
   function card(w, small) {
@@ -186,11 +195,24 @@
       + (w.desc ? '<h2>' + T('এই ওয়েবিনারে যা থাকছে', 'About this webinar') + '</h2><p class="wb-desc">' + esc(w.desc).replace(/\n/g, '<br>') + '</p>' : '')
       + share(w) + '</div>';
   }
-  function draw() {
+  /* a redraw (the list arriving, the login settling) must not wipe what a visitor has already typed */
+  function typed() {
+    var f = document.querySelector('form[data-wb-guest]'); if (!f) return null;
+    return { id: f.getAttribute('data-wb-form'), v: Array.prototype.map.call(f.elements, function (x) { return x.name ? [x.name, x.value, x.type === 'checkbox' || x.type === 'radio' ? x.checked : null] : null; }).filter(Boolean), at: document.activeElement && f.contains(document.activeElement) ? document.activeElement.name : '' };
+  }
+  function retype(k) {
+    var f = k && document.querySelector('form[data-wb-guest][data-wb-form="' + k.id + '"]'); if (!f) return;
+    k.v.forEach(function (p) {
+      Array.prototype.forEach.call(f.querySelectorAll('[name="' + p[0] + '"]'), function (x) { if (p[2] === null) x.value = p[1]; else if (x.value === p[1]) x.checked = p[2]; });
+    });
+    if (k.at) { var x = f.querySelector('[name="' + k.at + '"]'); if (x) x.focus(); }
+  }
+  function draw() { var k = typed(); paint(); retype(k); }
+  function paint() {
     var r = root(); if (!r) return;
     if (oneKey()) { drawOne(); return; }
-    var head = '<h1>' + T('ফ্রি ওয়েবিনার', 'Free webinars') + '</h1><p class="af-lead">' + T('আমাদের মেন্টরদের সাথে লাইভ সেশন। পছন্দের ওয়েবিনারে ঢুকে Google দিয়ে লগইন করে ফোন নম্বর ও জেলা দিলেই রেজিস্ট্রেশন হয়ে যাবে। শুরুর আগে যোগ দেওয়ার লিংক ইমেইলে পাবেন।', 'Live sessions with our mentors. Open a webinar, log in with Google, add your phone number and district, and you are registered. The joining link is e-mailed to you before the start.') + '</p>';
-    setHead(T('ফ্রি ওয়েবিনার – মেন্টরদের লাইভ সেশন', 'Free webinars: live sessions with mentors'), T('ছাত্র.com-এর মেন্টরদের সাথে ফ্রি লাইভ ওয়েবিনার। Google দিয়ে লগইন করে রেজিস্ট্রেশন করুন।', 'Free live webinars with Chaatro.com mentors. Register with your Google account and get the joining link by e-mail before the start.'));
+    var head = '<h1>' + T('ফ্রি ওয়েবিনার', 'Free webinars') + '</h1><p class="af-lead">' + T('আমাদের মেন্টরদের সাথে লাইভ সেশন। পছন্দের ওয়েবিনারে ঢুকে Google দিয়ে লগইন করে, অথবা ইমেইল ঠিকানা দিয়ে, ফোন নম্বর ও জেলা লিখলেই রেজিস্ট্রেশন হয়ে যাবে। শুরুর আগে যোগ দেওয়ার লিংক ইমেইলে পাবেন।', 'Live sessions with our mentors. Open a webinar, log in with Google or give your e-mail address, add your phone number and district, and you are registered. The joining link is e-mailed to you before the start.') + '</p>';
+    setHead(T('ফ্রি ওয়েবিনার – মেন্টরদের লাইভ সেশন', 'Free webinars: live sessions with mentors'), T('ছাত্র.com-এর মেন্টরদের সাথে ফ্রি লাইভ ওয়েবিনার। ফ্রি রেজিস্ট্রেশন করুন।', 'Free live webinars with Chaatro.com mentors. Register free and get the joining link by e-mail before the start.'));
     if (LIST === null) { r.innerHTML = '<div class="wb-page wb-all">' + head + '<p class="mute">' + T('লোড হচ্ছে…', 'Loading…') + '</p></div>'; return; }
     var old = PAST.length ? '<h2 class="wb-pasth">' + T('আগের ওয়েবিনার', 'Past webinars') + '</h2><p class="mute">' + T('এগুলো শেষ হয়ে গেছে; আর রেজিস্ট্রেশন নেওয়া হচ্ছে না।', 'These are finished and are not accepting any responses.') + '</p><div class="wbn-grid wb-past" data-wb-past>' + PAST.map(function (w) { return card(w); }).join('') + '</div>' : '';
     r.innerHTML = '<div class="wb-page wb-all">' + head + (LIST.length ? '<div class="wbn-grid">' + LIST.map(function (w) { return card(w); }).join('') + '</div>' + old
@@ -228,6 +250,23 @@
       + '<div class="wb-slider" data-wb-slider tabindex="0" role="region" aria-label="' + T('আসন্ন ওয়েবিনার', 'Coming webinars') + '">' + LIST.map(function (w) { return card(w, true); }).join('') + '</div></div></div></section>';
   }
 
+  /* the form stays on the page while it is sent, so what was typed is still there if the save fails */
+  function sendGuest(f, id, data, card) {
+    var btn = f.querySelector('button[type=submit]'), box = f.querySelector('[data-wb-err]'), label = btn.textContent;
+    BUSY = id; NOTE = {}; box.textContent = ''; btn.disabled = true; btn.textContent = T('সেভ হচ্ছে…', 'Saving…');
+    fetch('/api/forms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'webreg', data: data }), cache: 'no-store' })
+      .then(function (r) { return r.json().catch(function () { return null; }); }).catch(function () { return null; }).then(function (j) {
+        BUSY = '';
+        if (j && j.ok) {
+          GUEST[id] = data.email; delete DRAFT[id];
+          (LIST || []).forEach(function (w) { if (w.id === id) w.regs = (w.regs || 0) + 1; }); if (ONE && ONE.id === id && !(LIST || []).some(function (w) { return w === ONE; })) ONE.regs = (ONE.regs || 0) + 1;
+          draw(); return;
+        }
+        var code = j && (j.code || j.error), msg = code === 'BAD_ANSWER' ? qErr(j, card) : errText(code);
+        var now = document.querySelector('form[data-wb-guest][data-wb-form="' + id + '"]'); if (!now) return;
+        now.querySelector('[data-wb-err]').textContent = msg; var b = now.querySelector('button[type=submit]'); b.disabled = false; b.textContent = label;
+      });
+  }
   document.addEventListener('click', function (e) {
     var c = e.target.closest && e.target.closest('[data-wb-login]');
     if (c) { try { sessionStorage.setItem('chaatro_wb', c.getAttribute('data-wb-login')); } catch (x) { /* ignore */ } return; }   /* the Google button itself is handled by the site */
@@ -245,11 +284,13 @@
     var f = e.target.closest && e.target.closest('form[data-wb-form]'); if (!f) return;
     e.preventDefault(); if (BUSY) return;
     var id = f.getAttribute('data-wb-form'), v = f.elements, name = v.name.value.trim(), phone = v.phone.value.replace(/[\s-]/g, ''), district = v.district.value;
-    var bad = name.length < 2 ? 'BAD_NAME' : !/^(?:\+?88)?01[3-9]\d{8}$/.test(phone) ? 'BAD_PHONE' : !district ? 'BAD_DISTRICT' : '';
+    var guest = f.hasAttribute('data-wb-guest'), email = guest ? v.email.value.trim() : '';
+    var bad = name.length < 2 ? 'BAD_NAME' : guest && !/^[^\s@<>"',;:]+@[^\s@<>"',;:]+\.[a-z]{2,}$/i.test(email) ? 'BAD_EMAIL' : !/^(?:\+?88)?01[3-9]\d{8}$/.test(phone) ? 'BAD_PHONE' : !district ? 'BAD_DISTRICT' : '';
     if (bad) { NOTE[id] = errText(bad); f.querySelector('[data-wb-err]').textContent = NOTE[id]; return; }
     var card = (ONE && ONE.id === id ? ONE : null) || (LIST || []).filter(function (w) { return w.id === id; })[0] || null, qa = qCollect(f, card);
     if (qa.bad) { NOTE[id] = qa.bad; f.querySelector('[data-wb-err]').textContent = NOTE[id]; return; }
     DRAFT[id] = qa.answers;   /* what was answered stays in the form if the save fails */
+    if (guest) { sendGuest(f, id, { wid: id, name: name, email: email, phone: phone, district: district, answers: qa.answers, website: v.website.value }, card); return; }
     /* keep what was typed if the save fails */
     MINE[id] = MINE[id] || null; ME = { name: name, phone: phone }; var keep = { name: name, phone: phone, district: district };
     BUSY = id; NOTE = {}; f.querySelector('button[type=submit]').disabled = true;

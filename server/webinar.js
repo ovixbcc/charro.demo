@@ -88,6 +88,13 @@ const over = (w, now) => endOf(w) <= (now || Date.now());
 /* where people join: the card's own Google Meet / Zoom link when it has one; otherwise, when the admin's "Class video"
    setting puts webinars in the site's classroom, this webinar's own classroom page (server/video.js, server/classroom.js) */
 const joinOf = (w, pol) => (w && w.link) || (w && VID.webinarMode(pol) === 'room' ? VID.webinarRoom(w.id) : '');
+/* A person who registered without logging in cannot log in to the classroom: their joining link carries a personal key.
+   The key is signed with the server's own secret, so it cannot be guessed or made up. */
+const secret = () => String(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '').trim();
+const sigOf = rowId => secret() ? crypto.createHmac('sha256', crypto.createHash('sha256').update('chaatro-webguest|' + secret()).digest()).update(rowId).digest('hex').slice(0, 32) : '';
+const guestKey = r => r.id.slice(String(r.wid).length + 1) + '.' + sigOf(r.id);
+const joinFor = (w, r, pol) => { const j = joinOf(w, pol); return j && !w.link && r.guest && sigOf(r.id) ? j + '&k=' + guestKey(r) : j; };
+const zoomRoom = (w, pol) => !w.link && VID.webinarChoice(pol) === 'zoom';
 const linkOut = (w, now, pol) => PUBLIC.includes(w.status) && !!joinOf(w, pol) && (now || Date.now()) >= mailFrom(w) && !over(w, now);
 const live = w => w && !w.deleted;
 
@@ -159,32 +166,66 @@ const register = async (user, wid, d) => {
   const row = Object.assign({}, old || {}, { id, wid: w.id, uid: user.id, name, email: str(user.email, 200), phone, district, answers, avatar: str(user.avatar, 500), at: old ? old.at : new Date(now).toISOString() });
   if (!old) row.mailed = '';
   await putRow(REG, id, row);
+  /* the same person registered earlier without logging in: that entry gives way to this one, so nobody is counted twice */
+  const mineMail = String(row.email || '').toLowerCase();
+  if (mineMail) for (const g of (await listOf(REG, '&data->>wid=eq.' + enc(w.id))).filter(x => x.guest && x.id !== id && String(x.email || '').toLowerCase() === mineMail)) await SB.patchRows(keyOf(REG, g.id), { deleted_at: new Date(now).toISOString() });
   if (!old) {
     /* registered after the link went out: it comes with the confirmation, and the reminder run has nothing left to do for this person */
-    const sent = await mail(out ? 'registeredLink' : 'registered', Object.assign({ name, email: row.email, id }, cardOf(w), out ? { link: join } : {}));
+    const sent = await mail(out ? 'registeredLink' : 'registered', Object.assign({ name, email: row.email, id }, cardOf(w), out ? { link: join, zoom: zoomRoom(w, pol) } : {}));
     if (out && sent) { row.mailed = new Date().toISOString(); try { await putRow(REG, id, row); } catch (e) { /* the reminder run would send it once more at worst */ } }
   }
   return { name, phone, district, answers, at: row.at, link: out ? join : '', fresh: !old };
+};
+const EMAIL = /^[^\s@<>"',;:]+@[^\s@<>"',;:]+\.[a-z]{2,}$/i;
+const GUEST_PHONE_MAX = 3, GUEST_BURST = 60;
+/* register WITHOUT logging in: name, e-mail, phone, district. One entry per e-mail address for a webinar. A repeat changes
+   nothing (so nobody can overwrite another person's entry by typing their address) and gets the same answer as a first try
+   (so the form does not tell who is registered). */
+const registerGuest = async d => {
+  const w = await getRow(COL, String((d && d.wid) || '')); if (!live(w) || w.status === 'pending' || w.status === 'rejected') throw fail(404, 'NOT_FOUND');
+  const now = Date.now();
+  if (w.status === 'cancelled') throw fail(409, 'CANCELLED');
+  if (over(w, now)) throw fail(409, 'OVER');
+  if (w.status !== 'open') throw fail(409, 'CLOSED');
+  if (now >= startOf(w)) throw fail(409, 'STARTED');
+  const email = str(d.email, 200).toLowerCase(), name = str(d.name, 80), phone = digits(d.phone), district = str(d.district, 40);
+  if (name.length < 2 || /:\/\/|www\.|@|[<>]/i.test(name)) throw fail(400, 'BAD_NAME');
+  if (!EMAIL.test(email)) throw fail(400, 'BAD_EMAIL');
+  if (!PHONE.test(phone)) throw fail(400, 'BAD_PHONE');
+  if (!DISTRICTS.includes(district)) throw fail(400, 'BAD_DISTRICT');
+  const answers = WQ.answers(w.questions, d.answers);
+  const regs = await listOf(REG, '&data->>wid=eq.' + enc(w.id));
+  if (regs.some(r => String(r.email || '').toLowerCase() === email)) return { email };
+  const guests = regs.filter(r => r.guest);
+  if (guests.filter(r => r.phone === phone).length >= GUEST_PHONE_MAX) throw fail(429, 'TOO_MANY');
+  if (guests.filter(r => now - Date.parse(r.at) < 600000).length >= GUEST_BURST) throw fail(429, 'BUSY');
+  const id = w.id + '_g' + crypto.createHash('sha256').update(email).digest('hex').slice(0, 24);
+  const row = { id, wid: w.id, uid: '', guest: true, name, email, phone, district, answers, avatar: '', at: new Date(now).toISOString(), mailed: '' };
+  await putRow(REG, id, row);
+  const pol = await VID.settings(), out = linkOut(w, now, pol);
+  const sent = await mail(out ? 'registeredLink' : 'registered', Object.assign({ name, email, id, guest: true }, cardOf(w), out ? { link: joinFor(w, row, pol), zoom: zoomRoom(w, pol) } : {}));
+  if (out && sent) { row.mailed = new Date().toISOString(); try { await putRow(REG, id, row); } catch (e) { /* the reminder run would send it once more at worst */ } }
+  return { email };
 };
 const cardOf = w => ({ path: pathOf(w), title: w.title, date: w.date, time: w.time, dur: w.dur, mentorName: w.mentorName || '', mailMin: Number(w.mailMin) || 60 });
 
 /* send the link to everyone of one webinar who has not had it yet. Stops when the time budget is used; the rest goes in the next run. */
 async function sendLinks(w, budgetMs, pol) {
-  const until = Date.now() + (budgetMs || 7000), join = joinOf(w, pol || await VID.settings());
+  const p = pol || await VID.settings(), until = Date.now() + (budgetMs || 7000), join = joinOf(w, p);
   if (!join) return { sent: 0, failed: 0, left: 0 };   /* no link on the card and no classroom: nothing to send yet */
   const regs = (await listOf(REG, '&data->>wid=eq.' + enc(w.id))).filter(r => !r.mailed && r.email);
   let sent = 0, failed = 0, i = 0;
   if (w.mentor && !w.hostMailed) {
     const h = await SB.rest('profiles?id=eq.' + enc(w.mentor) + '&select=email,full_name&limit=1');
     const em = h && h[0] && h[0].email;
-    if (em && await mail('host', Object.assign({ name: (h[0].full_name || w.mentorName), email: em, id: w.id, link: join, regs: regs.length, round: Number(w.round) || 0 }, cardOf(w)))) {
+    if (em && await mail('host', Object.assign({ name: (h[0].full_name || w.mentorName), email: em, id: w.id, link: join, zoom: zoomRoom(w, p), regs: regs.length, round: Number(w.round) || 0 }, cardOf(w)))) {
       const cur = await getRow(COL, w.id); if (cur) { cur.hostMailed = new Date().toISOString(); await putRow(COL, w.id, cur); }
     }
   }
   while (i < regs.length && Date.now() < until) {
     const part = regs.slice(i, i + 4); i += part.length;
     await Promise.all(part.map(async r => {
-      const ok = await mail('link', Object.assign({ name: r.name, email: r.email, id: r.id, link: join, round: Number(r.round) || 0 }, cardOf(w)));
+      const ok = await mail('link', Object.assign({ name: r.name, email: r.email, id: r.id, link: joinFor(w, r, p), guest: !!r.guest, zoom: zoomRoom(w, p), round: Number(r.round) || 0 }, cardOf(w)));
       if (!ok) { failed++; return; }
       r.mailed = new Date().toISOString(); sent++;
       try { await putRow(REG, r.id, r); } catch (e) { /* the mail's own key stops a second copy */ }
@@ -206,7 +247,7 @@ const tick = async () => {
 const hostList = async uid => {
   const ws = (await all()).filter(w => w.mentor === uid); if (!ws.length) return { webinars: [] };
   const regs = await listOf(REG), now = Date.now(), pol = await VID.settings();
-  return { room: VID.webinarMode(pol) === 'room', webinars: ws.sort((a, b) => startOf(b) - startOf(a)).map(w => {
+  return { room: VID.webinarMode(pol) === 'room', zoom: VID.webinarChoice(pol) === 'zoom', webinars: ws.sort((a, b) => startOf(b) - startOf(a)).map(w => {
     const mine = regs.filter(r => r.wid === w.id).sort((a, b) => String(a.at).localeCompare(String(b.at)));
     return Object.assign(pub(w, mine.length, now), { over: over(w, now), link: w.link || '', join: joinOf(w, pol), reason: w.reason || '', mailMin: Number(w.mailMin) || 60, names: mine.map(r => r.name), people: mine.map(r => ({ name: r.name, answers: WQ.show(w.questions, r.answers) })) }); }) };
 };
@@ -220,13 +261,13 @@ const mentors = async () => {
 const adminList = async () => {
   const [ws, c, ms, pol] = await Promise.all([all(), counts(), mentors(), VID.settings()]), now = Date.now();
   const regs = await listOf(REG), mailed = {}; regs.forEach(r => { if (r.mailed) mailed[r.wid] = (mailed[r.wid] || 0) + 1; });
-  return { rows: ws.sort((a, b) => startOf(b) - startOf(a)).map(w => Object.assign(adminView(w, c[w.id], now, pol), { mailed: mailed[w.id] || 0 })), mentors: ms, districts: DISTRICTS, room: VID.webinarMode(pol) === 'room' };
+  return { rows: ws.sort((a, b) => startOf(b) - startOf(a)).map(w => Object.assign(adminView(w, c[w.id], now, pol), { mailed: mailed[w.id] || 0 })), mentors: ms, districts: DISTRICTS, room: VID.webinarMode(pol) === 'room', zoom: VID.webinarChoice(pol) === 'zoom' };
 };
 /* everyone registered for one webinar, with everything */
 const adminRegs = async wid => {
   const w = await getRow(COL, String(wid || '')); if (!live(w)) throw fail(404, 'NOT_FOUND');
   const regs = (await listOf(REG, '&data->>wid=eq.' + enc(w.id))).sort((a, b) => String(a.at).localeCompare(String(b.at)));
-  return { id: w.id, title: w.title, questions: WQ.pub(w.questions), regs: regs.map(r => ({ uid: r.uid, name: r.name, email: r.email, phone: r.phone, district: r.district, avatar: r.avatar || '', at: r.at, mailed: r.mailed || '', answers: WQ.show(w.questions, r.answers) })) };
+  return { id: w.id, title: w.title, questions: WQ.pub(w.questions), regs: regs.map(r => ({ uid: r.uid, guest: !!r.guest, name: r.name, email: r.email, phone: r.phone, district: r.district, avatar: r.avatar || '', at: r.at, mailed: r.mailed || '', answers: WQ.show(w.questions, r.answers) })) };
 };
 /* the fields of a card, checked. `old` = the card being changed (null for a new one). */
 function fields(d, old, room) {
@@ -319,11 +360,26 @@ const roomEntry = async (who, wid) => {
   if (w.link || VID.webinarMode(pol) !== 'room') throw fail(404, 'NOT_FOUND');
   const staff = who.role === 'admin' && ['super', 'academic'].includes(who.level), host = staff || w.mentor === who.user.id;
   if (!host && !(await getRow(REG, w.id + '_' + who.user.id))) throw fail(403, 'NOT_REGISTERED', { path: pathOf(w) });
+  return Object.assign({ id: w.id, title: w.title, host, mentor: w.mentor === who.user.id }, windowOf(w));
+};
+/* from 15 minutes before the start until 30 minutes after the end */
+const windowOf = w => {
   const now = Date.now(), from = startOf(w) - 15 * 60000, until = endOf(w) + 30 * 60000;
   if (now > until) throw fail(400, 'CLASS_OVER');
   if (now < from) { const d = new Date(from + 6 * 3600000), today = new Date(now + 6 * 3600000).toISOString().slice(0, 10) === w.date;
     throw fail(400, 'NOT_OPEN', { opensAt: today ? String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0') : '', date: w.date, time: w.time }); }
-  return { id: w.id, title: w.title, host, exp: Math.floor(until / 1000) };
+  return { exp: Math.floor(until / 1000), start: startOf(w), minutes: Number(w.dur) || 60 };
+};
+/* the same door for a person who registered without logging in, opened by the personal key from their e-mail */
+const guestEntry = async (wid, k) => {
+  const w = await getRow(COL, String(wid || '')); if (!live(w) || !PUBLIC.includes(w.status)) throw fail(404, 'NOT_FOUND');
+  const pol = await VID.settings();
+  if (w.link || VID.webinarMode(pol) !== 'room') throw fail(404, 'NOT_FOUND');
+  const m = /^(g[0-9a-f]{24})\.([0-9a-f]{32})$/.exec(String(k || '')), rowId = m ? w.id + '_' + m[1] : '', want = m ? sigOf(rowId) : '';
+  if (!want || !crypto.timingSafeEqual(Buffer.from(want), Buffer.from(m[2]))) throw fail(403, 'NOT_REGISTERED', { path: pathOf(w) });
+  const r = await getRow(REG, rowId);
+  if (!r) throw fail(403, 'NOT_REGISTERED', { path: pathOf(w) });   /* the entry was replaced by a logged-in registration */
+  return Object.assign({ id: w.id, title: w.title, name: r.name, uid: m[1] }, windowOf(w));
 };
 /* admin: send the link now to whoever has not had it (whatever the clock says). Call again while `left` is above 0. */
 const mailNow = async id => {
@@ -334,4 +390,4 @@ const mailNow = async id => {
   return sendLinks(w, 7000, await VID.settings());
 };
 
-module.exports = { joinOf, roomEntry, DISTRICTS, LINK, publicList, publicOne, thumbFile, pathOf, mine, register, tick, hostList, hostSave, decide, adminList, adminRegs, save, remove, mailNow, startOf, endOf, linkOut, fail };
+module.exports = { joinOf, roomEntry, guestEntry, registerGuest, guestKey, DISTRICTS, LINK, publicList, publicOne, thumbFile, pathOf, mine, register, tick, hostList, hostSave, decide, adminList, adminRegs, save, remove, mailNow, startOf, endOf, linkOut, fail };

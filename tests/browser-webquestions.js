@@ -1,5 +1,5 @@
 /* A webinar's custom questions in a real browser:
-   - the webinar's page shows the questions to a visitor, not answerable and with NO submit button: only the Google login button;
+   - the webinar's page shows a visitor the form with the questions, an e-mail box that must be filled, and the Google button;
    - a logged-in visitor gets the form with every answer type; a required answer and the word limit are checked before sending;
    - the answers go with the registration; what the server refuses is explained with the question's number, and nothing typed is lost;
    - the mentor's form: add, remove and reorder questions, options for a choice, at most ten; what is sent;
@@ -91,8 +91,8 @@ const api = (u, rq) => {
   let { pg, errs, ctx } = await open('visitor', null, P1, false);
   let act = await pg.locator('[data-wb-act]').innerText();
   ok('visitor: the webinar page shows the mentor\'s questions', await pg.locator('[data-wb-qs] [data-wbq]').count() === 8 && /Questions from the mentor/.test(act) && /1\. Which class are you in\?/.test(act) && /3\. How confident are you in physics\?/.test(act), act.slice(0, 300));
-  ok('visitor: they cannot be answered yet (every box is off)', await pg.evaluate(() => { const f = Array.from(document.querySelectorAll('[data-wb-qs] input, [data-wb-qs] select, [data-wb-qs] textarea')); return f.length >= 8 && f.every(x => x.disabled); }));
-  ok('visitor: NO submit button, only "Log in with Google"', await pg.locator('[data-wb-act] button[type=submit]').count() === 0 && await pg.locator('[data-wb-act] form').count() === 0 && await pg.locator('[data-wb-act] [data-wb-login][data-google]').count() === 1 && /Log in with Google first to answer/.test(act));
+  ok('visitor: they can be answered without logging in (every box is on)', await pg.evaluate(() => { const f = Array.from(document.querySelectorAll('[data-wb-qs] input, [data-wb-qs] select, [data-wb-qs] textarea')); return f.length >= 8 && f.every(x => !x.disabled); }));
+  ok('visitor: one form with a required e-mail box, a submit button, and "Log in with Google" as the other way', await pg.locator('[data-wb-act] form[data-wb-guest]').count() === 1 && await pg.locator('[data-wb-act] button[type=submit]').count() === 1 && await pg.locator('[data-wb-act] input[name=email][required]').count() === 1 && await pg.locator('[data-wb-act] [data-wb-login][data-google]').count() === 1);
   ok('visitor: a webinar without questions shows no question block', await (async () => { await pg.goto(base + S.list[1].path); await pg.waitForTimeout(1500); return await pg.locator('[data-wb-qs]').count() === 0 && await pg.locator('[data-wb-login]').count() === 1; })());
   ok('visitor: no page errors', !errs.length, errs.slice(0, 3)); await ctx.close();
 
