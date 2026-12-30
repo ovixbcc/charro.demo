@@ -102,7 +102,7 @@ const api = (u, rq) => {
   ok('logged in: each answer type has the right kind of box', await pg.evaluate(() => { const f = document.querySelector('form[data-wb-form]'), g = n => f.querySelector('[name="q_' + n + '"]');
     return g('q000001').tagName === 'SELECT' && g('q000001').options.length === 4 && g('q000002').tagName === 'INPUT' && g('q000003').options.length === 6 && f.querySelectorAll('input[type=checkbox][name="q_q000004"]').length === 3 && f.querySelectorAll('input[type=radio][name="q_q000005"]').length === 2 && g('q000006').getAttribute('inputmode') === 'decimal' && g('q000007').tagName === 'TEXTAREA' && g('q000008').options.length === 11; }));
   ok('logged in: the note says the mentor sees the name and the answers', /mentor sees your name and your answers/.test(await pg.locator('form[data-wb-form] .af-note').innerText()));
-  await pg.fill('form[data-wb-form] input[name=phone]', '01712345678'); await pg.selectOption('form[data-wb-form] select[name=district]', 'Rajshahi');
+  await pg.fill('form[data-wb-form] input[name=phone]', '01712345678'); await pg.fill('form[data-wb-form] input[name=district]', 'Rajshahi');
   await pg.click('form[data-wb-form] button[type=submit]'); await pg.waitForTimeout(400);
   ok('a required question left empty: explained with its number, nothing sent', S.posts.length === 0 && /Question 1: please answer/.test(await pg.locator('[data-wb-err]').innerText()), await pg.locator('[data-wb-err]').innerText());
   await pg.selectOption('[name="q_q000001"]', 'Class 10'); await pg.fill('[name="q_q000002"]', Array(21).fill('word').join(' ')); await pg.selectOption('[name="q_q000003"]', '4');

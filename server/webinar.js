@@ -7,7 +7,7 @@
      - The join link is never public. Before the start (settings per webinar: `mailMin` minutes, 60 by default) every registered
        person gets one e-mail with the link; someone who registers after that gets the link straight away. From that moment the
        registered person also sees the link on the webinar page.
-     - The host mentor sees how many registered and their NAMES only: never a phone number, an e-mail or a district.
+     - The host mentor sees how many registered and their NAMES only: never a phone number, an e-mail or a location.
        The admin sees everything.
 
    admin_records collection 'webinars', id 'wb_' + 10 hex:
@@ -46,10 +46,6 @@ const PHONE = /^(?:\+?88)?01[3-9]\d{8}$/;
 /* the phone / WhatsApp box of a registration may be left empty; a number from outside Bangladesh is written with + and the country code */
 const phoneOk = p => !p || PHONE.test(p) || /^\+(?!880)[1-9]\d{7,14}$/.test(p);
 const LINK = /^https:\/\/(meet\.google\.com|(?:[a-z0-9-]+\.)?zoom\.us)\/[^\s<>"']{3,400}$/i;
-const DISTRICTS = ['Bagerhat', 'Bandarban', 'Barguna', 'Barishal', 'Bhola', 'Bogura', 'Brahmanbaria', 'Chandpur', 'Chapainawabganj', 'Chattogram', 'Chuadanga', "Cox's Bazar", 'Cumilla', 'Dhaka', 'Dinajpur', 'Faridpur',
-  'Feni', 'Gaibandha', 'Gazipur', 'Gopalganj', 'Habiganj', 'Jamalpur', 'Jashore', 'Jhalokathi', 'Jhenaidah', 'Joypurhat', 'Khagrachhari', 'Khulna', 'Kishoreganj', 'Kurigram', 'Kushtia', 'Lakshmipur', 'Lalmonirhat',
-  'Madaripur', 'Magura', 'Manikganj', 'Meherpur', 'Moulvibazar', 'Munshiganj', 'Mymensingh', 'Naogaon', 'Narail', 'Narayanganj', 'Narsingdi', 'Natore', 'Netrokona', 'Nilphamari', 'Noakhali', 'Pabna', 'Panchagarh',
-  'Patuakhali', 'Pirojpur', 'Rajbari', 'Rajshahi', 'Rangamati', 'Rangpur', 'Satkhira', 'Shariatpur', 'Sherpur', 'Sirajganj', 'Sunamganj', 'Sylhet', 'Tangail', 'Thakurgaon'];
 
 const fail = (status, code, extra) => Object.assign(new Error(code), { status, code, extra });
 const str = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, n);
@@ -159,13 +155,12 @@ const register = async (user, wid, d) => {
   const id = w.id + '_' + user.id, old = await getRow(REG, id);
   if (!old && w.status !== 'open') throw fail(409, 'CLOSED');
   if (!old && now >= startOf(w)) throw fail(409, 'STARTED');   /* the form is accepted until the webinar starts */
-  const name = str(d && d.name, 80) || str(user.name, 80), phone = digits(d && d.phone), district = str(d && d.district, 40);
+  const name = str(d && d.name, 80) || str(user.name, 80), phone = digits(d && d.phone), district = str(d && d.district, 80).replace(/^[=+\-@\s]+/, '');   /* "Location" on the form: free text */
   if (name.length < 2) throw fail(400, 'BAD_NAME');
   /* the address typed on the form; the account's own when none is sent */
   const email = (str(d && d.email, 200) || str(user.email, 200)).toLowerCase();
   if (!EMAIL.test(email)) throw fail(400, 'BAD_EMAIL');
   if (!phoneOk(phone)) throw fail(400, 'BAD_PHONE');
-  if (district && !DISTRICTS.includes(district)) throw fail(400, 'BAD_DISTRICT');
   const answers = WQ.answers(w.questions, d && d.answers);   /* the mentor's own questions; throws BAD_ANSWER with the question */
   const pol = await VID.settings(), out = linkOut(w, now, pol), join = joinOf(w, pol);
   const moved = !!old && String(old.email || '').toLowerCase() !== email;   /* a corrected address gets the mail again */
@@ -184,7 +179,7 @@ const register = async (user, wid, d) => {
 };
 const EMAIL = /^[^\s@<>"',;:]+@[^\s@<>"',;:]+\.[a-z]{2,}$/i;
 const GUEST_PHONE_MAX = 3, GUEST_BURST = 60;
-/* register WITHOUT logging in: name and e-mail; phone and district may be left empty. One entry per e-mail address for a webinar. A repeat changes
+/* register WITHOUT logging in: name and e-mail; phone and location may be left empty. One entry per e-mail address for a webinar. A repeat changes
    nothing (so nobody can overwrite another person's entry by typing their address) and gets the same answer as a first try
    (so the form does not tell who is registered). */
 const registerGuest = async d => {
@@ -194,11 +189,10 @@ const registerGuest = async d => {
   if (over(w, now)) throw fail(409, 'OVER');
   if (w.status !== 'open') throw fail(409, 'CLOSED');
   if (now >= startOf(w)) throw fail(409, 'STARTED');
-  const email = str(d.email, 200).toLowerCase(), name = str(d.name, 80), phone = digits(d.phone), district = str(d.district, 40);
+  const email = str(d.email, 200).toLowerCase(), name = str(d.name, 80), phone = digits(d.phone), district = str(d.district, 80).replace(/^[=+\-@\s]+/, '');
   if (name.length < 2 || /:\/\/|www\.|@|[<>]/i.test(name)) throw fail(400, 'BAD_NAME');
   if (!EMAIL.test(email)) throw fail(400, 'BAD_EMAIL');
   if (!phoneOk(phone)) throw fail(400, 'BAD_PHONE');
-  if (district && !DISTRICTS.includes(district)) throw fail(400, 'BAD_DISTRICT');
   const answers = WQ.answers(w.questions, d.answers);
   const regs = await listOf(REG, '&data->>wid=eq.' + enc(w.id));
   if (regs.some(r => String(r.email || '').toLowerCase() === email)) return { email };
@@ -267,7 +261,7 @@ const mentors = async () => {
 const adminList = async () => {
   const [ws, c, ms, pol] = await Promise.all([all(), counts(), mentors(), VID.settings()]), now = Date.now();
   const regs = await listOf(REG), mailed = {}; regs.forEach(r => { if (r.mailed) mailed[r.wid] = (mailed[r.wid] || 0) + 1; });
-  return { rows: ws.sort((a, b) => startOf(b) - startOf(a)).map(w => Object.assign(adminView(w, c[w.id], now, pol), { mailed: mailed[w.id] || 0 })), mentors: ms, districts: DISTRICTS, room: VID.webinarMode(pol) === 'room', zoom: VID.webinarChoice(pol) === 'zoom' };
+  return { rows: ws.sort((a, b) => startOf(b) - startOf(a)).map(w => Object.assign(adminView(w, c[w.id], now, pol), { mailed: mailed[w.id] || 0 })), mentors: ms, room: VID.webinarMode(pol) === 'room', zoom: VID.webinarChoice(pol) === 'zoom' };
 };
 /* everyone registered for one webinar, with everything */
 const adminRegs = async wid => {
@@ -396,4 +390,4 @@ const mailNow = async id => {
   return sendLinks(w, 7000, await VID.settings());
 };
 
-module.exports = { joinOf, roomEntry, guestEntry, registerGuest, guestKey, DISTRICTS, LINK, publicList, publicOne, thumbFile, pathOf, mine, register, tick, hostList, hostSave, decide, adminList, adminRegs, save, remove, mailNow, startOf, endOf, linkOut, fail };
+module.exports = { joinOf, roomEntry, guestEntry, registerGuest, guestKey, LINK, publicList, publicOne, thumbFile, pathOf, mine, register, tick, hostList, hostSave, decide, adminList, adminRegs, save, remove, mailNow, startOf, endOf, linkOut, fail };

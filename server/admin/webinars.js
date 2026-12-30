@@ -1,6 +1,6 @@
 /* /api/admin/webinars   (admin: super and academic levels)
-   GET                      -> { ok, rows, mentors, districts }   every webinar, the newest first, and the mentors to pick a host from
-   GET  ?regs=<webinar id>  -> { ok, id, title, regs }             everyone registered, with phone, e-mail and district
+   GET                      -> { ok, rows, mentors }   every webinar, the newest first, and the mentors to pick a host from
+   GET  ?regs=<webinar id>  -> { ok, id, title, regs }             everyone registered, with phone, e-mail and location
    POST { op:'save', id?, title, desc, date, time, dur, mentor, link, mailMin, status, questions? }   create (no id) or change a webinar card
    POST { op:'decide', id, what:'approve'|'reject', reason }      a mentor's webinar that waits for approval
    POST { op:'delete', id }                                        take a webinar off every list

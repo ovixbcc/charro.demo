@@ -1,13 +1,12 @@
 /* Webinars: the list page (/webinars), each webinar's own page with its registration form (/webinar/<name>-<id>),
    the strip on the home page, and registering.
    A webinar card is made by an admin (admin panel → Webinars). Anyone can register without a login: name and e-mail must be
-   filled, phone / WhatsApp and district may be left empty.
+   filled, phone / WhatsApp and location may be left empty.
    The joining link is never in the public list: a registered person gets it by e-mail before the start, and from then on
    also sees it here. Server: server/webinar.js, api/public.js (?webinars=1), api/me.js (?webinars=1, op 'webreg'). */
 (function () {
   'use strict';
   var A = window.CHAUTH;
-  var DIS = [["বাগেরহাট", "Bagerhat"], ["বান্দরবান", "Bandarban"], ["বরগুনা", "Barguna"], ["বরিশাল", "Barishal"], ["ভোলা", "Bhola"], ["বগুড়া", "Bogura"], ["ব্রাহ্মণবাড়িয়া", "Brahmanbaria"], ["চাঁদপুর", "Chandpur"], ["চাঁপাইনবাবগঞ্জ", "Chapainawabganj"], ["চট্টগ্রাম", "Chattogram"], ["চুয়াডাঙ্গা", "Chuadanga"], ["কক্সবাজার", "Cox's Bazar"], ["কুমিল্লা", "Cumilla"], ["ঢাকা", "Dhaka"], ["দিনাজপুর", "Dinajpur"], ["ফরিদপুর", "Faridpur"], ["ফেনী", "Feni"], ["গাইবান্ধা", "Gaibandha"], ["গাজীপুর", "Gazipur"], ["গোপালগঞ্জ", "Gopalganj"], ["হবিগঞ্জ", "Habiganj"], ["জামালপুর", "Jamalpur"], ["যশোর", "Jashore"], ["ঝালকাঠি", "Jhalokathi"], ["ঝিনাইদহ", "Jhenaidah"], ["জয়পুরহাট", "Joypurhat"], ["খাগড়াছড়ি", "Khagrachhari"], ["খুলনা", "Khulna"], ["কিশোরগঞ্জ", "Kishoreganj"], ["কুড়িগ্রাম", "Kurigram"], ["কুষ্টিয়া", "Kushtia"], ["লক্ষ্মীপুর", "Lakshmipur"], ["লালমনিরহাট", "Lalmonirhat"], ["মাদারীপুর", "Madaripur"], ["মাগুরা", "Magura"], ["মানিকগঞ্জ", "Manikganj"], ["মেহেরপুর", "Meherpur"], ["মৌলভীবাজার", "Moulvibazar"], ["মুন্সিগঞ্জ", "Munshiganj"], ["ময়মনসিংহ", "Mymensingh"], ["নওগাঁ", "Naogaon"], ["নড়াইল", "Narail"], ["নারায়ণগঞ্জ", "Narayanganj"], ["নরসিংদী", "Narsingdi"], ["নাটোর", "Natore"], ["নেত্রকোণা", "Netrokona"], ["নীলফামারী", "Nilphamari"], ["নোয়াখালী", "Noakhali"], ["পাবনা", "Pabna"], ["পঞ্চগড়", "Panchagarh"], ["পটুয়াখালী", "Patuakhali"], ["পিরোজপুর", "Pirojpur"], ["রাজবাড়ী", "Rajbari"], ["রাজশাহী", "Rajshahi"], ["রাঙ্গামাটি", "Rangamati"], ["রংপুর", "Rangpur"], ["সাতক্ষীরা", "Satkhira"], ["শরীয়তপুর", "Shariatpur"], ["শেরপুর", "Sherpur"], ["সিরাজগঞ্জ", "Sirajganj"], ["সুনামগঞ্জ", "Sunamganj"], ["সিলেট", "Sylhet"], ["টাঙ্গাইল", "Tangail"], ["ঠাকুরগাঁও", "Thakurgaon"]];   /* [Bangla, English] for the 64 districts; the English name is what is saved (same list as server/webinar.js) */
   var LIST = null, PAST = [], MINE = {}, ME = { name: '', phone: '' }, OPEN = '', NOTE = {}, BUSY = '', MKEY = '', ONE = null, ONEKEY = '', DRAFT = {}, SHUT = '', GUEST = {};   /* SHUT: the webinar whose form the visitor closed with Cancel */   /* ONE: the webinar whose own page is open (it may be over, so it is not always in LIST) */
   function B() { return window.CH && CH.lang() === 'bn'; }
   function T(bn, en) { return B() ? bn : en; }
@@ -21,7 +20,6 @@
     BUSY: ['এই মুহূর্তে অনেকে রেজিস্ট্রেশন করছেন। কয়েক মিনিট পরে আবার চেষ্টা করুন।', 'Many people are registering right now. Please try again in a few minutes.'],
     BAD_NAME: ['আপনার নাম লিখুন।', 'Please enter your name.'],
     BAD_PHONE: ['সঠিক মোবাইল নম্বর দিন (যেমন 01712345678)।', 'Please enter a valid mobile number (e.g. 01712345678).'],
-    BAD_DISTRICT: ['তালিকা থেকে আপনার জেলা বেছে নিন।', 'Please choose your district from the list.'],
     CLOSED: ['এই ওয়েবিনারের রেজিস্ট্রেশন বন্ধ হয়ে গেছে।', 'Registration for this webinar is closed.'],
     CANCELLED: ['এই ওয়েবিনারটি বাতিল হয়েছে।', 'This webinar has been cancelled.'],
     OVER: ['এই ওয়েবিনারটি শেষ হয়ে গেছে।', 'This webinar is over.'],
@@ -110,7 +108,7 @@
   /* registration closes by itself when the webinar starts; the webinar stays on the website */
   function shut(w) { return !!w.over || w.accepting === false && w.status === 'open' || Date.now() >= new Date(w.start).getTime(); }
   function noMore() { return T('আর কোনো রেজিস্ট্রেশন নেওয়া হচ্ছে না', 'Not accepting any responses'); }
-  /* ONE form for everybody: name and e-mail must be filled, phone / WhatsApp and district may be left empty, then the mentor's
+  /* ONE form for everybody: name and e-mail must be filled, phone / WhatsApp and location may be left empty, then the mentor's
      own questions. No login is asked for; a person who is already logged in finds the name and address filled in. */
   function form(w) {
     var u = who(), guest = !u, m = MINE[w.id] || {}, nm = m.name || ME.name || (u && u.name) || '', ph = m.phone || ME.phone || '', em = m.email || (u && u.email) || '';
@@ -120,13 +118,12 @@
       + '<label class="af-f"><span>' + T('ইমেইল ঠিকানা', 'E-mail address') + ' <i aria-hidden="true">*</i></span><input name="email" type="email" required maxlength="200" autocomplete="email" inputmode="email" value="' + esc(em) + '"><small>' + T('যোগ দেওয়ার লিংক এই ঠিকানায় যাবে।', 'The joining link is sent to this address.') + '</small></label>'
       + (guest ? '<input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="wb-hp">' : '')
       + '<label class="af-f"><span>' + T('ফোন / WhatsApp নম্বর', 'Phone / WhatsApp number') + opt + '</span><input name="phone" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="01XXXXXXXXX" value="' + esc(ph) + '"></label>'
-      + '<label class="af-f"><span>' + T('জেলা', 'District') + opt + '</span><select name="district"><option value="">' + T('জেলা বেছে নিন', 'Select your district') + '</option>'
-      + DIS.map(function (d) { return '<option value="' + esc(d[1]) + '"' + (m.district === d[1] ? ' selected' : '') + '>' + esc(B() ? d[0] : d[1]) + '</option>'; }).join('') + '</select></label>'
+      + '<label class="af-f"><span>' + T('লোকেশন', 'Location') + opt + '</span><input name="district" maxlength="80" autocomplete="address-level2" placeholder="' + T('যেমন: মিরপুর, ঢাকা', 'e.g. Mirpur, Dhaka') + '" value="' + esc(m.district || '') + '"></label>'
       + qBlock(w, DRAFT[w.id] || m.answers)
       + '<p class="err" data-wb-err role="alert">' + esc(NOTE[w.id] || '') + '</p>'
       + '<div class="wb-acts"><button type="submit" class="btn btn-p"' + (BUSY === w.id ? ' disabled' : '') + '>' + (BUSY === w.id ? T('সেভ হচ্ছে…', 'Saving…') : MINE[w.id] ? T('সেভ করুন', 'Save') : T('রেজিস্ট্রেশন সম্পন্ন করুন', 'Complete registration')) + '</button>'
       + (guest ? '' : '<button type="button" class="btn btn-o" data-wb-close>' + T('থাক', 'Cancel') + '</button>') + '</div>'
-      + '<p class="af-note">' + (qs(w).length ? T('আপনার ইমেইল, ফোন নম্বর ও জেলা শুধু ছাত্র.com দেখে। ওয়েবিনারের মেন্টর আপনার নাম আর উপরের প্রশ্নগুলোর উত্তর দেখেন।', 'Only Chaatro.com sees your e-mail, phone number and district. The webinar\'s mentor sees your name and your answers to the questions above.') : T('আপনার ইমেইল, ফোন নম্বর ও জেলা শুধু ছাত্র.com দেখে। ওয়েবিনারের মেন্টর শুধু আপনার নাম দেখেন।', 'Only Chaatro.com sees your e-mail, phone number and district. The webinar\'s mentor sees your name only.')) + '</p></form>';
+      + '<p class="af-note">' + (qs(w).length ? T('আপনার ইমেইল, ফোন নম্বর ও লোকেশন শুধু ছাত্র.com দেখে। ওয়েবিনারের মেন্টর আপনার নাম আর উপরের প্রশ্নগুলোর উত্তর দেখেন।', 'Only Chaatro.com sees your e-mail, phone number and location. The webinar\'s mentor sees your name and your answers to the questions above.') : T('আপনার ইমেইল, ফোন নম্বর ও লোকেশন শুধু ছাত্র.com দেখে। ওয়েবিনারের মেন্টর শুধু আপনার নাম দেখেন।', 'Only Chaatro.com sees your e-mail, phone number and location. The webinar\'s mentor sees your name only.')) + '</p></form>';
   }
   function action(w) {
     var u = who(), m = MINE[w.id];
@@ -275,7 +272,7 @@
   document.addEventListener('submit', function (e) {
     var f = e.target.closest && e.target.closest('form[data-wb-form]'); if (!f) return;
     e.preventDefault(); if (BUSY) return;
-    var id = f.getAttribute('data-wb-form'), v = f.elements, name = v.name.value.trim(), phone = v.phone.value.replace(/[\s-]/g, ''), district = v.district.value;
+    var id = f.getAttribute('data-wb-form'), v = f.elements, name = v.name.value.trim(), phone = v.phone.value.replace(/[\s-]/g, ''), district = v.district.value.trim();
     var guest = f.hasAttribute('data-wb-guest'), email = v.email.value.trim();
     var bad = name.length < 2 ? 'BAD_NAME' : !/^[^\s@<>"',;:]+@[^\s@<>"',;:]+\.[a-z]{2,}$/i.test(email) ? 'BAD_EMAIL' : phone && !/^(?:\+?88)?01[3-9]\d{8}$/.test(phone) && !/^\+(?!880)[1-9]\d{7,14}$/.test(phone) ? 'BAD_PHONE' : '';
     if (bad) { NOTE[id] = errText(bad); f.querySelector('[data-wb-err]').textContent = NOTE[id]; return; }
@@ -301,7 +298,7 @@
   });
   window.addEventListener('chauth', function () { var u = who(); if ((u ? u.id : '') !== MKEY) { if (!u) { MINE = {}; MKEY = ''; OPEN = ''; } if (root()) mount(); else loadMine(); } });
 
-  window.CHWEB = { mount: mount, any: function () { return !!(LIST && LIST.length); }, homeSection: homeSection, list: function () { return LIST || []; }, districts: DIS };
+  window.CHWEB = { mount: mount, any: function () { return !!(LIST && LIST.length); }, homeSection: homeSection, list: function () { return LIST || []; } };
   /* the first load: when there is a coming webinar the menu link and the home strip appear */
   loadList(false).then(function (changed) {
     if (!changed || root()) return;
