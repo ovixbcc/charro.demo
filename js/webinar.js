@@ -153,7 +153,6 @@
       + '<p class="wb-meta">' + esc(t.full) + ' · <b>' + esc(t.time) + '</b> ' + T('(বাংলাদেশ সময়)', '(Bangladesh time)') + ' · ' + num(w.dur) + ' ' + T('মিনিট', 'min') + '</p>'
       + (w.mentorName ? '<p class="wb-host">' + T('মেন্টর: ', 'Mentor: ') + '<b>' + esc(w.mentorName) + '</b></p>' : '')
       + (w.desc ? '<p class="wb-desc wb-clip">' + esc(w.desc) + '</p>' : '')
-      + '<p class="wb-n">' + (w.regs > 0 ? num(w.regs) + ' ' + T('জন রেজিস্ট্রেশন করেছেন', w.regs === 1 ? 'person registered' : 'people registered') : T('প্রথম রেজিস্ট্রেশনটি আপনার হোক', 'Be the first to register')) + '</p>'
       + (shut(w) && !MINE[w.id] ? '<p class="wb-shut" data-wb-shut>' + noMore() + '</p>' : '')
       + '<a class="btn ' + (shut(w) && !MINE[w.id] ? 'btn-o' : 'btn-p') + ' btn-sm" href="' + href + '">' + (shut(w) && !(MINE[w.id] && MINE[w.id].link) ? T('বিস্তারিত দেখুন', 'View details') : MINE[w.id] ? (MINE[w.id].link ? T('যোগ দিন', 'Join') : T('✓ রেজিস্ট্রেশন হয়েছে · বিস্তারিত', '✓ Registered · details')) : T('ফ্রি রেজিস্ট্রেশন করুন', 'Register for free')) + '</a>'
       + '</div></article>';
@@ -201,7 +200,6 @@
       + '<h1>' + esc(w.title) + '</h1>'
       + '<p class="wb-meta">' + esc(t.full) + ' · <b>' + esc(t.time) + '</b> ' + T('(বাংলাদেশ সময়)', '(Bangladesh time)') + ' · ' + num(w.dur) + ' ' + T('মিনিট', 'min') + '</p>'
       + hostBlock(w)
-      + '<p class="wb-n">' + (w.regs > 0 ? num(w.regs) + ' ' + T('জন রেজিস্ট্রেশন করেছেন', w.regs === 1 ? 'person registered' : 'people registered') : T('প্রথম রেজিস্ট্রেশনটি আপনার হোক', 'Be the first to register')) + '</p>'
       + (w.desc ? '<div class="wb-about"><h2>' + T('এই ওয়েবিনারে যা থাকছে', 'About this webinar') + '</h2><p class="wb-desc">' + esc(w.desc).replace(/\n/g, '<br>') + '</p></div>' : '')
       + (w.video && window.CH && CH.player ? '<div class="wb-video">' + CH.player('https://youtu.be/' + w.video, '', '') + '</div>' : '')
       + '<div class="wb-act" data-wb-act>' + (gone ? '<p class="wb-gone">' + esc(gone) + '</p>' + (w.status === 'cancelled' ? '' : '<p class="wb-shut" data-wb-shut>' + noMore() + '</p>') + '<p><a class="btn btn-p" href="/webinars">' + T('অন্য ওয়েবিনার দেখুন', 'See other webinars') + '</a></p>' : action(w)) + '</div>'
