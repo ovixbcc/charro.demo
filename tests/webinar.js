@@ -325,5 +325,22 @@ const rd0 = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
     ok('a webinar that is not open takes no visitor', (await code(() => WB.registerGuest({ wid: 'wb_nope' }))) === 'NOT_FOUND');
     ok('the public endpoint: trap for bots, limited tries, only ok in the answer', (f => /type === 'webreg'[\s\S]{0,80}d\.website/.test(f) && /TH\.check\(req, 'webreg'/.test(f) && /await require\('\.\.\/server\/webinar'\)\.registerGuest\(d\); return res\.status\(200\)\.json\(\{ ok: true \}\)/.test(f) && /type === 'webjoin'[\s\S]{0,120}TH\.check/.test(f))(rd0('api/forms.js')));
   }
+  /* ---- an optional YouTube video, and the host's picture and institutions on the webinar's own page (30 Dec 2026) ---- */
+  {
+    const yt = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', CAT = require(path.join(ROOT, 'server/catalog.js')), real = CAT.publicTeachers;
+    ok('a video must be a YouTube video link', (await code(() => WB.save(card({ title: 'Video bad', video: 'https://evil.example/watch?v=dQw4w9WgXcQ' }), ADM))) === 'BAD_VIDEO' && (await code(() => WB.save(card({ title: 'Video bad', video: 'https://youtube.com/@channel' }), ADM))) === 'BAD_VIDEO');
+    const vw = await WB.save(card({ title: 'With a video', video: yt }), ADM), one = () => WB.publicOne(vw.id.slice(3));
+    ok('the admin keeps the link as typed, the public gets the video id only', vw.videoUrl === yt && vw.video === 'dQw4w9WgXcQ' && (await one()).video === 'dQw4w9WgXcQ' && !JSON.stringify(await one()).includes(yt));
+    ok('a save without the box keeps the video, an empty box removes it', (await WB.save(card({ id: vw.id, title: 'With a video' }), ADM)).videoUrl === yt && (await WB.save(card({ id: vw.id, title: 'With a video', video: '' }), ADM)).video === '');
+    const hv = await WB.hostSave(MEN, card({ title: 'Mentor with video', video: 'https://youtu.be/dQw4w9WgXcQ' }));
+    ok('a mentor may give a video too', hv.videoUrl === 'https://youtu.be/dQw4w9WgXcQ' && (await WB.hostList(MEN)).webinars.find(x => x.id === hv.id).videoUrl === hv.videoUrl);
+    CAT.publicTeachers = async ids => ({ [ids[0]]: { photo: '/api/public?tphoto=' + ids[0], inst: { en: 'First University' }, inst2: { en: 'Second College' } } });
+    let o = await one();
+    ok('the webinar page carries the host\'s picture and both institutions', o.mentorPhoto === '/api/public?tphoto=' + MEN && o.mentorInsts.join('|') === 'First University|Second College', o);
+    CAT.publicTeachers = async () => { throw new Error('down'); };
+    o = await one();
+    ok('…and still opens when they cannot be read', !!o && o.mentorPhoto === '' && o.mentorInsts.length === 0);
+    CAT.publicTeachers = real;
+  }
   console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('HARNESS FAILED', e.stack); process.exit(1); });
