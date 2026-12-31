@@ -294,6 +294,13 @@ add('teachers_d', 'মেন্টরদের পরিচিতি ও যা�
 add('t_ph', 'বিষয়, প্রোগ্রাম বা মেন্টরের নাম লিখুন', 'Search by subject, program or mentor');
 add('t_inst', 'প্রতিষ্ঠান', 'Institution');
 add('teachers_found', 'জন মেন্টর', 'mentors');
+/* the "Next Cadet by Ex-Cadets" banner on the home page and the cadet mentor list it opens */
+add('nc_d', 'ক্যাডেট কলেজ ভর্তির একটি <mark>এক্সক্লুসিভ</mark> মেন্টরশিপ প্রোগ্রাম, <b>এক্স-ক্যাডেটদের পরিচালনায়</b>।', 'An <mark>exclusive</mark> cadet college admission mentorship program <b>by ex-cadets</b>.');
+add('nc_b1', 'কোর্স দেখুন', 'See courses');
+add('nc_b2', 'মেন্টর প্রোফাইল দেখুন', 'View mentor profiles');
+add('nc_n', 'প্রতীকী ছবি', 'Illustrative image');
+add('nc_mt', 'ক্যাডেট ভর্তির মেন্টর', 'Cadet admission mentors');
+add('nc_md', 'যেসব মেন্টর নিজে ক্যাডেট কলেজে পড়েছেন।', 'Mentors who studied at a cadet college.');
 add('featured_inst', 'ফিচার্ড প্রতিষ্ঠান', 'Featured institution');
 add('intro2', '২ মিনিটে আমাকে জানুন', 'Know me in 2 minutes');
 add('video_note_t', 'মেন্টর YouTube-এ আপলোড করা ভিডিওর লিংক দেবেন।', 'The mentor adds a link to a video on YouTube.');

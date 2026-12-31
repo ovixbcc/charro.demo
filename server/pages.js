@@ -261,6 +261,13 @@ ${more.length ? `<section><h2>${esc(t('more_posts'))}</h2><ul>${more.map(y => `<
       ld: [crumbs([[t('nav_home'), '/'], [t('nav_courses'), '/courses']])] };
   }
   if (kind === 'mentors') {
+    const cadet = param === 'cadet';
+    if (cadet) {
+      const list = teachers.filter(m => m.cadet), name = x('ক্যাডেট ভর্তির মেন্টর', 'Cadet admission mentors');
+      return { path: '/mentors/cadet', title: name + ' – ছাত্র.com', desc: x('যেসব মেন্টর নিজে ক্যাডেট কলেজে পড়েছেন, তাঁদের প্রোফাইল।', 'Profiles of mentors who studied at a cadet college.'),
+        html: wrap(`${bc([[t('nav_teachers'), '/mentors'], [name, null]])}<h1>${esc(name)}</h1>`, `<ul>${list.map(m => `<li><a href="${C.mentorPath(m)}">${esc(L(m.n))}</a>${L(m.inst) ? ' – ' + esc(L(m.inst)) : ''}</li>`).join('')}</ul>`),
+        ld: [crumbs([[t('nav_home'), '/'], [t('nav_teachers'), '/mentors'], [name, '/mentors/cadet']])] };
+    }
     const body = `<ul>${teachers.map(m => `<li><a href="${C.mentorPath(m)}">${esc(L(m.n))}</a>${L(m.inst) ? ' – ' + esc([L(m.inst), L(m.dept)].filter(Boolean).join(', ')) : ''}</li>`).join('')}</ul>`;
     return { path: '/mentors', title: x('আমাদের শিক্ষক – ছাত্র.com', 'Our teachers – the best mentors across Bangladesh – ছাত্র.com'), desc: x('ছাত্র.com-এর যাচাই করা শিক্ষক ও মেন্টরদের তালিকা। প্রোফাইল দেখে নিজের পছন্দের শিক্ষক বেছে নিন।', 'Meet the verified teachers and mentors on ছাত্র.com. Browse their profiles and choose the right teacher for you.'),
       html: wrap(`${bc([[t('nav_teachers'), null]])}<h1>${esc(t('nav_teachers'))}</h1>`, body),

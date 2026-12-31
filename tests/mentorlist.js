@@ -48,6 +48,12 @@ const K = require(path.join(ROOT, 'server/catalog.js'));
   const pages = require(path.join(ROOT, 'server/pages.js'));
   const p = await pages.renderData('mentors', '', 'en');
   ok('the search-engine mentor list names them', p && p.html.includes('Mentor a'), p && p.path);
+  /* /mentors/cadet: only mentors whose institution or education names a cadet college */
+  apps[0].institution = 'Rajshahi Cadet College';
+  const cv = await K.publicView(), cp = await pages.renderData('mentors', 'cadet', 'en');
+  ok('the catalog marks the cadet mentor only', cv.teachers.filter(x => x.cadet).map(x => x.id).join() === FULL, cv.teachers.map(x => x.cadet));
+  ok('the search-engine cadet mentor page has its own address and only that mentor', cp && cp.path === '/mentors/cadet' && cp.html.includes('Mentor a') && !cp.html.includes('Mentor b'), cp && cp.path);
+  apps[0].institution = 'BUET';
   const m = await pages.renderData('mentor', FULL, 'en');
   ok('their search-engine profile page has no empty course list', m && m.html.includes('Mentor a') && !/<ul><\/ul>/.test(m.html), m && m.path);
   /* the Mentors CRM: how complete each mentor's profile is (five checks, 20% each) */
