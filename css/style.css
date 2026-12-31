@@ -1804,9 +1804,10 @@ html[lang="bn"] .cs-btn .cs-bn { display: inline; }
 .ncb-sec{padding:2rem 0 0}
 .ncb{display:flex;align-items:center;overflow:hidden;background:#fff;border-radius:28px;box-shadow:0 14px 36px -18px rgba(42,20,99,.35)}
 .ncb-t{flex:1 1 0;min-width:0;padding:1rem 1rem 1rem 2rem;text-align:center}
-.ncb h2{margin:0 0 .5rem;font-family:'Plus Jakarta Sans',sans-serif;font-size:2.5rem;line-height:1;font-weight:800;letter-spacing:-.01em;text-transform:uppercase;color:var(--p)}
-.ncb h2 span{display:block;font-size:2.4rem;font-weight:400;line-height:1.25;letter-spacing:0;text-transform:none;white-space:nowrap}
-.ncb h2 span::after{content:"";display:block;width:4.2rem;height:4px;border-radius:4px;background:#FFC53D;margin:.1rem auto 0}
+.ncl{display:block;width:100%;height:auto;font-family:'Plus Jakarta Sans',system-ui,sans-serif}
+.ncl text{fill:#cdb8ff}
+.ncb h2{width:min(300px,100%);margin:0 auto .9rem;line-height:0}
+.ncb h2 .ncl{filter:drop-shadow(0 10px 18px rgba(11,11,16,.18))}
 .ncb p{max-width:26rem;margin:0 auto .9rem;font-size:.98rem;color:#4A3F6B}
 .ncb p b{font-weight:600;color:#111;white-space:nowrap}
 .ncb p mark{background:#EFE8FF;color:var(--p);font-weight:800;padding:.18rem .45rem;border-radius:6px;white-space:nowrap}
@@ -1815,17 +1816,26 @@ html[lang="bn"] .cs-btn .cs-bn { display: inline; }
 .ncb-b .btn:hover{background:var(--p);color:#fff}
 .ncb figure{flex:none;margin:0 0 0 auto;position:relative}
 .ncb figure img{display:block;width:auto;height:356px;aspect-ratio:4/3;-webkit-mask-image:linear-gradient(to right,transparent 0,rgba(0,0,0,.12) 5%,rgba(0,0,0,.34) 10%,rgba(0,0,0,.62) 16%,rgba(0,0,0,.86) 23%,#000 32%);mask-image:linear-gradient(to right,transparent 0,rgba(0,0,0,.12) 5%,rgba(0,0,0,.34) 10%,rgba(0,0,0,.62) 16%,rgba(0,0,0,.86) 23%,#000 32%)}
-.ncb figcaption{position:absolute;right:18px;bottom:18px;font-size:.68rem;line-height:1.4;padding:.1rem .5rem;border-radius:99px;background:rgba(14,11,22,.6);color:#fff}
 .ncb-all{margin-top:1.2rem}
 @media(max-width:860px){
   .ncb{flex-direction:column}
   .ncb figure{order:-1;margin:0;width:100%}
-  .ncb figure img{width:100%;max-width:520px;margin:0 auto;height:auto;-webkit-mask-image:linear-gradient(to bottom,#000 55%,rgba(0,0,0,.93) 62%,rgba(0,0,0,.79) 69%,rgba(0,0,0,.6) 76%,rgba(0,0,0,.4) 83%,rgba(0,0,0,.22) 89%,rgba(0,0,0,.08) 95%,transparent 100%);mask-image:linear-gradient(to bottom,#000 55%,rgba(0,0,0,.93) 62%,rgba(0,0,0,.79) 69%,rgba(0,0,0,.6) 76%,rgba(0,0,0,.4) 83%,rgba(0,0,0,.22) 89%,rgba(0,0,0,.08) 95%,transparent 100%)}
-  .ncb figcaption{bottom:auto;top:16px;right:16px}
+  .ncb figure img{width:100%;height:auto;-webkit-mask-image:linear-gradient(to bottom,#000 55%,rgba(0,0,0,.93) 62%,rgba(0,0,0,.79) 69%,rgba(0,0,0,.6) 76%,rgba(0,0,0,.4) 83%,rgba(0,0,0,.22) 89%,rgba(0,0,0,.08) 95%,transparent 100%);mask-image:linear-gradient(to bottom,#000 55%,rgba(0,0,0,.93) 62%,rgba(0,0,0,.79) 69%,rgba(0,0,0,.6) 76%,rgba(0,0,0,.4) 83%,rgba(0,0,0,.22) 89%,rgba(0,0,0,.08) 95%,transparent 100%)}
   .ncb-t{position:relative;flex:none;width:100%;box-sizing:border-box;margin-top:-1.4rem;padding:0 1.5rem 1.55rem}
-  .ncb h2{font-size:1.9rem}
-  .ncb h2 span{font-size:2rem}
   .ncb p{font-size:.92rem;margin-bottom:.8rem}
   .ncb-b{gap:.5rem}
   .ncb-b .btn{min-height:0;padding:.6rem .1rem;font-size:.82rem}
 }
+/* cadet pages: thin program banner, and the heading as a small light banner (white under the words, theme colour on the other side) */
+.ncs{display:flex;align-items:center;gap:1.4rem;margin-top:1.1rem;padding:.7rem 1.2rem .7rem .7rem;background:#fff;border-radius:20px;box-shadow:0 10px 30px rgba(60,30,120,.09)}
+.ncs .ncl{width:176px;flex:none}
+.ncs p{margin:0;font-size:1.05rem;line-height:1.55;color:#333;text-wrap:balance}
+.ncs mark{background:#EFE8FF;color:var(--p);font-weight:800;border-radius:999px;padding:.05rem .55rem}
+.ncs b{font-weight:600;color:#111;white-space:nowrap}
+@media(max-width:700px){.ncs{flex-direction:column;gap:.6rem;text-align:center;padding:.8rem}.ncs .ncl{width:190px}.ncs p{font-size:.9rem}}
+/* cadet course and mentor pages: the heading is a small light banner, white under the words, theme colour on the other side */
+.wrap:has(>.ncs)+.phead{background:none;border:0;padding:.8rem 0 0}
+.wrap:has(>.ncs)+.phead>.wrap{box-sizing:border-box;width:calc(100% - 40px);max-width:1160px;position:relative;border-radius:20px;padding:1rem 1.4rem 1.15rem;background:linear-gradient(100deg,#fff 0%,#fff 46%,#efe7ff 66%,#d3bdff 84%,#a87cff 100%);box-shadow:0 10px 30px rgba(60,30,120,.09)}
+.wrap:has(>.ncs)+.phead h1{font-size:1.7rem;line-height:1.25;max-width:42rem;margin:.35rem 0 0}
+.wrap:has(>.ncs)+.phead p{font-size:.92rem;max-width:36rem;margin-top:.35rem;color:#3f3859}
+@media(max-width:700px){.wrap:has(>.ncs)+.phead>.wrap{padding:.9rem 1rem 1.4rem;background:linear-gradient(180deg,#fff 0%,#fff 64%,#e6daff 84%,#bd9cff 100%)}.wrap:has(>.ncs)+.phead h1{font-size:1.35rem}.wrap:has(>.ncs)+.phead p{font-size:.86rem}}

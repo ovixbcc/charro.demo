@@ -3,7 +3,8 @@ const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
 let fails = 0; const ok = (n, c, d) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(d))); if (!c) fails++; };
 const rd = f => fs.readFileSync(path.join(root, f), 'utf8');
-const i18n = rd('js/i18n.js'), app = rd('js/app.js');
+/* one exception, named by the owner (31 Dec 2026): the cadet course page is called "... by Ex-Cadet Teachers" */
+const i18n = rd('js/i18n.js').replace(/^add\('nc_ct'.*$/m, ''), app = rd('js/app.js');
 ok('no Bangla "টিচার" in the site text', !/টিচার/.test(i18n + app + rd('js/policies.js') + rd('js/portal-teacher-live.js')));
 ok('no English "Teacher" word in the site text', !/\bTeachers?\b/.test(i18n) && !/\bTeachers?\b/.test(rd('js/policies.js')));
 ok('the join button says Become a Mentor', /add\('nav_become', 'বিকাম এ মেন্টর', 'Become a Mentor'\)/.test(i18n));
