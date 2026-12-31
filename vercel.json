@@ -183,6 +183,10 @@
       "destination": "/api/public?page=mentors"
     },
     {
+      "source": "/mentors/cadet",
+      "destination": "/api/public?page=mentors&slug=cadet"
+    },
+    {
       "source": "/course/:slug",
       "destination": "/api/public?page=course&slug=:slug"
     },
@@ -237,6 +241,10 @@
     {
       "source": "/bn/mentors",
       "destination": "/api/public?page=mentors&lang=bn"
+    },
+    {
+      "source": "/bn/mentors/cadet",
+      "destination": "/api/public?page=mentors&lang=bn&slug=cadet"
     },
     {
       "source": "/bn/course/:slug",

@@ -718,6 +718,12 @@
       </div>
     </div></section>
 
+    <section class="ncb-sec"><div class="wrap"><div class="ncb">
+      <div class="ncb-t"><h2 lang="en">Next Cadet <span>by Ex-Cadets</span></h2><p>${t('nc_d')}</p>
+        <div class="ncb-b"><a class="btn" href="/courses/cadet">${t('nc_b1')}</a><a class="btn" href="/mentors/cadet">${t('nc_b2')}</a></div></div>
+      <figure><img src="img/next-cadet.webp" alt="" width="1152" height="864" decoding="async"><figcaption>${t('nc_n')}</figcaption></figure>
+    </div></div></section>
+
     ${none ? soonSec() : ''}
 
     ${none ? '' : sec('sec-soft', sechead(t('prog_t'), t('prog_d')), scroller(progOrder().map(p => {
@@ -1063,9 +1069,12 @@
     cs.forEach(c => { const g = PROGRAMS.find(y => y.id === c.program); if (g) out.push(g.bn, g.en, (g.s || {}).bn, (g.s || {}).en); out.push((c.title || {}).bn, (c.title || {}).en); });
     return out;
   };
+  /* /mentors/cadet lists only the cadet mentors (server/catalog.js decides who is one) */
+  const cadetOnly = () => !!route().cadet;
+  const listedMentors = () => cadetOnly() ? teachersRanked().filter(x => x.cadet) : teachersRanked();
   function teachersFiltered() {
     const q = TF.q.toLowerCase().trim();
-    return teachersRanked().filter(x => (TF.inst === 'all' || instsOf(x).some(v => v.toLowerCase() === TF.inst.toLowerCase()))
+    return listedMentors().filter(x => (TF.inst === 'all' || instsOf(x).some(v => v.toLowerCase() === TF.inst.toLowerCase()))
       && (TF.subject === 'all' || x.subs.includes(TF.subject))
       && (!q || [x.n.bn, x.n.en, x.inst.bn, x.inst.en, (x.inst2 || {}).bn, (x.inst2 || {}).en, x.dept.bn, x.dept.en].concat(teachWords(x)).filter(Boolean).join(' ').toLowerCase().includes(q)));
   }
@@ -1075,7 +1084,9 @@
     box.innerHTML = l.length ? l.map(teacherCard).join('') : `<div class="empty"><h3>${t('empty_t')}</h3><p>${t('empty_d')}</p></div>`;
   }
   function viewTeachers() {
-    return pagehead(t('nav_teachers'), t('teachers_d'), `<span>/</span><span>${t('nav_teachers')}</span>`) +
+    const cadet = cadetOnly(), title = t(cadet ? 'nc_mt' : 'nav_teachers');
+    return pagehead(title, t(cadet ? 'nc_md' : 'teachers_d'), `<span>/</span><span>${title}</span>`) +
+      (cadet ? `<div class="wrap ncb-all"><a class="btn btn-o btn-sm" href="/mentors">${t('all_teachers')}</a></div>` : '') +
       (!pubTeachers().length ? soonSec() : sec('sec-filter', '', finder(`<div class="fb" role="search"><div class="fb-top"><label class="srch" for="t-q">${ic('search')}<input id="t-q" data-tf="q" type="search" value="${esc(TF.q)}" placeholder="${t('t_ph')}" autocomplete="off"></label></div>
       <div class="fb-row">
         ${instChoices().length > 1 ? sel('t-inst', t('t_inst'), [['all', t('all')]].concat(instChoices().map(i => [i, i])), TF.inst).replace('data-f="t-inst"', 'data-tf="inst"') : ''}
@@ -1991,6 +2002,7 @@
     m = p.match(/^\/course\/([A-Za-z0-9_-]+)$/); if (m) { const f = chFind(COURSES.concat(typeof SECS !== 'undefined' ? SECS : []), m[1]); return { name: 'course', id: f ? f.id : m[1] }; }
     m = p.match(/^\/blog\/([A-Za-z0-9_-]+)$/); if (m) { const f = BLOG.find(b => m[1] === String(b.id).replace(/^bp/, '') || m[1].endsWith('-' + String(b.id).replace(/^bp/, ''))); return { name: 'post', id: f ? f.id : m[1] }; }
     m = p.match(/^\/webinar\/([A-Za-z0-9_-]+)$/); if (m) return { name: 'webinar', id: m[1] };   /* the last ten characters are the webinar's id */
+    if (p === '/mentors/cadet') return { name: 'teachers', cadet: true };
     m = p.match(/^\/courses\/([a-z0-9_-]+)$/); if (m) return { name: 'courses', prog: m[1] };
     m = p.match(/^\/mentor\/([A-Za-z0-9_-]+)$/); if (m) { const f = chFind(TEACHERS, m[1]); return { name: 'teacher', id: f ? f.id : m[1] }; }
     return null;
@@ -2099,6 +2111,7 @@
     $('#ft').innerHTML = footer();
     document.documentElement.lang = lang === 'bn' ? 'bn' : 'en';
     let ttl = TITLES[r.name] ? t(TITLES[r.name]) : '';
+    if (r.cadet) ttl = t('nc_mt');
     if (r.name === 'course') { const c = byId(COURSES, r.id); if (c) ttl = L(c.title); }
     if (r.name === 'teacher') { const x = byId(TEACHERS, r.id); if (x) ttl = L(x.n); }
     if (r.name === 'policy' && POL(r.id)) ttl = polTitle(r.id);
@@ -2348,7 +2361,7 @@
   let lastPath = location.pathname, doneHref = '';
   const onNav = () => {
     doneHref = location.href;
-    { const pr = pathRoute(location.pathname); if (pr && pr.name === 'courses') F.program = pr.prog && PROGRAMS.some(p => p.id === pr.prog) ? pr.prog : 'all'; }   /* /courses/<program> opens the list already filtered */
+    { const pr = pathRoute(location.pathname); if (pr && pr.name === 'courses') F.program = pr.prog && PROGRAMS.some(p => p.id === pr.prog) ? pr.prog : 'all'; if (pr && pr.cadet) Object.assign(TF, { q: '', inst: 'all', subject: 'all' }); }   /* /courses/<program> opens the list already filtered */
     menuOpen = false; { const m0 = $('#modal'); if (m0 && m0.dataset.keep) m0.removeAttribute('data-keep'); else closeModal(); } if (CH.beforeRoute) CH.beforeRoute();
     const toPortal = route().name === 'portal';
     if (!toPortal) bootSplashShow();

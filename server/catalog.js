@@ -52,6 +52,15 @@ const ownPic = v => typeof v === 'string' && v.length <= 120
 /* A Google account photo: https, on googleusercontent.com, nothing else. */
 const googlePic = v => typeof v === 'string' && v.length <= 400 && /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\/[A-Za-z0-9._\-=\/~%?&+]*$/i.test(v);
 
+/* A cadet mentor (the home banner's "View mentor profiles" button, /mentors/cadet): the profile is complete (intro video, bio,
+   headline, education) and a cadet college is named in either institution or in an education row. Any college ("Rajshahi
+   Cadet College", "ঝিনাইদহ ক্যাডেট কলেজ"): only the words "cadet college" matter. A course is not needed. */
+const CADET_COLLEGE = /cadet[\s-]*col+[ea]ge|ক্যাডেট[\s-]*কলেজ/i;
+const isCadetMentor = (a, web) => {
+  const c = profileChecks(a.video_url, a.bio, web, '');
+  if (!(c.video && c.bio && c.headline && c.edu)) return false;
+  return [a.institution, a.institution2].concat(...(web.edu || []).map(x => [x && x.t, x && x.o])).some(v => CADET_COLLEGE.test(String(v || '')));
+};
 const publicTeachers = async (ids, courses) => {
   const want = [...new Set(ids.filter(x => UUID.test(x || '')))], out = {};
   if (!want.length) return out;
@@ -100,6 +109,7 @@ const publicTeachers = async (ids, courses) => {
       rating: rev ? Math.round(mine.reduce((s, c) => s + (+c.rating || 0) * (+c.reviews || 0), 0) / rev * 10) / 10 : 0, reviews: rev, stu,
       flagship: false /* LIVE: the Flagship Mentor tag is staging-only for now (staging has flagSet.has(p.id)) */, demo: demoSet.has(p.id), badges: { id: true, pay: true, doc: true }, color: '#8C52FF', video: ytOk(a.video_url),
       web: webRow(webOf[p.id]),
+      cadet: isCadetMentor(a, webOf[p.id] || {}),
       /* for the order of the mentor lists: the approval time, or for mentors approved before the log, when they applied */
       since: okAt[p.id] || Date.parse(a.created_at) || 0,
       /* The picture shown for a teacher: once verified, the photo from the approved application (it cannot be changed
@@ -334,4 +344,4 @@ const ownView = async (userId, sandboxOk, liveCourses) => {
   return { courses: mine, teachers: Object.values(t), notices };
 };
 
-module.exports = { picHash, courseStats, withStats, load, seatsTaken, seatQueue, seatCheck, HOLD_MIN, couponCheck, publicView, ownView, todayDhaka, fail, publicTeachers, YT, profileChecks, driveOk, completeMentorIds };
+module.exports = { picHash, courseStats, withStats, load, seatsTaken, seatQueue, seatCheck, HOLD_MIN, couponCheck, publicView, ownView, todayDhaka, fail, publicTeachers, YT, profileChecks, driveOk, completeMentorIds, isCadetMentor };

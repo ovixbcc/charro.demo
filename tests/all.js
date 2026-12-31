@@ -87,6 +87,7 @@ const SUITES = [
   ['twoclass.js', 'two classes on the same day: the optional second time, the 30-minute gap rule, and the class schedule that follows it'],
   ['mentorlist.js', 'a mentor with a complete profile is in the public catalog without a course; incomplete, banned and non-mentor accounts are not'],
   ['browser-mentorlist.js', 'a mentor without a course in a real browser: home page, Teachers page and profile page, desktop and mobile'],
+  ['browser-cadetbanner.js', 'home banner Next Cadet: both buttons, the cadet course list, and /mentors/cadet listing only cadet mentors'],
   ['browser-thumb.js', 'course thumbnails in a real browser are shown whole at 16:9, with nothing drawn over them, desktop and mobile'],
   ['thumbs.js', 'uploaded program and subject pictures leave /api/catalog and are served one by one as cached images'],
   ['popularity.js', 'home order: cadet college first, then by number of courses (programs, subjects, mentors) and by enrollment'],
