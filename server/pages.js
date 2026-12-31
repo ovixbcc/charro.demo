@@ -249,6 +249,9 @@ ${more.length ? `<section><h2>${esc(t('more_posts'))}</h2><ul>${more.map(y => `<
     const body = `<section><ul>${list.map(c => { const m = tById(c.teacher); return `<li>${cLink(c)}${m ? ' – ' + esc(L(m.n)) : ''}${c.fromPrice ? ' – ' + esc(x('শুরু ', 'from ')) + taka(c.fromPrice) : ''}</li>`; }).join('')}</ul></section>
 <section><h2>${esc(t('nav_teachers'))}</h2><ul>${mentors.map(m => `<li><a href="${C.mentorPath(m)}">${esc(L(m.n))}</a>${L(m.inst) ? ' – ' + esc(L(m.inst)) : ''}</li>`).join('')}</ul></section>
 <p><a href="/courses">${esc(t('nav_courses'))}</a></p>`;
+    /* /courses/cadet has its own name for search engines */
+    const cad = pg.id === 'cadet' && { h: x('ক্যাডেট অ্যাডমিশন অনলাইন কোর্স, এক্স-ক্যাডেট টিচারদের', 'Cadet Admission Online Courses by Ex-Cadet Teachers'), d: x('ক্যাডেট কলেজ ভর্তি পরীক্ষার গণিত, ইংরেজি, বাংলা ও সাধারণ জ্ঞানের লাইভ অনলাইন কোর্স। পড়ান নিজে ক্যাডেট কলেজে পড়া মেন্টররা।', 'Live online cadet college admission courses in Math, English, Bangla and General Knowledge, taught by ex-cadets. See courses and enrol.') };
+    if (cad) return { path, title: cad.h + ' – ছাত্র.com', desc: cad.d, html: wrap(`${bc([[t('nav_courses'), '/courses'], [cad.h, null]])}<h1>${esc(cad.h)}</h1><p>${esc(cad.d)}</p>`, body), ld: [crumbs([[t('nav_home'), '/'], [t('nav_courses'), '/courses'], [cad.h, path]])] };
     return { path, title: x(pn + ' কোর্স – ছাত্র.com', pn + ' online courses with the best teachers – ছাত্র.com'), desc: x(pn + '-এর লাইভ অনলাইন কোর্স: সারা বাংলাদেশের সেরা শিক্ষকদের সাথে ১-টু-১ ও গ্রুপ ক্লাস। ' + list.length + 'টি কোর্স।', 'Live online ' + pn + ' courses with the best teachers across Bangladesh: 1-to-1 and group classes. ' + list.length + ' course' + (list.length > 1 ? 's' : '') + '.'),
       html: wrap(`${bc([[t('nav_courses'), '/courses'], [pn, null]])}<h1>${esc(x(pn + ' কোর্স', pn + ' courses'))}</h1>`, body),
       ld: [crumbs([[t('nav_home'), '/'], [t('nav_courses'), '/courses'], [pn, path]])] };
@@ -263,7 +266,7 @@ ${more.length ? `<section><h2>${esc(t('more_posts'))}</h2><ul>${more.map(y => `<
   if (kind === 'mentors') {
     const cadet = param === 'cadet';
     if (cadet) {
-      const list = teachers.filter(m => m.cadet), name = x('ক্যাডেট ভর্তির মেন্টর', 'Cadet admission mentors');
+      const list = teachers.filter(m => m.cadet), name = x('ক্যাডেট ভর্তির এক্স-ক্যাডেট মেন্টর', 'Ex-Cadet Mentors for Cadet Admission');
       return { path: '/mentors/cadet', title: name + ' – ছাত্র.com', desc: x('যেসব মেন্টর নিজে ক্যাডেট কলেজে পড়েছেন, তাঁদের প্রোফাইল।', 'Profiles of mentors who studied at a cadet college.'),
         html: wrap(`${bc([[t('nav_teachers'), '/mentors'], [name, null]])}<h1>${esc(name)}</h1>`, `<ul>${list.map(m => `<li><a href="${C.mentorPath(m)}">${esc(L(m.n))}</a>${L(m.inst) ? ' – ' + esc(L(m.inst)) : ''}</li>`).join('')}</ul>`),
         ld: [crumbs([[t('nav_home'), '/'], [t('nav_teachers'), '/mentors'], [name, '/mentors/cadet']])] };
@@ -361,6 +364,7 @@ async function sitemap() {
   const items = fixed.map(u => ({ u }));
   const progs = new Set(courses.map(c => c.program));
   programs.filter(pg => pg && progs.has(pg.id) && !pg.hidden).forEach(pg => items.push({ u: '/courses/' + pg.id }));
+  if (teachers.some(m => m.cadet)) items.push({ u: '/mentors/cadet' });
   courses.forEach(c => items.push({ u: C.coursePath(c) }));
   teachers.forEach(m => items.push({ u: C.mentorPath(m) }));
   webs.forEach(w => items.push({ u: w.path }));   /* the coming webinars; a finished one leaves the sitemap but its page still answers */

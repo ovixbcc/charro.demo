@@ -261,7 +261,7 @@
     const cs = liveCourses().filter(c => c.teacher === tc.id);
     return `<article class="tcard">
       <a href="${chMentorPath(tc)}" class="tc-head">${avatar(tc, 64)}
-        <span><h3>${esc(L(tc.n))}${flagMark(tc)}</h3>${instList(tc).map(x => `<small class="tc-inst">${esc(x)}</small>`).join('')}</span></a>
+        <span><h3>${esc(L(tc.n))}${flagMark(tc)}</h3>${instList(tc).concat(cadetOnly() ? cadetCollegesOf(tc).filter(c => !instList(tc).some(v => v.toLowerCase() === c.toLowerCase())) : []).map(x => `<small class="tc-inst">${esc(x)}</small>`).join('')}</span></a>
       ${[L(tc.dept), L(tc.yr)].filter(Boolean).length ? `<p class="tc-dept">${esc([L(tc.dept), L(tc.yr)].filter(Boolean).join(' · '))}</p>` : ''}
       <ul class="meta">
         <li>${rateN(tc.rating, tc.reviews)}</li>
@@ -719,9 +719,9 @@
     </div></section>
 
     <section class="ncb-sec"><div class="wrap"><div class="ncb">
-      <div class="ncb-t"><h2 lang="en">Next Cadet <span>by Ex-Cadets</span></h2><p>${t('nc_d')}</p>
+      <div class="ncb-t"><h2 lang="en">${ncLogo()}</h2><p>${t('nc_d')}</p>
         <div class="ncb-b"><a class="btn" href="/courses/cadet">${t('nc_b1')}</a><a class="btn" href="/mentors/cadet">${t('nc_b2')}</a></div></div>
-      <figure><img src="img/next-cadet.webp" alt="" width="1152" height="864" decoding="async"><figcaption>${t('nc_n')}</figcaption></figure>
+      <figure><img src="img/next-cadet.webp" alt="" width="1152" height="864" decoding="async"></figure>
     </div></div></section>
 
     ${none ? soonSec() : ''}
@@ -776,7 +776,14 @@
       <figcaption class="rv-by"><span class="av av-img" style="--s:46px" aria-hidden="true">${r.photo ? `<img src="${r.photo}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : cartoon(RLOOK[Math.max(0, REVIEWS.indexOf(r)) % RLOOK.length])}</span><div><b>${esc(L(r.name))}</b><small>${esc(L(r.from))}</small>${c ? `<a href="${chCoursePath(c)}">${esc(L(c.title))}</a>` : (r.teacher && byId(TEACHERS, r.teacher) ? `<a href="/mentor/${r.teacher}">${esc(L(byId(TEACHERS, r.teacher).n))}</a>` : '')}</div></figcaption></figure>`;
   }
 
+  /* the "Next Cadet by Ex-Cadets" lockup (both lines the same length) and the thin program banner of the two cadet pages */
+  const ncLogo = () => `<svg class="ncl" viewBox="0 0 300 104" role="img" aria-label="Next Cadet by Ex-Cadets"><rect width="300" height="104" rx="18" fill="#0b0b10"/><text x="24" y="56" textLength="252" lengthAdjust="spacingAndGlyphs" font-size="38" font-weight="800">NEXT CADET</text><text x="24" y="83" textLength="252" lengthAdjust="spacing" font-size="19" font-weight="600">by EX-CADETS</text></svg>`;
+  const ncStrip = () => `<div class="wrap"><div class="ncs">${ncLogo()}<p>${t('nc_s')}</p></div></div>`;
+  const cadetCourses = () => { const r = route(); return r.name === 'courses' && r.prog === 'cadet'; };
   function viewCourses() {
+    /* /courses/cadet: its own heading, always the cadet program, no program buttons */
+    if (cadetCourses()) { F.program = 'cadet'; const h = t('nc_ct'); return ncStrip() + pagehead(h, t('nc_cd'), `<span>/</span><span>${h}</span>`) +
+      (!liveCourses().length ? soonSec() : sec('sec-filter', '', `${filterBar().replace(/<div class="chips"[\s\S]*?<\/div>/, '')}<div class="grid grid-c" id="results"></div>`)); }
     return pagehead(t('nav_courses'), t('courses_d'), `<span>/</span><span>${t('nav_courses')}</span>`) +
       (!liveCourses().length ? soonSec() : sec('sec-filter', '', `${filterBar()}<div class="grid grid-c" id="results"></div>`));
   }
@@ -1057,9 +1064,13 @@
   /* the organisations the live teachers actually belong to. Mentors type their own now, so the filter is built
      from what they wrote rather than from a fixed list that would never match (and used to return nothing). */
   const instsOf = x => [L(x.feat) || L(x.inst), L(x.inst2)].filter(Boolean);
+  /* /mentors/cadet: the institution list holds cadet colleges only, one tidy name each whatever the spelling */
+  const CADET_NAMES = [['Barishal', 'বরিশাল', /bari[sh]+al|বরিশাল/i], ['Cumilla', 'কুমিল্লা', /[ck][ou]mill?ah?|কুমিল্লা/i], ['Faujdarhat', 'ফৌজদারহাট', /fou?j[a-z]*hat|faujd[a-z]*hat|ফৌজদারহাট/i], ['Feni Girls', 'ফেনী গার্লস', /feni|ফেনী/i], ['Jhenaidah', 'ঝিনাইদহ', /jh?en[a-z]*dah|ঝিনাইদহ/i], ['Joypurhat Girls', 'জয়পুরহাট গার্লস', /joypur|জয়পুরহাট/i], ['Mirzapur', 'মির্জাপুর', /mirzapur|মির্জাপুর/i], ['Mymensingh Girls', 'ময়মনসিংহ গার্লস', /m[yo]men[a-z]*sh?ing|ময়মনসিংহ/i], ['Pabna', 'পাবনা', /pabna|পাবনা/i], ['Rajshahi', 'রাজশাহী', /rajshahi|রাজশাহী/i], ['Rangpur', 'রংপুর', /rangpur|রংপুর/i], ['Sylhet', 'সিলেট', /sylhet|সিলেট/i]];
+  const cadetCollegesOf = x => { const text = instsOf(x).concat(((x.web || {}).edu || []).map(e => (e.t || '') + ' ' + (e.o || ''))).filter(v => /cadet[\s-]*col+[ea]ge|ক্যাডেট[\s-]*কলেজ/i.test(v)); return CADET_NAMES.filter(c => text.some(v => c[2].test(v))).map(c => lang === 'bn' ? c[1] + ' ক্যাডেট কলেজ' : c[0] + ' Cadet College'); };
+  const filterInsts = x => cadetOnly() ? cadetCollegesOf(x) : instsOf(x);
   function instChoices() {
     const seen = new Map();
-    pubTeachers().forEach(x => instsOf(x).forEach(v => { const k = v.trim(); if (k && !seen.has(k.toLowerCase())) seen.set(k.toLowerCase(), k); }));
+    listedMentors().forEach(x => filterInsts(x).forEach(v => { const k = v.trim(); if (k && !seen.has(k.toLowerCase())) seen.set(k.toLowerCase(), k); }));
     return [...seen.values()].sort((a0, b0) => a0.localeCompare(b0));
   }
   /* what a mentor teaches, in both languages: the subjects of the profile, and the subjects, programs and titles of the live courses */
@@ -1074,7 +1085,7 @@
   const listedMentors = () => cadetOnly() ? teachersRanked().filter(x => x.cadet) : teachersRanked();
   function teachersFiltered() {
     const q = TF.q.toLowerCase().trim();
-    return listedMentors().filter(x => (TF.inst === 'all' || instsOf(x).some(v => v.toLowerCase() === TF.inst.toLowerCase()))
+    return listedMentors().filter(x => (TF.inst === 'all' || filterInsts(x).some(v => v.toLowerCase() === TF.inst.toLowerCase()))
       && (TF.subject === 'all' || x.subs.includes(TF.subject))
       && (!q || [x.n.bn, x.n.en, x.inst.bn, x.inst.en, (x.inst2 || {}).bn, (x.inst2 || {}).en, x.dept.bn, x.dept.en].concat(teachWords(x)).filter(Boolean).join(' ').toLowerCase().includes(q)));
   }
@@ -1085,11 +1096,11 @@
   }
   function viewTeachers() {
     const cadet = cadetOnly(), title = t(cadet ? 'nc_mt' : 'nav_teachers');
-    return pagehead(title, t(cadet ? 'nc_md' : 'teachers_d'), `<span>/</span><span>${title}</span>`) +
+    return (cadet ? ncStrip() : '') + pagehead(title, t(cadet ? 'nc_md' : 'teachers_d'), `<span>/</span><span>${title}</span>`) +
       (cadet ? `<div class="wrap ncb-all"><a class="btn btn-o btn-sm" href="/mentors">${t('all_teachers')}</a></div>` : '') +
       (!pubTeachers().length ? soonSec() : sec('sec-filter', '', finder(`<div class="fb" role="search"><div class="fb-top"><label class="srch" for="t-q">${ic('search')}<input id="t-q" data-tf="q" type="search" value="${esc(TF.q)}" placeholder="${t('t_ph')}" autocomplete="off"></label></div>
       <div class="fb-row">
-        ${instChoices().length > 1 ? sel('t-inst', t('t_inst'), [['all', t('all')]].concat(instChoices().map(i => [i, i])), TF.inst).replace('data-f="t-inst"', 'data-tf="inst"') : ''}
+        ${instChoices().length > (cadetOnly() ? 0 : 1) ? sel('t-inst', t('t_inst'), [['all', t('all')]].concat(instChoices().map(i => [i, i])), TF.inst).replace('data-f="t-inst"', 'data-tf="inst"') : ''}
         ${sel('t-subj', t('f_subject'), SUBJ_FILTER(), TF.subject).replace('data-f="t-subj"', 'data-tf="subject"')}
       </div></div>`) + `<div class="rhead" aria-live="polite"><b id="tcount"></b></div><div class="grid grid-t" id="tresults"></div>`));
   }
@@ -2112,6 +2123,7 @@
     document.documentElement.lang = lang === 'bn' ? 'bn' : 'en';
     let ttl = TITLES[r.name] ? t(TITLES[r.name]) : '';
     if (r.cadet) ttl = t('nc_mt');
+    if (cadetCourses()) ttl = t('nc_ct');
     if (r.name === 'course') { const c = byId(COURSES, r.id); if (c) ttl = L(c.title); }
     if (r.name === 'teacher') { const x = byId(TEACHERS, r.id); if (x) ttl = L(x.n); }
     if (r.name === 'policy' && POL(r.id)) ttl = polTitle(r.id);
@@ -2125,6 +2137,7 @@
     const md = document.querySelector('meta[name="description"]');
     if (r.name === 'home') document.title = sname() + ' (Chaatro) – ' + (lang === 'bn' ? 'সারা দেশের সেরা শিক্ষক, অনলাইনে' : 'Best Teachers Across Bangladesh, Online');
     if (md) md.content = lang === 'bn' ? 'সারা বাংলাদেশের সেরা শিক্ষকদের সাথে লাইভ অনলাইন ক্লাস। ক্যাডেট কলেজ, BUET, মেডিকেলসহ সব ভর্তি প্রস্তুতি, আর SSC ও HSC।' : 'Live online classes with the best teachers from across Bangladesh. Top preparation for Cadet College, BUET, medical and other admissions, plus SSC and HSC.';
+    if (md && (r.cadet || cadetCourses())) md.content = t(r.cadet ? 'nc_md' : 'nc_cd');
     if (r.name === 'cadet') { const R = cadetData(); document.title = R.title; if (md) md.content = R.desc; }   /* the Cadet page keeps the title and description set in the admin */
     if (r.name === 'home' || r.name === 'courses') results();
     if (r.name === 'teachers') teachersGrid();
