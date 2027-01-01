@@ -1801,32 +1801,28 @@ html[lang="bn"] .cs-btn .cs-bn { display: inline; }
 .cs-btn[data-new]::after { content: ''; position: absolute; top: -2px; right: -2px; width: 12px; height: 12px; border-radius: 50%; background: #e5322d; border: 2px solid #fff; }
 
 /* ---- home: "Next Cadet by Ex-Cadets" banner between the slider and the programs ---- */
-.ncb-sec{padding:2rem 0 0}
-.ncb{display:flex;align-items:center;overflow:hidden;background:#fff;border-radius:28px;box-shadow:0 14px 36px -18px rgba(42,20,99,.35)}
-.ncb-t{flex:1 1 0;min-width:0;padding:1rem 1rem 1rem 2rem;text-align:center}
+.ncb-sec{padding:6px 0 0}
+.ncb{display:flex;align-items:center;justify-content:space-between;gap:1.4rem;padding:.7rem 1.4rem;border:2px solid #B99BFF;border-radius:18px;background:linear-gradient(180deg,#E4D8FF,#D9C9FF)}
 .ncl{display:block;width:100%;height:auto}
 .ncl text{fill:#fff}
 .ncl-a{font-family:'Bebas Neue','Plus Jakarta Sans',system-ui,sans-serif}
 .ncl-b{font-family:'Russo One','Plus Jakarta Sans',system-ui,sans-serif}
-.ncb h2{width:min(300px,100%);margin:0 auto .9rem;line-height:0}
-.ncb h2 .ncl{filter:drop-shadow(0 10px 18px rgba(11,11,16,.18))}
-.ncb p{max-width:26rem;margin:0 auto .9rem;font-size:.98rem;color:#4A3F6B}
-.ncb p b{font-weight:600;color:#111;white-space:nowrap}
-.ncb p mark{background:#EFE8FF;color:var(--p);font-weight:800;padding:.18rem .45rem;border-radius:6px;white-space:nowrap}
-.ncb-b{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;max-width:27rem;margin:0 auto}
-.ncb-b .btn{justify-content:center;text-align:center;white-space:normal;line-height:1.3;min-width:0;padding-left:.4rem;padding-right:.4rem;border-radius:10px;background:#fff;color:var(--p);border:2px solid var(--p);font-weight:700;box-shadow:0 8px 20px -10px rgba(106,51,219,.55)}
-.ncb-b .btn:hover{background:var(--p);color:#fff}
-.ncb figure{flex:none;margin:0 0 0 auto;position:relative}
-.ncb figure img{display:block;width:auto;height:356px;aspect-ratio:4/3;-webkit-mask-image:linear-gradient(to right,transparent 0,rgba(0,0,0,.12) 5%,rgba(0,0,0,.34) 10%,rgba(0,0,0,.62) 16%,rgba(0,0,0,.86) 23%,#000 32%);mask-image:linear-gradient(to right,transparent 0,rgba(0,0,0,.12) 5%,rgba(0,0,0,.34) 10%,rgba(0,0,0,.62) 16%,rgba(0,0,0,.86) 23%,#000 32%)}
+.ncb-h{display:flex;align-items:center;gap:1.2rem;min-width:0}
+.ncb h2{width:140px;flex:none;margin:0;line-height:0}
+.ncb p{min-width:0;margin:0;font-size:1.45rem;font-weight:700;line-height:1.35;color:#241B3A}
+.ncb p mark{background:none;color:#5b21d6;padding:0}
+.ncb-b{display:grid;grid-template-columns:repeat(2,220px);gap:.9rem;flex:none}
+.ncb-b .btn{justify-content:center;min-height:44px;min-width:0;padding:.5rem .4rem;border:0;border-radius:10px;background:#5b21d6;color:#fff;font-weight:700}
+.ncb-b .btn+.btn{background:#b8246f}
+.ncb-b .btn:hover{color:#fff;filter:brightness(1.12)}
 .ncb-all{margin-top:1.2rem}
+@media(max-width:1100px){.ncb h2{width:120px}.ncb p{font-size:1.15rem}.ncb-b{grid-template-columns:repeat(2,170px)}}
 @media(max-width:860px){
-  .ncb{flex-direction:column}
-  .ncb figure{order:-1;margin:0;width:100%}
-  .ncb figure img{width:100%;height:auto;-webkit-mask-image:linear-gradient(to bottom,#000 55%,rgba(0,0,0,.93) 62%,rgba(0,0,0,.79) 69%,rgba(0,0,0,.6) 76%,rgba(0,0,0,.4) 83%,rgba(0,0,0,.22) 89%,rgba(0,0,0,.08) 95%,transparent 100%);mask-image:linear-gradient(to bottom,#000 55%,rgba(0,0,0,.93) 62%,rgba(0,0,0,.79) 69%,rgba(0,0,0,.6) 76%,rgba(0,0,0,.4) 83%,rgba(0,0,0,.22) 89%,rgba(0,0,0,.08) 95%,transparent 100%)}
-  .ncb-t{position:relative;flex:none;width:100%;box-sizing:border-box;margin-top:-1.4rem;padding:0 1.5rem 1.55rem}
-  .ncb p{font-size:.92rem;margin-bottom:.8rem}
-  .ncb-b{gap:.5rem}
-  .ncb-b .btn{min-height:0;padding:.6rem .1rem;font-size:.82rem}
+  .ncb{flex-direction:column;gap:7px;padding:7px 8px 8px;border-radius:16px}
+  .ncb-h{justify-content:center;gap:10px}
+  .ncb h2{width:76px}
+  .ncb p{font-size:1rem}
+  .ncb-b{align-self:stretch;grid-template-columns:1fr 1fr;gap:10px}
 }
 /* cadet pages: thin program banner, and the heading as a small light banner (white under the words, theme colour on the other side) */
 .ncs{display:flex;align-items:center;gap:1.4rem;margin-top:1.1rem;padding:.7rem 1.2rem .7rem .7rem;background:#fff;border-radius:20px;box-shadow:0 10px 30px rgba(60,30,120,.09)}
