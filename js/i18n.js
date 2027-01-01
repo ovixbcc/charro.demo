@@ -295,9 +295,9 @@ add('t_ph', 'বিষয়, প্রোগ্রাম বা মেন্ট
 add('t_inst', 'প্রতিষ্ঠান', 'Institution');
 add('teachers_found', 'জন মেন্টর', 'mentors');
 /* the "Next Cadet by Ex-Cadets" banner on the home page and the cadet mentor list it opens */
-add('nc_d', 'ক্যাডেট কলেজ ভর্তির একটি <mark>এক্সক্লুসিভ</mark> মেন্টরশিপ প্রোগ্রাম, <b>এক্স-ক্যাডেটদের পরিচালনায়</b>।', 'An <mark>exclusive</mark> cadet college admission mentorship program <b>by ex-cadets</b>.');
-add('nc_b1', 'কোর্স দেখুন', 'See courses');
-add('nc_b2', 'মেন্টর প্রোফাইল দেখুন', 'View mentor profiles');
+add('nc_d', '<mark>এক্সক্লুসিভ</mark> মেন্টরশিপ প্রোগ্রাম', '<mark>Exclusive</mark> mentorship program');
+add('nc_b1', 'ক্যাডেট কোর্স', 'Cadet courses');
+add('nc_b2', 'ক্যাডেট মেন্টর', 'Cadet mentors');
 add('nc_mt', 'ক্যাডেট ভর্তির এক্স-ক্যাডেট মেন্টর', 'Ex-Cadet Mentors for Cadet Admission');
 add('nc_ct', 'ক্যাডেট অ্যাডমিশন অনলাইন কোর্স, এক্স-ক্যাডেট টিচারদের', 'Cadet Admission Online Courses by Ex-Cadet Teachers');
 add('nc_cd', 'ক্যাডেট কলেজ ভর্তি পরীক্ষার গণিত, ইংরেজি, বাংলা ও সাধারণ জ্ঞানের লাইভ অনলাইন কোর্স। পড়ান নিজে ক্যাডেট কলেজে পড়া মেন্টররা।', 'Live online courses for the cadet college admission test (Math, English, Bangla and General Knowledge), taught by mentors who studied at cadet colleges.');

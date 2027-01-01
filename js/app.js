@@ -719,9 +719,8 @@
     </div></section>
 
     <section class="ncb-sec"><div class="wrap"><div class="ncb">
-      <div class="ncb-t"><h2 lang="en">${ncLogo()}</h2><p>${t('nc_d')}</p>
-        <div class="ncb-b"><a class="btn" href="/courses/cadet">${t('nc_b1')}</a><a class="btn" href="/mentors/cadet">${t('nc_b2')}</a></div></div>
-      <figure><img src="img/next-cadet.webp" alt="" width="1152" height="864" decoding="async"></figure>
+      <div class="ncb-h"><h2 lang="en">${ncLogo()}</h2><p>${t('nc_d')}</p></div>
+      <div class="ncb-b"><a class="btn" href="/courses/cadet">${t('nc_b1')}${ic('arrow')}</a><a class="btn" href="/mentors/cadet">${t('nc_b2')}${ic('arrow')}</a></div>
     </div></div></section>
 
     ${none ? soonSec() : ''}
@@ -777,7 +776,7 @@
   }
 
   /* the "Next Cadet by Ex-Cadets" lockup (both lines the same length, white on violet and pink) and the thin program banner of the two cadet pages */
-  const ncLogo = () => `<svg class="ncl" viewBox="0 0 320 130" role="img" aria-label="Next Cadet by Ex-Cadets"><defs><linearGradient id="nc-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b21d6"/><stop offset=".5" stop-color="#8c52ff"/><stop offset="1" stop-color="#f0479b"/></linearGradient><clipPath id="nc-c"><rect width="320" height="130" rx="20"/></clipPath></defs><g clip-path="url(#nc-c)"><rect width="320" height="130" fill="url(#nc-g)"/><circle cx="292" cy="10" r="58" fill="#fff" opacity=".12"/><circle cx="20" cy="132" r="48" fill="#fff" opacity=".10"/></g><polygon points="32.0,17.0 34.2,22.9 40.6,23.2 35.6,27.2 37.3,33.3 32.0,29.8 26.7,33.3 28.4,27.2 23.4,23.2 29.8,22.9" fill="#FFD44D"/><polygon points="288.0,99.0 290.2,104.9 296.6,105.2 291.6,109.2 293.3,115.3 288.0,111.8 282.7,115.3 284.4,109.2 279.4,105.2 285.8,104.9" fill="#FFD44D"/><text class="ncl-a" x="32" y="73" font-size="50" textLength="256" lengthAdjust="spacingAndGlyphs" style="filter:drop-shadow(0 3px 0 rgba(0,0,0,.28))">NEXT CADET</text><rect x="28" y="84" width="264" height="31" rx="15.5" fill="#fff" opacity=".18"/><text class="ncl-b" x="48" y="106" font-size="19" textLength="224" lengthAdjust="spacing">by EX-CADETS</text></svg>`;
+  const ncLogo = () => `<svg class="ncl" viewBox="0 0 320 130" role="img" aria-label="Next Cadets by Ex-Cadets"><defs><linearGradient id="nc-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b21d6"/><stop offset=".5" stop-color="#8c52ff"/><stop offset="1" stop-color="#f0479b"/></linearGradient><clipPath id="nc-c"><rect width="320" height="130" rx="20"/></clipPath></defs><g clip-path="url(#nc-c)"><rect width="320" height="130" fill="url(#nc-g)"/><circle cx="292" cy="10" r="58" fill="#fff" opacity=".12"/><circle cx="20" cy="132" r="48" fill="#fff" opacity=".10"/></g><polygon points="32.0,17.0 34.2,22.9 40.6,23.2 35.6,27.2 37.3,33.3 32.0,29.8 26.7,33.3 28.4,27.2 23.4,23.2 29.8,22.9" fill="#FFD44D"/><polygon points="288.0,99.0 290.2,104.9 296.6,105.2 291.6,109.2 293.3,115.3 288.0,111.8 282.7,115.3 284.4,109.2 279.4,105.2 285.8,104.9" fill="#FFD44D"/><text class="ncl-a" x="32" y="73" font-size="50" textLength="256" lengthAdjust="spacingAndGlyphs" style="filter:drop-shadow(0 3px 0 rgba(0,0,0,.28))">NEXT CADETS</text><rect x="28" y="84" width="264" height="31" rx="15.5" fill="#fff" opacity=".18"/><text class="ncl-b" x="48" y="106" font-size="19" textLength="224" lengthAdjust="spacing">by EX-CADETS</text></svg>`;
   const ncStrip = () => `<div class="wrap"><div class="ncs">${ncLogo()}<p>${t('nc_s')}</p></div></div>`;
   const cadetCourses = () => { const r = route(); return r.name === 'courses' && r.prog === 'cadet'; };
   function viewCourses() {
